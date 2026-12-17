@@ -1,0 +1,36 @@
+{
+  "tasks": {
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**",
+        ".next/**",
+        "!.next/cache/**"
+      ],
+      "env": [
+        "TC_API_PORT"
+      ],
+      "passThroughEnv": [
+        "NEXT_TELEMETRY_DISABLED"
+      ]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "TC_*",
+        "NEXT_TELEMETRY_DISABLED"
+      ]
+    },
+    "start": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "TC_*",
+        "NEXT_TELEMETRY_DISABLED"
+      ]
+    }
+  }
+}

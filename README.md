@@ -1,0 +1,63 @@
+# TotalCampus
+
+A runnable school admissions prototype for India. Two fictional schools share one PostgreSQL database. A single enquiry can become an enrolled student with a fee and class course. The product code is independent TypeScript. Frappe apps are used for feature discovery only.
+
+**Local demo only.** The school selector issues either demo identity without a password. Anyone reaching this demo can use both schools. Keep it on your own machine with sample data. Do not enter personal information, use it for real payments or deploy it to a public host.
+
+## Start
+
+Use Node.js 24 and pnpm 11.25.0 as an ordinary, non-root user. Install pnpm with `npm install --global pnpm@11.25.0` if needed. The first installation downloads dependencies, including local PostgreSQL binaries. Linux x64 was tested. This demo needs no separate database service, Docker, Frappe install, cloud account or API keys.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open [127.0.0.1:3000](http://127.0.0.1:3000) when the web app and API are ready. Next.js reloads web changes. For TypeScript server or shared package edits run `pnpm watch:server` in a second terminal, or restart `pnpm dev` to rebuild. For a build without watchers run `pnpm build` then `pnpm start`. Both modes use the demo identities.
+
+Stop the app with Ctrl+C and run `pnpm db:stop` to stop PostgreSQL. The demo database persists in `.local/demo`. Setup applies migrations and seeds an empty database once. For a second, fresh demo, set `TC_HOME` to a new absolute directory outside source control and `TC_DB_PORT` to a free port before first startup. Use the same environment when stopping it.
+
+## Try the full flow
+
+1. In Maple Grove School, use **New enquiry**. Enter two fictional names, a class, a ten-digit sample mobile number such as 9000000001 and a follow-up date. Siblings may share a number.
+2. Open **Follow-ups**. Select the student, set **Contacted** and save. On **Admissions**, switch to the board or search for the student. Reopen the record, set **Admitted** and confirm.
+3. Check **Students** for the admission number and **Learning** for the class course. Open the lesson, try its example and submit an answer. The server saves progress on a correct answer. The enquiry is locked. Admission creates a demo fee of ₹2,500.
+4. On **Fees**, record the simulated payment and check its status. Open the student's details again to see recent activity once the worker has processed it.
+5. Switch to Cedar Heights. Search for the new student and verify the record is absent. Switch back to see it again.
+
+## What runs
+
+| Path | Purpose |
+| --- | --- |
+| apps/web | Next.js App Router, React, local Inter fonts and a same-origin /api proxy on port 3000 |
+| apps/api | NestJS with Fastify, demo session and HTTP routes on 4010 |
+| apps/worker | Processes school events into local activity entries |
+| packages/contracts | Shared Zod input schemas and TypeScript response types |
+| packages/domain | Admission, validation, enrolment, fee and activity rules |
+| packages/database | Drizzle, pg, numbered SQL migrations, roles, RLS and synthetic seed |
+| tools | Local PostgreSQL 17 startup on 55432 and a read-only Frappe inventory scanner |
+
+The database owner performs setup. Runtime connections use separate API and worker roles. The API checks school membership in a transaction and sets transaction-local school and actor IDs. The browser holds a 12-hour demo token in memory and remembers the school choice for the tab. The application currently fetches a full school workspace and filters it in the browser.
+
+## Verify the project
+
+Use Python 3.12+ for the inventory tests. For UI tests use an installed Chromium at `/usr/bin/chromium`, set `CHROMIUM_PATH`, or install a Playwright browser with `pnpm exec playwright install chromium`. Stop the demo app before testing. Leave 4010, 3190 and 55435 available for the isolated browser run. Use the default API port when building and testing.
+
+```sh
+pnpm verify
+```
+
+This runs the build, PostgreSQL and HTTP integration tests, static inventory tests and the Chromium journey. The tests use temporary databases and leave the regular demo database alone. The integration tests add 500 synthetic pupils per school with repeated enquiry IDs to check isolation and balances. This is a correctness test. No concurrent-user capacity has been established. Browser screenshots go to `.local/`. The GitHub Actions workflow runs the same checks on pushes and pull requests once installed in a remote repository.
+
+## Further development
+
+- [Current workflows, design differences and release priorities](docs/first-workflows.md)
+- [Target architecture and production controls](docs/architecture.md)
+- [Frappe reference inventory with source links](docs/reference-inventory.md)
+- [Repository conventions](AGENTS.md) and [project skills](.agents/skills)
+
+To repeat discovery, place clean Git checkouts named `frappe`, `crm`, `education`, `lms`, `erpnext`, `payments` and `hrms` under a separate directory. The inventory links specify the reviewed revisions. From this project run `pnpm analyze /absolute/path/to/checkouts`. Results go to `.local/analysis/inventory.md` and `inventory.json`. Missing repos are skipped. The scanner reads JSON and parses Python syntax without importing the upstream apps. It cannot discover every permission hook, runtime dependency, side effect or financial rule.
+
+## Release limits
+
+There is one demo administrator per school. Real identity verification, role and resource checks, backups, privacy controls and production operations remain open. A single mock receipt is the entire settlement model. There is no gateway, refund, ledger or ERPNext integration. Learning contains a staff preview of one sample lesson per class with four grade bands. Learner login, authoring and graded assessments remain open.

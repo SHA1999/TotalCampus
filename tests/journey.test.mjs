@@ -1,0 +1,196 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { createServer } from 'node:net'
+import { once } from 'node:events'
+
+test('Two-school admission journey with an isolated Postgres cluster', async (t) => {
+  mkdirSync('.local', { recursive: true })
+  const temp = mkdtempSync(resolve('.local/test-'))
+  process.env.TC_HOME = temp
+  const sock = createServer().listen(0, '127.0.0.1')
+  await once(sock, 'listening')
+  process.env.TC_DB_PORT = String(sock.address().port)
+  await new Promise((resolve) => sock.close(resolve))
+  const ctl = (cmd) =>
+    execFileSync(process.execPath, ['tools/database.mjs', cmd], { stdio: 'pipe' })
+  let api, worker
+  t.after(async () => {
+    if (api) {
+      await api.server.close()
+      await api.db.$client.end()
+    }
+    if (worker) await worker.$client.end()
+    ctl('stop')
+    rmSync(temp, { recursive: true, force: true })
+  })
+  ctl('start')
+  ctl('seed')
+  ctl('seed')
+  const { start } = await import('../apps/api/dist/index.js')
+  const { connection, scoped, sql } = await import('../packages/database/dist/index.js')
+  const { processEvents } = await import('../packages/domain/dist/index.js')
+  api = await start(0)
+  worker = connection('worker')
+  const url = await api.server.getUrl()
+  const call = async (path, token, body, method = body ? 'POST' : 'GET') => {
+    const res = await fetch(url + '/' + path, {
+      method,
+      headers: {
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+    return { status: res.status, data: await res.json() }
+  }
+  const login = async (school) => (await call('demo', null, { school })).data.token
+  const a = await login('maple'),
+    b = await login('cedar')
+  const read = async (token) => (await call('workspace', token)).data
+  const original = await read(a)
+  const form = {
+    student: 'Demo Student',
+    guardian: 'Demo Parent',
+    source: 'Referral',
+    phone: '9000000001',
+    grade: 7,
+    followUp: null,
+    note: 'Test',
+    id: randomUUID(),
+  }
+  await t.test('Auth, input validation and explicit demo accounts', async () => {
+    assert.equal((await call('workspace')).status, 401)
+    assert.equal((await call('workspace', a.replace('maple', 'cedar'))).status, 401)
+    assert.equal((await call('demo', null, { school: 'other' })).status, 400)
+    assert.equal((await call('enquiries', a, { ...form, school: 'cedar' })).status, 400)
+    assert.equal((await call('enquiries', a, { ...form, grade: 17 })).status, 400)
+    assert.equal(original.enquiries.length, 26)
+    assert.equal((await read(b)).enquiries.length, 14)
+  })
+  await t.test('RLS, actor membership and composite references', async () => {
+    const db = api.db,
+      actor = { school: 'maple', user: 'staff-maple' }
+    const count = async (tx) => (await tx.execute(sql`select * from campus.enquiries`)).rows.length
+    assert.equal(await count(db), 0)
+    assert.equal(await scoped(db, { ...actor, school: 'cedar' }, count), 0)
+    assert.equal(await scoped(db, actor, count), 26)
+    assert.equal(await count(db), 0)
+    await assert.rejects(
+      scoped(db, actor, (tx) =>
+        tx.execute(
+          sql`insert into campus.enquiries(school_id,id,student,guardian,phone,grade,source) values ('cedar',gen_random_uuid(),'Test','Test','9000000001',2,'Website')`,
+        ),
+      ),
+      (e) => e.cause?.code === '42501',
+    )
+    const foreign = (await read(b)).enquiries[0].id
+    await assert.rejects(
+      scoped(db, actor, (tx) =>
+        tx.execute(
+          sql`insert into campus.enrolments(school_id,enquiry_id,grade) values ('maple',${foreign},2)`,
+        ),
+      ),
+      (e) => e.cause?.code === '23503',
+    )
+    await assert.rejects(
+      worker.execute(sql`select * from campus.enquiries`),
+      (e) => e.cause?.code === '42501',
+    )
+  })
+  const { id, ...fields } = form
+  const change = { ...fields, stage: 'Admitted', version: 1 }
+  await t.test('Replay-safe enquiry, sibling phone allowed, school B cannot edit it', async () => {
+    for (const res of await Promise.all([call('enquiries', a, form), call('enquiries', a, form)]))
+      assert.equal(res.status, 201)
+    assert.equal((await read(a)).enquiries.length, 27)
+    assert.equal((await call('enquiries', a, { ...form, grade: 8 })).status, 409)
+    assert.equal((await call('enquiries/' + id, b, change, 'PATCH')).status, 404)
+    assert.equal((await read(b)).enquiries.length, 14)
+  })
+  let enrolled
+  await t.test('Concurrent admissions create one enrolment, one fee and one course', async () => {
+    const edit = () => call('enquiries/' + id, a, change, 'PATCH')
+    assert.deepEqual((await Promise.all([edit(), edit()])).map((r) => r.status).sort(), [200, 409])
+    const roster = (await read(a)).students.filter((s) => s.enquiryId === id)
+    assert.equal(roster.length, 1)
+    enrolled = roster[0]
+    assert.equal(enrolled.amount, 250000)
+    assert.equal(enrolled.course, 'Class 7 Foundations')
+    assert.equal(enrolled.paid, false)
+  })
+  await t.test('Receipt requires own school, retries do not duplicate activity', async () => {
+    const path = 'students/' + enrolled.id + '/demo-receipt'
+    assert.equal((await call(path, b, {})).status, 404)
+    assert.equal((await call(path, a, {})).status, 201)
+    assert.equal((await call(path, a, {})).status, 201)
+    assert.equal((await read(a)).students.find((s) => s.id === enrolled.id).paid, true)
+    await Promise.all([processEvents(worker), processEvents(worker)])
+    await processEvents(worker)
+    const history = 'enquiries/' + id + '/activity'
+    assert.equal((await call(history, a)).data.length, 3)
+    assert.deepEqual((await call(history, b)).data, [])
+  })
+
+  await t.test(
+    'Assigned lesson is scoped and only a correct answer saves progress once',
+    async () => {
+      const path = 'students/' + enrolled.id + '/lesson'
+      assert.equal((await call(path, b)).status, 404)
+      assert.equal((await call(path, b, { answer: 80 })).status, 404)
+      const lesson = (await call(path, a)).data
+      assert.equal(lesson.title, 'Percentages and discounts')
+      assert.equal('answer' in lesson, false)
+      assert.equal((await call(path, a, { answer: 80, school: 'cedar' })).status, 400)
+      const completed = async () =>
+        (await read(a)).students.find((s) => s.id === enrolled.id).lessonComplete
+      assert.equal((await call(path, a, { answer: 40 })).data.correct, false)
+      assert.equal(await completed(), false)
+      const submit = () => call(path, a, { answer: 80 })
+      for (const r of await Promise.all([submit(), submit()])) assert.equal(r.data.correct, true)
+      assert.equal(await completed(), true)
+      await processEvents(worker)
+      const history = (await call('enquiries/' + id + '/activity', a)).data
+      assert.equal(history.filter((r) => r.summary === 'Demo lesson completed').length, 1)
+    },
+  )
+  await t.test(
+    '500 more pupils per school with matching local UUIDs stay in the correct lists',
+    async () => {
+      const choose = (school) => ({ school, user: 'staff-' + school })
+      const populate = (school) =>
+        scoped(api.db, choose(school), async (tx) => {
+          await tx.execute(sql`WITH incoming AS (
+         INSERT INTO campus.enquiries(school_id,id,student,guardian,phone,grade,source,stage)
+         SELECT campus.school_ctx(),md5('pupil-'||i)::uuid,campus.school_ctx()||' student '||i,
+                'Demo Guardian','9000000001',i%12+1,'Referral','Admitted'
+         FROM generate_series(1,500) i RETURNING school_id,id,grade
+       ), admitted AS (
+         INSERT INTO campus.enrolments(school_id,enquiry_id,grade)
+           SELECT school_id,id,grade FROM incoming RETURNING school_id,id
+       )
+       INSERT INTO campus.invoices(school_id,enrolment_id,amount)
+         SELECT school_id,id,250000 FROM admitted`)
+        })
+      const before = await Promise.all([read(a), read(b)])
+      await Promise.all([populate('maple'), populate('cedar')])
+      const results = await Promise.all([read(a), read(b)])
+      for (const [index, school] of results.entries()) {
+        const added = school.students.filter((s) =>
+          s.student.startsWith(school.school + ' student '),
+        )
+        assert.equal(added.length, 500)
+        assert.equal(school.students.length, before[index].students.length + 500)
+        assert.equal(school.enquiries.length, before[index].enquiries.length + 500)
+        assert.equal(
+          added.reduce((v, s) => v + s.amount, 0),
+          125000000,
+        )
+        assert.ok(added.every((s) => s.course === 'Class ' + s.grade + ' Foundations'))
+      }
+    },
+  )
+})
