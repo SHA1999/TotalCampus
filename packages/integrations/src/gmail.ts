@@ -1,0 +1,73 @@
+import { type Interaction } from '@campus/contracts'
+import { type Account, fetchFixed } from './http'
+
+async function google(c: Account) {
+  const r = await fetchFixed('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      client_id: c.clientId,
+      client_secret: c.clientSecret,
+      refresh_token: c.refreshToken,
+    }),
+  })
+  const { access_token } = await r.json()
+  if (!access_token) throw Error('Missing token')
+  return { Authorization: 'Bearer ' + access_token }
+}
+const gmail = 'https://gmail.googleapis.com/gmail/v1/users/me/messages'
+export async function sendGmail(item: Interaction, c: Account) {
+  const raw = Buffer.from(
+    [
+      'To: ' + item.destination,
+      'Subject: =?UTF-8?B?' + Buffer.from(item.subject).toString('base64') + '?=',
+      'MIME-Version: 1.0',
+      'Content-Type: text/plain; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      Buffer.from(item.body)
+        .toString('base64')
+        .match(/.{1,76}/g)
+        ?.join('\r\n'),
+    ].join('\r\n'),
+  ).toString('base64url')
+  const r = await fetchFixed(gmail + '/send', {
+    method: 'POST',
+    headers: { ...(await google(c)), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ raw }),
+  })
+  return (await r.json()).id
+}
+type Part = {
+  mimeType: string
+  body: { data?: string }
+  parts?: Part[]
+  headers: { name: string; value: string }[]
+}
+function plain(p: Part): string {
+  if (p.mimeType === 'text/plain' && p.body.data)
+    return Buffer.from(p.body.data, 'base64url').toString()
+  return p.parts?.map(plain).find(Boolean) || ''
+}
+export async function pullGmail(c: Account) {
+  const headers = await google(c)
+  const r = await fetchFixed(gmail + '?maxResults=20&q=in%3Ainbox%20newer_than%3A7d', { headers })
+  const list = (await r.json()).messages || []
+  const result = []
+  for (const { id } of list) {
+    const mail = await (
+      await fetchFixed(gmail + '/' + encodeURIComponent(id) + '?format=full', { headers })
+    ).json()
+    const p: Part = mail.payload
+    const header = (name: string) =>
+      p.headers.find((h) => h.name.toLowerCase() === name)?.value || ''
+    const email = header('from').match(/<([^>]+)>/)?.[1] || header('from')
+    result.push({
+      id: String(id),
+      from: email.toLowerCase(),
+      subject: header('subject').slice(0, 200),
+      body: (plain(p) || mail.snippet || '').slice(0, 4000),
+    })
+  }
+  return result
+}

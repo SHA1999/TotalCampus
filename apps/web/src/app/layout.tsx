@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import '@fontsource-variable/inter'
+import { WorkspaceShell } from '@/layouts/WorkspaceShell'
+import '@campus/ui/styles.css'
 import './styles.css'
 import './crm.css'
 export const metadata = {
@@ -9,7 +11,9 @@ export const metadata = {
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en-IN">
-      <body>{children}</body>
+      <body>
+        <WorkspaceShell>{children}</WorkspaceShell>
+      </body>
     </html>
   )
 }

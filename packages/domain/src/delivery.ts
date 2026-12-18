@@ -1,7 +1,8 @@
 import { scoped, sql, type DB, type Tx } from '@campus/database'
 import { type Interaction, type Provider, id as validId } from '@campus/contracts'
-import { account, deliver, recording, type Account } from './providers'
-import { markResponse } from './crm'
+import { account } from './accounts'
+import { deliver, recording, type Account } from '@campus/integrations'
+import { markResponse } from './communicate'
 import { missing, event } from './base'
 import { formatOf, saveFile } from './media'
 

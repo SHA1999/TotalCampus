@@ -74,10 +74,6 @@ nav button {
 .crm-bar .search {
   min-width: 180px;
 }
-.crm .tabs {
-  gap: 5px;
-}
-.tabs button,
 .convo-tabs button:not(.text-action) {
   font-size: 12.5px;
   color: var(--sub);
@@ -85,11 +81,9 @@ nav button {
   padding: 8px 12px;
   border-radius: 8px;
 }
-.tabs button:hover,
 .convo-tabs button:hover {
   background: #f3f4ff;
 }
-.tabs button[aria-pressed='true'],
 .convo-tabs button[aria-pressed='true'] {
   background: var(--shade);
   color: var(--brand);

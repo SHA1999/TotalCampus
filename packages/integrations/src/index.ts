@@ -1,0 +1,25 @@
+import { type Interaction } from '@campus/contracts'
+import { type Account } from './http'
+import { sendGmail } from './gmail'
+import { sendWhatsApp } from './whatsapp'
+import { sendTwilio } from './twilio'
+import { sendExotel } from './exotel'
+
+export async function deliver(item: Interaction, c: Account) {
+  switch (item.provider) {
+    case 'Gmail':
+      return sendGmail(item, c)
+    case 'WhatsApp':
+      return sendWhatsApp(item, c)
+    case 'Twilio':
+      return sendTwilio(item, c)
+    case 'Exotel':
+      return sendExotel(item, c)
+    default:
+      throw Error('Unknown provider')
+  }
+}
+export type { Account } from './http'
+export { pullGmail } from './gmail'
+export { recording } from './recording'
+export { equal, verifyMeta, verifyCall } from './verification'

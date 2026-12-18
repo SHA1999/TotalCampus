@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@campus/database": "workspace:*",
-    "@campus/contracts": "workspace:*"
+    "@campus/contracts": "workspace:*",
+    "@campus/integrations": "workspace:*"
   }
 }

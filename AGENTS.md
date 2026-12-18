@@ -11,3 +11,10 @@ This file applies to this repository only. The runnable project is a synthetic t
 5. Run `pnpm format` for TS and JS changes. With Node 24, pnpm 11.25, Python 3.12 and Chromium installed, `pnpm verify` builds and tests the project. Stop active demo app processes first. Use `pnpm db:stop` after a manual demo.
 
 Keep .local, credentials, upstream checkouts, generated data and dependencies out of Git. Report what was tested and any assumptions. Describe future design separately from working code. Local development workflows are under .agents/skills.
+
+## Component and module boundaries
+
+- Keep Next.js page files small. Compose screens from apps/web/src/features, put navigation and session state in layouts, and keep feature-specific state in hooks next to its views.
+- Put reusable controls and their base styles in packages/ui. Keep school language, data fetching and permissions in features. Use packages/api-client for browser requests.
+- Add provider HTTP code to packages/integrations. Keep account selection, permissions, consent and transaction rules in packages/domain. Expose HTTP endpoints through the relevant Nest controller.
+- Update the route map, browser journeys and tests/architecture.test.mjs when adding a route or changing package dependencies. See docs/code-structure.md.

@@ -2,7 +2,7 @@ import { randomBytes, createCipheriv, createDecipheriv, randomUUID } from 'node:
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { home, sql, type Tx } from '@campus/database'
-import { missing, invalid, event, writable } from './base'
+import { missing, invalid, event, writable, Problem } from './base'
 import { id as validId } from '@campus/contracts'
 const secret = () => Buffer.from(readFileSync(join(home, 'media.key'), 'utf8'), 'hex')
 export function sampleAudio() {
@@ -91,7 +91,6 @@ export async function saveFile(
   await event(tx, lead, call ? 'Recording saved' : 'Attachment added')
   return { id }
 }
-import { Problem } from './base'
 export async function readFile(tx: Tx, key: string) {
   await writable(tx)
   const id = validId.parse(key)

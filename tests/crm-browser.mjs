@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 export async function crmJourney(page, button, snap, dialog) {
-  const nav = (label) => page.locator('nav button').filter({ hasText: label }).first().click()
+  const nav = async (label) => {
+    await page.locator('nav button').filter({ hasText: label }).first().click()
+    await page.getByRole('heading', { name: label, exact: true }).waitFor()
+  }
   const see = (text) => page.getByText(text, { exact: true }).first().waitFor()
   const close = () => dialog.waitFor({ state: 'hidden' })
   const click = (label) => button(label).click()

@@ -61,6 +61,13 @@ try {
   }
   await page.goto(origin)
   await page.getByText('Aarav Sharma').waitFor()
+  await page.keyboard.press('Control+k')
+  assert.ok(
+    await page
+      .getByLabel('Search', { exact: true })
+      .evaluate((el) => el === document.activeElement),
+  )
+  await page.keyboard.press('Tab')
   await snap('admissions')
   await page.setViewportSize({ width: 390, height: 844 })
   await snap('mobile')
@@ -84,6 +91,7 @@ try {
   await button('Add enquiry').click()
   await page.getByText('Test Learner').waitFor()
   await page.locator('nav button').filter({ hasText: 'Follow-ups' }).click()
+  await page.getByRole('heading', { name: 'Follow-ups', exact: true }).waitFor()
   await page.getByLabel('Search', { exact: true }).fill('Test Learner')
   await page.getByText('Test Learner').click()
   await dialog.getByLabel('Stage').selectOption('Contacted')
@@ -134,6 +142,15 @@ try {
   await button('Switch schools').click()
   await dialog.getByText('Maple Grove School').click()
   await page.getByText('Showing 1–8 of 27').waitFor()
+  await page.goto(origin + '/crm/tasks')
+  const tasks = page.getByRole('heading', { name: 'Tasks', exact: true })
+  await tasks.waitFor()
+  await page.reload()
+  await tasks.waitFor()
+  await button('Admissions').click()
+  await page.waitForURL(origin + '/')
+  await page.goBack()
+  await tasks.waitFor()
   await crmJourney(page, button, snap, dialog)
   for (const width of [1280, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 844 })

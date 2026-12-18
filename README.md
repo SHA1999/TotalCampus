@@ -31,11 +31,16 @@ Stop the app with Ctrl+C and run `pnpm db:stop` to stop PostgreSQL. The demo dat
 
 ## What runs
 
+See [the code structure and shared UI guide](docs/code-structure.md) for routes, package boundaries and an example change.
+
 | Path | Purpose |
 | --- | --- |
 | apps/web | Next.js App Router, React, local Inter fonts and a same-origin /api proxy on port 3000 |
 | apps/api | NestJS with Fastify, demo session and HTTP routes on 4010 |
 | apps/worker | Processes school events into local activity entries |
+| packages/ui | Shared React controls and base styles, including an adapted shadcn/ui Button |
+| packages/api-client | Same-origin browser requests and API error handling |
+| packages/integrations | Gmail, WhatsApp, Twilio, Exotel, recording downloads and signature checks |
 | packages/contracts | Shared Zod input schemas and TypeScript response types |
 | packages/domain | Admission, validation, enrolment, fee and activity rules |
 | packages/database | Drizzle, pg, numbered SQL migrations, roles, RLS and synthetic seed |

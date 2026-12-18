@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { BookOpen, Check } from 'lucide-react'
-import type { Enrollment, Lesson } from '@campus/contracts'
-import { Dialog, request } from './ui'
+import { type Enrollment, type Lesson } from '@campus/contracts'
+import { Button, Dialog } from '@campus/ui'
+import { request } from '@campus/api-client'
 
 export function LessonPreview({
   student,
@@ -88,13 +89,13 @@ export function LessonPreview({
           {error && <div role="alert">{error}</div>}
         </div>
         <footer>
-          <button disabled={saving} type="button" className="secondary" onClick={close}>
+          <Button disabled={saving} type="button" variant="secondary" onClick={close}>
             {complete ? 'Done' : 'Cancel'}
-          </button>
+          </Button>
           {!complete && lesson && (
-            <button disabled={saving} className="primary" type="submit">
+            <Button disabled={saving} type="submit">
               {saving ? 'Checking…' : 'Check answer'}
-            </button>
+            </Button>
           )}
         </footer>
       </form>
