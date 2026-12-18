@@ -1,9 +1,10 @@
-const port = Number(process.env.TC_API_PORT || 4010);
+import { shellConfig } from '../../packages/workspace/zones.mjs'
+
+// A product's first Webpack compilation can exceed the default 30-second proxy timeout.
 export default {
-  devIndicators: false,
-  poweredByHeader: false,
-  experimental: { cpus: 2 },
-  async rewrites() {
-    return [{ source: '/api/:path*', destination: 'http://127.0.0.1:' + port + '/:path*' }]
-  }
+  ...shellConfig,
+  experimental: {
+    ...shellConfig.experimental,
+    ...(process.env.NODE_ENV === 'development' ? { proxyTimeout: 180000 } : {}),
+  },
 }

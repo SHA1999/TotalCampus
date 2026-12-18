@@ -25,6 +25,9 @@ export async function manageContacts(
       await tx.execute(sql`INSERT INTO campus.custom_fields VALUES(campus.school_ctx(),${c.name})`)
       break
     case 'contact': {
+      if (!c.phone && !c.email) throw invalid('Enter an email or mobile number.')
+      if (!c.phone && (c.opted || c.consent))
+        throw invalid('Phone consent requires a mobile number.')
       const keys = (await tx.execute(sql`SELECT name FROM campus.custom_fields`)).rows.map(
         (f) => f.name,
       )
@@ -47,7 +50,7 @@ export async function manageContacts(
       if (!old) throw missing()
       if (c.revision !== old.revision) throw conflict()
       if (old.lead && (old.phone !== c.phone || old.name !== c.name))
-        throw invalid('Change guardian name or phone from Admissions.')
+        throw invalid('Change guardian name or phone from Leads.')
       await tx.execute(
         sql`UPDATE campus.contacts SET name=${c.name},phone=${c.phone},email=${c.email},org=${c.org},owner=${c.owner},opted=${c.opted},consent=${c.consent},fields=${fields}::jsonb,revision=revision+1 WHERE id=${c.id}`,
       )

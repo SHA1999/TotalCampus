@@ -1,0 +1,66 @@
+import { stages, type Enquiry, sources, type Stage } from '@campus/contracts'
+import { CalendarClock, Globe2, MapPin, Megaphone, Phone, UsersRound } from 'lucide-react'
+import { day, pretty } from '../../lib/format'
+
+export function StageBadge({ stage }: { stage: Stage }) {
+  return (
+    <span className={'badge s' + stages.indexOf(stage)}>
+      <i />
+      {stage}
+    </span>
+  )
+}
+export function Source({ source }: { source: Enquiry['source'] }) {
+  const Icon = [Globe2, UsersRound, MapPin, Phone, Megaphone][sources.indexOf(source)]
+  return (
+    <span className="source">
+      <Icon size={15} />
+      {source}
+    </span>
+  )
+}
+export function DateText({ entry: e }: { entry: Enquiry }) {
+  if (!e.followUp || e.stage === 'Admitted') return <span className="muted">—</span>
+  const overdue = e.followUp < day()
+  return (
+    <span className={'due ' + (overdue ? 'overdue' : e.followUp === day() ? 'today' : '')}>
+      <CalendarClock size={15} />
+      {e.followUp === day() ? 'Today' : pretty(e.followUp)}
+      {overdue ? ' · Late' : ''}
+    </span>
+  )
+}
+export function Sparkline({ list, idx }: { list: Enquiry[]; idx: number }) {
+  const counts = Array<number>(16).fill(0)
+  const today = Date.parse(day())
+  for (const row of list) {
+    const age = Math.floor((today - Date.parse(day(new Date(row.created)))) / 86400000)
+    if (age >= 0 && age < 16) counts[15 - age]++
+  }
+  const series = counts.slice(2).map((_, i) => counts.slice(i, i + 3).reduce((a, b) => a + b, 0))
+  const peak = Math.max(1, ...series)
+  let path = 'M1 ' + (34 - (28 * series[0]) / peak)
+  for (let i = 1; i < 14; i++) {
+    const x = 1 + 7 * i,
+      y = 34 - (28 * series[i]) / peak,
+      p = 34 - (28 * series[i - 1]) / peak
+    path += ' C' + (x - 3.5) + ' ' + p + ' ' + (x - 3.5) + ' ' + y + ' ' + x + ' ' + y
+  }
+  return (
+    <svg
+      viewBox="0 0 94 41"
+      className="spark"
+      role="img"
+      aria-label="Enquiries in this group by creation date, 3-day rolling counts within 14 days"
+    >
+      <defs>
+        <linearGradient id={'fill' + idx} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="currentColor" stopOpacity=".24" />
+          <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={path + ' V41 H1Z'} fill={'url(#fill' + idx + ')'} />
+      <path d={path} stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" fill="none" />
+    </svg>
+  )
+}

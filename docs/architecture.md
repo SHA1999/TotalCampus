@@ -1,5 +1,11 @@
 # TotalCampus school platform architecture
 
+## Current implementation
+
+Each product has its own Next.js project under `apps/`. The `apps/web` shell owns only the launcher. Next.js multi-zone rewrites in `packages/workspace/zones.mjs` forward each product’s paths and prefixed assets to its server. Each product owns its pages and styles. Each product also runs independently against the shared API. The [route map](code-structure.md#navigation-and-state) and [role matrix](app-access.md) describe the running application. The shell uses the server-issued permission set for launcher cards, shortcuts and route guards. A NestJS API delegates to domain operations within school-scoped PostgreSQL transactions. The worker processes committed events. HRMS is a preview. ERP and LMS retain the existing enrolment, payment and lesson workflows. The staff editor is shared between Team access and CRM settings.
+
+The current identity boundary uses local staff passwords or an open loopback demo selector. The default deployment exposes five loopback web origins, with the shell providing unified access at port 3000. All use one database schema. OIDC federation, subscription gating and independent deployments remain design options.
+
 > **Target design.** For the working demo, see [the setup guide](../README.md) and [workflow coverage](first-workflows.md). The SQL fixture in section 8 is independent of the application migrations.
 
 **Decision for a shared PostgreSQL backend** • India • independent schools with 500+ students each
@@ -52,10 +58,15 @@ Use one repository and one migration history. A small team can evolve modules to
 
 ```text
 apps/
-  web/                    Next.js, public enquiries and signed-in portals
+  web/                    Launcher and same-origin request forwarding
+  crm/                    CRM, admissions and staff editor
+  erp/                    Student roster and fee collection
+  lms/                    Course and lesson screens
+  hrms/                   HR previews
   api/                    HTTP controllers, session and webhook adapters
   worker/                 Job runner, scheduled reconciliation and exports
 packages/
+  workspace/              Shared layout, session, navigation and record views
   domain/                 Modules and command handlers shared by API and worker
   contracts/              Input validation, event schemas and API response types
   database/               SQL migrations, transaction wrapper, repositories and RLS

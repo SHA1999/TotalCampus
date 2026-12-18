@@ -1,3 +1,4 @@
+import { zones } from '../packages/workspace/zones.mjs'
 import { crmJourney } from './crm-browser.mjs'
 import { chromium } from 'playwright'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
@@ -11,15 +12,20 @@ mkdirSync('.local', { recursive: true })
 const temp = mkdtempSync(resolve('.local/ui-'))
 process.env.TC_HOME = temp
 process.env.TC_DB_PORT = '55435'
-const db = (cmd) => execFileSync(process.execPath, ['tools/database.mjs', cmd], { stdio: 'pipe' })
+// On Windows the database server can hold a captured pipe open after pg_ctl exits.
+const db = (cmd) =>
+  execFileSync(process.execPath, ['tools/database.mjs', cmd], { stdio: 'inherit' })
 const errors = []
 const origin = 'http://127.0.0.1:3190'
+const productServers = []
 let api, web, worker, browser, page
 try {
   db('start')
   db('seed')
   const { start } = await import('../apps/api/dist/index.js')
-  api = await start()
+  const isolated = process.env.TC_ISOLATED_UI === '1'
+  api = await start(isolated ? 0 : undefined)
+  const apiOrigin = await api.server.getUrl()
   worker = spawn(process.execPath, ['apps/worker/dist/index.js'], { stdio: 'inherit' })
   web = spawn(
     process.execPath,
@@ -29,7 +35,7 @@ try {
   for (let i = 0; i < 100; i++) {
     if (web.exitCode !== null) throw Error('Server stopped')
     if (
-      await fetch(origin + '/api/health').then(
+      await fetch(isolated ? origin : origin + '/api/health').then(
         (r) => r.ok,
         () => false,
       )
@@ -45,21 +51,152 @@ try {
         : undefined),
   })
   page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
-  page.setDefaultTimeout(5500)
+  page.setDefaultTimeout(isolated ? 15000 : 5500)
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.route('**/*', (route) => {
+  const sidebars = new Map()
+  const testPort = (port) => (isolated ? port + 200 : port)
+  const localRequests = (origin) => async (route) => {
     const url = route.request().url()
+    if (isolated && url.startsWith(origin + '/api/')) {
+      const response = await route.fetch({
+        url: apiOrigin + url.slice((origin + '/api').length),
+        maxRedirects: 0,
+      })
+      return route.fulfill({ response })
+    }
+    if (isolated && url.startsWith(origin + '/')) {
+      const target = new URL(url)
+      const zone = Object.entries(zones).find(
+        ([name, { port, paths }]) =>
+          target.port === String(port) ||
+          [...paths, name + '-static'].includes(target.pathname.split('/')[1]),
+      )
+      if (zone) {
+        target.port = String(testPort(zone[1].port))
+        return route.continue({ url: target.href })
+      }
+    }
     if (url.startsWith(origin + '/')) return route.continue()
     errors.push(url)
     return route.abort()
-  })
+  }
+  await page.route('**/*', localRequests(origin))
+  {
+    const products = ['crm', 'erp', 'lms', 'hrms']
+    for (const [index, product] of products.entries()) {
+      const port = zones[product].port
+      const address = 'http://127.0.0.1:' + port
+      const server = spawn(
+        process.execPath,
+        [
+          'node_modules/next/dist/bin/next',
+          'start',
+          '-H',
+          '127.0.0.1',
+          '-p',
+          String(testPort(port)),
+        ],
+        { cwd: 'apps/' + product, stdio: 'inherit' },
+      )
+      productServers.push(server)
+      const tab = await browser.newPage()
+      try {
+        tab.on('pageerror', (e) => errors.push(e.message))
+        await tab.route('**/*', localRequests(address))
+        for (let i = 0; i < 120; i++) {
+          if (server.exitCode !== null) throw Error(product + ' server stopped')
+          if (
+            await fetch('http://127.0.0.1:' + testPort(port) + '/' + product).then(
+              (res) => res.ok,
+              () => false,
+            )
+          )
+            break
+          await delay(200)
+        }
+        await tab.goto(address)
+        await tab.getByRole('heading', { name: product.toUpperCase(), exact: true }).waitFor()
+        assert.equal(new URL(tab.url()).pathname, '/' + product)
+        for (const other of products.filter((x) => x !== product)) {
+          assert.equal(
+            await tab.getByRole('button', { name: other.toUpperCase(), exact: true }).count(),
+            0,
+          )
+        }
+        sidebars.set(product, await tab.locator('aside nav button').allTextContents())
+        const section = ['Inbox', 'Fees', 'Learning'][index]
+        if (section) {
+          await tab.getByRole('button', { name: 'Open ' + section, exact: true }).click()
+          await tab.getByRole('heading', { name: section, exact: true }).waitFor()
+        } else await tab.getByText('Staff directory').waitFor()
+        console.log(product + ' standalone passed')
+      } finally {
+        await tab.close()
+      }
+    }
+  }
   const button = (name) => page.getByRole('button', { name, exact: true })
+  const switchProduct = async (app) => {
+    await button('Apps').click()
+    await button('Open ' + app).click()
+    await page.getByRole('heading', { name: app, exact: true }).waitFor()
+  }
+  const choose = async (scope, name, option) => {
+    await scope.getByRole('combobox', { name, exact: true }).click()
+    const menu = page.getByRole('listbox')
+    if (option) await menu.getByRole('option', { name: option, exact: true }).click()
+    else await menu.getByRole('option').first().click()
+    await menu.waitFor({ state: 'hidden' })
+  }
   const dialog = page.getByRole('dialog')
   const snap = async (name) => {
     await page.evaluate(() => document.fonts.ready)
     await page.screenshot({ path: '.local/' + name + '.png', fullPage: true })
   }
   await page.goto(origin)
+  await button('Open CRM').waitFor()
+  await snap('shell')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await button('Dark theme').click()
+  await snap('shell-mobile')
+  await button('Open HRMS').click()
+  await page.getByText('Staff directory').waitFor()
+  assert.deepEqual(await page.locator('aside nav button').allTextContents(), sidebars.get('hrms'))
+  await button('Light theme').click()
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  for (const app of ['ERP', 'LMS', 'CRM']) {
+    await button('Apps').click()
+    await button('Open ' + app).press('Enter')
+    await page.getByRole('heading', { name: app, exact: true }).waitFor()
+    assert.deepEqual(
+      await page.locator('aside nav button').allTextContents(),
+      sidebars.get(app.toLowerCase()),
+    )
+  }
+  await button('Open Leads').click()
+  await page.getByText('Aarav Sharma').waitFor()
+  // Hold the first route response until a second destination has been chosen.
+  const reports = new URL('/crm/reports', origin)
+  const slowRoute = (url) => url.origin === reports.origin && url.pathname === reports.pathname
+  const gate = Promise.withResolvers()
+  await page.route(slowRoute, async (route) => {
+    await gate.promise
+    await route.fallback()
+  })
+  try {
+    await button('Reports').press('Enter')
+    await page.getByRole('status').filter({ hasText: 'Loading Reports…' }).waitFor()
+    assert.equal(await button('Reports').getAttribute('aria-busy'), 'true')
+    assert.ok(await button('Reports').isDisabled())
+    await snap('navigation-loading')
+    await button('Contacts').click()
+  } finally {
+    gate.resolve()
+    await page.unroute(slowRoute)
+  }
+  await page.getByRole('heading', { name: 'Contacts', exact: true }).waitFor()
+  assert.equal(await page.locator('aside nav [aria-busy=true]').count(), 0)
+  await button('Leads').click()
   await page.getByText('Aarav Sharma').waitFor()
   await page.keyboard.press('Control+k')
   assert.ok(
@@ -69,8 +206,42 @@ try {
   )
   await page.keyboard.press('Tab')
   await snap('admissions')
+  await button('Refresh data').hover()
+  await page.getByRole('tooltip').waitFor()
+  await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 390, height: 844 })
+  await button('Dark theme').press('Enter')
+  await page.reload()
+  await page.getByText('Aarav Sharma').waitFor()
+  assert.equal(await button('Dark theme').getAttribute('aria-pressed'), 'true')
+  assert.equal(
+    await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
+    'dark',
+  )
+  await snap('mobile-dark')
+  await page.getByRole('combobox', { name: 'Filter stage' }).press('Enter')
+  await page.getByRole('listbox').waitFor()
+  await page.screenshot({ path: '.local/select-dark.png', animations: 'disabled' })
+  await page.keyboard.press('Escape')
+  await page.getByRole('listbox').waitFor({ state: 'hidden' })
+  await button('New lead').click()
+  await button('Choose follow-up date').click()
+  const calendar = page.getByRole('dialog', { name: 'Follow-up date calendar' })
+  await calendar.getByRole('grid').waitFor()
+  await page.screenshot({ path: '.local/calendar-dark.png' })
+  await page.keyboard.press('Escape')
+  await calendar.waitFor({ state: 'hidden' })
+  await button('Cancel').click()
+  await button('Light theme').click()
+  assert.equal(
+    await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
+    'light',
+  )
   await snap('mobile')
+  await page.getByRole('combobox', { name: 'Filter class' }).click()
+  await page.getByRole('listbox').waitFor()
+  await page.screenshot({ path: '.local/select-light.png', animations: 'disabled' })
+  await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1440, height: 1000 })
   await button('Board view').click()
   await page.locator('.lane').first().waitFor()
@@ -79,32 +250,62 @@ try {
   await button('Next page').click()
   await page.getByText('Showing 9–16 of 26').waitFor()
   await button('Previous page').click()
-  await page.getByLabel('Filter stage').selectOption('Admitted')
+  await choose(page, 'Filter stage', 'Admitted')
   assert.equal(await page.locator('tbody tr').count(), 4)
-  await page.getByLabel('Filter stage').selectOption('All stages')
-  await button('New enquiry').click()
+  await choose(page, 'Filter stage', 'All stages')
+  await button('New lead').click()
   await dialog.getByLabel('Student name').fill('Test Learner')
+  await dialog.getByLabel('Guardian email').fill('sample@example.org')
+  await dialog.getByLabel('Previous school').fill('Example School')
   await dialog.getByLabel('Guardian name').fill('Sample Guardian')
-  await dialog.getByLabel('Class').selectOption('5')
-  await dialog.getByLabel('Phone number').fill('9000000001')
-  await dialog.getByLabel('Follow-up date').fill('2030-05-07')
-  await button('Add enquiry').click()
+  await choose(dialog, 'Class', 'Class 5')
+  await snap('lead-capture')
+  const followUp = dialog.getByLabel('Follow-up date', { exact: true })
+  await followUp.fill('31/02/2030')
+  await button('Add lead').click()
+  await dialog.getByRole('alert').waitFor()
+  await followUp.fill('2030-05-06')
+  await button('Choose follow-up date').click()
+  await calendar.getByRole('grid').waitFor()
+  await page.screenshot({ path: '.local/calendar-light.png' })
+  await calendar.locator('[data-day="2030-05-07"] button').click()
+  assert.equal(await followUp.inputValue(), '07/05/2030')
+  await button('Add lead').click()
   await page.getByText('Test Learner').waitFor()
   await page.locator('nav button').filter({ hasText: 'Follow-ups' }).click()
   await page.getByRole('heading', { name: 'Follow-ups', exact: true }).waitFor()
   await page.getByLabel('Search', { exact: true }).fill('Test Learner')
   await page.getByText('Test Learner').click()
-  await dialog.getByLabel('Stage').selectOption('Contacted')
+  await page.getByRole('heading', { name: 'Test Learner' }).waitFor()
+  assert.equal(await dialog.count(), 0)
+  await button('WhatsApp').click()
+  assert.ok(await button('Send demo').isDisabled())
+  await button('Note').click()
+  await page.getByLabel('Message', { exact: true }).fill('Profile note')
+  await button('Save note').click()
+  await page.getByText('Profile note', { exact: true }).waitFor()
+  await button('Edit lead').click()
+  assert.equal(await page.getByLabel('Previous school').inputValue(), 'Example School')
+  assert.equal(await dialog.getByLabel('Guardian email').inputValue(), 'sample@example.org')
+  await dialog.getByLabel('Guardian email').fill('updated@example.org')
+  await dialog.getByLabel('Phone number').fill('+91 90000 00001')
+  await choose(dialog, 'Stage', 'Contacted')
   await button('Save changes').click()
   await dialog.waitFor({ state: 'hidden' })
-  await button('Admissions').click()
+  await page.getByText('updated@example.org', { exact: true }).waitFor()
+  await button('← Back to Follow-ups').click()
+  await page.getByRole('heading', { name: 'Follow-ups', exact: true }).waitFor()
+  await button('Leads').click()
   await page.locator('tr').filter({ hasText: 'Test Learner' }).getByText('Contacted').waitFor()
   await page.getByText('Test Learner').click()
-  await dialog.getByLabel('Stage').selectOption('Admitted')
+  await button('Edit lead').click()
+  await choose(dialog, 'Stage', 'Admitted')
   await snap('admit')
   await button('Confirm admission').click()
   await dialog.waitFor({ state: 'hidden' })
+  await button('← Back to Leads').click()
   await page.getByText('Test Learner').locator('xpath=ancestor::tr').getByText('Admitted').waitFor()
+  await switchProduct('ERP')
   await button('Students').click()
   await page.getByText('Class 5 Foundations').first().waitFor()
   await button('Fees').click()
@@ -115,6 +316,7 @@ try {
     .click()
   await button('Confirm payment').click()
   await page.locator('tr').filter({ hasText: 'Test Learner' }).getByText('Paid').waitFor()
+  await switchProduct('LMS')
   await button('Learning').click()
   await page
     .locator('tr')
@@ -134,6 +336,8 @@ try {
   await learner.getByText('Completed').waitFor()
   await button('Switch schools').click()
   await dialog.getByText('Cedar Heights School').click()
+  await button('Open CRM').click()
+  await button('Leads').click()
   await page.getByText('Showing 1–8 of 14').waitFor()
   await page.getByLabel('Search', { exact: true }).fill('Test Learner')
   await page.getByText('No matching records').waitFor()
@@ -141,17 +345,21 @@ try {
   await page.getByText('Showing 1–8 of 14').waitFor()
   await button('Switch schools').click()
   await dialog.getByText('Maple Grove School').click()
+  await button('Open CRM').click()
+  await button('Leads').click()
   await page.getByText('Showing 1–8 of 27').waitFor()
   await page.goto(origin + '/crm/tasks')
   const tasks = page.getByRole('heading', { name: 'Tasks', exact: true })
   await tasks.waitFor()
   await page.reload()
   await tasks.waitFor()
-  await button('Admissions').click()
-  await page.waitForURL(origin + '/')
+  await button('Leads').click()
+  await page.waitForURL(origin + '/admissions')
   await page.goBack()
   await tasks.waitFor()
-  await crmJourney(page, button, snap, dialog)
+  await crmJourney(page, button, snap, dialog, choose)
+  await button('Open CRM').click()
+  await button('Leads').click()
   for (const width of [1280, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 844 })
     assert.equal(
@@ -160,6 +368,7 @@ try {
       'overflow ' + width,
     )
     if (width === 390) {
+      await switchProduct('ERP')
       await button('Open navigation').click()
       await button('Students').click()
       await page.getByRole('heading', { name: 'Students' }).waitFor()
@@ -167,13 +376,90 @@ try {
       await button('Open navigation').click()
       await button('Fees').click()
       await page.getByText('₹2,500', { exact: true }).first().waitFor()
+      await switchProduct('LMS')
       await button('Open navigation').click()
       await button('Learning').click()
       await page.getByText('Class 5 Foundations').first().waitFor()
+      await switchProduct('CRM')
       await button('Open navigation').click()
-      await button('Admissions').click()
+      await button('Leads').click()
     }
   }
+  await page.setViewportSize({ width: 1280, height: 900 })
+  for (const theme of ['Dark', 'Light']) {
+    await button(theme + ' theme').click()
+    await switchProduct('CRM')
+    for (const section of [
+      'Leads',
+      'Follow-ups',
+      'Inbox',
+      'Contacts',
+      'Deals',
+      'Tasks',
+      'Calls',
+      'Reports',
+      'CRM settings',
+      'Students',
+      'Fees',
+      'Learning',
+    ]) {
+      if (section === 'Students') await switchProduct('ERP')
+      if (section === 'Learning') await switchProduct('LMS')
+      await page.locator('aside nav button').filter({ hasText: section }).first().click()
+      await page.getByRole('heading', { name: section, exact: true }).waitFor()
+      assert.equal(
+        await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
+        theme.toLowerCase(),
+      )
+      assert.equal(
+        await page
+          .locator(
+            'select:visible:not([aria-hidden="true"]),input[type=date]:visible,input[type=checkbox]:visible:not([aria-hidden="true"])',
+          )
+          .count(),
+        0,
+        section,
+      )
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        section + ' overflow',
+      )
+    }
+  }
+  await button('Apps').click()
+  await button('Team access').click()
+  await button('New member').click()
+  await dialog.getByLabel('Full name').fill('Test Employee')
+  await dialog.getByLabel('Username').fill('testemployee')
+  await dialog.getByLabel('Password').fill('samplepassphrase123')
+  await dialog.getByRole('checkbox', { name: 'CRM User', exact: true }).click()
+  await button('Save team member').click()
+  await dialog.getByText('Choose at least one app role.').waitFor()
+  await dialog.getByRole('checkbox', { name: 'Employee', exact: true }).click()
+  await button('Save team member').click()
+  await dialog.waitFor({ state: 'hidden' })
+  await page.getByText('Test Employee', { exact: true }).waitFor()
+  await button('Switch schools').click()
+  await dialog.getByText('Staff sign-in').click()
+  await dialog.getByLabel('Username').fill('testemployee')
+  await dialog.getByLabel('Password').fill('samplepassphrase123')
+  await button('Sign in').click()
+  await button('Open HRMS').waitFor()
+  assert.equal(await page.locator('.app-card').count(), 1)
+  assert.equal(await button('CRM').count(), 0)
+  await button('Open HRMS').click()
+  await page.getByText('My leave').waitFor()
+  assert.equal(await page.getByText('Staff directory').count(), 0)
+  await page.goBack()
+  await button('Open HRMS').waitFor()
+  await page.goBack()
+  await page.getByText(/don’t have access/).waitFor()
+  await page.reload()
+  await page.getByText(/don’t have access/).waitFor()
+  await button('Switch schools').click()
+  await button('Sign out').click()
+  await page.reload()
+  await button('Sign in').waitFor()
   assert.deepEqual(errors, [])
   console.log(
     'Passed browser flow, including school switch, persistence and five viewport widths. All browser requests stayed on loopback.',
@@ -184,7 +470,7 @@ try {
   throw e
 } finally {
   await browser?.close()
-  for (const proc of [worker, web])
+  for (const proc of [worker, web, ...productServers])
     if (proc && proc.exitCode === null) {
       const exited = once(proc, 'exit')
       proc.kill('SIGTERM')

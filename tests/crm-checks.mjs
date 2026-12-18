@@ -71,6 +71,113 @@ export async function crmTests({
       assert.equal((await crm(b, { action: 'deleteFile', id: file.id })).status, 404)
     },
   )
+  await t.test(
+    'Website lead capture accepts either contact method, persists both and protects newer contact edits',
+    async () => {
+      const id = randomUUID()
+      for (const token of [a, b]) {
+        const base = {
+          id,
+          source: 'Website',
+          student: 'Website Student',
+          guardian: 'Web Guardian',
+          grade: 5,
+        }
+        const email = token === a ? 'one@example.org' : 'two@example.org'
+        assert.equal((await call('enquiries', token, base)).status, 400)
+        assert.equal((await call('enquiries', token, { ...base, email: 'bad' })).status, 400)
+        assert.equal(
+          (await call('enquiries', token, { ...base, email, phone: 'invalid' })).status,
+          400,
+        )
+        assert.equal(
+          (await call('enquiries', token, { ...base, email, contact: { opted: true } })).status,
+          400,
+        )
+        for (let i = 0; i < 2; i++)
+          assert.equal((await call('enquiries', token, { ...base, email })).status, 201)
+        const data = await read(token)
+        const lead = data.enquiries.find((x) => x.id === id)
+        assert.equal(lead.email, email)
+        assert.equal(lead.phone, '')
+        assert.equal(data.crm.contacts.find((c) => c.lead === id).email, email)
+        assert.equal(
+          (
+            await crm(token, {
+              ...item,
+              id: randomUUID(),
+              lead: id,
+              channel: 'Call',
+              provider: 'Twilio',
+            })
+          ).status,
+          400,
+        )
+        const { id: unused, ...fields } = base
+        const change = {
+          ...fields,
+          version: lead.version,
+          contactRevision: lead.contactRevision,
+          stage: 'Contacted',
+          note: '',
+          followUp: null,
+          phone: '',
+          email: '',
+        }
+        const patch = (body) => call('enquiries/' + id, token, body, 'PATCH')
+        assert.equal((await patch(change)).status, 400)
+        assert.equal(
+          (await patch({ ...change, contactRevision: 99, email: 'stale@example.org' })).status,
+          409,
+        )
+        assert.equal(
+          (await patch({ ...change, email: 'updated@example.org', phone: '+91 98765 43210' }))
+            .status,
+          200,
+        )
+        const updated = (await read(token)).crm.contacts.find((c) => c.lead === id)
+        assert.equal(updated.phone, '9876543210')
+        assert.equal(updated.email, 'updated@example.org')
+        for (const details of [
+          { phone: '9876543210' },
+          { email, phone: '9876543210' },
+          { contact: { email } },
+        ]) {
+          const input = { ...base, ...details, id: randomUUID() }
+          assert.equal((await call('enquiries', token, input)).status, 201)
+          const saved = (await read(token)).enquiries.find((x) => x.id === input.id)
+          assert.equal(saved.email, details.email ?? details.contact?.email ?? '')
+          assert.equal(saved.phone, details.phone ?? '')
+        }
+      }
+    },
+  )
+  await t.test('One conversion per lead per school, including concurrent requests', async () => {
+    const id = randomUUID()
+    const deal = {
+      action: 'deal',
+      lead: id,
+      stage: 'Qualified',
+      title: 'School visit',
+      amount: 120000,
+      due: '2030-10-01',
+      probability: 40,
+      reason: '',
+    }
+    for (const token of [a, b]) {
+      assert.equal((await call('enquiries', token, { ...form, id })).status, 201)
+      const results = await Promise.all([crm(token, deal), crm(token, deal)])
+      assert.deepEqual(results.map((r) => r.status).sort(), [201, 409])
+      const rows = (await read(token)).crm.deals.filter((d) => d.lead === id)
+      assert.equal(rows.length, 1)
+      assert.equal(
+        (await crm(token, { ...deal, id: rows[0].id, revision: rows[0].revision, stage: 'Won' }))
+          .status,
+        201,
+      )
+      assert.equal((await crm(token, deal)).status, 409)
+    }
+  })
   await t.test('assignment, stage automation, SLA and stale role revocation', async () => {
     const rule = {
       action: 'rule',
@@ -181,13 +288,32 @@ export async function crmTests({
           },
         }
         execFileSync(process.execPath, ['tools/connectors.mjs', 'maple'], {
-          input: JSON.stringify(config),
+          input: JSON.stringify({ Exotel: config.Exotel }),
         })
         assert.equal((await call('demo', null, { school: 'maple' })).status, 403)
         assert.equal((await call('workspace', a)).status, 401)
         const login = JSON.parse(readFileSync(temp + '/accounts.json', 'utf8')).maple
         const auth = (await call('login', null, { school: 'maple', ...login })).data.token
         assert.ok(auth)
+        const configure = (provider, account) =>
+          crm(auth, { action: 'preference', provider, account, enabled: true, retention: 30 })
+        assert.equal(
+          (
+            await configure('Twilio', {
+              ...tel,
+              callback: 'https://example.org/api/hooks/cedar/Twilio',
+            })
+          ).status,
+          400,
+        )
+        for (const provider of ['Gmail', 'WhatsApp', 'Twilio']) {
+          const account =
+            provider === 'WhatsApp' ? { ...config.WhatsApp, language: 'en' } : config[provider]
+          assert.equal((await configure(provider, account)).status, 201)
+        }
+        const saved = (await read(auth)).crm.connections
+        assert.ok(saved.every((p) => p.live && p.configured && !p.account))
+        assert.ok(!readFileSync(temp + '/maple.providers').includes('refreshToken'))
         for (const [provider, channel] of [
           ['Gmail', 'Email'],
           ['WhatsApp', 'WhatsApp'],

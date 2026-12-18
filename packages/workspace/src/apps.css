@@ -1,0 +1,109 @@
+.app-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 18px;
+  margin-block: 26px;
+  max-width: 1080px;
+}
+.app-card,
+.app-link {
+  padding: 22px;
+  text-align: left;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.app-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.app-card:hover,
+.app-link:hover {
+  background: var(--muted);
+  border-color: var(--ring);
+}
+.app-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  color: var(--ink);
+  font-weight: 600;
+}
+.app-line svg:last-child:not(:only-child),
+.app-line > svg {
+  margin-left: auto;
+  color: var(--sub);
+}
+.app-card .metric-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.app-card .app-line {
+  margin-bottom: 16px;
+  font-size: 18px;
+  letter-spacing: -0.5px;
+}
+.app-card strong {
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.app-card small {
+  margin-top: auto;
+  padding-top: 14px;
+  font-weight: 520;
+}
+.app-preview {
+  max-width: 1080px;
+  padding: 20px;
+  margin-top: 24px;
+}
+.app-preview h2 {
+  font-size: 16px;
+  margin: 0 0 16px;
+}
+.app-preview > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+.app-preview span {
+  color: var(--sub);
+}
+.role-grid {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+.role-grid legend {
+  padding: 4px 6px;
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .app-grid {
+    gap: 12px;
+    margin-block: 18px;
+  }
+  .app-card {
+    padding: 16px;
+  }
+  .app-card .app-line {
+    margin-bottom: 6px;
+  }
+  .app-card small {
+    padding-top: 6px;
+  }
+}

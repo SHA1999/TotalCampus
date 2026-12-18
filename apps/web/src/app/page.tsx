@@ -1,4 +1,4 @@
-import { RecordsPage } from '@/features/records/RecordsPage'
+import { Launcher } from '../features/shell/Launcher'
 export default function Page() {
-  return <RecordsPage section="Admissions" />
+  return <Launcher />
 }

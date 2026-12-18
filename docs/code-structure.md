@@ -1,16 +1,16 @@
 # Working monorepo
 
-This guide describes the runnable demo. [Architecture](architecture.md) covers the wider product plan. The refactor keeps one Next.js application, one NestJS API, a worker and the same PostgreSQL schema. It changes code ownership and URLs. It adds no Frappe runtime or new production connectors.
+This guide describes the runnable demo. [Architecture](architecture.md) covers the wider product plan. The shell composes four Next.js applications, one NestJS API and a worker over a shared PostgreSQL schema. It adds no Frappe runtime or new production connectors.
 
 ## Where a change belongs
 
 | Change | Start here |
 | --- | --- |
-| Add a URL or rename a navigation item | `apps/web/src/app/**/page.tsx`, `layouts/navigation.ts` and `layouts/Sidebar.tsx` |
-| Change session loading or school switching | `apps/web/src/layouts/WorkspaceShell.tsx` and `layouts/workspace.ts` |
-| Change record lists, filters or pagination state | `apps/web/src/features/records` |
-| Change enquiry fields, stage labels or the lesson preview | `apps/web/src/features/admissions` or `features/learning` |
-| Change a CRM screen | `apps/web/src/features/crm`, with forms in `editor` and conversations in `inbox` |
+| Add a URL or rename a navigation item | The owning app’s `src/app/**/page.tsx`, `packages/workspace/zones.mjs` for new prefixes and `packages/workspace/src/layouts/{navigation.ts,Sidebar.tsx}` |
+| Change session loading or school switching | `packages/workspace/src/layouts/WorkspaceShell.tsx` and `layouts/workspace.ts` |
+| Change record lists, filters or pagination state | `packages/workspace/src/features/records` |
+| Change enquiry fields, stage labels or the lesson preview | `packages/workspace/src/features/admissions` or `apps/lms/src/features/learning` |
+| Change a CRM screen | `apps/crm/src/features/crm`, with forms in `editor` and conversations in `inbox` |
 | Change a control used across screens | `packages/ui/src` and `packages/ui/styles.css` |
 | Change the HTTP transport | `packages/api-client/src/index.ts` and `apps/web/next.config.mjs` |
 | Change request validation or response types | `packages/contracts` |
@@ -18,11 +18,24 @@ This guide describes the runnable demo. [Architecture](architecture.md) covers t
 | Change a workflow or transaction | `packages/domain/src` and `packages/database` |
 | Change how an external service receives requests | `packages/integrations/src` |
 
+## Running individual apps
+
+Run **pnpm dev** from the project root to start all five frontends, the API and the worker. The shell on 3000 proxies product pages and assets to the other four servers. The shell contains no product pages or imports. Each product owns its routes and has a unique asset prefix. Each product uses its own sidebar on both direct and proxied URLs. On the shell origin, the Apps button in the header returns to the launcher. The commands below are for running just one product with an existing API, when the full dev stack is stopped.
+
+| Project | Command | Loopback port |
+| --- | --- | --- |
+| apps/crm | `pnpm --filter @campus/crm dev` | 3001 |
+| apps/erp | `pnpm --filter @campus/erp dev` | 3002 |
+| apps/lms | `pnpm --filter @campus/lms dev` | 3003 |
+| apps/hrms | `pnpm --filter @campus/hrms dev` | 3004 |
+
+Root **pnpm build** creates all five production bundles. **pnpm start** serves the whole stack. Use the same TC_API_PORT at build time and runtime. Each standalone origin has a separate browser session. Use the shell for a single session across products. Configure product ports, path ownership and asset prefixes in `packages/workspace/zones.mjs` and keep individual app scripts in sync.
+
 ## Navigation and state
 
-Admissions opens at `/`. Follow-ups uses `/admissions/follow-ups`. CRM screens use `/crm/inbox`, `/crm/contacts`, `/crm/deals`, `/crm/tasks`, `/crm/calls`, `/crm/reports` and `/crm/settings`. The school pages use `/erp/students`, `/erp/fees` and `/lms/learning`.
+My apps opens at `/`. App homes are `/crm`, `/erp`, `/lms` and `/hrms`. School administrators manage roles at `/access`. Leads opens at `/admissions`. Append `?lead=<uuid>` to open a full record from either the list or follow-ups. Follow-ups uses `/admissions/follow-ups`. CRM screens use `/crm/inbox`, `/crm/contacts`, `/crm/deals`, `/crm/tasks`, `/crm/calls`, `/crm/reports` and `/crm/settings`. The school pages use `/erp/students`, `/erp/fees` and `/lms/learning`.
 
-The root layout keeps the workspace mounted across navigation. Each route selects a feature screen. Hooks own filters, mutations and form state. Changing sessions remounts the feature tree so drafts cannot move between schools. URLs identify screens. Selected contacts, open forms and filters remain temporary. The demo still loads the full school workspace and filters it in memory. Staff sessions use an in-memory token and require sign-in after a full reload.
+Navigation within a product uses the Next.js router. Switching products performs a full page navigation at the shell origin. Each route selects a feature screen. Hooks own filters, mutations and form state. Changing sessions remounts the feature tree so drafts cannot move between schools. URLs identify screens. Selected contacts, open forms and filters remain temporary. The domain filters the workspace using [app permissions](app-access.md). Search within that response runs in memory. Staff sessions are tab-scoped and revalidated through the API on reload.
 
 ## Shared design
 
@@ -45,4 +58,4 @@ To add a deal field, update the schema and response type in contracts, the form 
 
 For delivery changes, the worker delegates to the domain. Provider-specific HTTP code resides in integrations. Account lookup, opt-in, permissions and storage policy stay on the server. Use mock HTTP for tests.
 
-Run `pnpm verify` with demo processes stopped. The architecture tests check workspace imports, and browser tests cover deep links, browser history, school changes, keyboard search and responsive layouts.
+Run `pnpm verify` with demo processes stopped. If port 4010 is occupied, set `TC_ISOLATED_UI=1` for `pnpm test:ui` to start an ephemeral loopback API. Playwright forwards same-origin API requests directly to it in this mode, skipping the Next.js proxy. The browser suite starts the product builds on ports 3001–3004 and keeps them running for shell tests on port 3190. The API tests upgrade a populated migration 004 fixture, while browser tests start from an empty database. The architecture tests check workspace imports, and browser tests cover deep links, browser history, school changes, keyboard search and responsive layouts.

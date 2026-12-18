@@ -1,5 +1,7 @@
 # What one school can try
 
+> Start at **My apps → CRM → Admissions**. See [app access](app-access.md) for current roles, sample pages and remaining gaps.
+
 > This document describes the initial admissions milestone. See the [CRM release guide](crm.md) for later changes to roles, communications, assignments and reports.
 
 The working demo uses fictional Maple Grove and Cedar Heights administrators. Both can be selected freely. These accounts exercise school boundaries in the API and database. They do not verify who is using the browser. A school must never use this environment for real records.

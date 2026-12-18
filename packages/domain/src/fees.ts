@@ -1,9 +1,9 @@
 import { sql, type Tx } from '@campus/database'
 import { id as validId } from '@campus/contracts'
-import { event, writable, missing } from './base'
+import { event, requireAccess, missing } from './base'
 
 export async function receipt(tx: Tx, student: string) {
-  await writable(tx, true)
+  await requireAccess(tx, 'payment')
   const id = validId.parse(student)
   const [row] = (await tx.execute(sql`SELECT enquiry_id FROM campus.enrolments WHERE id=${id}`))
     .rows

@@ -117,7 +117,7 @@ export async function incomingVoice(tx: Tx, c: Account, body: Account) {
   const phone = body.From.replace(/^\+?91(?=\d{10}$)/, '')
   const contacts = (
     await tx.execute(
-      sql`SELECT lead FROM campus.contacts WHERE lead IS NOT NULL AND phone=${phone} LIMIT 2`,
+      sql`SELECT lead FROM campus.contacts WHERE lead IS NOT NULL AND phone<>'' AND phone=${phone} LIMIT 2`,
     )
   ).rows
   let action = ''

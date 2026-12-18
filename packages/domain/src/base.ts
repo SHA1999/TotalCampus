@@ -1,3 +1,5 @@
+import type { Role, Permissions } from '@campus/contracts'
+import { permissions } from './permissions'
 import { sql, type Tx } from '@campus/database'
 export class Problem extends Error {
   constructor(
@@ -13,16 +15,24 @@ export const invalid = (message: string) => new Problem(400, message)
 export async function member(tx: Tx) {
   const [profile] = (
     await tx.execute(
-      sql`SELECT user_id AS login,access_role AS role,revision FROM campus.memberships`,
+      sql`SELECT user_id AS login,access_role AS role,coalesce(profiles,ARRAY[access_role]) AS profiles,revision FROM campus.memberships`,
     )
   ).rows
   if (!profile) throw denied()
-  return profile as { login: string; role: string; revision: number }
+  return {
+    login: String(profile.login),
+    role: profile.role as Role,
+    revision: Number(profile.revision),
+    permissions: permissions(profile.profiles as Role[]),
+  }
 }
 export async function writable(tx: Tx, admin = false) {
   const staff = await member(tx)
-  if (staff.role === 'Viewer' || (admin && staff.role !== 'Admin')) throw denied()
+  if (!(admin ? staff.permissions.crmAdmin : staff.permissions.crmWrite)) throw denied()
   return staff
+}
+export async function requireAccess(tx: Tx, key: Exclude<keyof Permissions, 'apps' | 'profiles'>) {
+  if (!(await member(tx)).permissions[key]) throw denied()
 }
 export async function event(tx: Tx, id: string, action: string) {
   await tx.execute(sql`INSERT INTO campus.events(school_id,enquiry_id,actor,action)

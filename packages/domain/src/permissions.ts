@@ -1,0 +1,30 @@
+import type { Permissions, Role, App } from '@campus/contracts'
+export function permissions(profiles: Role[]): Permissions {
+  const schoolAdmin = profiles.includes('Admin')
+  const has = (...roles: Role[]) => schoolAdmin || roles.some((r) => profiles.includes(r))
+  const crmAdmin = has('CRM Admin')
+  const crmWrite = crmAdmin || has('CRM Manager', 'CRM User', 'Counsellor')
+  const crmRead = crmWrite || has('Viewer')
+  const roster = has('ERP Admin', 'Education User')
+  const fees = has('ERP Admin', 'Accounts Manager', 'Accounts User')
+  const grade = has('Moderator', 'Batch Evaluator')
+  const lessons = grade || has('Course Creator')
+  const apps: App[] = []
+  if (crmRead || has('CRM Contractor')) apps.push('CRM')
+  if (roster || fees) apps.push('ERP')
+  if (lessons || has('LMS Student')) apps.push('LMS')
+  if (has('HR Manager', 'HR User', 'Leave Approver', 'Employee')) apps.push('HRMS')
+  return {
+    apps,
+    profiles,
+    schoolAdmin,
+    crmAdmin,
+    crmRead,
+    crmWrite,
+    roster,
+    fees,
+    payment: has('ERP Admin', 'Accounts Manager'),
+    lessons,
+    grade,
+  }
+}

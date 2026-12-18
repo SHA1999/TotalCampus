@@ -9,17 +9,17 @@
     "db:start": "node tools/database.mjs start",
     "db:stop": "node tools/database.mjs stop",
     "db:seed": "node tools/database.mjs seed",
-    "setup:demo": "pnpm db:start && pnpm db:seed && turbo run build --filter=!@campus/web",
-    "dev": "pnpm setup:demo && turbo run dev --concurrency 4",
-    "build": "turbo run build",
-    "start": "pnpm db:start && pnpm db:seed && turbo run start --concurrency 4",
+    "setup:demo": "pnpm db:start && pnpm db:seed && turbo run build --filter=@campus/api... --filter=@campus/worker... --filter=@campus/workspace...",
+    "dev": "pnpm setup:demo && turbo run dev --concurrency=8",
+    "build": "turbo run build --concurrency=2",
+    "start": "pnpm db:start && pnpm db:seed && turbo run start --concurrency=8",
     "test": "node --test tests/*.test.mjs",
     "test:ui": "node tests/browser.mjs",
     "analyze": "python3 tools/analyze.py",
     "format": "prettier --write \"apps/**/src/**/*.{ts,tsx,css}\" \"packages/**/src/**/*.{ts,tsx,css}\" \"packages/ui/styles.css\" \"tools/*.mjs\" \"tests/*.mjs\"",
     "test:inventory": "python3 -m unittest discover -s tests -p \"test_*.py\"",
     "verify": "pnpm build && pnpm test && pnpm test:inventory && pnpm test:ui",
-    "watch:server": "turbo watch build --filter=!@campus/web"
+    "watch:server": "turbo watch build --filter=@campus/api... --filter=@campus/worker..."
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

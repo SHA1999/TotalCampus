@@ -55,7 +55,7 @@ export class IntegrationsController {
     return run(auth, async (tx) => {
       const { school } = actor(auth)
       if (
-        (await member(tx)).role !== 'Admin' ||
+        !(await member(tx)).permissions.crmAdmin ||
         (
           await tx.execute(
             sql`SELECT FROM campus.preferences WHERE provider='Gmail' AND NOT enabled`,

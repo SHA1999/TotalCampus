@@ -1,0 +1,30 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { roles } from '../packages/contracts/dist/index.js'
+import { permissions } from '../packages/domain/dist/permissions.js'
+
+test('Each membership profile opens only its assigned apps', () => {
+  const groups = {
+    CRM: ['CRM Admin', 'CRM Manager', 'CRM User', 'CRM Contractor', 'Viewer', 'Counsellor'],
+    ERP: ['ERP Admin', 'Education User', 'Accounts Manager', 'Accounts User'],
+    LMS: ['Moderator', 'Course Creator', 'Batch Evaluator', 'LMS Student'],
+    HRMS: ['HR Manager', 'HR User', 'Leave Approver', 'Employee'],
+  }
+  assert.deepEqual([...roles].sort(), ['Admin', ...Object.values(groups).flat()].sort())
+  assert.deepEqual(permissions([]).apps, [])
+  assert.deepEqual(permissions(['Admin']).apps, Object.keys(groups))
+  for (const [app, profiles] of Object.entries(groups)) {
+    for (const role of profiles) {
+      const access = permissions([role])
+      assert.deepEqual(access.apps, [app], role)
+      assert.equal(access.schoolAdmin, false, role)
+      assert.equal(access.crmAdmin, role === 'CRM Admin', role)
+      assert.equal(access.payment, ['ERP Admin', 'Accounts Manager'].includes(role), role)
+      assert.equal(access.grade, ['Moderator', 'Batch Evaluator'].includes(role), role)
+      assert.equal(access.roster, ['ERP Admin', 'Education User'].includes(role), role)
+    }
+  }
+  const teacher = permissions(['Course Creator', 'Employee', 'Education User'])
+  assert.deepEqual(teacher.apps, ['ERP', 'LMS', 'HRMS'])
+  assert.ok(teacher.lessons && !teacher.grade && !teacher.fees && !teacher.crmRead)
+})

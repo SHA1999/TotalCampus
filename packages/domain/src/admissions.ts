@@ -6,18 +6,30 @@ import {
   type Edit,
   type Draft,
 } from '@campus/contracts'
-import { Problem, event, writable, missing } from './base'
+import { invalid, Problem, event, requireAccess, writable, missing } from './base'
 
 export async function create(tx: Tx, input: Draft) {
   await writable(tx, false)
   const e = createEnquiry.parse(input)
+  const email = e.email ?? e.contact?.email ?? ''
+  if (e.email !== undefined && e.contact?.email !== undefined && e.email !== e.contact.email)
+    throw invalid('Provide one guardian email address.')
+  if (!e.phone && !email) throw invalid('Enter a guardian email or mobile number.')
+  if (!e.phone && (e.contact?.opted || e.contact?.consent))
+    throw invalid('Add a phone number before recording phone consent.')
   const result = await tx.execute(sql`INSERT INTO campus.enquiries
- (school_id,id,student,guardian,grade,source,phone,follow_up,note)
- VALUES(campus.school_ctx(),${e.id},${e.student},${e.guardian},${e.grade},${e.source},${e.phone},${e.followUp},${e.note})
+ (school_id,id,student,guardian,grade,source,phone,follow_up,note,profile)
+ VALUES(campus.school_ctx(),${e.id},${e.student},${e.guardian},${e.grade},${e.source},${e.phone},${e.followUp},${e.note},${JSON.stringify(e.profile ?? {})}::jsonb)
  ON CONFLICT(school_id,id) DO NOTHING RETURNING id`)
-  if (result.rowCount) await event(tx, e.id, 'Enquiry created')
-  else {
-    const existing = await tx.execute(sql`SELECT 1 FROM campus.enquiries WHERE id=${e.id}
+  if (result.rowCount) {
+    if (email || e.contact)
+      await tx.execute(
+        sql`UPDATE campus.contacts SET email=${email},opted=${e.contact?.opted ?? false},consent=${e.contact?.consent ?? false} WHERE lead=${e.id}`,
+      )
+    await event(tx, e.id, 'Lead created')
+  } else {
+    const existing =
+      await tx.execute(sql`SELECT 1 FROM campus.enquiries WHERE id=${e.id} AND EXISTS(SELECT FROM campus.contacts WHERE lead=${e.id} AND email=${email} AND opted=${e.contact?.opted ?? false} AND consent=${e.contact?.consent ?? false}) AND profile=${JSON.stringify(e.profile ?? {})}::jsonb
     AND student=${e.student} AND guardian=${e.guardian} AND grade=${e.grade}
     AND source=${e.source} AND phone=${e.phone} AND follow_up IS NOT DISTINCT FROM ${e.followUp}::date AND note=${e.note}`)
     if (!existing.rowCount) throw new Problem(409, 'This request ID is already in use.')
@@ -29,14 +41,27 @@ export async function edit(tx: Tx, key: string, input: Edit) {
   const id = validId.parse(key),
     e = changeEnquiry.parse(input)
   const [old] = (
-    await tx.execute(sql`SELECT stage,version FROM campus.enquiries WHERE id=${id} FOR UPDATE`)
+    await tx.execute(
+      sql`SELECT stage,version FROM campus.enquiries WHERE id=${id} AND EXISTS(SELECT FROM campus.contacts WHERE lead=${id}) FOR UPDATE`,
+    )
   ).rows
   if (!old) throw missing()
   if (old.version !== e.version)
     throw new Problem(409, 'Record updated elsewhere. Refresh before editing.')
-  if (old.stage === 'Admitted') throw new Problem(409, 'An admitted enquiry is locked.')
+  if (old.stage === 'Admitted') throw new Problem(409, 'An admitted lead is locked.')
+  const [contact] = (
+    await tx.execute(sql`SELECT email,revision FROM campus.contacts WHERE lead=${id} FOR UPDATE`)
+  ).rows
+  if (!contact) throw missing()
+  if (!e.phone && !(e.email ?? contact.email))
+    throw invalid('Enter a guardian email or mobile number.')
+  if (e.email !== undefined && e.email !== contact.email) {
+    if (e.contactRevision !== contact.revision)
+      throw new Problem(409, 'Contact changed. Refresh the lead before updating its email.')
+    await tx.execute(sql`UPDATE campus.contacts SET email=${e.email} WHERE lead=${id}`)
+  }
   const admitting = e.stage === 'Admitted'
-  await tx.execute(sql`UPDATE campus.enquiries SET student=${e.student},guardian=${e.guardian},phone=${e.phone},grade=${e.grade},
+  await tx.execute(sql`UPDATE campus.enquiries SET profile=coalesce(${e.profile ? JSON.stringify(e.profile) : null}::jsonb,profile),student=${e.student},guardian=${e.guardian},phone=${e.phone},grade=${e.grade},
  source=${e.source},follow_up=${admitting ? null : e.followUp},note=${e.note},stage=${e.stage},version=version+1,updated=now()
  WHERE id=${id}`)
   if (admitting) {
@@ -53,9 +78,10 @@ export async function edit(tx: Tx, key: string, input: Edit) {
   return { id }
 }
 export async function timeline(tx: Tx, key: string) {
+  await requireAccess(tx, 'crmRead')
   const id = validId.parse(key)
   const result = await tx.execute(sql`SELECT a.summary,e.created FROM campus.activity a
  JOIN campus.events e ON (a.school_id,a.event_id)=(e.school_id,e.id)
- WHERE e.enquiry_id=${id} ORDER BY e.created DESC LIMIT 20`)
+ WHERE e.enquiry_id=${id} AND EXISTS(SELECT FROM campus.contacts WHERE lead=${id}) ORDER BY e.created DESC LIMIT 20`)
   return result.rows
 }

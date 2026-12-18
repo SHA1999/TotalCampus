@@ -1,0 +1,19 @@
+import type { Page } from './navigation'
+import { type Workspace } from '@campus/contracts'
+import { createContext, useContext } from 'react'
+
+type Session = {
+  open: (page: Page) => void
+  data: Workspace
+  token: string
+  refresh: () => Promise<void>
+  inboxLead?: string
+  openInbox: (lead: string) => void
+  busy: boolean
+}
+export const WorkspaceContext = createContext<Session | null>(null)
+export function useWorkspace() {
+  const session = useContext(WorkspaceContext)
+  if (!session) throw Error('WorkspaceShell is missing')
+  return session
+}

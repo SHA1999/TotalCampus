@@ -32,6 +32,8 @@ export async function communicate(
       )
         throw invalid('Channel and provider do not match.')
       if (!call && !c.body) throw invalid('Write a message first.')
+      if ((call || c.channel === 'WhatsApp') && !contact.phone)
+        throw invalid('Add a guardian mobile number first.')
       if (c.record && (!call || !contact.consent)) throw invalid('Recording requires consent.')
       if (c.channel === 'WhatsApp' && !inbound && !contact.opted)
         throw invalid('Confirm WhatsApp opt-in on the contact first.')

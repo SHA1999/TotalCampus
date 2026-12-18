@@ -31,6 +31,12 @@
         "TC_*",
         "NEXT_TELEMETRY_DISABLED"
       ]
+    },
+    "@campus/workspace#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": []
     }
   }
 }

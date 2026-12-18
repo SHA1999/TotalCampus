@@ -1,6 +1,68 @@
 import { z } from 'zod'
-export const roles = ['Admin', 'Counsellor', 'Viewer'] as const
+export const contactPhone = z
+  .string()
+  .trim()
+  .refine((value) => !value || /[0-9]/.test(value))
+  .transform((value) => value.replace(/[\s()-]/g, '').replace(/^\+?91(?=[6-9]\d{9}$)/, ''))
+  .pipe(z.string().regex(/^(?:[6-9]\d{9})?$/))
+export const contactEmail = z
+  .string()
+  .trim()
+  .pipe(z.union([z.literal(''), z.email().max(200)]))
+export const roles = [
+  'Admin',
+  'CRM Admin',
+  'CRM Manager',
+  'CRM User',
+  'CRM Contractor',
+  'Viewer',
+  'Counsellor',
+  'ERP Admin',
+  'Education User',
+  'Accounts Manager',
+  'Accounts User',
+  'Moderator',
+  'Course Creator',
+  'Batch Evaluator',
+  'LMS Student',
+  'HR Manager',
+  'HR User',
+  'Leave Approver',
+  'Employee',
+] as const
 export const providers = ['Gmail', 'WhatsApp', 'Twilio', 'Exotel'] as const
+export const connectorFields = {
+  Gmail: {
+    clientId: 'OAuth client ID',
+    clientSecret: 'Client secret',
+    refreshToken: 'Refresh token',
+  },
+  WhatsApp: {
+    phoneId: 'Phone number ID',
+    token: 'Access token',
+    appSecret: 'App secret',
+    verifyToken: 'Webhook verify token',
+    version: 'Graph API version',
+    language: 'Template language',
+  },
+  Twilio: {
+    sid: 'Account SID',
+    token: 'Auth token',
+    from: 'Caller ID',
+    agent: 'Agent phone',
+    callback: 'HTTPS callback URL',
+  },
+  Exotel: {
+    sid: 'Account SID',
+    key: 'API key',
+    token: 'API token',
+    secret: 'Callback secret',
+    region: 'Region (in or sg)',
+    from: 'Caller ID',
+    agent: 'Agent phone',
+    callback: 'HTTPS callback URL',
+  },
+}
 export const dealStages = ['Qualified', 'Proposal', 'Negotiation', 'Won', 'Lost'] as const
 export const channels = ['Email', 'WhatsApp', 'Call', 'Note'] as const
 export const access = z.enum(roles)
@@ -21,7 +83,13 @@ const id = z.uuid(),
   revision = z.number().int().positive(),
   due = z.iso.date()
 const link = { lead: id },
-  staff = { login, role: access, name: title, active: z.boolean() }
+  staff = {
+    login,
+    role: access,
+    additional: z.array(access).max(19).optional(),
+    name: title,
+    active: z.boolean(),
+  }
 export const credentials = z.strictObject({
   school: z.enum(['maple', 'cedar']),
   login,
@@ -45,8 +113,8 @@ export const crmCommand = z.discriminatedUnion('action', [
     id: id.optional(),
     revision: revision.optional(),
     name: title,
-    phone: z.string().regex(/^[6-9]\d{9}$/),
-    email: z.union([z.literal(''), z.email().max(200)]),
+    phone: contactPhone,
+    email: contactEmail,
     owner: login,
     org: id.nullable(),
     opted: z.boolean(),
@@ -102,6 +170,17 @@ export const crmCommand = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('removeTemplate'), id }),
   z.strictObject({
     action: z.literal('preference'),
+    account: z
+      .record(
+        z.string(),
+        z
+          .string()
+          .trim()
+          .min(1)
+          .max(8192)
+          .regex(/^[^\r\n]+$/),
+      )
+      .optional(),
     provider: z.enum(providers),
     enabled: z.boolean(),
     retention: z.number().int().min(1).max(365),
@@ -144,7 +223,14 @@ export const crmCommand = z.discriminatedUnion('action', [
 export type Command = z.infer<typeof crmCommand>
 export type Provider = (typeof providers)[number]
 export type Role = (typeof roles)[number]
-export type Member = { login: string; name: string; role: Role; active: boolean }
+export type Member = {
+  login: string
+  name: string
+  profiles?: Role[]
+  contractor?: boolean
+  role: Role
+  active: boolean
+}
 export type Contact = {
   id: string
   lead: string | null
@@ -197,7 +283,11 @@ export type CRM = {
   tasks: (Row<'task'> & { done: boolean })[]
   templates: Row<'template'>[]
   rules: Omit<Row<'rule'>, 'id'>[]
-  connections: (Omit<Row<'preference'>, 'id'> & { live: boolean })[]
+  connections: (Omit<Row<'preference'>, 'id' | 'account'> & {
+    live: boolean
+    configured: boolean
+    canConfigure: boolean
+  })[]
   log: Interaction[]
   media: Media[]
 }

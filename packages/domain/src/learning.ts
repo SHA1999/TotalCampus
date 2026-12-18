@@ -1,7 +1,7 @@
 import { assignedLesson } from './lessons'
 import { sql, type Tx } from '@campus/database'
 import { id as validId } from '@campus/contracts'
-import { event, writable, missing } from './base'
+import { event, requireAccess, missing } from './base'
 
 async function requireLesson(tx: Tx, key: string) {
   const assigned = await assignedLesson(tx, validId.parse(key))
@@ -9,10 +9,11 @@ async function requireLesson(tx: Tx, key: string) {
   return assigned
 }
 export async function previewLesson(tx: Tx, id: string) {
+  await requireAccess(tx, 'lessons')
   return (await requireLesson(tx, id)).lesson
 }
 export async function submitLesson(tx: Tx, id: string, input: unknown) {
-  await writable(tx, true)
+  await requireAccess(tx, 'grade')
   const exercise = await requireLesson(tx, id)
   if (!exercise.matches(input)) return { correct: false }
   const result =

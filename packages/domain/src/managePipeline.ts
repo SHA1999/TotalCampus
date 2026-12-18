@@ -1,5 +1,5 @@
 import { sql, type Tx } from '@campus/database'
-import { event, missing, invalid } from './base'
+import { event, missing, invalid, Problem } from './base'
 import { type Command } from '@campus/contracts'
 import { conflict } from './conflict'
 
@@ -10,6 +10,20 @@ export async function managePipeline(
   switch (c.action) {
     case 'deal': {
       if (c.stage === 'Lost' && !c.reason) throw invalid('Enter a reason for the lost deal.')
+      if (!c.id) {
+        // Serialize conversion with concurrent submissions and admission of this lead.
+        const [lead] = (
+          await tx.execute(sql`SELECT stage FROM campus.enquiries WHERE id=${c.lead} FOR UPDATE`)
+        ).rows
+        if (!lead) throw missing()
+        if (lead.stage === 'Admitted')
+          throw new Problem(409, 'This student has already been admitted.')
+        if ((await tx.execute(sql`SELECT FROM campus.deals WHERE lead=${c.lead}`)).rowCount)
+          throw new Problem(
+            409,
+            'This lead already has a deal. Refresh and open the existing deal.',
+          )
+      }
       const probability = c.stage === 'Won' ? 100 : c.stage === 'Lost' ? 0 : c.probability
       const result = c.id
         ? await tx.execute(

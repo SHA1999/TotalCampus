@@ -2,7 +2,7 @@ import { crmTests } from './crm-checks.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
+import { copyFileSync, readdirSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:net'
@@ -16,8 +16,12 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await once(sock, 'listening')
   process.env.TC_DB_PORT = String(sock.address().port)
   await new Promise((resolve) => sock.close(resolve))
-  const ctl = (cmd) =>
-    execFileSync(process.execPath, ['tools/database.mjs', cmd], { stdio: 'pipe' })
+  // On Windows the PostgreSQL server can keep the startup pipe open after pg_ctl exits.
+  const ctl = (cmd, cwd = process.cwd()) =>
+    execFileSync(process.execPath, [resolve('tools/database.mjs'), cmd], {
+      cwd,
+      stdio: process.platform === 'win32' && cmd === 'start' ? 'inherit' : 'pipe',
+    })
   let api, worker
   t.after(async () => {
     if (api) {
@@ -28,7 +32,16 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     ctl('stop')
     rmSync(temp, { recursive: true, force: true })
   })
-  ctl('start')
+  // Simulate a populated pre-shell installation. The browser journey covers fresh installs.
+  const migrations = 'packages/database/migrations'
+  mkdirSync(resolve(temp, migrations), { recursive: true })
+  for (const file of readdirSync(migrations).filter((name) => /^00[1-4]_/.test(name))) {
+    copyFileSync(resolve(migrations, file), resolve(temp, migrations, file))
+  }
+  const seed = 'packages/database/seed.sql'
+  copyFileSync(seed, resolve(temp, seed))
+  ctl('start', temp)
+  ctl('seed', temp)
   ctl('seed')
   ctl('seed')
   const { start } = await import('../apps/api/dist/index.js')
@@ -71,6 +84,90 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     assert.equal((await call('enquiries', a, { ...form, grade: 17 })).status, 400)
     assert.equal(original.enquiries.length, 26)
     assert.equal((await read(b)).enquiries.length, 14)
+  })
+  await t.test('App grants isolate school records and invalidate old sessions', async () => {
+    const password = randomUUID(),
+      login = 'moduleuser'
+    async function grant(role, additional = [], school = 'maple') {
+      const result = await call('crm', school === 'maple' ? a : b, {
+        action: 'staff',
+        login,
+        password,
+        name: 'Module tester',
+        active: true,
+        role,
+        additional,
+      })
+      assert.equal(result.status, 201, JSON.stringify(result.data))
+      const session = await call('login', null, { school, login, password })
+      assert.ok(session.data.token)
+      return session.data.token
+    }
+    const hr = await grant('Employee')
+    const other = await grant('CRM Admin', [], 'cedar')
+    assert.deepEqual((await read(other)).permissions.apps, ['CRM'])
+    assert.deepEqual((await read(hr)).permissions.apps, ['HRMS'])
+    assert.deepEqual((await read(hr)).crm.contacts, [])
+    assert.deepEqual((await read(hr)).enquiries, [])
+    assert.equal((await call('enquiries', hr, form)).status, 403)
+    assert.equal((await call('enquiries/' + form.id + '/activity', hr)).status, 403)
+    assert.equal((await call('students/' + form.id + '/lesson', hr)).status, 403)
+    assert.equal((await call('students/' + form.id + '/demo-receipt', hr, {})).status, 403)
+    assert.equal(
+      (
+        await call('crm', other, {
+          action: 'staff',
+          login: 'fakeadmin',
+          password,
+          role: 'Admin',
+          active: true,
+          name: 'Test',
+        })
+      ).status,
+      403,
+    )
+    const mixed = await grant('Course Creator', ['HR User'])
+    assert.equal((await call('workspace', hr)).status, 403)
+    const view = await read(mixed)
+    assert.deepEqual(view.permissions.apps, ['LMS', 'HRMS'])
+    assert.ok(view.students.every((s) => !('amount' in s) && !('paid' in s) && !('enquiryId' in s)))
+    assert.equal((await call('students/' + form.id + '/lesson', mixed, { answer: 7 })).status, 403)
+    const contractor = await grant('CRM Contractor')
+    assert.deepEqual((await read(contractor)).enquiries, [])
+    const task = {
+      action: 'task',
+      title: 'Review file',
+      lead: original.enquiries[0].id,
+      owner: login,
+      priority: 'Normal',
+      due: '2026-12-21',
+    }
+    assert.equal((await call('crm', a, task)).status, 201)
+    assert.deepEqual(
+      (await read(contractor)).assignments.map((x) => x.title),
+      ['Review file'],
+    )
+    assert.equal((await call('crm', contractor, task)).status, 403)
+    const rep = await grant('CRM User')
+    assert.deepEqual((await read(rep)).enquiries, [])
+    assert.equal((await call('crm', rep, { ...task, owner: 'staff-maple' })).status, 403)
+    assert.equal((await call('crm', rep, { ...task, owner: login })).status, 404)
+    const accounts = await grant('Accounts User')
+    assert.equal((await read(accounts)).permissions.fees, true)
+    assert.equal((await call('students/' + form.id + '/demo-receipt', accounts, {})).status, 403)
+    assert.equal(
+      (
+        await call('crm', a, {
+          action: 'staff',
+          login,
+          password,
+          name: 'Test',
+          active: true,
+          role: 'unknown',
+        })
+      ).status,
+      400,
+    )
   })
   await t.test('RLS, actor membership and composite references', async () => {
     const db = api.db,
@@ -195,6 +292,33 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     },
   )
 
+  await t.test('Sales user owns a created enquiry and manager can see the whole team', async () => {
+    const password = randomUUID()
+    const grant = async (role) => {
+      const staff = {
+        action: 'staff',
+        role,
+        login: 'salesrep',
+        name: 'Sales Rep',
+        active: true,
+        password,
+      }
+      assert.equal((await call('crm', a, staff)).status, 201)
+      return (await call('login', null, { school: 'maple', login: staff.login, password })).data
+        .token
+    }
+    const rep = await grant('CRM User')
+    const id = randomUUID()
+    assert.equal((await call('enquiries', rep, { ...form, id })).status, 201)
+    assert.deepEqual(
+      (await read(rep)).enquiries.map((e) => e.id),
+      [id],
+    )
+    assert.equal((await call('crm', rep, { action: 'field', name: 'Manager only' })).status, 403)
+    const manager = await grant('CRM Manager')
+    assert.ok((await read(manager)).enquiries.length > 1)
+    assert.equal((await call('crm', manager, { action: 'field', name: 'Admin only' })).status, 403)
+  })
   await crmTests({
     url,
     api,

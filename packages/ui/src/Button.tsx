@@ -4,7 +4,9 @@ import { Slot } from '@radix-ui/react-slot'
 import { cva, type VariantProps } from 'class-variance-authority'
 
 export const buttonVariants = cva('', {
-  variants: { variant: { default: 'primary', secondary: 'secondary' } },
+  variants: {
+    variant: { default: 'primary', secondary: 'secondary', destructive: 'primary destructive' },
+  },
   defaultVariants: { variant: 'default' },
 })
 

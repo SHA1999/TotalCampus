@@ -2,15 +2,37 @@
 
 This implementation adapts the [Frappe CRM reference](https://github.com/frappe/crm/tree/77a694a4e0c6820781923654da9b48237ec53b96) to school admissions. It uses the existing Next.js, NestJS and PostgreSQL applications. No Frappe installation is required.
 
+The Frappe person, source, owner, temperature, response deadline and conversion fields are adapted for a student and guardian. Academic year, previous school and programme interests replace business qualification fields. The existing /admissions URL now opens Leads. A record uses /admissions?lead=<id> and the same selection works under follow-ups. The profile opens the same conversation as Inbox. Use Email, WhatsApp, Call or Note directly, attach files or switch to Activity. Edit lead opens the application form and returns to the profile on save. Edit contact manages email, organisation, ownership, custom fields and consent after capture.
+
 ## Try it in demo mode
 
 1. Run `pnpm install --frozen-lockfile` and `pnpm dev` with Node 24 and pnpm 11.25.0. Open http://127.0.0.1:3000. Use fictional records only.
-2. Open **CRM settings → Rules**. Add a Website rule with an owner, a response target in elapsed hours and a task for the New stage. Add a new Website enquiry in Admissions. Verify its owner under Contacts and the automatic task under Tasks.
+2. Open **CRM → CRM settings → Rules**. Add a Website rule with an owner, a response target in elapsed hours and a task for the New stage. Create a Website lead in **Leads**. Enter the guardian email and only select channels with explicit consent. Verify its owner under Contacts and the automatic task under Tasks.
 3. Create a partner under **Contacts → Organisations**. Edit a guardian in People to link the organisation, add an example.org email and set fictional consent preferences. Add free-text contact fields in CRM settings. Linked names and mobile numbers follow the admissions record. An independent contact has no student thread.
 4. Open the guardian's Inbox. Choose a Gmail template or WhatsApp, send a demo message and use **Simulate incoming** for a reply. Add a note and a PDF, JPEG, PNG or plain text file up to 5 MB. These files stay on the CRM record. They are not forwarded to providers.
 5. In Call choose Twilio or Exotel. With recording consent enabled, check **Record call**. End a demo call, then open Calls to play the two-second test tone. No microphone is used. Test answering or declining an incoming demo call. For a completed call without a recording, an authorised user can attach one MP3 or WAV with consent.
-6. Create a deal in rupees. Edit it to change stage. A loss needs a reason. A win sets probability to 100%. Changing a deal does not enrol the student or create a charge. Reports show open and probability-weighted value, first responses, ownership and communication counts. Admins can export a CSV.
+6. Use **Convert to deal** on a lead or **New deal** under Deals. Enter the value in rupees. Each application can convert once. Edit the existing deal to change its stage, including reopening a lost deal. The [Frappe conversion handler](https://github.com/frappe/crm/blob/77a694a4e0c6820781923654da9b48237ec53b96/crm/fcrm/doctype/crm_lead/crm_lead.py) defaults to rejecting duplicate conversion and also supports an explicit repeat option. TotalCampus uses the default behavior for both entry points. Existing deals are preserved. Separate applications for the same guardian may each have a deal. A loss needs a reason. A win sets probability to 100% and puts the linked lead in **Leads → Review leads**. Each student appears once even with multiple wins. Reopening the last win removes the lead from the queue. Open the profile from the deal or queue and choose **Review admission**. Review the class, select **Admitted** under Stage and confirm. This locks the record, creates the student in ERP with one ₹2,500 fee and grants the class course. The negotiated deal value is separate from the standard fee. Later changes to a deal never reverse enrolment. Reports show open and probability-weighted value, first responses, ownership and communication counts. Admins can export a CSV.
 7. Switch schools and verify that the new records disappear. The demo selector intentionally gives anyone access to either fictional school.
+
+## Website lead capture
+
+Submit a validated form from your website backend to `POST /api/enquiries` with JSON and a school-scoped CRM writer's bearer session. Keep authentication on the server. The authenticated account determines the school. Do not put a staff session in a public web page. No external site is connected by default.
+
+```json
+{
+  "id": "48852929-74c0-4963-8352-c6a73ee63faa",
+  "source": "Website",
+  "student": "Sample Student",
+  "guardian": "Sample Guardian",
+  "grade": 5,
+  "email": "guardian@example.org",
+  "phone": "+91 90000 00001"
+}
+```
+
+Generate a fresh UUID for each submission and reuse it for retries of the same request. Student, guardian, class (1–12) and source are required. Include email, phone or both. Omit any unavailable contact method. The system accepts Indian mobile numbers with or without +91. It validates both fields when supplied. The older nested `contact.email` format is also supported. WhatsApp opt-in and call recording consent default to off. The website assignment rule and follow-up automation apply to these leads.
+
+Use **Edit lead** to correct the email or phone. The contact and inbox use the same email address. A phone change resets phone consent. In **Tasks**, use **Mark as completed** to move an item to **Completed**, or **Reopen** to return it to **Open**.
 
 ## Staff access
 
@@ -24,21 +46,17 @@ pnpm build
 pnpm start
 ```
 
-Initial random administrator logins are written to `accounts.json` inside that private directory. Restrict the file like a password vault. The database stores salted scrypt hashes. In **CRM settings → Team** set passwords for the sample counsellor and viewer or create staff members. Disable an account or reset its password to invalidate old credentials. Sessions last 12 hours. Sign out via the school menu. Stop the application with Ctrl+C and run `pnpm db:stop`. Run the automated suite in a separate clean shell with default settings.
+Initial random administrator logins are written to `accounts.json` inside that private directory. Restrict the file like a password vault. The database stores salted scrypt hashes. In **Team access** set passwords for the sample counsellor and viewer or create staff members. Disable an account or reset its password to invalidate old credentials. Sessions last 12 hours. Sign out via the school menu. Stop the application with Ctrl+C and run `pnpm db:stop`. Run the automated suite in a separate clean shell with default settings.
 
-| Role | Allowed work |
-|---|---|
-| Admin | All school CRM functions, settings, team, deletion, export, fees and learning |
-| Counsellor | School-wide enquiries, admissions, communications, files, contacts, deals, tasks and reports |
-| Viewer | Read school-wide CRM records and reports, excluding file access and mutations |
-
-Ownership organises work within a school. It does not limit reads to the assigned counsellor. There is no production SSO, MFA, password recovery or private team hierarchy. Only the two sample school codes are provisioned. Keep all demonstrations on loopback. Plan an identity, privacy and operational review before using real school data.
+See the [app role matrix](app-access.md) for CRM administration, manager, assigned user, viewer and contractor access. Only school admins manage accounts. There is no production SSO, MFA, password recovery or private team hierarchy. Only the two sample school codes are provisioned. Keep all demonstrations on loopback. Plan an identity, privacy and operational review before using real school data.
 
 ## Connector setup for an isolated integration environment
 
 All four provider adapters have mock HTTP tests. Live account behaviour, carrier support and public HTTPS callbacks still need provider sandbox verification. No external credentials are included.
 
-1. Use staff mode. Provide a persistent random 32-byte hex `TC_CONNECTOR_KEY` via a secret manager. Keep the key outside the database directory. Supply one JSON object per school using stdin, for example `node tools/connectors.mjs maple < /private/maple.json`. This replaces that school's complete encrypted configuration. Omit unused providers. Replace all examples below with approved sandbox account details. Keep plaintext files outside Git.
+1. Use staff mode. Provide a persistent random 32-byte hex `TC_CONNECTOR_KEY` via a secret manager. Keep the key outside the database directory. Sign in as the school administrator, open **CRM settings → Connectors → Configure**, select **Set up account** or **Replace credentials**, enter one complete provider account and save. Use the same private TC_HOME and key for the API and worker. Saving validates the fields and replaces just that account in the encrypted school file. Saved and Live describe configuration only. Verify delivery in the provider sandbox. For Gmail obtain the OAuth credentials separately. For WhatsApp enter the template language code too. The demo lists the required fields and cannot accept secrets.
+
+   Alternatively supply one JSON object per school using stdin, for example `node tools/connectors.mjs maple < /private/maple.json`. This replaces that school's complete encrypted configuration. Omit unused providers. Replace all examples below with approved sandbox account details. Keep plaintext files outside Git.
 2. Pass the same key and `TC_LIVE=1` to the API and worker only for an authorised integration test. Configured providers default to enabled. Disable or re-enable individual providers under CRM settings. The interface asks for confirmation before a live send. The worker checks the current destination, permission and consent before issuing a request.
 3. Route the specific webhook paths below through a protected HTTPS gateway to the API. The public /api prefix is stripped on the way to NestJS. Preserve the raw request, signature headers and the external host/path providers sign. Never expose the unrestricted demo selector.
 4. **Review** means the provider result is uncertain. Check the provider console before trying again. A crash while a request is in flight may leave **Sending**. There is no automated replay for uncertain deliveries.
@@ -61,6 +79,6 @@ All four provider adapters have mock HTTP tests. Live account behaviour, carrier
 
 Files use AES-256-GCM encryption in PostgreSQL, with a local media key and school-specific associated data. The API checks permissions before returning audio or file data. The recording retention period is set per provider from 1 to 365 days and applies to new recordings. The default is 30 days. The worker removes expired rows. A provider may retain its own copy. Regular attachments have no automatic expiry. Deletion does not erase backups. Preserve keys separately, review retention and consent notices, scan uploads and plan private object storage for larger deployments. Provider audio ingestion is limited to 25 MB and specific provider hosts.
 
-The workspace currently loads all records for one school. The test with 500 extra students per school checks correctness only. Before deployment, paginate histories, test load, add operational monitoring, rehearse recovery, and validate privacy obligations for children and call recordings. The first-response metric counts first outgoing messages or completed calls, including demo activity. It uses elapsed hours without holidays or business calendars.
+The workspace currently loads all authorised records for one school. The test with 500 extra students per school checks correctness only. Before deployment, paginate histories, test load, add operational monitoring, rehearse recovery, and validate privacy obligations for children and call recordings. The first-response metric counts first outgoing messages or completed calls, including demo activity. It uses elapsed hours without holidays or business calendars.
 
 This release does not reproduce all Frappe CRM modules. Gaps include Outlook and generic IMAP, Facebook lead forms, enrichment, product catalogues, ERPNext sync, configurable layouts, advanced workflow scripting, territory hierarchies, business-hour SLAs and automatic handling of unmatched messages. See the [reference inventory](reference-inventory.md) for original definitions.

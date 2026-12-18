@@ -1,0 +1,54 @@
+'use client'
+import { ArrowRight } from 'lucide-react'
+import type { ReactNode } from 'react'
+import type { App } from '@campus/contracts'
+import { useWorkspace } from './layouts/workspace'
+import { allowed, sections } from './layouts/navigation'
+export function AppHome({
+  app,
+  title,
+  samples = [],
+  children,
+}: {
+  app: App
+  title: string
+  samples?: [string, string][]
+  children?: ReactNode
+}) {
+  const { data, open } = useWorkspace()
+  const links = sections[app].filter((page) => allowed(page, data.permissions))
+  return (
+    <>
+      <header className="heading">
+        <div>
+          <h1>{app}</h1>
+          <p>
+            {title} · {data.name}
+          </p>
+        </div>
+      </header>
+      {links.length > 0 && (
+        <section className="app-grid">
+          {links.map((page) => (
+            <button className="panel app-line app-link" key={page} onClick={() => open(page)}>
+              Open {page}
+              <ArrowRight size={16} />
+            </button>
+          ))}
+        </section>
+      )}
+      {children}
+      {!!samples.length && (
+        <section className="panel app-preview">
+          <h2>Sample data</h2>
+          {samples.map(([title, value]) => (
+            <div key={title}>
+              {title}
+              <span>{value}</span>
+            </div>
+          ))}
+        </section>
+      )}
+    </>
+  )
+}

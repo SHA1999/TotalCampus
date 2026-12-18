@@ -1,11 +1,12 @@
 import { sql, type Tx } from '@campus/database'
 import { crmCommand } from '@campus/contracts'
-import { event, missing, writable, invalid } from './base'
+import { event, missing, denied, writable, invalid } from './base'
 import { saveFile } from './media'
 import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { manageContacts } from './manageContacts'
 import { managePipeline } from './managePipeline'
+import { saveAccount } from './accounts'
 import { manageSettings } from './manageSettings'
 import { communicate } from './communicate'
 
@@ -18,11 +19,11 @@ export async function loginCheck(tx: Tx, password: string) {
     ? Number(row.revision)
     : 0
 }
-async function checkAgent(tx: Tx, owner: string) {
+async function checkAgent(tx: Tx, owner: string, task: boolean) {
   if (
     !(
       await tx.execute(
-        sql`SELECT FROM campus.directory() WHERE login=${owner} AND active AND role<>'Viewer'`,
+        sql`SELECT FROM campus.directory() JOIN campus.app_directory() USING(login) WHERE login=${owner} AND active AND (role<>'Viewer' OR (${task} AND contractor))`,
       )
     ).rowCount
   )
@@ -43,14 +44,22 @@ export async function command(tx: Tx, input: unknown) {
   const me = await writable(tx, admin.includes(c.action))
   const [scope] = (await tx.execute(sql`SELECT campus.school_ctx() AS school`)).rows
   const school = String(scope.school)
-  if ('owner' in c) await checkAgent(tx, c.owner)
+  if (
+    'owner' in c &&
+    c.owner !== me.login &&
+    (await tx.execute(sql`SELECT WHERE campus.own_contacts_only()`)).rowCount
+  )
+    throw denied()
+  if ('owner' in c) await checkAgent(tx, c.owner, c.action === 'task')
   if (
     'lead' in c &&
-    !(await tx.execute(sql`SELECT 1 FROM campus.enquiries WHERE id=${c.lead}`)).rowCount
+    !(await tx.execute(sql`SELECT 1 FROM campus.contacts WHERE lead=${c.lead}`)).rowCount
   )
     throw missing()
   switch (c.action) {
     case 'staff': {
+      if (!me.permissions.schoolAdmin) throw denied()
+      const profiles = [...new Set([c.role, ...(c.additional ?? [])])]
       if (c.login === me.login || c.login === 'staff-' + school)
         throw invalid('The current account and bootstrap account are protected.')
       const salt = randomBytes(24).toString('hex')
@@ -63,7 +72,7 @@ export async function command(tx: Tx, input: unknown) {
       )
         throw invalid('Enter a password of at least 12 characters.')
       await tx.execute(
-        sql`SELECT campus.save_staff(${c.login},${c.name},${c.role},${c.active},${digest})`,
+        sql`SELECT campus.save_staff(${c.login},${c.name},ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(profiles)}::jsonb)),${c.active},${digest})`,
       )
       break
     }
@@ -79,8 +88,15 @@ export async function command(tx: Tx, input: unknown) {
     case 'removeRule':
     case 'template':
     case 'removeTemplate':
-    case 'preference':
-      return manageSettings(tx, c)
+    case 'preference': {
+      const result = await manageSettings(tx, c)
+      if (c.action === 'preference' && c.account) {
+        if (!me.permissions.schoolAdmin) throw denied()
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(campus.school_ctx()))`)
+        saveAccount(school, c.provider, c.account)
+      }
+      return result
+    }
     case 'interact':
     case 'call':
       return communicate(tx, c, school)

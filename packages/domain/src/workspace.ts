@@ -1,5 +1,6 @@
 import { sql, type Tx } from '@campus/database'
 import { type Workspace } from '@campus/contracts'
+import { member } from './base'
 import { dashboard } from './dashboard'
 
 export async function workspace(tx: Tx): Promise<Workspace> {
@@ -7,13 +8,25 @@ export async function workspace(tx: Tx): Promise<Workspace> {
     await tx.execute(sql`SELECT s.id AS school,s.name,m.display_name AS operator
      FROM campus.schools s JOIN campus.memberships m ON m.school_id=s.id`)
   ).rows
-  const enquiries = (
-    await tx.execute(sql`SELECT id,student,guardian,phone,grade,source,follow_up::text AS "followUp",note,stage,version,created,updated
-     FROM campus.enquiries ORDER BY updated DESC,id`)
-  ).rows
+  const { permissions: p, login } = await member(tx)
+  const assignments =
+    !p.crmRead && p.apps.includes('CRM')
+      ? (
+          await tx.execute(
+            sql`SELECT title,due::text,done FROM campus.tasks WHERE owner=${login} ORDER BY done,due`,
+          )
+        ).rows
+      : []
+  const enquiries = !p.crmRead
+    ? []
+    : (
+        await tx.execute(sql`SELECT e.profile,e.id,e.student,e.guardian,e.phone,c.email,c.revision AS "contactRevision",e.grade,e.source,follow_up::text AS "followUp",e.note,e.stage,e.version,e.created,e.updated
+     FROM campus.enquiries e JOIN campus.contacts c ON (c.school_id,c.lead)=(e.school_id,e.id) ORDER BY e.updated DESC,e.id`)
+      ).rows
+  const visible = new Set(enquiries.map((e) => e.id))
   const crm = await dashboard(tx, String(meta.school))
   const students =
-    crm.role !== 'Admin'
+    !p.roster && !p.fees && !p.lessons
       ? []
       : (
           await tx.execute(sql`SELECT x.id, x.enquiry_id AS "enquiryId", e.student, x.grade, x.enrolled::text,
@@ -28,8 +41,15 @@ export async function workspace(tx: Tx): Promise<Workspace> {
         ).rows
   return {
     ...meta,
+    permissions: p,
+    assignments,
     enquiries,
-    students,
+    students: students.map(({ amount, paid, lessonComplete, enquiryId, ...student }) => ({
+      ...student,
+      ...(p.crmRead && visible.has(enquiryId) ? { enquiryId } : {}),
+      ...(p.fees ? { amount, paid } : {}),
+      ...(p.lessons ? { lessonComplete } : {}),
+    })),
     crm,
   } as unknown as Workspace
 }

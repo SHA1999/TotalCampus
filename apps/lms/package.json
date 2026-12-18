@@ -1,0 +1,25 @@
+{
+  "name": "@campus/lms",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "build": "next build --webpack",
+    "dev": "next dev --webpack --hostname 127.0.0.1 --port 3003",
+    "start": "next start --hostname 127.0.0.1 --port 3003"
+  },
+  "dependencies": {
+    "@campus/contracts": "workspace:*",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "next": "^16.1.0",
+    "lucide-react": "^0.562.0",
+    "@fontsource-variable/inter": "^5.2.0",
+    "@campus/ui": "workspace:*",
+    "@campus/api-client": "workspace:*",
+    "@campus/workspace": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0"
+  }
+}
