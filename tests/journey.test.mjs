@@ -1,3 +1,4 @@
+import { crmTests } from './crm-checks.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -193,4 +194,21 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
       }
     },
   )
+
+  await crmTests({
+    url,
+    api,
+    scoped,
+    sql,
+    t,
+    call,
+    a,
+    b,
+    read,
+    original,
+    form,
+    temp,
+    worker,
+    processEvents,
+  })
 })

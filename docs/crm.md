@@ -1,0 +1,66 @@
+# TotalCampus CRM
+
+This implementation adapts the [Frappe CRM reference](https://github.com/frappe/crm/tree/77a694a4e0c6820781923654da9b48237ec53b96) to school admissions. It uses the existing Next.js, NestJS and PostgreSQL applications. No Frappe installation is required.
+
+## Try it in demo mode
+
+1. Run `pnpm install --frozen-lockfile` and `pnpm dev` with Node 24 and pnpm 11.25.0. Open http://127.0.0.1:3000. Use fictional records only.
+2. Open **CRM settings → Rules**. Add a Website rule with an owner, a response target in elapsed hours and a task for the New stage. Add a new Website enquiry in Admissions. Verify its owner under Contacts and the automatic task under Tasks.
+3. Create a partner under **Contacts → Organisations**. Edit a guardian in People to link the organisation, add an example.org email and set fictional consent preferences. Add free-text contact fields in CRM settings. Linked names and mobile numbers follow the admissions record. An independent contact has no student thread.
+4. Open the guardian's Inbox. Choose a Gmail template or WhatsApp, send a demo message and use **Simulate incoming** for a reply. Add a note and a PDF, JPEG, PNG or plain text file up to 5 MB. These files stay on the CRM record. They are not forwarded to providers.
+5. In Call choose Twilio or Exotel. With recording consent enabled, check **Record call**. End a demo call, then open Calls to play the two-second test tone. No microphone is used. Test answering or declining an incoming demo call. For a completed call without a recording, an authorised user can attach one MP3 or WAV with consent.
+6. Create a deal in rupees. Edit it to change stage. A loss needs a reason. A win sets probability to 100%. Changing a deal does not enrol the student or create a charge. Reports show open and probability-weighted value, first responses, ownership and communication counts. Admins can export a CSV.
+7. Switch schools and verify that the new records disappear. The demo selector intentionally gives anyone access to either fictional school.
+
+## Staff access
+
+Use an ordinary OS account and a separate empty, private directory for a staff test instance. Keep the same absolute path and mode across the API, database and worker. Never convert demo data into a live school database.
+
+```sh
+export TC_HOME="$PWD/.local/staff"
+export TC_DB_PORT=55439
+export TC_STAFF_ONLY=1
+pnpm build
+pnpm start
+```
+
+Initial random administrator logins are written to `accounts.json` inside that private directory. Restrict the file like a password vault. The database stores salted scrypt hashes. In **CRM settings → Team** set passwords for the sample counsellor and viewer or create staff members. Disable an account or reset its password to invalidate old credentials. Sessions last 12 hours. Sign out via the school menu. Stop the application with Ctrl+C and run `pnpm db:stop`. Run the automated suite in a separate clean shell with default settings.
+
+| Role | Allowed work |
+|---|---|
+| Admin | All school CRM functions, settings, team, deletion, export, fees and learning |
+| Counsellor | School-wide enquiries, admissions, communications, files, contacts, deals, tasks and reports |
+| Viewer | Read school-wide CRM records and reports, excluding file access and mutations |
+
+Ownership organises work within a school. It does not limit reads to the assigned counsellor. There is no production SSO, MFA, password recovery or private team hierarchy. Only the two sample school codes are provisioned. Keep all demonstrations on loopback. Plan an identity, privacy and operational review before using real school data.
+
+## Connector setup for an isolated integration environment
+
+All four provider adapters have mock HTTP tests. Live account behaviour, carrier support and public HTTPS callbacks still need provider sandbox verification. No external credentials are included.
+
+1. Use staff mode. Provide a persistent random 32-byte hex `TC_CONNECTOR_KEY` via a secret manager. Keep the key outside the database directory. Supply one JSON object per school using stdin, for example `node tools/connectors.mjs maple < /private/maple.json`. This replaces that school's complete encrypted configuration. Omit unused providers. Replace all examples below with approved sandbox account details. Keep plaintext files outside Git.
+2. Pass the same key and `TC_LIVE=1` to the API and worker only for an authorised integration test. Configured providers default to enabled. Disable or re-enable individual providers under CRM settings. The interface asks for confirmation before a live send. The worker checks the current destination, permission and consent before issuing a request.
+3. Route the specific webhook paths below through a protected HTTPS gateway to the API. The public /api prefix is stripped on the way to NestJS. Preserve the raw request, signature headers and the external host/path providers sign. Never expose the unrestricted demo selector.
+4. **Review** means the provider result is uncertain. Check the provider console before trying again. A crash while a request is in flight may leave **Sending**. There is no automated replay for uncertain deliveries.
+
+```json
+{
+  "Gmail": {"clientId":"CLIENT","clientSecret":"SECRET","refreshToken":"REFRESH"},
+  "WhatsApp": {"phoneId":"123456","token":"TOKEN","appSecret":"APP_SECRET","verifyToken":"CHALLENGE","version":"v23.0","language":"en"},
+  "Twilio": {"sid":"ACCOUNT","token":"TOKEN","from":"+919000000001","agent":"+919000000002","callback":"https://example.org/api/hooks/maple/Twilio"},
+  "Exotel": {"sid":"ACCOUNT","key":"KEY","token":"TOKEN","secret":"RANDOM_CALLBACK_SECRET","region":"in","from":"08000000000","agent":"+919000000002","callback":"https://example.org/api/hooks/maple/Exotel"}
+}
+```
+
+- Gmail uses an externally issued OAuth refresh token with send and read access. **Sync Gmail** imports at most 20 recent inbox messages from the last seven days. Only a unique guardian email match is attached. There is no OAuth consent wizard, push subscription, full mailbox history, MIME attachment sync or thread reconciliation.
+- WhatsApp uses the Meta Cloud API. Choose a supported Graph version. Subscribe to GET and POST `/api/hooks/maple/WhatsApp`. Verify token challenges and app-secret signatures are checked. Outbound delivery requires opt-in. Outside the 24-hour reply window use an approved, parameter-free template by name. Non-text inbound messages are represented by type. Ambiguous and unknown senders are skipped, including shared sibling numbers. Check the provider inbox separately.
+- Twilio calls the configured agent and bridges the guardian. Set the incoming voice webhook to POST `/api/hooks/maple/Twilio/incoming`. It returns TwiML for the configured agent and adds a notification in CRM views for unique matches. Answer on the agent phone. Inbound calls are not auto-recorded. Exotel supports outbound connect and status callbacks. There is no live inbound Exotel routing. Check caller ID, regional endpoint and recording availability with your provider. Hide Exotel callback query parameters from logs.
+- Numbers entered in the application use ten-digit Indian mobile format. This pilot supports one provider account and one configured agent number per provider per school. No telephony subscription, vendor fees, template approvals or account provisioning are included.
+
+## Data and operational limits
+
+Files use AES-256-GCM encryption in PostgreSQL, with a local media key and school-specific associated data. The API checks permissions before returning audio or file data. The recording retention period is set per provider from 1 to 365 days and applies to new recordings. The default is 30 days. The worker removes expired rows. A provider may retain its own copy. Regular attachments have no automatic expiry. Deletion does not erase backups. Preserve keys separately, review retention and consent notices, scan uploads and plan private object storage for larger deployments. Provider audio ingestion is limited to 25 MB and specific provider hosts.
+
+The workspace currently loads all records for one school. The test with 500 extra students per school checks correctness only. Before deployment, paginate histories, test load, add operational monitoring, rehearse recovery, and validate privacy obligations for children and call recordings. The first-response metric counts first outgoing messages or completed calls, including demo activity. It uses elapsed hours without holidays or business calendars.
+
+This release does not reproduce all Frappe CRM modules. Gaps include Outlook and generic IMAP, Facebook lead forms, enrichment, product catalogues, ERPNext sync, configurable layouts, advanced workflow scripting, territory hierarchies, business-hour SLAs and automatic handling of unmatched messages. See the [reference inventory](reference-inventory.md) for original definitions.

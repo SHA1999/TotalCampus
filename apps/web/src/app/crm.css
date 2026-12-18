@@ -1,0 +1,546 @@
+nav .group {
+  margin: 17px 11px 7px;
+}
+nav button {
+  padding: 8px 12px;
+  margin: 2px 0;
+}
+@media (max-height: 900px) {
+  .school-sketch {
+    display: none;
+  }
+  .logo-row {
+    height: 63px;
+  }
+  nav .group {
+    margin: 12px 11px 4px;
+  }
+  nav button {
+    padding: 7px 11px;
+  }
+}
+.sign {
+  max-width: 420px;
+  width: 95%;
+  text-align: left;
+}
+.crm {
+  font-size: 13px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.crm small,
+.crm .blank {
+  color: var(--sub);
+}
+.crm h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.3px;
+}
+.flex,
+.entry,
+.thread-head,
+.thread-meta,
+.crm-hint {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.push {
+  margin-left: auto;
+}
+.to-inbox {
+  margin-right: auto;
+}
+.crm-bar {
+  margin: 20px 0 16px;
+}
+.crm select,
+.compose input:not([type='checkbox']),
+.compose textarea {
+  font-size: 13px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  min-height: 37px;
+  padding: 8px 11px;
+  max-width: 100%;
+  background: white;
+  min-width: 0;
+}
+.crm-bar .search {
+  min-width: 180px;
+}
+.crm .tabs {
+  gap: 5px;
+}
+.tabs button,
+.convo-tabs button:not(.text-action) {
+  font-size: 12.5px;
+  color: var(--sub);
+  font-weight: 560;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.tabs button:hover,
+.convo-tabs button:hover {
+  background: #f3f4ff;
+}
+.tabs button[aria-pressed='true'],
+.convo-tabs button[aria-pressed='true'] {
+  background: var(--shade);
+  color: var(--brand);
+}
+.crm .danger,
+.late,
+.crm small.late {
+  color: #b42332;
+}
+.crm .text-action {
+  font-size: 12.5px;
+}
+.blank {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 42px 15px;
+  text-align: center;
+  font-size: 13px;
+}
+.blank b {
+  color: var(--ink);
+  font-size: 15px;
+}
+.entry {
+  padding: 16px 19px;
+  gap: 18px;
+}
+.entry + .entry {
+  border-top: 1px solid var(--edge);
+}
+.entry:hover {
+  background: #fbfbff;
+}
+.cell {
+  flex: 1;
+  min-width: 140px;
+  display: grid;
+  gap: 3px;
+}
+.entry b,
+.bubble b,
+.thread-head b,
+.thread-list b,
+.pipeline b {
+  font-weight: 610;
+}
+.task-check {
+  width: 20px;
+  height: 20px;
+  border: 1px solid #adb6cd;
+  border-radius: 6px;
+}
+.checked {
+  background: var(--brand);
+  color: white;
+  border-color: var(--brand);
+}
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--brand);
+  margin: 0;
+  flex-shrink: 0;
+}
+.crm-hint {
+  color: var(--sub);
+  font-size: 13px;
+  margin: 18px 0;
+}
+.connections,
+.reports {
+  display: grid;
+  gap: 17px;
+  grid-template-columns: 1fr 1fr;
+}
+.connections article,
+.reports article,
+.stats > div {
+  padding: 20px;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.connections article p {
+  color: var(--sub);
+}
+.connections article .text-action {
+  margin-left: auto;
+}
+.stats {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.stats > div {
+  gap: 8px;
+}
+.stats b {
+  font-size: 22px;
+  font-weight: 660;
+  letter-spacing: -0.5px;
+}
+.reports p {
+  grid-column: 1/-1;
+  color: var(--sub);
+  font-size: 12px;
+}
+.barline {
+  display: grid;
+  grid-template-columns: 33% 1fr 12%;
+  align-items: center;
+  gap: 10px;
+}
+.barline b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.barline div {
+  border-radius: 5px;
+  height: 9px;
+  background: #f0f2f8;
+  overflow: hidden;
+}
+.barline i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: #796ce7;
+}
+.reports article:nth-child(odd) i {
+  background: #2ba382;
+}
+.pipeline {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(174px, 1fr));
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 16px;
+}
+.pipeline section {
+  background: #eef0f7;
+  border: 1px solid #e6e8f1;
+  min-height: 240px;
+  border-radius: 12px;
+  padding: 12px;
+}
+.pipeline section > strong {
+  display: block;
+  margin: 14px 3px;
+}
+.pipeline article {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 12px;
+}
+.inbox-grid {
+  display: grid;
+  grid-template-columns: minmax(210px, 25%) minmax(0, 1fr);
+  min-height: 560px;
+  height: clamp(640px, calc(100dvh - 255px), 940px);
+  grid-template-rows: minmax(0, 1fr);
+}
+.thread-list {
+  border-right: 1px solid var(--edge);
+  overflow-y: auto;
+  padding: 8px;
+}
+.thread-list button {
+  padding: 13px 10px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  width: 100%;
+  border-radius: 9px;
+  gap: 10px;
+}
+.thread-list button[aria-pressed='true'] {
+  background: #efedff;
+  color: #4234b5;
+}
+.thread-list button:hover {
+  background: #f4f4fd;
+}
+.thread-list button > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.thread-list b,
+.thread-list small {
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.thread-list .badge {
+  font-size: 10.5px;
+  padding: 2px 6px;
+}
+.thread {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.thread-head {
+  justify-content: space-between;
+  padding: 18px 20px 10px;
+}
+.thread-head b {
+  font-size: 15px;
+}
+.thread-head small {
+  display: block;
+}
+.thread-head .primary,
+.thread-head .secondary {
+  min-height: 34px;
+  padding: 7px 11px;
+  font-size: 12.5px;
+}
+.thread-meta {
+  padding: 0 20px 10px;
+  gap: 8px 20px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.convo-tabs {
+  padding: 0 16px 10px;
+  gap: 5px;
+}
+.history-panel {
+  flex: 1;
+  min-height: 148px;
+  overflow-y: auto;
+  background: #f8f9fd;
+  border-block: 1px solid var(--edge);
+  padding: 14px 18px;
+}
+.history-panel .entry {
+  justify-content: space-between;
+}
+.bubble {
+  width: fit-content;
+  max-width: 82%;
+  padding: 10px 14px;
+  margin: 6px 0 13px;
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 12px 12px 12px 2px;
+}
+.bubble .flex {
+  margin-bottom: 6px;
+  justify-content: space-between;
+}
+.bubble p {
+  white-space: pre-wrap;
+  line-height: 1.55;
+  margin: 4px 0;
+}
+.bubble.Outbound {
+  margin-left: auto;
+  background: #eeecff;
+  border-radius: 12px 12px 2px;
+  border-color: #e0ddfc;
+}
+.bubble.Note {
+  background: #fff7db;
+  border-color: #f9eab0;
+  margin: 8px auto;
+}
+.bubble small {
+  font-size: 11px;
+}
+.asset {
+  padding: 7px 0;
+  max-width: 100%;
+}
+.asset audio {
+  width: 240px;
+  max-width: 100%;
+  height: 38px;
+  display: block;
+}
+.compose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 14px 18px;
+}
+.compose textarea {
+  resize: vertical;
+  min-height: 60px;
+}
+.compose .primary {
+  min-height: 35px;
+  padding: 7px 13px;
+}
+.compose .tabs button {
+  padding: 7px 9px;
+  gap: 6px;
+}
+.callcard {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 28px;
+  text-align: center;
+}
+.phonebubble {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #24735d;
+  background: #def6ea;
+}
+.hangup {
+  background: #b53142;
+}
+@media (max-width: 840px) {
+  .connections,
+  .reports {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .entry {
+    gap: 12px;
+    padding: 14px;
+  }
+  .thread-head,
+  .compose {
+    padding: 12px;
+  }
+  .crm .heading {
+    flex-wrap: wrap;
+  }
+  .inbox-grid {
+    grid-template-columns: 190px minmax(0, 1fr);
+    height: 730px;
+  }
+}
+@media (max-width: 690px) {
+  .inbox-grid {
+    display: block;
+    height: auto;
+    min-height: 0;
+  }
+  .thread-list {
+    display: flex;
+    overflow: auto;
+    border: 0;
+    border-bottom: 1px solid var(--edge);
+  }
+  .thread-list button {
+    min-width: 160px;
+    max-width: 175px;
+    padding: 9px 6px;
+  }
+  .thread-list .avatar {
+    display: none;
+  }
+  .thread-list .badge {
+    display: none;
+  }
+  .thread-head,
+  .thread-meta {
+    gap: 9px;
+    padding: 10px 12px;
+  }
+  .thread-meta {
+    padding-top: 0;
+  }
+  .history-panel {
+    flex: none;
+    min-height: 190px;
+    max-height: 290px;
+    padding: 8px;
+  }
+  .compose input:not([type='checkbox']),
+  .compose textarea,
+  .crm select {
+    font-size: 16px;
+  }
+  .compose .tabs button,
+  .crm-bar .tabs button {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .compose .tabs svg {
+    display: none;
+  }
+  .bubble {
+    max-width: 98%;
+  }
+  .convo-tabs {
+    padding: 4px 8px;
+    gap: 0;
+  }
+  .crm-bar .search {
+    max-width: none;
+  }
+  .crm .entry .cell {
+    flex-basis: 65%;
+  }
+  .grid {
+    gap: 12px;
+  }
+  .crm .heading h1 {
+    font-size: 22px;
+  }
+  .crm .heading .primary {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .stats > div {
+    padding: 12px;
+  }
+  .stats b {
+    font-size: 18px;
+  }
+  .crm .entry {
+    font-size: 12px;
+  }
+  .crm .thread-list .blank {
+    padding: 12px;
+  }
+  .crm .entry > .asset {
+    width: 100%;
+  }
+  footer .to-inbox {
+    font-size: 11px;
+  }
+  dialog footer {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+}

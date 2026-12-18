@@ -1,0 +1,286 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { randomUUID, randomBytes, createHmac } from 'node:crypto'
+
+export async function crmTests({
+  url,
+  api,
+  scoped,
+  sql,
+  t,
+  call,
+  a,
+  b,
+  read,
+  original,
+  form,
+  temp,
+  worker,
+  processEvents,
+}) {
+  const crm = (token, cmd) => call('crm', token, cmd)
+  const lead = original.enquiries[0].id
+  const item = {
+    action: 'interact',
+    lead,
+    channel: 'WhatsApp',
+    direction: 'Outbound',
+    provider: 'WhatsApp',
+    subject: '',
+    body: 'Hello',
+    record: false,
+    live: false,
+    id: randomUUID(),
+  }
+  const { id, revision, name, phone, owner, org, fields } = original.crm.contacts.find(
+    (c) => c.lead === lead,
+  )
+  const profile = {
+    action: 'contact',
+    id,
+    revision,
+    name,
+    phone,
+    owner,
+    org,
+    fields,
+    email: 'family@example.org',
+    opted: true,
+    consent: true,
+  }
+  let file
+  await t.test(
+    'contact permissions, call consent, recording playback and foreign school denial',
+    async () => {
+      const demo = { ...item, channel: 'Call', provider: 'Exotel', record: true }
+      assert.equal((await crm(a, item)).status, 400)
+      assert.equal((await crm(a, demo)).status, 400)
+      assert.equal((await crm(b, profile)).status, 400)
+      assert.equal((await crm(a, profile)).status, 201)
+      assert.equal((await crm(a, profile)).status, 409)
+      assert.equal((await crm(a, demo)).status, 201)
+      const end = { action: 'call', id: demo.id, status: 'Completed', seconds: 21 }
+      assert.equal((await crm(a, end)).status, 201)
+      assert.equal((await crm(a, end)).status, 409)
+      file = (await read(a)).crm.media.find((m) => m.call_id === demo.id)
+      assert.ok(file.expires)
+      assert.equal((await call('media/' + file.id, b)).status, 404)
+      const audio = (await call('media/' + file.id, a)).data
+      assert.equal(Buffer.from(audio.base64, 'base64').subarray(0, 4).toString(), 'RIFF')
+      assert.equal((await crm(b, { action: 'deleteFile', id: file.id })).status, 404)
+    },
+  )
+  await t.test('assignment, stage automation, SLA and stale role revocation', async () => {
+    const rule = {
+      action: 'rule',
+      source: 'Referral',
+      owner: 'admissions',
+      hours: 5,
+      task: 'Check documents',
+      trigger_stage: 'New',
+    }
+    assert.equal((await crm(a, rule)).status, 201)
+    const newId = randomUUID()
+    assert.equal((await call('enquiries', a, { ...form, id: newId })).status, 201)
+    const snapshot = await read(a)
+    const contact = snapshot.crm.contacts.find((c) => c.lead === newId)
+    assert.equal(contact.owner, 'admissions')
+    assert.equal(
+      Date.parse(contact.deadline) -
+        Date.parse(snapshot.enquiries.find((c) => c.id === newId).created),
+      18000000,
+    )
+    assert.equal(snapshot.crm.tasks.filter((t) => t.lead === newId).length, 1)
+    const staff = {
+      action: 'staff',
+      login: 'reader',
+      name: 'CRM Reader',
+      role: 'Viewer',
+      active: true,
+      password: randomUUID(),
+    }
+    assert.equal((await crm(a, staff)).status, 201)
+    const login = { school: 'maple', login: staff.login, password: staff.password }
+    const token = (await call('login', null, login)).data.token
+    assert.ok(token)
+    assert.equal((await crm(token, rule)).status, 403)
+    assert.equal((await call('media/' + file.id, token)).status, 403)
+    assert.deepEqual((await read(token)).students, [])
+    assert.equal((await crm(a, { ...staff, active: false, password: '' })).status, 201)
+    assert.equal((await call('workspace', token)).status, 403)
+    assert.equal((await call('login', null, login)).status, 401)
+    const upload = await crm(a, {
+      action: 'upload',
+      lead,
+      call_id: null,
+      kind: 'text/plain',
+      filename: 'hello.txt',
+      base64: Buffer.from('Sample').toString('base64'),
+    })
+    const doc = upload.data.id
+    const actor = { school: 'maple', user: 'staff-maple' }
+    await scoped(api.db, actor, (tx) =>
+      tx.execute(sql`UPDATE campus.media SET expires=now()-interval '1 minute' WHERE id=${doc}`),
+    )
+    await processEvents(worker)
+    assert.equal(
+      await scoped(
+        api.db,
+        actor,
+        async (tx) => (await tx.execute(sql`SELECT FROM campus.media WHERE id=${doc}`)).rowCount,
+      ),
+      0,
+    )
+    assert.equal((await crm(a, { action: 'deleteFile', id: file.id })).status, 201)
+    assert.equal((await call('media/' + file.id, a)).status, 404)
+  })
+  await t.test(
+    'staff login, encrypted connectors, worker delivery and authenticated inbound events with mock HTTP',
+    async () => {
+      const native = globalThis.fetch
+      const hits = []
+      globalThis.fetch = async (url, opts) => {
+        if (String(url).startsWith('http://127.0.0.1:')) return native(url, opts)
+        const u = new URL(url)
+        hits.push(u.hostname)
+        if (u.hostname === 'oauth2.googleapis.com') return Response.json({ access_token: 'test' })
+        if (u.hostname === 'gmail.googleapis.com') return Response.json({ id: 'mail1' })
+        if (u.hostname === 'graph.facebook.com') return Response.json({ messages: [{ id: 'wa1' }] })
+        if (u.hostname === 'api.twilio.com') return Response.json({ sid: 'tw1' })
+        if (u.hostname === 'api.in.exotel.com') return Response.json({ Call: { Sid: 'ex1' } })
+        throw Error('Unexpected destination')
+      }
+      try {
+        process.env.TC_STAFF_ONLY = '1'
+        process.env.TC_LIVE = '1'
+        process.env.TC_CONNECTOR_KEY = randomBytes(32).toString('hex')
+        const callback = 'https://example.org/api/hooks/maple/'
+        const tel = {
+          sid: 'account',
+          token: 'token',
+          agent: '+919000000001',
+          from: '+919000000002',
+        }
+        const config = {
+          Gmail: { clientId: 'demo', clientSecret: 'client', refreshToken: 'token' },
+          WhatsApp: {
+            phoneId: '123',
+            token: 'token',
+            appSecret: 'secret',
+            verifyToken: 'check',
+            version: 'v23.0',
+          },
+          Twilio: { ...tel, callback: callback + 'Twilio' },
+          Exotel: {
+            ...tel,
+            callback: callback + 'Exotel',
+            key: 'key',
+            secret: 'secret',
+            region: 'in',
+          },
+        }
+        execFileSync(process.execPath, ['tools/connectors.mjs', 'maple'], {
+          input: JSON.stringify(config),
+        })
+        assert.equal((await call('demo', null, { school: 'maple' })).status, 403)
+        assert.equal((await call('workspace', a)).status, 401)
+        const login = JSON.parse(readFileSync(temp + '/accounts.json', 'utf8')).maple
+        const auth = (await call('login', null, { school: 'maple', ...login })).data.token
+        assert.ok(auth)
+        for (const [provider, channel] of [
+          ['Gmail', 'Email'],
+          ['WhatsApp', 'WhatsApp'],
+          ['Exotel', 'Call'],
+          ['Twilio', 'Call'],
+        ]) {
+          const cmd = { ...item, id: randomUUID(), live: true, provider, channel, subject: 'visit' }
+          assert.equal((await crm(auth, cmd)).status, 201)
+          await Promise.all([processEvents(worker), processEvents(worker)])
+        }
+        assert.equal(hits.length, 5)
+        const log = (await read(auth)).crm.log
+        assert.equal(log.filter((l) => l.status === 'Sent').length, 2)
+        assert.equal(log.filter((l) => l.status === 'Dialling').length, 2)
+
+        const wa = JSON.stringify({
+          entry: [
+            {
+              changes: [
+                {
+                  value: {
+                    metadata: { phone_number_id: '123' },
+                    messages: [
+                      {
+                        id: 'incoming-1',
+                        from: '91' + original.enquiries[1].phone,
+                        text: { body: 'Tour enquiry' },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        })
+        const inbound = (signature) =>
+          native(url + '/hooks/maple/WhatsApp', {
+            method: 'POST',
+            body: wa,
+            headers: { 'Content-Type': 'application/json', 'x-hub-signature-256': signature },
+          })
+        assert.equal((await inbound('invalid')).status, 403)
+        const sig = 'sha256=' + createHmac('sha256', 'secret').update(wa).digest('hex')
+        for (let i = 0; i < 2; i++) assert.equal((await inbound(sig)).status, 200)
+        assert.equal((await read(auth)).crm.log.filter((l) => l.body === 'Tour enquiry').length, 1)
+        const twilio = async (id, fields) => {
+          const signed =
+            callback +
+            'Twilio/' +
+            id +
+            Object.keys(fields)
+              .sort()
+              .map((k) => k + fields[k])
+              .join('')
+          const signature = createHmac('sha1', 'token').update(signed).digest('base64')
+          const res = await native(url + '/hooks/maple/Twilio/' + id, {
+            method: 'POST',
+            body: new URLSearchParams(fields),
+            headers: { 'x-twilio-signature': signature },
+          })
+          assert.equal(res.status, 200)
+          return res.text()
+        }
+        const xml = await twilio('incoming', {
+          From: '+91' + original.enquiries[1].phone,
+          To: tel.from,
+          CallSid: 'in1',
+        })
+        const incoming = (await read(auth)).crm.log.find((x) => x.status === 'Incoming')
+        assert.ok(xml.includes(incoming.id))
+        await twilio(incoming.id, {
+          CallSid: 'in1',
+          DialCallStatus: 'completed',
+          DialCallDuration: '75',
+        })
+        assert.equal((await read(auth)).crm.log.find((x) => x.id === incoming.id).seconds, 75)
+        const { verifyMeta, verifyCall } = await import('../packages/domain/dist/index.js')
+        const bytes = Buffer.from('example')
+        assert.equal(verifyMeta(config.WhatsApp, bytes, 'bad'), false)
+        assert.ok(
+          verifyMeta(
+            config.WhatsApp,
+            bytes,
+            'sha256=' + createHmac('sha256', 'secret').update(bytes).digest('hex'),
+          ),
+        )
+        assert.equal(verifyCall(config.Twilio, 'Twilio', 'call', {}, 'bad'), false)
+      } finally {
+        globalThis.fetch = native
+        delete process.env.TC_LIVE
+        delete process.env.TC_STAFF_ONLY
+        delete process.env.TC_CONNECTOR_KEY
+      }
+    },
+  )
+}

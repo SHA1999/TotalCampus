@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { randomBytes, createHash } from 'node:crypto'
+import { randomBytes, createHash, scryptSync } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import pg from 'pg'
 const home = resolve(process.env.TC_HOME || '.local/demo')
@@ -19,6 +19,14 @@ if (cmd === 'stop') {
   if (running()) ctl('stop', '-m', 'fast', '-w')
   process.exit(0)
 }
+const mode = process.env.TC_STAFF_ONLY === '1' ? 'staff' : 'demo'
+const storedMode = existsSync(join(home, 'mode'))
+  ? read('mode')
+  : existsSync(join(cluster, 'PG_VERSION'))
+    ? 'demo'
+    : mode
+if (mode !== storedMode) throw Error('Use a separate, fresh TC_HOME for each access mode.')
+if (!existsSync(join(home, 'mode'))) put('mode', mode)
 if (!existsSync(join(cluster, 'PG_VERSION'))) {
   if (cmd !== 'start') throw new Error('Run pnpm db:start first.')
   put('owner.key', secret())
@@ -85,6 +93,36 @@ try {
   if (cmd === 'seed' && !(await client.query('SELECT 1 FROM campus.schools LIMIT 1')).rowCount) {
     await client.query(readFileSync('packages/database/seed.sql', 'utf8'))
     console.log('Seeded two fictional schools.')
+  }
+  if (!existsSync(join(home, 'media.key'))) put('media.key', secret())
+  if (cmd === 'seed') {
+    const accounts = existsSync(join(home, 'accounts.json'))
+      ? JSON.parse(read('accounts.json'))
+      : {}
+    for (const school of ['maple', 'cedar']) {
+      const login = 'staff-' + school
+      const { rows } = await client.query(
+        'SELECT user_id FROM campus.memberships WHERE user_id=$1 AND school_id=$2 AND password_hash IS NULL',
+        [login, school],
+      )
+      if (!rows.length) continue
+      const password = secret().slice(0, 24),
+        salt = secret()
+      accounts[school] = { login, password }
+      put('accounts.json', JSON.stringify(accounts, null, 2))
+      await client.query(
+        'UPDATE campus.memberships SET password_hash=$1 WHERE user_id=$2 AND school_id=$3',
+        [salt + ':' + scryptSync(password, salt, 64).toString('hex'), login, school],
+      )
+      await client.query(
+        "INSERT INTO campus.memberships(school_id,user_id,display_name,access_role) VALUES ($1,'admissions','Maya Roy','Counsellor'),($1,'observer','Rishi Jain','Viewer') ON CONFLICT DO NOTHING",
+        [school],
+      )
+      await client.query(
+        "INSERT INTO campus.templates(school_id,name,channel,subject,body) VALUES ($1,'Visit invitation','Email','Plan a school visit','Hello {{guardian}}, when would you like to visit our campus with {{student}}?'),($1,'Admissions update','WhatsApp','','Hello {{guardian}}, we received the enquiry for {{student}}. How can we help?') ON CONFLICT DO NOTHING",
+        [school],
+      )
+    }
   }
   await client.query('COMMIT')
   put('api.json', JSON.stringify({ ...config, user: 'campus_api', password: read('app.key') }))

@@ -1,5 +1,9 @@
 # TotalCampus
 
+**CRM release** · [Workflow guide, access roles, connector configuration and known limits](docs/crm.md)
+
+The CRM adds a shared inbox, calls, private recordings and attachments, contact and organisation records, deals, tasks, team access, templates, source rules, first-response reporting and CSV export. Default mode is entirely simulated.
+
 A runnable school admissions prototype for India. Two fictional schools share one PostgreSQL database. A single enquiry can become an enrolled student with a fee and class course. The product code is independent TypeScript. Frappe apps are used for feature discovery only.
 
 **Local demo only.** The school selector issues either demo identity without a password. Anyone reaching this demo can use both schools. Keep it on your own machine with sample data. Do not enter personal information, use it for real payments or deploy it to a public host.
@@ -60,4 +64,4 @@ To repeat discovery, place clean Git checkouts named `frappe`, `crm`, `education
 
 ## Release limits
 
-There is one demo administrator per school. Real identity verification, role and resource checks, backups, privacy controls and production operations remain open. A single mock receipt is the entire settlement model. There is no gateway, refund, ledger or ERPNext integration. Learning contains a staff preview of one sample lesson per class with four grade bands. Learner login, authoring and graded assessments remain open.
+Staff mode supports local passwords and three school-wide roles. Production identity verification, finer resource checks, backups, privacy controls and production operations remain open. A single mock receipt is the entire settlement model. There is no gateway, refund, ledger or ERPNext integration. Learning contains a staff preview of one sample lesson per class with four grade bands. Learner login, authoring and graded assessments remain open.

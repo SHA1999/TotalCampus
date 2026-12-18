@@ -1,3 +1,5 @@
+export * from './crm'
+import type { CRM } from './crm'
 import { z } from 'zod'
 export const stages = ['New', 'Contacted', 'Visit scheduled', 'Applied', 'Admitted'] as const
 export const sources = ['Website', 'Referral', 'Walk-in', 'Phone', 'Social media'] as const
@@ -36,6 +38,7 @@ export type Enrollment = {
   lessonComplete: boolean
 }
 export type Workspace = {
+  crm: CRM
   school: School
   name: string
   operator: string

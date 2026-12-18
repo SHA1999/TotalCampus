@@ -1,4 +1,15 @@
 'use client'
+import { CRMPage, crmPages } from './crm'
+import { StaffLogin } from './crm-editor'
+import {
+  ChartColumn,
+  ContactRound,
+  Handshake,
+  ListChecks,
+  MessagesSquare,
+  PhoneCall,
+  Settings,
+} from 'lucide-react'
 import { LessonPreview } from './lesson'
 import { useEffect, useState, useRef } from 'react'
 import {
@@ -54,7 +65,16 @@ import {
 } from './ui'
 
 const pages = ['Admissions', 'Follow-ups', 'Students', 'Fees', 'Learning'] as const
-type Page = (typeof pages)[number]
+type Page = (typeof pages)[number] | (typeof crmPages)[number]
+const crmIcons = [
+  MessagesSquare,
+  ContactRound,
+  Handshake,
+  ListChecks,
+  PhoneCall,
+  ChartColumn,
+  Settings,
+]
 const icons = [Inbox, CalendarCheck, Users, Wallet, BookOpen]
 const help = [
   'Manage enquiries and track each student through admission.',
@@ -80,6 +100,9 @@ function Logo() {
 export default function Home() {
   const [data, setData] = useState<Workspace>(),
     [token, setToken] = useState('')
+  const [login, setLogin] = useState(false)
+  const [requireLogin, setRequireLogin] = useState(false)
+  const [inboxLead, setInboxLead] = useState<string>()
   const [section, setSection] = useState<Page>('Admissions')
   const [stage, setStage] = useState('All stages'),
     [grade, setGrade] = useState('All classes'),
@@ -108,39 +131,49 @@ export default function Home() {
     setPage(0)
   }
   function open(p: Page) {
+    setInboxLead(undefined)
     setSection(p)
     reset()
     setDrawer(false)
     setBoard(false)
     setNotice('')
   }
-  async function load(which?: School) {
+  async function load(which?: School, auth?: string) {
     const step = ++sequence.current
     setError('')
     setBusy(true)
     try {
       const ticket = which
         ? (await request<{ token: string }>('demo', undefined, { school: which })).token
-        : token
+        : auth || token
       const payload = await request<Workspace>('workspace', ticket)
       if (sequence.current !== step) return
       setToken(ticket)
       setData(payload)
-      if (which) {
-        sessionStorage.setItem('tc-school', which)
+      if (which || auth) {
+        setLogin(false)
+        sessionStorage.setItem('tc-school', payload.school)
         open('Admissions')
         setEditing(null)
         setPaying(null)
         setSchoolMenu(false)
       }
     } catch (err) {
-      if (sequence.current === step) setError((err as Error).message)
+      if (sequence.current === step) {
+        setError((err as Error).message)
+        if ((err as Error).message.includes('sign-in required')) setRequireLogin(true)
+      }
     } finally {
       if (sequence.current === step) setBusy(false)
     }
   }
   useEffect(() => {
-    void load(sessionStorage.getItem('tc-school') === 'cedar' ? 'cedar' : 'maple')
+    request<{ mode: string }>('health')
+      .then((r) => {
+        if (r.mode === 'staff') setRequireLogin(true)
+        else void load(sessionStorage.getItem('tc-school') === 'cedar' ? 'cedar' : 'maple')
+      })
+      .catch(() => setError('The demo API is unavailable.'))
     const onkey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setDrawer(false)
       if ((e.metaKey || e.ctrlKey) && e.key === 'k' && !document.querySelector('dialog[open]')) {
@@ -163,6 +196,16 @@ export default function Home() {
     reset()
     void load()
   }
+  if (!data && requireLogin)
+    return (
+      <div className="loading">
+        <Logo />
+        <section className="panel sign">
+          <StaffLogin submit={(t) => load(undefined, t)} />
+          {error && <p role="alert">{error}</p>}
+        </section>
+      </div>
+    )
   if (!data)
     return (
       <div className="loading">
@@ -180,6 +223,13 @@ export default function Home() {
       </div>
     )
   const { enquiries, students } = data
+  const admin = data.crm.role === 'Admin'
+  const write = data.crm.role !== 'Viewer'
+  const crm = crmPages.find((p) => p === section)
+  const accountMenu = () => {
+    if (data.crm.staffOnly) setLogin(true)
+    else setSchoolMenu(true)
+  }
   const waiting = enquiries.filter((e) => todayOrLate(e))
   const extra = students.filter((s) => !s.paid)
   const filters = (e: Enquiry) =>
@@ -255,22 +305,35 @@ export default function Home() {
             <X />
           </button>
         </div>
-        <button
-          className="school-picker"
-          onClick={() => setSchoolMenu(true)}
-          aria-label="Switch schools"
-        >
+        <button className="school-picker" onClick={accountMenu} aria-label="Switch schools">
           <span className="school-icon">
             <Building2 size={18} />
           </span>
           <span className="info">
             <strong>{data.name}</strong>
-            <small>Demo workspace</small>
+            <small>{data.crm.staffOnly ? 'Staff workspace' : 'Demo workspace'}</small>
           </span>
           <ChevronsUpDown size={15} />
         </button>
         <nav>
-          {pages.map((p, i) => {
+          {([...pages.slice(0, 2), ...crmPages, ...pages.slice(2)] as Page[]).map((p) => {
+            const ci = crmPages.findIndex((c) => p === c)
+            if (ci >= 0) {
+              const Icon = crmIcons[ci]
+              const todo = data.crm.tasks.filter((t) => !t.done && t.due <= day()).length
+              return (
+                <div key={p}>
+                  {!ci && <small className="group">CRM</small>}
+                  <button aria-current={section === p ? 'page' : undefined} onClick={() => open(p)}>
+                    <Icon size={17} />
+                    {p}
+                    {p === 'Tasks' && todo > 0 && <span className="pill">{todo}</span>}
+                  </button>
+                </div>
+              )
+            }
+            const i = pages.findIndex((x) => x === p)
+            if (!admin && ['Students', 'Fees', 'Learning'].includes(p)) return null
             const Icon = icons[i]
             return (
               <div key={p}>
@@ -313,7 +376,7 @@ export default function Home() {
             <span className="avatar tone0">{short(data.operator)}</span>
             <span className="info">
               <strong>{data.operator}</strong>
-              <small>School administrator</small>
+              <small>{data.crm.role === 'Admin' ? 'School administrator' : data.crm.role}</small>
             </span>
           </div>
         </div>
@@ -335,15 +398,15 @@ export default function Home() {
             <Menu />
           </button>
           <span className="sep" />
-          <button className="crumb" onClick={() => setSchoolMenu(true)}>
+          <button className="crumb" onClick={accountMenu}>
             {data.name}
             <ChevronDown size={13} />
           </button>
           <ChevronRight className="crumb-arrow" size={14} />
           <span>{section}</span>
           <div className="bar-end">
-            <button className="mobile-school" onClick={() => setSchoolMenu(true)}>
-              {data.name.split(' ')[0]} · Demo
+            <button className="mobile-school" onClick={accountMenu}>
+              {data.name.split(' ')[0]} · {data.crm.staffOnly ? 'Staff' : 'Demo'}
             </button>
             <span className="date">
               <CalendarDays size={16} />
@@ -358,361 +421,410 @@ export default function Home() {
             >
               <RefreshCw size={16} className={busy ? 'spin' : ''} />
             </button>
-            <button
-              className="avatar tone0"
-              aria-label="Change demo school"
-              onClick={() => setSchoolMenu(true)}
-            >
+            <button className="avatar tone0" aria-label="Change demo school" onClick={accountMenu}>
               {short(data.operator)}
             </button>
           </div>
         </div>
         <div className="content">
-          <header className="heading">
-            <div>
-              <h1>{section}</h1>
-              <p>{help[pages.indexOf(section)]}</p>
-            </div>
-            {(admissions || follow) && (
-              <button className="primary" disabled={busy} onClick={() => setEditing('new')}>
-                <Plus size={18} />
-                New enquiry
-              </button>
-            )}
-          </header>
           {error && (
             <div role="alert">
-              {error} <button onClick={() => load(data.school)}>Reopen demo</button>
+              {error}
+              <button onClick={() => setLogin(true)}>Sign in</button>
             </div>
           )}
-          {admissions && (
-            <div className="metrics">
-              {metrics.map(({ Icon, title, items, value }, i) => (
-                <button
-                  className={'metric m' + i}
-                  key={title}
-                  onClick={() => {
-                    reset()
-                    setStage(stage === value ? 'All stages' : value)
-                  }}
-                  aria-pressed={stage === value && stage !== 'All stages'}
-                >
-                  <div>
-                    <span className="metric-icon">
-                      <Icon size={17} />
-                    </span>
-                    {title}
-                  </div>
-                  <div>
-                    <b>{items.length}</b>
-                    <Sparkline idx={i} list={items} />
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-          {!admissions && (
-            <div className="banner">
-              <span className="metric-icon">
-                {follow ? (
-                  <Clock3 />
-                ) : section === 'Fees' ? (
-                  <Banknote />
-                ) : section === 'Students' ? (
-                  <GraduationCap />
-                ) : (
-                  <BookOpen />
-                )}
-              </span>
-              <div>
-                <b>
-                  {follow
-                    ? waiting.length + ' due or overdue'
-                    : section === 'Fees'
-                      ? money(extra.reduce((v, s) => v + s.amount, 0)) + ' outstanding'
-                      : section === 'Students'
-                        ? students.length + ' enrolled students'
-                        : new Set(students.map((s) => s.course)).size + ' active courses'}
-                </b>
-                <p>
-                  {follow
-                    ? 'Open an enquiry to update the follow-up date or stage.'
-                    : section === 'Fees'
-                      ? 'Admission fees only. Payments are simulated.'
-                      : section === 'Students'
-                        ? 'Select a student to see the original enquiry.'
-                        : 'Each class includes one sample maths lesson.'}
-                </p>
-              </div>
-            </div>
-          )}
-          <section className="panel">
-            <div className="toolbar">
-              <label className="search">
-                <Search size={17} />
-                <input
-                  aria-label="Search"
-                  placeholder={roster ? 'Search students…' : 'Search enquiries…'}
-                  ref={find}
-                  value={q}
-                  onChange={(e) => {
-                    setQ(e.target.value)
-                    setPage(0)
-                  }}
-                />
-                {q ? (
-                  <button
-                    onClick={() => {
-                      setQ('')
-                      setPage(0)
-                    }}
-                    aria-label="Clear search"
-                  >
-                    <X size={16} />
-                  </button>
-                ) : (
-                  <kbd>⌘ K</kbd>
-                )}
-              </label>
-              <div className="tools">
-                {!roster && (
-                  <Select
-                    label="Filter stage"
-                    options={['All stages', ...stages.filter((s) => !follow || s !== 'Admitted')]}
-                    value={stage}
-                    onChange={(v) => {
-                      setPage(0)
-                      setStage(v)
-                    }}
-                  />
-                )}
-                <Select
-                  label="Filter class"
-                  options={['All classes', ...grades]}
-                  value={grade}
-                  onChange={(v) => {
-                    setPage(0)
-                    setGrade(v)
-                  }}
-                />
-                {admissions && (
-                  <div className="toggle">
-                    <button
-                      onClick={() => setBoard(false)}
-                      aria-pressed={!board}
-                      title="List view"
-                      aria-label="List view"
-                    >
-                      <List size={18} />
-                    </button>
-                    <button
-                      onClick={() => setBoard(true)}
-                      aria-pressed={board}
-                      title="Board view"
-                      aria-label="Board view"
-                    >
-                      <Columns3 size={17} />
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-            {total === 0 ? (
-              <div className="empty">
-                <Search />
-                <b>No matching records</b>
-                <p>Try another search or change the filters.</p>
-                <button className="secondary" onClick={reset}>
-                  Clear all filters
-                </button>
-              </div>
-            ) : board ? (
-              <div className="board">
-                {stages
-                  .filter((s) => stage === 'All stages' || stage === s)
-                  .map((s) => {
-                    const col = list.filter((e) => e.stage === s)
-                    return (
-                      <div key={s} className="lane">
-                        <div>
-                          <StageBadge stage={s} />
-                          <span>{col.length}</span>
-                        </div>
-                        {col.map((e) => (
-                          <button key={e.id} onClick={() => setEditing(e)}>
-                            <b>{e.student}</b>
-                            <small>
-                              Class {e.grade} · {e.source}
-                            </small>
-                            <DateText entry={e} />
-                          </button>
-                        ))}
-                      </div>
-                    )
-                  })}
-              </div>
-            ) : (
-              <>
-                <div className="table-wrap">
-                  <table className={roster ? 'roster' : undefined}>
-                    <thead>
-                      <tr>
-                        {(roster
-                          ? [
-                              'Student',
-                              'Class',
-                              'Enrolled',
-                              section === 'Fees' ? 'Fee amount' : 'Course',
-                              section === 'Fees' ? 'Payment' : learning ? 'Progress' : 'Access',
-                              '',
-                            ]
-                          : ['Student', 'Class', 'Guardian', 'Source', 'Stage', 'Follow-up', '']
-                        ).map((c) => (
-                          <th key={c}>{c}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {roster
-                        ? people.slice(start, start + count).map((s) => (
-                            <tr
-                              key={s.id}
-                              onClick={() => (learning ? setLesson(s) : setEditing(entry(s)))}
-                            >
-                              <td>
-                                <button className="person">
-                                  <Avatar name={s.student} />
-                                  <span>
-                                    {s.student}
-                                    <small>{s.admissionNo}</small>
-                                  </span>
-                                </button>
-                              </td>
-                              <td>Class {s.grade}</td>
-                              <td>{pretty(s.enrolled, true)}</td>
-                              <td>{section === 'Fees' ? money(s.amount) : s.course}</td>
-                              <td>
-                                <span
-                                  className={
-                                    'badge ' +
-                                    (section === 'Fees' && !s.paid
-                                      ? 's2'
-                                      : learning && !s.lessonComplete
-                                        ? 's0'
-                                        : 's4')
-                                  }
-                                >
-                                  <i />
-                                  {section === 'Fees'
-                                    ? s.paid
-                                      ? 'Paid'
-                                      : 'Due'
-                                    : learning
-                                      ? s.lessonComplete
-                                        ? 'Completed'
-                                        : 'Assigned'
-                                      : 'Active'}
-                                </span>
-                              </td>
-                              <td>
-                                {learning ? (
-                                  <button className="text-action">
-                                    {s.lessonComplete ? 'Review lesson' : 'Open lesson'}
-                                  </button>
-                                ) : section === 'Fees' && !s.paid ? (
-                                  <button
-                                    className="text-action"
-                                    onClick={(ev) => {
-                                      ev.stopPropagation()
-                                      setPaying(s)
-                                    }}
-                                  >
-                                    Record payment
-                                  </button>
-                                ) : (
-                                  <ChevronRight size={17} />
-                                )}
-                              </td>
-                            </tr>
-                          ))
-                        : list.slice(start, start + count).map((e) => (
-                            <tr key={e.id} onClick={() => setEditing(e)}>
-                              <td>
-                                <button className="person">
-                                  <Avatar name={e.student} />
-                                  {e.student}
-                                </button>
-                              </td>
-                              <td>Class {e.grade}</td>
-                              <td>
-                                <span className="guardian">
-                                  {e.guardian}
-                                  <small>
-                                    +91 {e.phone.slice(0, 5)} {e.phone.slice(5)}
-                                  </small>
-                                </span>
-                              </td>
-                              <td>
-                                <Source source={e.source} />
-                              </td>
-                              <td>
-                                <StageBadge stage={e.stage} />
-                              </td>
-                              <td>
-                                <DateText entry={e} />
-                              </td>
-                              <td>
-                                <ChevronRight size={17} />
-                              </td>
-                            </tr>
-                          ))}
-                    </tbody>
-                  </table>
+          {crm ? (
+            <CRMPage
+              page={crm}
+              key={data.school + crm + token.slice(-10)}
+              initial={inboxLead}
+              data={data}
+              token={token}
+              refresh={() => load()}
+            />
+          ) : (
+            <>
+              <header className="heading">
+                <div>
+                  <h1>{section}</h1>
+                  <p>{help[pages.findIndex((x) => x === section)]}</p>
                 </div>
-                <div className="paginate">
-                  <span>
-                    Showing {start + 1}–{Math.min(start + count, total)} of {total}
+                {write && (admissions || follow) && (
+                  <button className="primary" disabled={busy} onClick={() => setEditing('new')}>
+                    <Plus size={18} />
+                    New enquiry
+                  </button>
+                )}
+              </header>
+              {admissions && (
+                <div className="metrics">
+                  {metrics.map(({ Icon, title, items, value }, i) => (
+                    <button
+                      className={'metric m' + i}
+                      key={title}
+                      onClick={() => {
+                        reset()
+                        setStage(stage === value ? 'All stages' : value)
+                      }}
+                      aria-pressed={stage === value && stage !== 'All stages'}
+                    >
+                      <div>
+                        <span className="metric-icon">
+                          <Icon size={17} />
+                        </span>
+                        {title}
+                      </div>
+                      <div>
+                        <b>{items.length}</b>
+                        <Sparkline idx={i} list={items} />
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!admissions && (
+                <div className="banner">
+                  <span className="metric-icon">
+                    {follow ? (
+                      <Clock3 />
+                    ) : section === 'Fees' ? (
+                      <Banknote />
+                    ) : section === 'Students' ? (
+                      <GraduationCap />
+                    ) : (
+                      <BookOpen />
+                    )}
                   </span>
                   <div>
-                    <button
-                      onClick={() => setPage(Math.max(0, page - 1))}
-                      disabled={!start}
-                      aria-label="Previous page"
-                    >
-                      <ChevronLeft size={16} />
-                    </button>
-                    {Array.from({ length: last + 1 }, (_, n) => n)
-                      .filter((n) => Math.abs(n - start / count) < 3)
-                      .map((n) => (
-                        <button
-                          key={n}
-                          aria-current={n === start / count ? 'page' : undefined}
-                          onClick={() => setPage(n)}
-                        >
-                          {n + 1}
-                        </button>
-                      ))}
-                    <button
-                      onClick={() => setPage(page + 1)}
-                      disabled={page >= last}
-                      aria-label="Next page"
-                    >
-                      <ChevronRight size={16} />
-                    </button>
+                    <b>
+                      {follow
+                        ? waiting.length + ' due or overdue'
+                        : section === 'Fees'
+                          ? money(extra.reduce((v, s) => v + s.amount, 0)) + ' outstanding'
+                          : section === 'Students'
+                            ? students.length + ' enrolled students'
+                            : new Set(students.map((s) => s.course)).size + ' active courses'}
+                    </b>
+                    <p>
+                      {follow
+                        ? 'Open an enquiry to update the follow-up date or stage.'
+                        : section === 'Fees'
+                          ? 'Admission fees only. Payments are simulated.'
+                          : section === 'Students'
+                            ? 'Select a student to see the original enquiry.'
+                            : 'Each class includes one sample maths lesson.'}
+                    </p>
                   </div>
                 </div>
-              </>
-            )}
-          </section>
+              )}
+              <section className="panel">
+                <div className="toolbar">
+                  <label className="search">
+                    <Search size={17} />
+                    <input
+                      aria-label="Search"
+                      placeholder={roster ? 'Search students…' : 'Search enquiries…'}
+                      ref={find}
+                      value={q}
+                      onChange={(e) => {
+                        setQ(e.target.value)
+                        setPage(0)
+                      }}
+                    />
+                    {q ? (
+                      <button
+                        onClick={() => {
+                          setQ('')
+                          setPage(0)
+                        }}
+                        aria-label="Clear search"
+                      >
+                        <X size={16} />
+                      </button>
+                    ) : (
+                      <kbd>⌘ K</kbd>
+                    )}
+                  </label>
+                  <div className="tools">
+                    {!roster && (
+                      <Select
+                        label="Filter stage"
+                        options={[
+                          'All stages',
+                          ...stages.filter((s) => !follow || s !== 'Admitted'),
+                        ]}
+                        value={stage}
+                        onChange={(v) => {
+                          setPage(0)
+                          setStage(v)
+                        }}
+                      />
+                    )}
+                    <Select
+                      label="Filter class"
+                      options={['All classes', ...grades]}
+                      value={grade}
+                      onChange={(v) => {
+                        setPage(0)
+                        setGrade(v)
+                      }}
+                    />
+                    {admissions && (
+                      <div className="toggle">
+                        <button
+                          onClick={() => setBoard(false)}
+                          aria-pressed={!board}
+                          title="List view"
+                          aria-label="List view"
+                        >
+                          <List size={18} />
+                        </button>
+                        <button
+                          onClick={() => setBoard(true)}
+                          aria-pressed={board}
+                          title="Board view"
+                          aria-label="Board view"
+                        >
+                          <Columns3 size={17} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                {total === 0 ? (
+                  <div className="empty">
+                    <Search />
+                    <b>No matching records</b>
+                    <p>Try another search or change the filters.</p>
+                    <button className="secondary" onClick={reset}>
+                      Clear all filters
+                    </button>
+                  </div>
+                ) : board ? (
+                  <div className="board">
+                    {stages
+                      .filter((s) => stage === 'All stages' || stage === s)
+                      .map((s) => {
+                        const col = list.filter((e) => e.stage === s)
+                        return (
+                          <div key={s} className="lane">
+                            <div>
+                              <StageBadge stage={s} />
+                              <span>{col.length}</span>
+                            </div>
+                            {col.map((e) => (
+                              <button key={e.id} onClick={() => setEditing(e)}>
+                                <b>{e.student}</b>
+                                <small>
+                                  Class {e.grade} · {e.source}
+                                </small>
+                                <DateText entry={e} />
+                              </button>
+                            ))}
+                          </div>
+                        )
+                      })}
+                  </div>
+                ) : (
+                  <>
+                    <div className="table-wrap">
+                      <table className={roster ? 'roster' : undefined}>
+                        <thead>
+                          <tr>
+                            {(roster
+                              ? [
+                                  'Student',
+                                  'Class',
+                                  'Enrolled',
+                                  section === 'Fees' ? 'Fee amount' : 'Course',
+                                  section === 'Fees' ? 'Payment' : learning ? 'Progress' : 'Access',
+                                  '',
+                                ]
+                              : ['Student', 'Class', 'Guardian', 'Source', 'Stage', 'Follow-up', '']
+                            ).map((c) => (
+                              <th key={c}>{c}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {roster
+                            ? people.slice(start, start + count).map((s) => (
+                                <tr
+                                  key={s.id}
+                                  onClick={() => (learning ? setLesson(s) : setEditing(entry(s)))}
+                                >
+                                  <td>
+                                    <button className="person">
+                                      <Avatar name={s.student} />
+                                      <span>
+                                        {s.student}
+                                        <small>{s.admissionNo}</small>
+                                      </span>
+                                    </button>
+                                  </td>
+                                  <td>Class {s.grade}</td>
+                                  <td>{pretty(s.enrolled, true)}</td>
+                                  <td>{section === 'Fees' ? money(s.amount) : s.course}</td>
+                                  <td>
+                                    <span
+                                      className={
+                                        'badge ' +
+                                        (section === 'Fees' && !s.paid
+                                          ? 's2'
+                                          : learning && !s.lessonComplete
+                                            ? 's0'
+                                            : 's4')
+                                      }
+                                    >
+                                      <i />
+                                      {section === 'Fees'
+                                        ? s.paid
+                                          ? 'Paid'
+                                          : 'Due'
+                                        : learning
+                                          ? s.lessonComplete
+                                            ? 'Completed'
+                                            : 'Assigned'
+                                          : 'Active'}
+                                    </span>
+                                  </td>
+                                  <td>
+                                    {learning ? (
+                                      <button className="text-action">
+                                        {s.lessonComplete ? 'Review lesson' : 'Open lesson'}
+                                      </button>
+                                    ) : section === 'Fees' && !s.paid ? (
+                                      <button
+                                        className="text-action"
+                                        onClick={(ev) => {
+                                          ev.stopPropagation()
+                                          setPaying(s)
+                                        }}
+                                      >
+                                        Record payment
+                                      </button>
+                                    ) : (
+                                      <ChevronRight size={17} />
+                                    )}
+                                  </td>
+                                </tr>
+                              ))
+                            : list.slice(start, start + count).map((e) => (
+                                <tr key={e.id} onClick={() => setEditing(e)}>
+                                  <td>
+                                    <button className="person">
+                                      <Avatar name={e.student} />
+                                      {e.student}
+                                    </button>
+                                  </td>
+                                  <td>Class {e.grade}</td>
+                                  <td>
+                                    <span className="guardian">
+                                      {e.guardian}
+                                      <small>
+                                        +91 {e.phone.slice(0, 5)} {e.phone.slice(5)}
+                                      </small>
+                                    </span>
+                                  </td>
+                                  <td>
+                                    <Source source={e.source} />
+                                  </td>
+                                  <td>
+                                    <StageBadge stage={e.stage} />
+                                  </td>
+                                  <td>
+                                    <DateText entry={e} />
+                                  </td>
+                                  <td>
+                                    <ChevronRight size={17} />
+                                  </td>
+                                </tr>
+                              ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="paginate">
+                      <span>
+                        Showing {start + 1}–{Math.min(start + count, total)} of {total}
+                      </span>
+                      <div>
+                        <button
+                          onClick={() => setPage(Math.max(0, page - 1))}
+                          disabled={!start}
+                          aria-label="Previous page"
+                        >
+                          <ChevronLeft size={16} />
+                        </button>
+                        {Array.from({ length: last + 1 }, (_, n) => n)
+                          .filter((n) => Math.abs(n - start / count) < 3)
+                          .map((n) => (
+                            <button
+                              key={n}
+                              aria-current={n === start / count ? 'page' : undefined}
+                              onClick={() => setPage(n)}
+                            >
+                              {n + 1}
+                            </button>
+                          ))}
+                        <button
+                          onClick={() => setPage(page + 1)}
+                          disabled={page >= last}
+                          aria-label="Next page"
+                        >
+                          <ChevronRight size={16} />
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </section>
+            </>
+          )}
         </div>
       </main>
       {editing && (
         <Editor
+          readonly={!write}
+          inbox={
+            editing === 'new'
+              ? undefined
+              : () => {
+                  const id = editing.id
+                  setEditing(null)
+                  open('Inbox')
+                  setInboxLead(id)
+                }
+          }
           entry={editing === 'new' ? undefined : editing}
           token={token}
           close={() => setEditing(null)}
           done={done}
         />
+      )}
+      {login && (
+        <Dialog title="Staff sign-in" close={() => setLogin(false)}>
+          <StaffLogin submit={(t) => load(undefined, t)} close={() => setLogin(false)} />
+          {data.crm.staffOnly && (
+            <footer>
+              <button
+                className="text-action"
+                onClick={() => {
+                  sequence.current++
+                  setToken('')
+                  setLogin(false)
+                  setData(undefined)
+                  setRequireLogin(true)
+                  setError('')
+                  setEditing(null)
+                  setLesson(null)
+                  setPaying(null)
+                }}
+              >
+                Sign out
+              </button>
+            </footer>
+          )}
+        </Dialog>
       )}
       {schoolMenu && (
         <Dialog title="Switch demo school" close={() => setSchoolMenu(false)}>
@@ -725,6 +837,15 @@ export default function Home() {
                 {key === data.school ? <Check size={18} /> : <ArrowRight size={18} />}
               </button>
             ))}
+            <button
+              onClick={() => {
+                setSchoolMenu(false)
+                setLogin(true)
+              }}
+            >
+              Staff sign-in
+              <ArrowRight size={18} />
+            </button>
           </div>
         </Dialog>
       )}

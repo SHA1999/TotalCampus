@@ -9,19 +9,23 @@ import {
   type Draft,
 } from '@campus/contracts'
 
-export class Problem extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message)
-  }
-}
-const missing = () => new Problem(404, 'Record not found for this school.')
+import { Problem, event, writable, missing } from './base'
+import { dashboard } from './crm'
+import { dispatch } from './delivery'
+export * from './base'
+export * from './crm'
+export * from './media'
+export * from './delivery'
+export * from './providers'
+
 export function asStaff<T>(db: DB, actor: Actor, op: (tx: Tx) => Promise<T>) {
   return scoped(db, actor, async (tx) => {
-    const result = await tx.execute(sql`SELECT 1 FROM campus.memberships`)
-    if (result.rows.length !== 1) throw new Problem(403, 'Your school membership is inactive.')
+    const result = await tx.execute(sql`SELECT revision FROM campus.memberships`)
+    if (
+      result.rows.length !== 1 ||
+      ('revision' in actor && result.rows[0].revision !== actor.revision)
+    )
+      throw new Problem(403, 'Your school membership is inactive.')
     return op(tx)
   })
 }
@@ -34,8 +38,12 @@ export async function workspace(tx: Tx): Promise<Workspace> {
     await tx.execute(sql`SELECT id,student,guardian,phone,grade,source,follow_up::text AS "followUp",note,stage,version,created,updated
      FROM campus.enquiries ORDER BY updated DESC,id`)
   ).rows
-  const students = (
-    await tx.execute(sql`SELECT x.id, x.enquiry_id AS "enquiryId", e.student, x.grade, x.enrolled::text,
+  const crm = await dashboard(tx, String(meta.school))
+  const students =
+    crm.role !== 'Admin'
+      ? []
+      : (
+          await tx.execute(sql`SELECT x.id, x.enquiry_id AS "enquiryId", e.student, x.grade, x.enrolled::text,
     'TC-'||lpad(x.admission_no::text,greatest(4,length(x.admission_no::text)),'0') AS "admissionNo",
     c.title AS course, i.amount, r.issued IS NOT NULL AS paid, l.completed_at IS NOT NULL AS "lessonComplete"
     FROM campus.enrolments x JOIN campus.enquiries e ON (e.school_id,e.id)=(x.school_id,x.enquiry_id)
@@ -44,14 +52,16 @@ export async function workspace(tx: Tx): Promise<Workspace> {
     LEFT JOIN campus.receipts r ON (r.school_id,r.enrolment_id)=(x.school_id,x.id)
     LEFT JOIN campus.lesson_completions l ON (l.school_id,l.enrolment_id)=(x.school_id,x.id)
     ORDER BY x.admission_no DESC`)
-  ).rows
-  return { ...meta, enquiries, students } as unknown as Workspace
-}
-async function event(tx: Tx, id: string, action: string) {
-  await tx.execute(sql`INSERT INTO campus.events(school_id,enquiry_id,actor,action)
- VALUES (campus.school_ctx(),${id},campus.user_ctx(),${action})`)
+        ).rows
+  return {
+    ...meta,
+    enquiries,
+    students,
+    crm,
+  } as unknown as Workspace
 }
 export async function create(tx: Tx, input: Draft) {
+  await writable(tx, false)
   const e = createEnquiry.parse(input)
   const result = await tx.execute(sql`INSERT INTO campus.enquiries
  (school_id,id,student,guardian,grade,source,phone,follow_up,note)
@@ -67,6 +77,7 @@ export async function create(tx: Tx, input: Draft) {
   return { id: e.id }
 }
 export async function edit(tx: Tx, key: string, input: Edit) {
+  await writable(tx, false)
   const id = validId.parse(key),
     e = changeEnquiry.parse(input)
   const [old] = (
@@ -94,6 +105,7 @@ export async function edit(tx: Tx, key: string, input: Edit) {
   return { id }
 }
 export async function receipt(tx: Tx, student: string) {
+  await writable(tx, true)
   const id = validId.parse(student)
   const [row] = (await tx.execute(sql`SELECT enquiry_id FROM campus.enrolments WHERE id=${id}`))
     .rows
@@ -112,8 +124,10 @@ export async function timeline(tx: Tx, key: string) {
 }
 export async function processEvents(db: DB) {
   const schools = (await db.execute(sql`SELECT id FROM campus.schools ORDER BY id`)).rows
-  for (const { id } of schools)
+  for (const { id } of schools) {
+    await dispatch(db, String(id))
     await scoped(db, { school: String(id), user: 'worker' }, async (tx) => {
+      await tx.execute(sql`DELETE FROM campus.media WHERE expires<=now()`)
       await tx.execute(sql`WITH batch AS (
      SELECT school_id,id FROM campus.events WHERE processed IS NULL ORDER BY created LIMIT 50 FOR UPDATE SKIP LOCKED
    ), claimed AS (
@@ -121,6 +135,7 @@ export async function processEvents(db: DB) {
      RETURNING e.school_id,e.id,e.action
    ) INSERT INTO campus.activity SELECT school_id,id,action FROM claimed ON CONFLICT DO NOTHING`)
     })
+  }
 }
 
 async function requireLesson(tx: Tx, key: string) {
@@ -132,6 +147,7 @@ export async function previewLesson(tx: Tx, id: string) {
   return (await requireLesson(tx, id)).lesson
 }
 export async function submitLesson(tx: Tx, id: string, input: unknown) {
+  await writable(tx, true)
   const exercise = await requireLesson(tx, id)
   if (!exercise.matches(input)) return { correct: false }
   const result =

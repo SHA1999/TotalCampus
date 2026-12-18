@@ -1,3 +1,4 @@
+import { crmJourney } from './crm-browser.mjs'
 import { chromium } from 'playwright'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -133,6 +134,7 @@ try {
   await button('Switch schools').click()
   await dialog.getByText('Maple Grove School').click()
   await page.getByText('Showing 1–8 of 27').waitFor()
+  await crmJourney(page, button, snap, dialog)
   for (const width of [1280, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 844 })
     assert.equal(

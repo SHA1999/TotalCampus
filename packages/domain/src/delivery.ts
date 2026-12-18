@@ -1,0 +1,138 @@
+import { scoped, sql, type DB, type Tx } from '@campus/database'
+import { type Interaction, type Provider, id as validId } from '@campus/contracts'
+import { account, deliver, recording, type Account } from './providers'
+import { markResponse } from './crm'
+import { missing, event } from './base'
+import { formatOf, saveFile } from './media'
+
+export async function dispatch(db: DB, school: string) {
+  const actor = { school, user: 'worker' }
+  const item = (await scoped(
+    db,
+    actor,
+    async (tx) => (await tx.execute(sql`SELECT * FROM campus.claim_delivery()`)).rows[0],
+  )) as Interaction | undefined
+  if (!item) return
+  let receipt: string | null = null
+  try {
+    const cfg = account(school, item.provider as Provider)
+    if (cfg) {
+      const external = await deliver(item, cfg)
+      if (typeof external === 'string' && external.length) receipt = external
+    }
+  } catch {
+    /* Ambiguous send results need manual reconciliation, never a blind retry. */
+  }
+  await scoped(db, actor, (tx) =>
+    tx.execute(sql`SELECT campus.finish_delivery(${item.id},${receipt})`),
+  )
+}
+export type Incoming = { id: string; from: string; subject: string; body: string }
+export async function receive(tx: Tx, provider: 'Gmail' | 'WhatsApp', msg: Incoming) {
+  if (!msg.id || !msg.from) return false
+  const email = provider === 'Gmail'
+  const address = email ? msg.from.toLowerCase() : msg.from.replace(/^\+?91(?=\d{10}$)/, '')
+  const matches = (
+    await tx.execute(sql`SELECT lead FROM campus.contacts WHERE lead IS NOT NULL AND
+  ${email ? sql`lower(email)` : sql`phone`}=${address} LIMIT 2`)
+  ).rows
+  // Never guess which pupil an ambiguous message belongs to.
+  if (matches.length !== 1) return false
+  const lead = String(matches[0].lead)
+  const result =
+    await tx.execute(sql`INSERT INTO campus.interactions(school_id,lead,actor,channel,direction,provider,destination,external_id,subject,body,status)
+ VALUES(campus.school_ctx(),${lead},campus.user_ctx(),${email ? 'Email' : 'WhatsApp'},'Inbound',${provider},${address},${msg.id},${msg.subject},${msg.body.slice(0, 4000)},'Received')
+ ON CONFLICT DO NOTHING`)
+  if (result.rowCount) await event(tx, lead, provider + ' · received')
+  return !!result.rowCount
+}
+export async function handleMeta(tx: Tx, c: Account, body: any) {
+  for (const entry of body.entry ?? [])
+    for (const change of entry.changes ?? []) {
+      const { messages = [], statuses = [], metadata } = change.value
+      if (metadata?.phone_number_id !== c.phoneId) continue
+      for (const msg of messages)
+        await receive(tx, 'WhatsApp', {
+          id: msg.id,
+          from: msg.from,
+          subject: '',
+          body: msg.text?.body || '[' + msg.type + ']',
+        })
+      for (const s of statuses) {
+        const status = (
+          { delivered: 'Delivered', read: 'Read', failed: 'Failed' } as Record<string, string>
+        )[s.status]
+        if (typeof status === 'string')
+          await tx.execute(
+            sql`UPDATE campus.interactions SET status=${status} WHERE provider='WhatsApp' AND external_id=${s.id} AND direction='Outbound' AND (status='Sent' OR (status='Delivered' AND ${status}='Read'))`,
+          )
+      }
+    }
+  return { ok: true }
+}
+export async function handleCall(tx: Tx, provider: string, c: Account, key: string, body: Account) {
+  const id = validId.parse(key)
+  const [item] = (
+    await tx.execute(
+      sql`SELECT i.*,c.consent AND c.phone=i.destination AS allowed FROM campus.interactions i JOIN campus.contacts c ON c.lead=i.lead WHERE i.id=${id} AND i.provider=${provider} AND i.external_id=${body.CallSid || body.Sid || ''} FOR UPDATE OF i`,
+    )
+  ).rows
+  if (!item) throw missing()
+  const lead = String(item.lead)
+  const status = body.DialCallStatus || body.CallStatus || body.Status
+  const seconds = Number(body.DialCallDuration || body.CallDuration || body.Duration || 0)
+  if (
+    ['completed', 'busy', 'no-answer', 'failed', 'canceled'].includes(status) &&
+    (item.status === 'Dialling' || item.status === 'Incoming')
+  ) {
+    const next = status === 'completed' ? 'Completed' : 'Missed'
+    await tx.execute(
+      sql`UPDATE campus.interactions SET status=${next},seconds=${Number.isSafeInteger(seconds) && seconds >= 0 ? seconds : 0} WHERE id=${id}`,
+    )
+    if (next === 'Completed') await markResponse(tx, lead)
+    await event(tx, lead, provider + ' · ' + next)
+  }
+  if (body.RecordingUrl && item.subject === 'Record' && item.allowed) {
+    if (item.status !== 'Completed' && status !== 'completed')
+      throw new Error('Awaiting final call state')
+    const bytes = await recording(c, provider, body.RecordingUrl)
+    const kind = formatOf(bytes)
+    await saveFile(
+      tx,
+      lead,
+      id,
+      'recording.' + (kind === 'audio/wav' ? 'wav' : 'mp3'),
+      kind,
+      bytes,
+      true,
+    )
+  }
+  return { ok: true }
+}
+
+// Incoming Twilio Voice webhook. Forward only to the configured agent. Never auto-record inbound calls.
+export async function incomingVoice(tx: Tx, c: Account, body: Account) {
+  if (!body.CallSid || body.To !== c.from || !body.From) throw missing()
+  const phone = body.From.replace(/^\+?91(?=\d{10}$)/, '')
+  const contacts = (
+    await tx.execute(
+      sql`SELECT lead FROM campus.contacts WHERE lead IS NOT NULL AND phone=${phone} LIMIT 2`,
+    )
+  ).rows
+  let action = ''
+  if (contacts.length === 1) {
+    const lead = String(contacts[0].lead)
+    const result =
+      await tx.execute(sql`INSERT INTO campus.interactions(school_id,lead,actor,channel,direction,provider,destination,external_id,status)
+ VALUES(campus.school_ctx(),${lead},campus.user_ctx(),'Call','Inbound','Twilio',${phone},${body.CallSid},'Incoming')
+ ON CONFLICT DO NOTHING RETURNING id`)
+    if (result.rowCount) await event(tx, lead, 'Incoming Twilio call')
+    const [log] = (
+      await tx.execute(
+        sql`SELECT id FROM campus.interactions WHERE provider='Twilio' AND external_id=${body.CallSid} AND lead=${lead}`,
+      )
+    ).rows
+    if (log) action = ' action="' + c.callback + '/' + log.id + '"'
+  }
+  return '<Response><Dial' + action + '>' + c.agent + '</Dial></Response>'
+}

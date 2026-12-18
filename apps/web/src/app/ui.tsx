@@ -174,11 +174,15 @@ export async function request<T>(
   return response.json()
 }
 export function Editor({
+  readonly,
+  inbox,
   entry,
   token,
   close,
   done,
 }: {
+  readonly?: boolean
+  inbox?: () => void
   entry?: Enquiry
   token: string
   close: () => void
@@ -189,7 +193,7 @@ export function Editor({
   const [saving, setSaving] = useState(false),
     [error, setError] = useState('')
   const [history, setHistory] = useState<{ summary: string; created: string }[]>([])
-  const locked = entry?.stage === 'Admitted'
+  const locked = readonly || entry?.stage === 'Admitted'
   useEffect(() => {
     if (entry)
       request<typeof history>('enquiries/' + entry.id + '/activity', token)
@@ -198,7 +202,15 @@ export function Editor({
   }, [entry, token])
   return (
     <Dialog
-      title={entry ? (locked ? 'Enrolment details' : 'Edit enquiry') : 'New enquiry'}
+      title={
+        entry
+          ? readonly
+            ? 'Enquiry details'
+            : locked
+              ? 'Enrolment details'
+              : 'Edit enquiry'
+          : 'New enquiry'
+      }
       close={() => {
         if (!saving) close()
       }}
@@ -356,6 +368,16 @@ export function Editor({
         )}
         {error && <div role="alert">{error}</div>}
         <footer>
+          {inbox && (
+            <button
+              type="button"
+              className="text-action to-inbox"
+              onClick={inbox}
+              disabled={saving}
+            >
+              Open inbox
+            </button>
+          )}
           <button type="button" className="secondary" onClick={close} disabled={saving}>
             {locked ? 'Close' : 'Cancel'}
           </button>
