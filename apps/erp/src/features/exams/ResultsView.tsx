@@ -7,7 +7,7 @@ import { Button, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
-import { academicLabel, useReport } from '../finance/shared'
+import { academicLabel, useReport } from '@campus/workspace/features/forms/shared'
 
 export function ResultsView({
   exam,

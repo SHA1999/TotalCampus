@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { Button, Dialog, Form } from '@campus/ui'
 import { request } from '@campus/api-client'
-import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useWorkspace } from '../../layouts/workspace'
 import './finance.css'
 
 export const academicLabel = (year: number) =>

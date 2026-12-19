@@ -3,6 +3,7 @@ import { crmJourney } from './crm-browser.mjs'
 import { financeJourney } from './finance-browser.mjs'
 import { schoolDayJourney } from './school-day-browser.mjs'
 import { examJourney } from './exam-browser.mjs'
+import { staffJourney } from './staff-browser.mjs'
 import { chromium } from 'playwright'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -131,7 +132,7 @@ try {
         if (section) {
           await tab.getByRole('button', { name: 'Open ' + section, exact: true }).click()
           await tab.getByRole('heading', { name: section, exact: true }).waitFor()
-        } else await tab.getByText('Staff directory').waitFor()
+        } else await tab.getByRole('button', { name: 'Open Staff', exact: true }).waitFor()
         console.log(product + ' standalone passed')
       } finally {
         await tab.close()
@@ -163,7 +164,7 @@ try {
   await button('Dark theme').click()
   await snap('shell-mobile')
   await button('Open HRMS').click()
-  await page.getByText('Staff directory').waitFor()
+  await button('Open Staff').waitFor()
   assert.deepEqual(await page.locator('aside nav button').allTextContents(), sidebars.get('hrms'))
   await button('Light theme').click()
   await page.setViewportSize({ width: 1440, height: 1000 })
@@ -395,6 +396,7 @@ try {
   await financeJourney({ page, button, snap, dialog, choose, switchProduct })
   await schoolDayJourney({ page, button, snap, dialog, choose })
   await examJourney({ page, button, snap, dialog, choose })
+  await staffJourney({ page, button, snap, dialog, choose, switchProduct })
   await switchProduct('LMS')
   await button('Learning').click()
   await page
@@ -500,9 +502,15 @@ try {
       'Fee billing',
       'Accounting',
       'Learning',
+      'Staff',
+      'Staff attendance',
+      'Staff leave',
+      'Payroll',
+      'My HR',
     ]) {
       if (section === 'Students') await switchProduct('ERP')
       if (section === 'Learning') await switchProduct('LMS')
+      if (section === 'Staff') await switchProduct('HRMS')
       await page.locator('aside nav button').filter({ hasText: section }).first().click()
       await page.getByRole('heading', { name: section, exact: true }).waitFor()
       assert.equal(
@@ -546,8 +554,8 @@ try {
   assert.equal(await page.locator('.app-card').count(), 1)
   assert.equal(await button('CRM').count(), 0)
   await button('Open HRMS').click()
-  await page.getByText('My leave').waitFor()
-  assert.equal(await page.getByText('Staff directory').count(), 0)
+  await button('Open My HR').waitFor()
+  assert.equal(await button('Open Staff').count(), 0)
   await page.goBack()
   await button('Open HRMS').waitFor()
   await page.goBack()

@@ -25,6 +25,10 @@ export function permissions(profiles: Role[]): Permissions {
     manageAcademics: has('ERP Admin'),
     fees,
     payment: has('ERP Admin', 'Accounts Manager'),
+    hrManage: has('HR Manager'),
+    hrStaff: has('HR Manager', 'HR User'),
+    hrLeave: has('HR Manager', 'Leave Approver'),
+    hrSelf: has('Employee'),
     lessons,
     grade,
   }

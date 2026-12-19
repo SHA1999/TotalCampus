@@ -23,12 +23,12 @@ Each account belongs to a school. There is no cross-school administrator in the 
 | LMS | Moderator, Batch Evaluator | Learning roster, lesson previews and recording demo completion |
 | LMS | Course Creator | Learning roster and lesson previews only |
 | LMS | LMS Student | Sample catalogue only. No staff roster or personal records |
-| HRMS | HR Manager | Directory, attendance, leave approvals and payroll previews |
-| HRMS | HR User | Directory and attendance previews |
-| HRMS | Leave Approver | Leave queue preview |
-| HRMS | Employee | Personal leave and attendance previews |
+| HRMS | HR Manager | Staff records, attendance, leave, salaries and payroll. Accounts posts and pays payroll |
+| HRMS | HR User | Read staff, mark attendance and record leave requests |
+| HRMS | Leave Approver | Read and decide staff leave, except their own |
+| HRMS | Employee | Their own leave, attendance and payslips, once HR links their sign-in |
 
-HRMS uses fixed fictional examples. ERP and LMS examples sit alongside the existing working enrolment, demo fee and lesson flows. No payroll, staff attendance, course authoring or learner identity system runs here. A role that grants only sample content never needs school records for that content.
+HRMS works with the records described in the [staff guide](staff.md). LMS examples sit alongside the existing working enrolment, demo fee and lesson flows. No course authoring or learner identity system runs here. A role that grants only sample content never needs school records for that content.
 
 ## Frappe references and local choices
 

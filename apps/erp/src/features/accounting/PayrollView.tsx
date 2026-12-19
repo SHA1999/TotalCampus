@@ -1,0 +1,163 @@
+'use client'
+import { useState } from 'react'
+import { paymentMethods, type PayRun, type PayRunList } from '@campus/contracts'
+import { DatePicker, Select } from '@campus/ui'
+import { request } from '@campus/api-client'
+import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { LoadingPanel } from '@campus/workspace/layouts/Loading'
+import { ActionDialog, ReasonDialog, useReport } from '@campus/workspace/features/forms/shared'
+import { exactMoney } from '@campus/workspace/lib/format'
+
+const monthLabel = (month: string) =>
+  new Date(month + '-01').toLocaleDateString('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+
+export function PayrollView({
+  canPost,
+  done,
+}: {
+  canPost: boolean
+  done: (message: string) => void
+}) {
+  const { token } = useWorkspace()
+  const { data, error, reload } = useReport<PayRunList>('erp/payroll')
+  const [acting, setActing] = useState<{ run: PayRun; step: 'post' | 'pay' | 'reverse' }>()
+  function finished(message: string) {
+    setActing(undefined)
+    done(message)
+    void reload()
+  }
+  if (!data)
+    return error ? (
+      <div role="alert">
+        {error} <button onClick={() => void reload()}>Try again</button>
+      </div>
+    ) : (
+      <LoadingPanel label="payroll" />
+    )
+  const run = acting?.run
+  const button = (row: PayRun, step: 'post' | 'pay' | 'reverse', label: string) => (
+    <button
+      className="text-action"
+      aria-label={`${label} for ${monthLabel(row.month)}`}
+      onClick={() => setActing({ run: row, step })}
+    >
+      {label}
+    </button>
+  )
+  return (
+    <>
+      <div className="finance-heading">
+        <div>
+          <h2>Payroll from HR</h2>
+          <p>Post each month’s salaries, then record the payment. Payslips stay with HR.</p>
+        </div>
+      </div>
+      {error && <div role="alert">{error}</div>}
+      {data.runs.length ? (
+        <div className="table-wrap finance-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Month</th>
+                <th>Status</th>
+                <th className="amount">Salaries</th>
+                <th className="amount">Deductions</th>
+                <th className="amount">To pay</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {data.runs.map((row) => (
+                <tr key={row.id}>
+                  <td>
+                    <strong>{monthLabel(row.month)}</strong>
+                    <small>{row.employees} staff</small>
+                  </td>
+                  <td data-label="Status">
+                    {row.state}
+                    <small>{[row.voucher, row.paymentVoucher].filter(Boolean).join(', ')}</small>
+                  </td>
+                  <td className="amount" data-label="Salaries">
+                    {exactMoney(row.gross)}
+                  </td>
+                  <td className="amount" data-label="Deductions">
+                    {exactMoney(row.deductions)}
+                  </td>
+                  <td className="amount" data-label="To pay">
+                    {exactMoney(row.net)}
+                  </td>
+                  <td>
+                    {canPost && (
+                      <>
+                        {row.state === 'Ready to post' && button(row, 'post', 'Post')}
+                        {row.state === 'Posted' &&
+                          !!row.net &&
+                          button(row, 'pay', 'Record payment')}
+                        {row.state !== 'Ready to post' && button(row, 'reverse', 'Reverse')}
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="finance-empty">HR has not finalised any payroll yet.</p>
+      )}
+      {run && (acting.step === 'post' || acting.step === 'pay') && (
+        <ActionDialog
+          title={`${acting.step === 'post' ? 'Post payroll' : 'Record salary payment'} for ${monthLabel(run.month)}`}
+          action={acting.step === 'post' ? 'Post payroll' : 'Save payment'}
+          close={() => setActing(undefined)}
+          submit={async (form, requestId) => {
+            const posted = String(form.get('posted'))
+            const method = String(form.get('method'))
+            const paying = acting.step === 'pay'
+            const body = paying ? { requestId, posted, method } : { requestId, posted }
+            await request(`erp/payroll/${run.id}/${acting.step}`, token, body)
+            finished(paying ? 'Salary payment recorded' : 'Payroll posted')
+          }}
+        >
+          <p className="full finance-copy">
+            {acting.step === 'post'
+              ? `This records ${exactMoney(run.gross)} as salaries, with ${exactMoney(run.deductions)} in statutory dues and ${exactMoney(run.net)} to pay.`
+              : `This records ${exactMoney(run.net)} as paid. It does not send any money.`}
+          </p>
+          <DatePicker
+            label="Date"
+            name="posted"
+            required
+            today={data.today}
+            defaultValue={data.today}
+          />
+          {acting.step === 'pay' && (
+            <label>
+              Method
+              <Select
+                name="method"
+                label="Method"
+                options={paymentMethods}
+                defaultValue="Bank transfer"
+              />
+            </label>
+          )}
+        </ActionDialog>
+      )}
+      {run && acting.step === 'reverse' && (
+        <ReasonDialog
+          title={run.state === 'Paid' ? 'Reverse salary payment' : 'Reverse payroll'}
+          action={run.state === 'Paid' ? 'Reverse payment' : 'Reverse payroll'}
+          copy={`This posts the opposite of ${run.paymentVoucher ?? run.voucher} on today's date. The original stays in the journal.`}
+          path={`erp/payroll/${run.id}/reverse`}
+          close={() => setActing(undefined)}
+          done={() => finished('Entry reversed')}
+        />
+      )}
+    </>
+  )
+}

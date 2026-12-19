@@ -7,8 +7,15 @@ import { Button, Select, Tabs } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
-import { academicLabel, ActionDialog, ReasonDialog, useNotice, useReport } from '../finance/shared'
+import {
+  academicLabel,
+  ActionDialog,
+  ReasonDialog,
+  useNotice,
+  useReport,
+} from '@campus/workspace/features/forms/shared'
 import { JournalList } from './JournalList'
+import { PayrollView } from './PayrollView'
 import { BalanceSheet, IncomeStatement, TrialBalance } from './Statements'
 
 const loading = () => <LoadingOverlay />
@@ -24,6 +31,7 @@ const views = [
   'Income and expenditure',
   'Balance sheet',
   'Accounts',
+  'Payroll',
 ] as const
 
 export function AccountingPage() {
@@ -125,6 +133,7 @@ export function AccountingPage() {
         {view === 'Trial balance' && <TrialBalance ledger={data} open={openAccount} />}
         {view === 'Income and expenditure' && <IncomeStatement ledger={data} />}
         {view === 'Balance sheet' && <BalanceSheet ledger={data} />}
+        {view === 'Payroll' && <PayrollView canPost={canPost} done={done} />}
         {view === 'Accounts' && (
           <>
             <div className="finance-heading">

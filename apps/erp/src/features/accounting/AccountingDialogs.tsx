@@ -11,7 +11,7 @@ import { Button, DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { exactMoney } from '@campus/workspace/lib/format'
-import { ActionDialog, rupeeInput, toPaise } from '../finance/shared'
+import { ActionDialog, rupeeInput, toPaise } from '@campus/workspace/features/forms/shared'
 
 type Row = { key: number; account: string; debit: string; credit: string }
 const receivable = '1200'

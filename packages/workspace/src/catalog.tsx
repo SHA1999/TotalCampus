@@ -25,6 +25,6 @@ export const catalog = {
     icon: Users,
     tone: 'tone4',
     name: 'Human resources',
-    description: 'Explore attendance, leave and staff services.',
+    description: 'Manage staff, attendance, leave and payroll.',
   },
 }

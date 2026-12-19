@@ -1,0 +1,43 @@
+.grid.staff-day {
+  display: block;
+  padding: 0;
+}
+.staff-day .date-field {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.staff-note {
+  padding: 0 21px 14px;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+.finance-table td.staff-mark {
+  text-align: left;
+}
+.staff-mark .select-trigger {
+  width: 160px;
+}
+.staff-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 21px;
+  border-top: 1px solid var(--edge);
+  border-radius: 0 0 14px 14px;
+  background: var(--surface);
+  color: var(--sub);
+  font-size: 13px;
+}
+@media (max-width: 650px) {
+  .staff-note {
+    padding: 0 14px 12px;
+  }
+  .staff-footer {
+    padding: 12px 14px;
+  }
+}

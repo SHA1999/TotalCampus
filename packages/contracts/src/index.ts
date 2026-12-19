@@ -3,6 +3,7 @@ export * from './students'
 export * from './finance'
 export * from './schoolDay'
 export * from './exams'
+export * from './staff'
 import { contactEmail, contactPhone, type CRM } from './crm'
 import { z } from 'zod'
 export const stages = ['New', 'Contacted', 'Visit scheduled', 'Applied', 'Admitted'] as const
@@ -125,6 +126,12 @@ export type Permissions = {
   manageAcademics: boolean
   fees: boolean
   payment: boolean
+  hrManage: boolean
+  hrStaff: boolean
+  // Approves staff leave.
+  hrLeave: boolean
+  // Sees their own staff record.
+  hrSelf: boolean
   lessons: boolean
   grade: boolean
 }

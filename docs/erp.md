@@ -71,6 +71,7 @@ The [pinned inventory](reference-inventory.md) records Education 322c01dc and ER
 | Collections and receipts | Tested in demo | Part payments, concessions, overpayment checks and numbered printable receipts. One payment settles one bill. |
 | Daily operations | Tested in demo | Class teachers, timetable, daily attendance and student leave. See the [school day guide](school-day.md). Covered by [school day checks](../tests/school-day-checks.mjs). |
 | Exams and report cards | Tested in demo | Papers, marks by section, grade scale and published report cards. See the [exam guide](exams.md). Covered by [exam checks](../tests/exam-checks.mjs). |
+| Staff and payroll | Tested in demo | Staff records, attendance, leave, salaries, payslips and their accounting entries. See the [staff guide](staff.md). Covered by [staff checks](../tests/staff-checks.mjs). |
 | Guardian access | Planned | Parent logins follow verified relationships. |
 | Later modules | Deferred | Procurement, inventory, assets, transport, automation and GST integration each need a separate business workflow and approval. |
 

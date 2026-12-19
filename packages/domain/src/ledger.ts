@@ -4,6 +4,8 @@ import { invalid, Problem } from './base'
 
 // Fees receivable mirrors the fee bills, so only bills and payments may post to it.
 export const receivable = '1200'
+// Salaries payable mirrors the pay runs.
+export const salariesPayable = '2200'
 export const generalFund = '3000'
 export const concessions = '5900'
 export const bank = { Cash: '1000', UPI: '1010', 'Bank transfer': '1010', Cheque: '1010' } as const
@@ -15,6 +17,8 @@ const series = {
   Concession: 'CN',
   Reversal: 'RV',
   'Year close': 'CL',
+  Payroll: 'PR',
+  'Salary payment': 'PY',
 } as const
 export type Line = { account: string; debit?: number; credit?: number; student?: string }
 type Request = { id: string; hash: string }

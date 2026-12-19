@@ -12,6 +12,11 @@ export const pages = [
   'Fee billing',
   'Accounting',
   'Learning',
+  'Staff',
+  'Staff attendance',
+  'Staff leave',
+  'Payroll',
+  'My HR',
 ] as const
 export const crmPages = [
   'Inbox',
@@ -40,6 +45,11 @@ export const paths = {
   'Fee billing': '/erp/billing',
   Accounting: '/erp/accounting',
   Learning: '/lms/learning',
+  Staff: '/hrms/staff',
+  'Staff attendance': '/hrms/attendance',
+  'Staff leave': '/hrms/leave',
+  Payroll: '/hrms/payroll',
+  'My HR': '/hrms/me',
   Inbox: '/crm/inbox',
   Contacts: '/crm/contacts',
   Deals: '/crm/deals',
@@ -55,7 +65,7 @@ export const sections: Record<App, Page[]> = {
   CRM: ['Leads', 'Follow-ups', ...crmPages],
   ERP: ['Students', 'Attendance', 'Timetable', 'Exams', 'Fees', 'Fee billing', 'Accounting'],
   LMS: ['Learning'],
-  HRMS: [],
+  HRMS: ['Staff', 'Staff attendance', 'Staff leave', 'Payroll', 'My HR'],
 }
 export function owner(page: Page): App | undefined {
   if (page === 'Apps') return
@@ -86,6 +96,15 @@ export function allowed(page: Page, p: Permissions) {
       return p.fees
     case 'Learning':
       return p.lessons
+    case 'Staff':
+    case 'Staff attendance':
+      return p.hrStaff
+    case 'Staff leave':
+      return p.hrStaff || p.hrLeave
+    case 'Payroll':
+      return p.hrManage
+    case 'My HR':
+      return p.hrSelf
     case 'CRM settings':
       return p.crmAdmin
     default:

@@ -50,7 +50,7 @@ Migration `010_accounting.sql` adds the tables, imports existing admission charg
 | No overpayment | A per-school lock covers the balance check and the posting |
 | One bill per student, plan and term | Partial unique index that ignores cancelled bills |
 
-Code lives in `packages/domain/src/{ledger,accounting,billing}.ts`, `packages/contracts/src/finance.ts`, `apps/api/src/finance.controller.ts` and `apps/erp/src/features/{finance,billing,accounting}`. Checks are in [finance-checks.mjs](../tests/finance-checks.mjs) and [finance-browser.mjs](../tests/finance-browser.mjs).
+Code lives in `packages/domain/src/{ledger,accounting,billing}.ts`, `packages/contracts/src/finance.ts`, `apps/api/src/finance.controller.ts` and `apps/erp/src/features/{billing,accounting}`. Shared form and report helpers are in `packages/workspace/src/features/forms`. Checks are in [finance-checks.mjs](../tests/finance-checks.mjs) and [finance-browser.mjs](../tests/finance-browser.mjs).
 
 | API under `/erp` | Purpose |
 | --- | --- |

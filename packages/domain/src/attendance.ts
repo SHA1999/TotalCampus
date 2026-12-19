@@ -28,7 +28,7 @@ const statusCounts = sql`jsonb_build_object(${sql.join(
 )})`
 const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000
 
-async function closedReason(tx: Tx, day: string, today: string) {
+export async function closedReason(tx: Tx, day: string, today: string) {
   if (day > today) return 'Attendance cannot be taken for a future date.'
   const weekday = new Date(day + 'T00:00:00Z').getUTCDay() || 7
   const [row] = (

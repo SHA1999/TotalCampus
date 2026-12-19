@@ -12,7 +12,7 @@ import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { pretty } from '@campus/workspace/lib/format'
-import { useReport } from '../finance/shared'
+import { useReport } from '@campus/workspace/features/forms/shared'
 
 type Marks = Record<string, AttendanceStatus | undefined>
 

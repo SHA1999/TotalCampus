@@ -6,7 +6,7 @@ import { weekdays, type SchoolDay, type TimetableLesson } from '@campus/contract
 import { Button, Select } from '@campus/ui'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
-import { useReport } from '../finance/shared'
+import { useReport } from '@campus/workspace/features/forms/shared'
 
 const LessonDialog = dynamic(() => import('./SetupDialogs').then((m) => m.LessonDialog), {
   loading: () => <LoadingOverlay />,

@@ -19,7 +19,7 @@ import {
   toPaise,
   toRupees,
   useReport,
-} from '../finance/shared'
+} from '@campus/workspace/features/forms/shared'
 import { StatusBadge } from './StatusBadge'
 
 type View = 'Payment' | 'Concession' | 'Cancel' | FeePayment

@@ -4,7 +4,7 @@ import type { Journal, JournalEntry, LedgerAccount } from '@campus/contracts'
 import { Pagination } from '@campus/ui'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
-import { useReport } from '../finance/shared'
+import { useReport } from '@campus/workspace/features/forms/shared'
 
 export function JournalList({
   year,

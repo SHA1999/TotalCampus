@@ -1,0 +1,27 @@
+.payroll-month .select-trigger {
+  min-width: 175px;
+}
+@media print {
+  .payslip {
+    display: grid;
+    gap: 16px;
+    break-after: page;
+  }
+  .payslip:last-child {
+    break-after: auto;
+  }
+  .payslip table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .payslip th,
+  .payslip td {
+    padding: 7px 9px;
+    border: 1px solid #999;
+    color: #000;
+    text-align: left;
+  }
+  .payslip tfoot td {
+    font-weight: 650;
+  }
+}

@@ -12,7 +12,7 @@ import type {
 import { Button, DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
-import { ActionDialog } from '../finance/shared'
+import { ActionDialog } from '@campus/workspace/features/forms/shared'
 
 export function ExamDialog({
   year,

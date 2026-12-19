@@ -7,7 +7,7 @@ import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { pretty } from '@campus/workspace/lib/format'
-import { ActionDialog, useReport } from '../finance/shared'
+import { ActionDialog, useReport } from '@campus/workspace/features/forms/shared'
 
 export function LeaveView({ notify }: { notify: (message: string) => void }) {
   const { token } = useWorkspace()

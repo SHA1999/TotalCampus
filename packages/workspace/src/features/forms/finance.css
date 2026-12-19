@@ -22,6 +22,16 @@
   gap: 9px;
   align-items: center;
 }
+.heading > .finance-actions {
+  display: flex;
+  gap: 9px;
+}
+.finance-grid label.check {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+}
 .finance-heading {
   display: flex;
   flex-wrap: wrap;

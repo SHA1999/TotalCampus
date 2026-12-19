@@ -4,7 +4,7 @@ import { attendanceStatuses, type AttendanceDay, type AttendanceSummary } from '
 import { DatePicker, Select } from '@campus/ui'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { day as todayIs } from '@campus/workspace/lib/format'
-import { useReport } from '../finance/shared'
+import { useReport } from '@campus/workspace/features/forms/shared'
 
 export function SummaryView() {
   const today = todayIs()

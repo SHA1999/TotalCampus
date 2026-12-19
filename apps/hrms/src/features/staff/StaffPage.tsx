@@ -1,0 +1,114 @@
+'use client'
+import dynamic from 'next/dynamic'
+import { useState } from 'react'
+import { Plus } from 'lucide-react'
+import type { StaffDirectory, StaffMember } from '@campus/contracts'
+import { Button, Tabs } from '@campus/ui'
+import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
+import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
+import { pretty } from '@campus/workspace/lib/format'
+
+const StaffDialog = dynamic(() => import('./StaffDialog').then((m) => m.StaffDialog), {
+  loading: () => <LoadingOverlay />,
+})
+
+export function StaffPage() {
+  const { permissions } = useWorkspace().data
+  const { data, error, reload } = useReport<StaffDirectory>('hrms/staff')
+  const [view, setView] = useState('Working')
+  const [editing, setEditing] = useState<StaffMember | 'new'>()
+  const { setNotice, toast } = useNotice()
+  if (!data)
+    return error ? (
+      <div role="alert">
+        {error} <button onClick={() => void reload()}>Try again</button>
+      </div>
+    ) : (
+      <LoadingPanel label="staff" />
+    )
+  const hasLeft = (s: StaffMember) => !!s.left && s.left < data.today
+  const shown = data.staff.filter((s) => hasLeft(s) === (view === 'Left'))
+  return (
+    <div className="finance-page">
+      <header className="heading">
+        <div>
+          <h1>Staff</h1>
+          <p>{data.staff.filter((s) => !hasLeft(s)).length} people working at the school.</p>
+        </div>
+        {permissions.hrManage && (
+          <Button onClick={() => setEditing('new')}>
+            <Plus size={17} /> New staff member
+          </Button>
+        )}
+      </header>
+      {error && <div role="alert">{error}</div>}
+      <section className="panel" aria-label="Staff records">
+        <div className="toolbar">
+          <Tabs values={['Working', 'Left']} value={view} select={setView} />
+        </div>
+        {shown.length ? (
+          <div className="table-wrap finance-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Role</th>
+                  <th>Department</th>
+                  <th>Joined</th>
+                  <th>Sign-in</th>
+                  <th aria-label="Actions" />
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((s) => (
+                  <tr key={s.id}>
+                    <td>
+                      <strong>{s.name}</strong>
+                      <small>{s.code}</small>
+                    </td>
+                    <td data-label="Role">{s.designation}</td>
+                    <td data-label="Department">{s.department}</td>
+                    <td data-label="Joined">
+                      {pretty(s.joined, true)}
+                      {s.left && <small>Last day {pretty(s.left, true)}</small>}
+                    </td>
+                    <td data-label="Sign-in">{s.login ?? 'Not linked'}</td>
+                    <td>
+                      {permissions.hrManage && (
+                        <button
+                          className="text-action"
+                          aria-label={'Edit ' + s.name}
+                          onClick={() => setEditing(s)}
+                        >
+                          Edit
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="finance-empty">
+            {view === 'Left' ? 'Nobody has left.' : 'No staff records yet.'}
+          </p>
+        )}
+      </section>
+      {editing && (
+        <StaffDialog
+          person={editing === 'new' ? undefined : editing}
+          directory={data}
+          close={() => setEditing(undefined)}
+          done={() => {
+            setEditing(undefined)
+            setNotice('Staff record saved')
+            void reload()
+          }}
+        />
+      )}
+      {toast}
+    </div>
+  )
+}

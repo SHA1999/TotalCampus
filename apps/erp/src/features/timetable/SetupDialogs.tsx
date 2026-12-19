@@ -15,7 +15,7 @@ import {
 import { Button, Checkbox, DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
-import { ActionDialog } from '../finance/shared'
+import { ActionDialog } from '@campus/workspace/features/forms/shared'
 
 // The shared select needs a value for an empty choice.
 const none = 'none'

@@ -1,6 +1,6 @@
 import type { AccountType, Ledger, LedgerAccount } from '@campus/contracts'
 import { exactMoney } from '@campus/workspace/lib/format'
-import { academicLabel } from '../finance/shared'
+import { academicLabel } from '@campus/workspace/features/forms/shared'
 
 const closing = (row: LedgerAccount) => row.opening + row.debit - row.credit
 const balance = (amount: number) =>

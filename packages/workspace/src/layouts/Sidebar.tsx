@@ -50,6 +50,11 @@ const icons = [
   ReceiptText,
   Landmark,
   BookOpen,
+  Users,
+  ClipboardCheck,
+  CalendarDays,
+  Wallet,
+  ContactRound,
 ]
 export function Sidebar({
   app,

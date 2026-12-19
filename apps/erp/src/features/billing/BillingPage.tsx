@@ -8,7 +8,7 @@ import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
-import { academicLabel, useNotice, useReport } from '../finance/shared'
+import { academicLabel, useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { StatusBadge } from './StatusBadge'
 
 const loading = () => <LoadingOverlay />

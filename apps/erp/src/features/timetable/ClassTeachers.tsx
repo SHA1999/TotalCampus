@@ -4,7 +4,7 @@ import type { SchoolDay, Section } from '@campus/contracts'
 import { Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
-import { ActionDialog } from '../finance/shared'
+import { ActionDialog } from '@campus/workspace/features/forms/shared'
 
 const none = 'none'
 

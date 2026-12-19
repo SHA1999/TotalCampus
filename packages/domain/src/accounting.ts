@@ -23,6 +23,7 @@ import {
   receivable,
   replayed,
   reverse,
+  salariesPayable,
   schoolToday,
   type Line,
 } from './ledger'
@@ -106,6 +107,8 @@ export async function postJournal(tx: Tx, input: unknown) {
   await checkPostingDate(tx, c.posted)
   if (c.lines.some((line) => line.account === receivable))
     throw invalid('Fees receivable changes through fee bills and payments. Choose another account.')
+  if (c.lines.some((line) => line.account === salariesPayable))
+    throw invalid('Salaries payable changes through payroll. Choose another account.')
   const active = new Set(
     (await tx.execute(sql`SELECT code FROM campus.accounts WHERE active`)).rows.map((r) => r.code),
   )
@@ -129,7 +132,7 @@ export async function reverseJournal(tx: Tx, key: string, input: unknown) {
   ).rows
   if (!entry) throw missing()
   if (entry.kind !== 'Journal')
-    throw new Problem(409, 'Correct this entry from the fee bill or payment that created it.')
+    throw new Problem(409, 'Correct this entry from the bill, payment or payroll that created it.')
   if (entry.reversed) throw new Problem(409, 'This journal is already reversed.')
   return { id: await reverse(tx, id, c.reason, request) }
 }
