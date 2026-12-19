@@ -44,6 +44,8 @@ export const paths = {
   HRMS: '/hrms',
   Portal: '/portal',
   'Team access': '/access',
+  'Audit log': '/access/audit',
+  Security: '/access/security',
   Leads: '/admissions',
   'Follow-ups': '/admissions/follow-ups',
   Students: '/erp/students',
@@ -101,7 +103,7 @@ export const sections: Record<App, Page[]> = {
 }
 export function owner(page: Page): App | undefined {
   if (page === 'Apps') return
-  if (page === 'Team access') return 'CRM'
+  if (page === 'Team access' || page === 'Audit log' || page === 'Security') return 'CRM'
   return (Object.keys(sections) as App[]).find(
     (app) => app === page || sections[app].includes(page),
   )
@@ -111,7 +113,10 @@ export function allowed(page: Page, p: Permissions) {
     case 'Apps':
       return true
     case 'Team access':
+    case 'Audit log':
       return p.schoolAdmin
+    case 'Security':
+      return true
     case 'CRM':
     case 'LMS':
     case 'ERP':

@@ -42,7 +42,7 @@ Keep one transactional backend. The school is the current organization boundary.
 | --- | --- |
 | CRM | Leads, sales contacts and acquisition activity. The existing admission transaction locks the lead and creates an enrolment and invoice. ERP owns subsequent student and guardian corrections. |
 | School ERP | Sections, seat limits and placements. Each placement references a school enrolment. A section belongs to one start year and class. The class still determines LMS access. |
-| Shared platform | Sessions, scoped transactions, permissions, validation and API transport. The demo selector cannot verify a person's identity. |
+| Shared platform | Sessions, scoped transactions, permissions, validation and API transport. Password, two-step and parent mobile sign-in, revocable sessions and the audit log are in the [security guide](security.md). The demo selector cannot verify a person's identity and is turned off with `TC_DEMO_SELECTOR=0`. |
 | Finance | Fee plans, bills, payments and a balanced ledger in integer paise. The admission charge is imported as a bill. See the [finance guide](finance.md). |
 
 Migration `007_academic_placements.sql` adds sections, current placements and append-only academic events. Composite foreign keys enforce school and grade agreement. Forced row security applies to all three tables. The worker has no academic table grants. Academic activity stays separate from CRM communication history.
@@ -62,6 +62,7 @@ The [pinned inventory](reference-inventory.md) records Education 322c01dc and ER
 | Stage | Status | Scope and completion check |
 | --- | --- | --- |
 | School context and staff permissions | Implemented for demo | Both schools use scoped transactions. Replace demo identity selection before real use. |
+| Secure sign-in and audit log | Tested in demo | Hashed passwords with lockout, reset by mobile code, parent mobile sign-in through a sandbox SMS adapter, revocable sessions with idle and absolute expiry, optional two-step sign-in, and an append-only audit log of sign-ins and record changes. See the [security guide](security.md). Covered by [security checks](../tests/security-checks.mjs). |
 | CRM handoff | Implemented | One admission produces one enrolment, course and nominal charge even under competing requests. |
 | Section setup and placement | Tested in demo | Two schools, last-seat contention, retries, transfers and role filtering passed [academic checks](../tests/academic-checks.mjs). The [browser journey](../tests/browser.mjs) covers setup, validation, assignment, filtering and mobile editing. |
 | Student and guardian records | Tested in demo | Upgrade and fresh admission tests cover permanent IDs, independent CRM details, shared guardians, per-child verification and restricted reads. The browser journey covers desktop and mobile records. |
@@ -82,7 +83,7 @@ Keep each iteration independently testable. Update this registry when a workflow
 ## Next migration plan
 
 1. Add an explicit returning-student lookup using the permanent ID and an administrator review step. Keep ambiguous matches separate until resolved.
-2. Guardian accounts are in place for the demo. Replace the demo sign-in with a production identity service before real families use it.
+2. Guardian accounts, password and mobile-code sign-in are in place for the demo. Turn the demo selector off, configure a live SMS sender and serve over HTTPS before real families use it.
 3. Add academic periods and bind each annual enrolment to a period. Resolve pending records before enforcing the new constraint. Preserve existing placement events, invoice IDs and course progress. A returning student reuses the student key and receives a new enrolment.
 4. Move the existing nominal invoice behind a school billing policy. Use one billable source key per enrolment, charge and installment. Replaying a source event must return the same invoice. Reconcile the before-and-after school totals before enabling the policy.
 5. Add a general ledger with organization, fiscal period, account, document and posting lines. Require equal debit and credit totals in paise within one transaction. Use a linked reversal for corrections. Reject cross-school allocations and duplicate receipt references. Keep external payment processing disabled until reconciliation and recovery tests pass.

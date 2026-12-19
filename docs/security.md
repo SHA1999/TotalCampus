@@ -1,0 +1,59 @@
+# Secure sign-in and audit log
+
+Staff, parents and students sign in with a username and password. Parents can instead sign in with a code sent to their mobile. Administrators can turn on two-step sign-in, see and end anyone's sessions, unlock accounts and read an audit log of sign-ins and record changes. Migration `019_secure_signin.sql` adds the tables and functions. Use fictional data only.
+
+## Try it
+
+Start the [local demo](../README.md#start). The demo selector still opens Maple Grove or Cedar Heights as `staff-<school>`. Its generated password is in `.local/demo/accounts.json`.
+
+1. Open **Security** from the launcher sidebar, or from the account menu (**Security and sessions**). Change the password, add a recovery mobile, turn on two-step sign-in, or sign out other sessions.
+2. Turn on two-step sign-in: enter the current password, add the setup key to an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password and similar), and type the six-digit code. Save the eight recovery codes. They are shown once.
+3. Sign in from another tab with **Sign in with a username**. After the password, the form asks for the code. A recovery code works once in its place.
+4. Open **Audit log** as an administrator. **Activity** lists sign-ins, account changes and record changes, newest first, with filters by type and username, paging and CSV download. **Sessions** lists every open session and can end one. **Accounts** shows each sign-in's two-step status, lock, last sign-in and open sessions, with **Unlock**, **Reset two-step** and **Sign out everywhere**.
+5. For a parent: link a Parent sign-in to a verified guardian whose record has a mobile number (ERP → Students), or let the parent add a recovery mobile under Security. On the sign-in screen choose **Parent mobile**, enter the number and **Send code**. In demo mode the sandbox shows the message on screen. Enter the code to sign in.
+6. **Forgot password?** sends a reset code to the account's recovery mobile, or to the linked guardian's mobile for a parent. Staff without a recovery mobile ask an administrator, who sets a new password in Team access.
+
+## Rules
+
+| Rule | Behaviour |
+| --- | --- |
+| Passwords | At least 12 characters, stored as scrypt hashes with a random salt. Changing or resetting a password ends every session of that login. Team access changes to a member's password, role or active state also end their sessions. |
+| Lockout | Five wrong passwords or two-step codes lock the login for 15 minutes. The database keeps the count, so restarts do not reset it. A per-process brake answers unknown logins the same way, so the message does not reveal which accounts exist. An administrator can unlock early. |
+| Sessions | Each sign-in opens a row in `campus.sessions`. The signed token names that row. Every request checks that the row is open, not past its 12-hour limit and active within the idle window (120 minutes, `TC_SESSION_IDLE_MINUTES` from 5 to 720). Ending a row takes effect on the next request. Demo selector sessions are reused per browser so reloads add no rows. |
+| Two-step sign-in | RFC 6238 codes, 30-second steps, one step of clock drift. Each step is accepted once. Secrets are sealed with AES-256-GCM using `mfa.key` in the server home and never leave the server after setup. Recovery codes are stored as SHA-256 hashes and each works once. Staff only. Parents and students use their password or mobile code. |
+| Mobile codes | Six digits, valid 10 minutes, five guesses, at most three per login and purpose in 15 minutes. Stored as an HMAC, never as the code. The reply is the same whether or not the number matches, and a number shared by two parent sign-ins matches neither. Codes go to Twilio SMS when a live Twilio connector is configured; otherwise to the sandbox, which delivers nothing and shows the message only in demo mode. |
+| Audit log | `campus.audit_log` is append-only. The API role can read it only as an administrator of the same school and can write only through `campus.audit_event` (sign-in and account events). Triggers record creates, changes and deletes on students, guardians, guardian links, enquiries, annual enrolments, staff, salaries, pay runs, leave, fee plans, bills, payments, journal entries, accounts, supplier payments, report cards, notices, memberships and portal links. Changed fields are kept with old and new values cut to 200 characters. Password hashes, secrets, tokens and codes are never copied. |
+| Demo selector | On unless `TC_STAFF_ONLY=1` or `TC_DEMO_SELECTOR=0`. When off, the shell opens the sign-in screen and `POST /demo` returns 403. The selector skips passwords and two-step sign-in, so it must stay off for any real use. |
+
+## API
+
+All bodies are strict JSON. The school and actor come from the session, never from a mutation body.
+
+| Route | Purpose |
+| --- | --- |
+| POST /login | `{school, login, password}` returns `{token}`, or `{challenge}` when two-step sign-in is on |
+| POST /login/code | `{challenge, code}` with an authenticator or recovery code returns `{token}` |
+| POST /login/mobile, /login/mobile/verify | `{school, phone}` sends a parent code; `{school, phone, code}` returns `{token}` |
+| POST /password/reset, /password/reset/finish | `{school, login}` sends a reset code; `{school, login, code, password}` sets the password |
+| GET /auth/security | Your account state and open sessions |
+| POST /auth/logout, /auth/sessions/:id/end, /auth/sessions/end-others | End this, one or all other sessions. Administrators can end anyone's at their school |
+| POST /auth/password, /auth/recovery-phone | Change password (returns a new token) or recovery mobile; both need the current password |
+| POST /auth/two-step/setup, /enable, /disable | Set up, confirm with a code (returns recovery codes) or turn off |
+| GET /auth/admin, POST /auth/accounts/:login | Administrators: accounts and sessions; `unlock`, `resetTwoStep` or `endSessions` |
+| GET /auth/audit | Administrators: `category`, `person` and `before` (an entry id) filters, 50 entries a page |
+
+## Upstream comparison
+
+Traced from the published Frappe Framework behaviour (User, Login Manager, two-factor, Activity Log, Version, Access Log) and Moodle authentication (manual accounts, lockout, forgot password, MFA). Observed upstream features kept here: hashed passwords, lockout after failed attempts, reset by one-time link or code, session listing and revocation, TOTP with an authenticator app, a sign-in activity log and per-document change history. Differences: TotalCampus logs record changes in one school-scoped table instead of one Version row per document, sends parent codes by SMS rather than email links, keeps sessions per browser tab, and has no social sign-in, LDAP or SAML yet. No upstream code was copied.
+
+## Not covered yet
+
+- No QR code on the two-step setup screen; the key and an `otpauth://` link are shown instead. A QR library can be added later without changing the stored data.
+- IP addresses are not recorded. The API sits behind the Next.js proxy, which does not pass a trustworthy client address in the demo.
+- No retention or archiving policy for the audit log yet. Choose one with the school before real use.
+- Email reset links, single sign-on (Google Workspace, Microsoft Entra) and a required two-step policy per role are future work.
+- Production still needs HTTPS, a real SMS sender account and the demo selector turned off.
+
+## Tests
+
+[Security checks](../tests/security-checks.mjs) run inside the integration suite: sessions and sign-out, tampered tokens, lockout and unlock, administrator-only reads across both schools, password change, two-step codes and replay, parent mobile codes, password reset, audit entries without secrets and the demo flag. The [browser journey](../tests/security-browser.mjs) covers the audit log tabs, ending a session, two-step setup and sign-in, a parent's recovery mobile and mobile-code sign-in, and narrow screens.

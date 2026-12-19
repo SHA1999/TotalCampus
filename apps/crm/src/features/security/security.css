@@ -1,0 +1,122 @@
+.security-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 17px;
+}
+.security-cards .panel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+  padding: 20px;
+}
+.security-cards .panel > button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.security-page h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 16px;
+}
+.security-cards p {
+  margin-top: 4px;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+.security-page .table-wrap tbody tr {
+  cursor: default;
+}
+.audit-filters label:not(.search) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--sub);
+}
+.audit-filters .push {
+  margin-left: auto;
+}
+.audit-detail small {
+  display: block;
+  max-width: 46ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.account-actions {
+  white-space: normal;
+}
+.account-actions .text-action + .text-action {
+  margin-left: 12px;
+}
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 20px;
+  margin: 0;
+  padding: 14px 18px 14px 36px;
+  background: var(--muted);
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  font-size: 14px;
+}
+.setup-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+  color: var(--secondary-ink);
+}
+.setup-key {
+  display: block;
+  margin-top: 6px;
+  padding: 9px 12px;
+  background: var(--muted);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  font-size: 15px;
+  letter-spacing: 1px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+@media (max-width: 650px) {
+  .audit-filters .push {
+    margin-left: 0;
+  }
+  .recovery-codes {
+    grid-template-columns: 1fr;
+  }
+  /* Keep what happened and who did it visible when columns collapse. */
+  .audit-table td:nth-child(3),
+  .audit-table td:nth-child(4),
+  .account-table td:nth-child(3),
+  .account-table td:nth-child(4),
+  .session-table td:nth-child(3),
+  .session-table td:nth-child(4) {
+    display: flex;
+    grid-column: 1 / -1;
+    padding-left: 0;
+  }
+  .audit-table td:nth-child(2),
+  .account-table td:nth-child(2),
+  .session-table td:nth-child(2) {
+    padding-left: 0;
+  }
+  .account-table td:nth-child(5),
+  .account-table td:nth-child(6),
+  .session-table td:nth-child(5) {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}

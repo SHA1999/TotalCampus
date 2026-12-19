@@ -1,39 +1,340 @@
-import { Body, Controller, Get, Post, HttpException } from '@nestjs/common'
-import { sessionChoice, credentials } from '@campus/contracts'
-import { scoped } from '@campus/database'
-import { loginCheck, staffOnly } from '@campus/domain'
-import { db, ticket } from './session'
+import { Body, Controller, Get, Headers, HttpException, Param, Post, Query } from '@nestjs/common'
+import {
+  sessionChoice,
+  credentials,
+  twoStepLogin,
+  mobileStart,
+  mobileFinish,
+  resetStart,
+  resetFinish,
+  passwordChange,
+  recoveryPhoneChange,
+  passwordCheck,
+  twoStepEnable,
+  accountChange,
+  login as loginName,
+  type CodeSent,
+  type SignInResult,
+} from '@campus/contracts'
+import { scoped, sql } from '@campus/database'
+import {
+  staffOnly,
+  demoSelector,
+  tooMany,
+  passwordSignIn,
+  twoStepSignIn,
+  openSession,
+  mobileLogin,
+  issueCode,
+  consumeCode,
+  recoveryDestination,
+  resetPassword,
+  securityOverview,
+  endSession,
+  endOtherSessions,
+  changePassword,
+  changeRecoveryPhone,
+  startTwoStep,
+  enableTwoStep,
+  disableTwoStep,
+  securityAdmin,
+  secureAccount,
+  auditTrail,
+  audit,
+} from '@campus/domain'
+import { db, ticket, actor, run, challenge, readChallenge, failure } from './session'
 
+// A per-process brake in front of the database lockout. Unknown logins are slowed the same way.
 const attempts = new Map<string, { count: number; until: number }>()
+function brake(key: string, max = 5) {
+  const now = Date.now()
+  for (const [k, entry] of attempts) if (entry.until <= now) attempts.delete(k)
+  const a = attempts.get(key) || { count: 0, until: now + 900000 }
+  if (a.count >= max || attempts.size >= 5000) throw new HttpException(tooMany, 429)
+  a.count++
+  attempts.set(key, a)
+}
+const release = (key: string) => attempts.delete(key)
+// Re-entering the current password is braked per login and released once it succeeds.
+async function confirming<T>(auth: string, work: () => Promise<T>) {
+  const me = actor(auth)
+  const key = 'confirm:' + me.school + ':' + me.user
+  brake(key)
+  const result = await work()
+  release(key)
+  return result
+}
+
+// Keeps a readable device label, not the full user agent.
+export function device(agent = '') {
+  const browser = /Edg\//.test(agent)
+    ? 'Edge'
+    : /Firefox\//.test(agent)
+      ? 'Firefox'
+      : /Chrome\//.test(agent)
+        ? 'Chrome'
+        : /Safari\//.test(agent)
+          ? 'Safari'
+          : 'Browser'
+  const system = /Android/.test(agent)
+    ? 'Android'
+    : /iPhone|iPad/.test(agent)
+      ? 'iOS'
+      : /Windows/.test(agent)
+        ? 'Windows'
+        : /Mac OS/.test(agent)
+          ? 'macOS'
+          : /Linux/.test(agent)
+            ? 'Linux'
+            : ''
+  return system ? browser + ' on ' + system : browser
+}
+const invalidLogin = () => new HttpException('Invalid login or password.', 401)
+const wrongCode = () => new HttpException('That code is not correct or has expired.', 401)
+const nobody = (school: string) => ({ school, user: '' })
 
 @Controller()
 export class AuthController {
   @Get('health') health() {
-    return { service: 'campus-api', mode: staffOnly() ? 'staff' : 'demo' }
+    return { service: 'campus-api', mode: staffOnly() ? 'staff' : 'demo', demo: demoSelector() }
   }
-  @Post('demo') demo(@Body() body: unknown) {
-    if (staffOnly()) throw new HttpException('Staff sign-in required.', 403)
+  @Post('demo') async demo(@Body() body: unknown, @Headers('user-agent') agent?: string) {
+    if (!demoSelector()) throw new HttpException('Staff sign-in required.', 403)
     const result = sessionChoice.safeParse(body)
     if (!result.success) throw new HttpException('Unknown demo school.', 400)
     const school = result.data.school
-    return ticket(school, 'staff-' + school, 1)
+    const user = 'staff-' + school
+    try {
+      const opened = await scoped(db, { school, user }, (tx) =>
+        openSession(tx, 'Demo', device(agent)),
+      )
+      return ticket(school, user, opened)
+    } catch (err) {
+      failure(err)
+    }
   }
-  @Post('login') async signin(@Body() body: unknown) {
+  @Post('login') async signin(
+    @Body() body: unknown,
+    @Headers('user-agent') agent?: string,
+  ): Promise<SignInResult> {
     const parsed = credentials.safeParse(body)
-    const bad = () => new HttpException('Invalid login or password.', 401)
-    if (!parsed.success) throw bad()
+    if (!parsed.success) throw invalidLogin()
     const { school, login: user, password } = parsed.data
-    const k = school + ':' + user
-    const now = Date.now()
-    for (const [key, entry] of attempts) if (entry.until <= now) attempts.delete(key)
-    const a = attempts.get(k) || { count: 0, until: now + 300000 }
-    if (a.count >= 6 || attempts.size >= 1000)
-      throw new HttpException('Wait five minutes before retrying.', 429)
-    a.count++
-    attempts.set(k, a)
-    const revision = await scoped(db, { school, user }, (tx) => loginCheck(tx, password))
-    if (!revision) throw bad()
-    attempts.delete(k)
-    return ticket(school, user, revision)
+    const key = 'login:' + school + ':' + user
+    brake(key)
+    let result
+    try {
+      result = await scoped(db, { school, user }, async (tx) => {
+        const check = await passwordSignIn(tx, password)
+        if (!check.ok) return check
+        if (check.twoStep)
+          return { ok: true as const, challenge: challenge(school, user, check.revision) }
+        return { ok: true as const, opened: await openSession(tx, 'Password', device(agent)) }
+      })
+    } catch (err) {
+      failure(err)
+    }
+    if (!result.ok) throw result.locked ? new HttpException(tooMany, 429) : invalidLogin()
+    if (result.challenge) return { challenge: result.challenge }
+    release(key)
+    return ticket(school, user, result.opened!)
+  }
+  @Post('login/code') async code(@Body() body: unknown, @Headers('user-agent') agent?: string) {
+    const parsed = twoStepLogin.safeParse(body)
+    if (!parsed.success)
+      throw new HttpException('Enter the six-digit code or a recovery code.', 400)
+    const { school, user, revision } = readChallenge(parsed.data.challenge)
+    const key = 'code:' + school + ':' + user
+    brake(key)
+    let opened
+    try {
+      opened = await scoped(db, { school, user }, async (tx) => {
+        const [row] = (await tx.execute(sql`SELECT revision FROM campus.memberships`)).rows
+        if (Number(row?.revision) !== revision) return undefined
+        if (!(await twoStepSignIn(tx, parsed.data.code))) return undefined
+        return openSession(tx, 'Password and code', device(agent))
+      })
+    } catch (err) {
+      failure(err)
+    }
+    if (!opened) throw new HttpException('That code is not correct. Try the newest code.', 401)
+    release(key)
+    release('login:' + school + ':' + user)
+    return ticket(school, user, opened)
+  }
+  @Post('login/mobile') async mobile(@Body() body: unknown): Promise<CodeSent> {
+    const parsed = mobileStart.safeParse(body)
+    if (!parsed.success) throw new HttpException('Enter a 10-digit Indian mobile number.', 400)
+    const { school, phone } = parsed.data
+    brake('mobile:' + school + ':' + phone)
+    try {
+      const user = await scoped(db, nobody(school), (tx) => mobileLogin(tx, phone))
+      const preview = user
+        ? await scoped(db, { school, user }, (tx) => issueCode(tx, school, user, 'Sign in', phone))
+        : undefined
+      return {
+        message: 'If this number belongs to a parent at this school, a code is on its way.',
+        ...(preview ? { preview } : {}),
+      }
+    } catch (err) {
+      failure(err)
+    }
+  }
+  @Post('login/mobile/verify') async verify(
+    @Body() body: unknown,
+    @Headers('user-agent') agent?: string,
+  ) {
+    const parsed = mobileFinish.safeParse(body)
+    if (!parsed.success) throw new HttpException('Enter the six-digit code.', 400)
+    const { school, phone, code } = parsed.data
+    const key = 'mobile-code:' + school + ':' + phone
+    brake(key)
+    let found
+    try {
+      const user = await scoped(db, nobody(school), (tx) => mobileLogin(tx, phone))
+      if (user)
+        found = await scoped(db, { school, user }, async (tx) =>
+          (await consumeCode(tx, school, user, 'Sign in', phone, code))
+            ? { user, opened: await openSession(tx, 'Mobile code', device(agent)) }
+            : undefined,
+        )
+    } catch (err) {
+      failure(err)
+    }
+    if (!found) throw wrongCode()
+    release(key)
+    return ticket(school, found.user, found.opened)
+  }
+  @Post('password/reset') async reset(@Body() body: unknown): Promise<CodeSent> {
+    const parsed = resetStart.safeParse(body)
+    if (!parsed.success) throw new HttpException('Choose a school and enter your username.', 400)
+    const { school, login: user } = parsed.data
+    brake('reset:' + school + ':' + user)
+    try {
+      const preview = await scoped(db, { school, user }, async (tx) => {
+        const to = await recoveryDestination(tx)
+        if (to) return issueCode(tx, school, user, 'Password reset', to)
+        await audit(tx, 'Sign-in', 'Reset not sent', { reason: 'No recovery mobile' })
+      })
+      return {
+        message:
+          'If this account has a recovery mobile, a reset code is on its way. Otherwise ask a school administrator to set a new password.',
+        ...(preview ? { preview } : {}),
+      }
+    } catch (err) {
+      failure(err)
+    }
+  }
+  @Post('password/reset/finish') async finish(@Body() body: unknown) {
+    const parsed = resetFinish.safeParse(body)
+    if (!parsed.success)
+      throw new HttpException('Enter the code and a password of at least 12 characters.', 400)
+    const { school, login: user, code, password } = parsed.data
+    const key = 'reset-code:' + school + ':' + user
+    brake(key)
+    let done
+    try {
+      done = await scoped(db, { school, user }, async (tx) => {
+        const to = await recoveryDestination(tx)
+        if (!to || !(await consumeCode(tx, school, user, 'Password reset', to, code))) return false
+        await resetPassword(tx, password)
+        return true
+      })
+    } catch (err) {
+      failure(err)
+    }
+    if (!done) throw wrongCode()
+    release(key)
+    release('login:' + school + ':' + user)
+    return { reset: true }
+  }
+
+  // Signed in.
+  @Get('auth/security') security(@Headers('authorization') auth: string) {
+    return run(auth, (tx) => securityOverview(tx, actor(auth).session))
+  }
+  @Post('auth/logout') logout(@Headers('authorization') auth: string) {
+    const { session } = actor(auth)
+    return run(auth, (tx) => endSession(tx, session, session))
+  }
+  @Post('auth/sessions/:id/end') end(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+  ) {
+    if (!/^[0-9a-f-]{36}$/.test(id))
+      throw new HttpException('Record not found for this school.', 404)
+    return run(auth, (tx) => endSession(tx, id, actor(auth).session))
+  }
+  @Post('auth/sessions/end-others') others(@Headers('authorization') auth: string) {
+    return run(auth, (tx) => endOtherSessions(tx, actor(auth).session))
+  }
+  @Post('auth/password') async password(
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+    @Headers('user-agent') agent?: string,
+  ) {
+    const me = actor(auth)
+    const opened = await confirming(auth, () =>
+      run(auth, async (tx) => {
+        const input = passwordChange.parse(body)
+        await changePassword(tx, input.current, input.password)
+        return openSession(tx, 'Password', device(agent))
+      }),
+    )
+    return ticket(me.school, me.user, opened)
+  }
+  @Post('auth/recovery-phone') recovery(
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+  ) {
+    return confirming(auth, () =>
+      run(auth, async (tx) => {
+        const input = recoveryPhoneChange.parse(body)
+        await changeRecoveryPhone(tx, input.current, input.phone)
+        return { saved: true }
+      }),
+    )
+  }
+  @Post('auth/two-step/setup') setup(
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+  ) {
+    const me = actor(auth)
+    return confirming(auth, () =>
+      run(auth, (tx) =>
+        startTwoStep(tx, passwordCheck.parse(body).current, me.user + '@' + me.school),
+      ),
+    )
+  }
+  @Post('auth/two-step/enable') enable(
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+  ) {
+    return confirming(auth, () =>
+      run(auth, (tx) => enableTwoStep(tx, twoStepEnable.parse(body).code)),
+    )
+  }
+  @Post('auth/two-step/disable') disable(
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+  ) {
+    return confirming(auth, () =>
+      run(auth, (tx) => disableTwoStep(tx, passwordCheck.parse(body).current)),
+    )
+  }
+  @Get('auth/admin') admin(@Headers('authorization') auth: string) {
+    return run(auth, (tx) => securityAdmin(tx, actor(auth).session))
+  }
+  @Post('auth/accounts/:login') account(
+    @Headers('authorization') auth: string,
+    @Param('login') login: string,
+    @Body() body: unknown,
+  ) {
+    if (!loginName.safeParse(login).success)
+      throw new HttpException('Record not found for this school.', 404)
+    return run(auth, (tx) => secureAccount(tx, login, accountChange.parse(body).change))
+  }
+  @Get('auth/audit') audit(@Headers('authorization') auth: string, @Query() query: unknown) {
+    return run(auth, (tx) => auditTrail(tx, query))
   }
 }

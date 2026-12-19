@@ -2,6 +2,8 @@ import {
   LoaderCircle,
   LayoutGrid,
   ShieldCheck,
+  ScrollText,
+  KeyRound,
   BriefcaseBusiness,
   ChartColumn,
   ContactRound,
@@ -115,7 +117,7 @@ export function Sidebar({
         <ChevronsUpDown size={15} />
       </button>
       <nav>
-        {((app ? [app] : ['Apps', ...pms.apps, 'Team access']) as Page[])
+        {((app ? [app] : ['Apps', ...pms.apps, 'Team access', 'Audit log', 'Security']) as Page[])
           .filter((x) => allowed(x, pms))
           .map((x) => {
             const Icon =
@@ -123,15 +125,19 @@ export function Sidebar({
                 ? LayoutGrid
                 : x === 'Team access'
                   ? ShieldCheck
-                  : x === 'CRM'
-                    ? Handshake
-                    : x === 'ERP'
-                      ? Building2
-                      : x === 'LMS'
-                        ? BookOpen
-                        : x === 'Portal'
-                          ? House
-                          : BriefcaseBusiness
+                  : x === 'Audit log'
+                    ? ScrollText
+                    : x === 'Security'
+                      ? KeyRound
+                      : x === 'CRM'
+                        ? Handshake
+                        : x === 'ERP'
+                          ? Building2
+                          : x === 'LMS'
+                            ? BookOpen
+                            : x === 'Portal'
+                              ? House
+                              : BriefcaseBusiness
             return (
               <button
                 key={x}

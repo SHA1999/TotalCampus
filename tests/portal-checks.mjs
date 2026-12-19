@@ -228,18 +228,22 @@ export async function portalTests({ t, call, read, a, b, db, scoped, sql }) {
     )
     // Reference rows with no personal data that every member may read.
     const open = ['memberships', 'schools']
+    // Every sign-in sees its own sessions and codes, and nobody else's.
+    const own = (name) =>
+      ['sessions', 'sign_in_codes'].includes(name) ? " WHERE login<>'familyparent'" : ''
     for (const { name } of tables) {
       if (open.includes(name)) continue
-      const found = await as('familyparent', `SELECT count(*)::int AS n FROM campus.${name}`).catch(
-        (e) => {
-          assert.equal((e.cause ?? e).code, '42501', name)
-          return { rows: [{ n: 0 }] }
-        },
-      )
+      const found = await as(
+        'familyparent',
+        `SELECT count(*)::int AS n FROM campus.${name}${own(name)}`,
+      ).catch((e) => {
+        assert.equal((e.cause ?? e).code, '42501', name)
+        return { rows: [{ n: 0 }] }
+      })
       assert.equal(found.rows[0].n, 0, name + ' is readable')
     }
-    const own = await as('familyparent', 'SELECT user_id FROM campus.memberships')
-    assert.deepEqual(own.rows, [{ user_id: 'familyparent' }])
+    const self = await as('familyparent', 'SELECT user_id FROM campus.memberships')
+    assert.deepEqual(self.rows, [{ user_id: 'familyparent' }])
     for (const name of [
       'directory',
       'app_directory',
