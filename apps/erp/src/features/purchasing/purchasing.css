@@ -1,0 +1,54 @@
+.purchase-metrics.metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.purchase-item {
+  display: block;
+}
+.purchase-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) 32px;
+  gap: 8px;
+  align-items: end;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--edge);
+}
+.purchase-line > .purchase-what {
+  grid-column: span 2;
+}
+.purchase-line > .icon {
+  grid-column: 4;
+}
+.purchase-name {
+  grid-column: span 3;
+  font-size: 13px;
+}
+.purchase-name small {
+  display: block;
+  color: var(--sub);
+  font-size: 11.5px;
+}
+@media (max-width: 650px) {
+  .purchase-metrics.metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .purchase-line {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px;
+  }
+  .purchase-line > label:first-child {
+    grid-column: 1/3;
+  }
+  .purchase-line > .purchase-what,
+  .purchase-line > .purchase-account {
+    grid-column: 1/-1;
+  }
+  .purchase-line > .purchase-what {
+    grid-row: 2;
+  }
+  .purchase-line > .icon {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .purchase-name {
+    grid-column: span 2;
+  }
+}

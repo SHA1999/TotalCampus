@@ -19,6 +19,7 @@ The admission workflow still raises its nominal ₹2,500 charge. It now appears 
 - Financial years run from 1 April to 31 March. Entries can be dated in the current or previous year, never in the future.
 - **Close year** appears for a past year with open records. It moves the year's result into the General fund and blocks later entries in that year. Earlier years must be closed first. There is no reopening.
 - Fees receivable (1200) changes only through fee bills, payments and concessions, so it always equals the unpaid bills.
+- Supplier bills, stock and assets post their own entries. See the [supplies guide](supplies.md). Manual journals cannot use their accounts.
 
 | Event | Debit | Credit | Voucher |
 | --- | --- | --- | --- |

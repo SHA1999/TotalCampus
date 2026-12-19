@@ -1,6 +1,7 @@
 import {
   accountCommand,
   closeYearCommand,
+  controlledAccounts,
   id as validId,
   journalCommand,
   journalQuery,
@@ -20,10 +21,8 @@ import {
   generalFund,
   lockLedger,
   post,
-  receivable,
   replayed,
   reverse,
-  salariesPayable,
   schoolToday,
   type Line,
 } from './ledger'
@@ -105,10 +104,8 @@ export async function postJournal(tx: Tx, input: unknown) {
   const previous = await replayed(tx, request)
   if (previous) return { id: previous }
   await checkPostingDate(tx, c.posted)
-  if (c.lines.some((line) => line.account === receivable))
-    throw invalid('Fees receivable changes through fee bills and payments. Choose another account.')
-  if (c.lines.some((line) => line.account === salariesPayable))
-    throw invalid('Salaries payable changes through payroll. Choose another account.')
+  const controlled = c.lines.find((line) => controlledAccounts[line.account])
+  if (controlled) throw invalid(controlledAccounts[controlled.account] + ' Choose another account.')
   const active = new Set(
     (await tx.execute(sql`SELECT code FROM campus.accounts WHERE active`)).rows.map((r) => r.code),
   )
@@ -132,7 +129,10 @@ export async function reverseJournal(tx: Tx, key: string, input: unknown) {
   ).rows
   if (!entry) throw missing()
   if (entry.kind !== 'Journal')
-    throw new Problem(409, 'Correct this entry from the bill, payment or payroll that created it.')
+    throw new Problem(
+      409,
+      'Correct this entry from the record that created it, such as a bill, payment or stock entry.',
+    )
   if (entry.reversed) throw new Problem(409, 'This journal is already reversed.')
   return { id: await reverse(tx, id, c.reason, request) }
 }

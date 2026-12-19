@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import {
   accountTypes,
+  controlledAccounts,
   type AccountCommand,
   type JournalCommand,
   type LedgerAccount,
@@ -14,7 +15,6 @@ import { exactMoney } from '@campus/workspace/lib/format'
 import { ActionDialog, rupeeInput, toPaise } from '@campus/workspace/features/forms/shared'
 
 type Row = { key: number; account: string; debit: string; credit: string }
-const receivable = '1200'
 
 export function JournalDialog({
   accounts,
@@ -30,7 +30,7 @@ export function JournalDialog({
   const { token } = useWorkspace()
   const next = useRef(2)
   const options = accounts
-    .filter((row) => row.active && row.code !== receivable)
+    .filter((row) => row.active && !controlledAccounts[row.code])
     .map((row) => ({ value: row.code, label: `${row.code} ${row.name}` }))
   const blank = { account: '', debit: '', credit: '' }
   const [rows, setRows] = useState<Row[]>([

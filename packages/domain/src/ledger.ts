@@ -6,6 +6,14 @@ import { invalid, Problem } from './base'
 export const receivable = '1200'
 // Salaries payable mirrors the pay runs.
 export const salariesPayable = '2200'
+// These mirror purchasing, stock and the asset register.
+export const stockInHand = '1300'
+export const equipment = '1500'
+export const wornOut = '1590'
+export const payable = '2000'
+export const depreciation = '5040'
+export const assetResult = '5050'
+export const stockAdjustments = '5060'
 export const generalFund = '3000'
 export const concessions = '5900'
 export const bank = { Cash: '1000', UPI: '1010', 'Bank transfer': '1010', Cheque: '1010' } as const
@@ -19,6 +27,11 @@ const series = {
   'Year close': 'CL',
   Payroll: 'PR',
   'Salary payment': 'PY',
+  'Supplier bill': 'SB',
+  'Supplier payment': 'SP',
+  Stock: 'ST',
+  Asset: 'FA',
+  Depreciation: 'DP',
 } as const
 export type Line = { account: string; debit?: number; credit?: number; student?: string }
 type Request = { id: string; hash: string }
@@ -74,17 +87,31 @@ export async function checkPostingDate(tx: Tx, posted: string) {
     throw new Problem(409, `Financial year ${fiscalLabel(year)} is closed. Choose a later date.`)
 }
 
-export async function reserveNumbers(tx: Tx, kind: Posting['kind'], posted: string, count = 1) {
+// Accounts a school can buy or issue to, leaving out those that TotalCampus posts to.
+export async function spendAccounts(tx: Tx) {
+  const { rows } = await tx.execute(
+    sql`SELECT code,name FROM campus.accounts WHERE active AND NOT system AND type='Expense' ORDER BY code`,
+  )
+  return rows as { code: string; name: string }[]
+}
+
+export async function reserveNumbers(
+  tx: Tx,
+  kind: Posting['kind'] | 'Purchase order',
+  posted: string,
+  count = 1,
+) {
+  const letters = kind === 'Purchase order' ? 'PO' : series[kind]
   const year = fiscalYear(posted)
   await tx.execute(
     sql`INSERT INTO campus.fiscal_years(school_id,year) VALUES(campus.school_ctx(),${year}) ON CONFLICT DO NOTHING`,
   )
   const [row] = (
     await tx.execute(sql`INSERT INTO campus.voucher_counters AS c(school_id,series,year,last)
-      VALUES(campus.school_ctx(),${series[kind]},${year},${count})
+      VALUES(campus.school_ctx(),${letters},${year},${count})
       ON CONFLICT(school_id,series,year) DO UPDATE SET last=c.last+excluded.last RETURNING last`)
   ).rows
-  return { series: series[kind], year, first: Number(row.last) - count + 1 }
+  return { series: letters, year, first: Number(row.last) - count + 1 }
 }
 
 // The caller holds the ledger lock and has checked the posting date.
