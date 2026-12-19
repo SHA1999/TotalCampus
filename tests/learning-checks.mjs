@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { onlineLearningTests } from './online-learning-checks.mjs'
 
 const dates = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' })
 const today = dates.format(new Date())
@@ -9,7 +10,7 @@ const shift = (day, count) =>
 const weekday = (day) => new Date(day + 'T00:00:00Z').getUTCDay() || 7
 
 // Runs after the portal checks, which leave two students in section DAY of each school.
-export async function learningTests({ t, call, read, a, b, db, scoped, sql }) {
+export async function learningTests({ t, call, read, a, b, db, scoped, sql, url, clean }) {
   const ok = async (promise) => {
     const result = await promise
     assert.ok([200, 201].includes(result.status), JSON.stringify(result.data))
@@ -133,7 +134,7 @@ export async function learningTests({ t, call, read, a, b, db, scoped, sql }) {
       for (const link of ['http://example.com/a', 'javascript:alert(1)', 'https://nodot'])
         await fails(400, call('learning/lessons', s.teacher, { ...s.lesson, version: 1, link }))
       const empty = { ...s.lesson, id: randomUUID(), title: 'Empty', body: '', published: true }
-      await fails(400, call('learning/lessons', s.teacher, empty), /text or a link/)
+      await fails(400, call('learning/lessons', s.teacher, empty), /link or a file/)
 
       // A draft stays hidden from the student.
       s.student = 'learning/students/' + s.child.studentId
@@ -355,7 +356,7 @@ export async function learningTests({ t, call, read, a, b, db, scoped, sql }) {
     const insert = `INSERT INTO campus.learning_work(school_id,id,section_id,subject_id,kind,title,due,maximum,actor)
       VALUES('maple',gen_random_uuid(),'${maple.section.id}','${maple.subject}','Assignment','Direct','${today}',5,'lmsoutsider')`
     await assert.rejects(as('lmsoutsider', insert), (e) => (e.cause ?? e).code === '42501')
-    const direct = `SELECT campus.submit_work('${maple.child.studentId}','${maple.quiz}','','','[1,0]',0) AS r`
+    const direct = `SELECT campus.submit_work('${maple.child.studentId}','${maple.quiz}','','','[1,0]','{}',0) AS r`
     assert.equal((await as('lmsparent', direct)).rows[0].r, 'Missing')
     const hidden = `SELECT campus.learner_record('${maple.other.studentId}','${today}') AS r`
     assert.equal((await as('lmspupil', hidden)).rows[0]?.r ?? null, null)
@@ -375,4 +376,11 @@ export async function learningTests({ t, call, read, a, b, db, scoped, sql }) {
     assert.equal(roster[0].submitted, 2)
     assert.equal((await ok(call('learning/teaching', cedar.teacher))).classes.length, 1)
   })
+
+  // The maple timetable now names the other teacher.
+  const { teacher, outsider } = maple
+  Object.assign(maple, { teacher: outsider, outsider: teacher, login: 'lmsoutsider' })
+  cedar.login = 'lmsteacher'
+  const shared = { t, call, ok, fails, db, scoped, sql, url, clean }
+  await onlineLearningTests({ ...shared, schools, year, today, shift })
 }

@@ -75,4 +75,4 @@ To repeat discovery, place clean Git checkouts named `frappe`, `crm`, `education
 
 ## Release limits
 
-Staff mode supports local passwords and multiple school-scoped app roles. Production identity verification, finer resource checks, backups, privacy controls and production operations remain open. Fee billing records payments in a local ledger. There is no payment gateway, bank reconciliation, tax handling or ERPNext integration. The LMS has no file uploads, live video or college programmes. Its sample Learning page still previews one lesson per class.
+Staff mode supports local passwords and multiple school-scoped app roles. Production identity verification, finer resource checks, backups, privacy controls and production operations remain open. Fee billing records payments in a local ledger. There is no payment gateway, bank reconciliation, tax handling or ERPNext integration. The LMS links to outside video meetings, does not scan uploaded files and has no college programmes. Its sample Learning page still previews one lesson per class.

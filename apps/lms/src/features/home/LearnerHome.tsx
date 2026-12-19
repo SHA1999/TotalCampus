@@ -2,6 +2,7 @@ import NextLink from 'next/link'
 import type { Lecture, Learning } from '@campus/contracts'
 import { useReport } from '@campus/workspace/features/forms/shared'
 import { SubjectGrid } from '../classes/SubjectGrid'
+import { postTime } from '../discussion/Discussion'
 import { Pending, type Learner } from '../shared/Frame'
 import { DayList, learnerLabels, NowPanel } from '../shared/Lectures'
 import { useNewDay, useNow } from '../shared/time'
@@ -73,6 +74,26 @@ export function LearnerHome({ child, link }: Learner) {
           )}
         </section>
       </div>
+      {data.announcements.length > 0 && (
+        <section className="panel" aria-label="Announcements">
+          <div className="finance-heading">
+            <h2>Announcements</h2>
+          </div>
+          <ul className="lms-list">
+            {data.announcements.map((x) => (
+              <li key={x.id}>
+                <NextLink href={link('classes', { subject: x.subjectId, tab: 'posts' })}>
+                  <strong>{x.subject}</strong>
+                  <span className="lms-excerpt">{x.body}</span>
+                  <small>
+                    {x.author}, {postTime(x.created)}
+                  </small>
+                </NextLink>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <SubjectGrid subjects={subjects} today={week.today} link={link} />
     </>
   )

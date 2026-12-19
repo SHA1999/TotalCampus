@@ -5,7 +5,9 @@ import { request } from '@campus/api-client'
 import { pretty } from '@campus/workspace/lib/format'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
+import { FilePicker, useUploads } from '../shared/FilePicker'
 import { dayName } from '../shared/time'
+import { linkInput } from './ContentDialogs'
 
 const none = 'none'
 export function LectureDialog({
@@ -22,9 +24,11 @@ export function LectureDialog({
   const { token } = useWorkspace()
   const [topic, setTopic] = useState(x.topic)
   const lessons = units.flatMap((unit) => unit.lessons)
+  const uploads = useUploads(x.files)
   return (
     <ActionDialog
-      title="Lecture topic"
+      title="Lecture"
+      disabled={uploads.busy}
       action="Save lecture"
       close={close}
       submit={async (form) => {
@@ -37,6 +41,9 @@ export function LectureDialog({
           lessonId: lesson === none ? null : lesson,
           topic,
           note: String(form.get('note')),
+          meeting: String(form.get('meeting')),
+          recording: String(form.get('recording')),
+          files: uploads.ids,
           version: x.version,
         } satisfies LectureCommand)
         done()
@@ -79,6 +86,15 @@ export function LectureDialog({
         Note for students (optional)
         <textarea name="note" rows={3} maxLength={2000} defaultValue={x.note} />
       </label>
+      <label className="full">
+        Meeting link for this lecture only (optional)
+        <input name="meeting" defaultValue={x.meeting} {...linkInput} />
+      </label>
+      <label className="full">
+        Recording link (optional)
+        <input name="recording" defaultValue={x.recording} {...linkInput} />
+      </label>
+      <FilePicker uploads={uploads} limit="staff" />
     </ActionDialog>
   )
 }

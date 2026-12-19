@@ -1,10 +1,8 @@
-import { randomBytes, createCipheriv, createDecipheriv, randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { home, sql, type Tx } from '@campus/database'
+import { randomUUID } from 'node:crypto'
+import { sql, type Tx } from '@campus/database'
 import { missing, invalid, event, writable, Problem } from './base'
 import { id as validId } from '@campus/contracts'
-const secret = () => Buffer.from(readFileSync(join(home, 'media.key'), 'utf8'), 'hex')
+import { seal, unseal } from './cipher'
 export function sampleAudio() {
   const audio = Buffer.alloc(32044)
   audio.write('RIFF')
@@ -74,12 +72,8 @@ export async function saveFile(
     retention = Number(row.days)
   } else if (kind.startsWith('audio/'))
     throw invalid('Attach audio to a completed call with consent.')
-  const id = randomUUID(),
-    iv = randomBytes(12),
-    cipher = createCipheriv('aes-256-gcm', secret(), iv)
-  cipher.setAAD(Buffer.from(c.school_id + ':' + id))
-  const encrypted = Buffer.concat([cipher.update(bytes), cipher.final()])
-  const payload = Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64')
+  const id = randomUUID()
+  const payload = seal(c.school_id + ':' + id, bytes).toString('base64')
   const result =
     await tx.execute(sql`INSERT INTO campus.media(school_id,id,lead,call_id,filename,kind,bytes,payload,expires)
  VALUES(campus.school_ctx(),${id},${lead},${call},${filename},${kind},${bytes.length},decode(${payload},'base64'),now()+${retention}::int*interval '1 day')
@@ -100,12 +94,8 @@ export async function readFile(tx: Tx, key: string) {
     )
   ).rows
   if (!row) throw missing()
-  const bytes = row.payload as Buffer
-  const cipher = createDecipheriv('aes-256-gcm', secret(), bytes.subarray(0, 12))
-  cipher.setAAD(Buffer.from(row.school_id + ':' + id))
-  cipher.setAuthTag(bytes.subarray(12, 28))
   return {
     kind: row.kind,
-    base64: Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]).toString('base64'),
+    base64: unseal(row.school_id + ':' + id, row.payload as Buffer).toString('base64'),
   }
 }

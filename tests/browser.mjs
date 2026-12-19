@@ -530,6 +530,7 @@ try {
       'Assets',
       'My classes',
       'Classwork',
+      'Courses',
       'Learning',
       'Staff',
       'Staff attendance',

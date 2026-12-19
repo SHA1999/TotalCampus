@@ -11,7 +11,12 @@ export type SchoolWeek = {
   holidays: ClosedDay[]
 }
 // What a teacher wrote about one period on one date.
-export type WrittenLecture = Omit<Lecture, 'starts' | 'ends' | 'teacher' | 'room'>
+export type WrittenLecture = Omit<
+  Lecture,
+  'starts' | 'ends' | 'teacher' | 'room' | 'online' | 'join'
+>
+// The usual online link of a class.
+export type OnlineRoom = { sectionId: string; subjectId: string; meeting: string }
 
 export const addDays = (day: string, count: number) =>
   new Date(Date.parse(day + 'T00:00:00Z') + count * 86400000).toISOString().slice(0, 10)
@@ -31,7 +36,10 @@ export function lectureWeek(
   week: SchoolWeek,
   slots: Slot[],
   written: WrittenLecture[],
+  rooms: OnlineRoom[],
 ): LectureWeek {
+  const usual = (x: { sectionId: string; subjectId: string }) =>
+    rooms.find((r) => r.sectionId === x.sectionId && r.subjectId === x.subjectId)?.meeting ?? ''
   const times = new Map(week.periods.map((p) => [p.number, p]))
   const key = (x: { sectionId: string; period: number }, day: string) =>
     [day, x.sectionId, x.period].join()
@@ -44,18 +52,24 @@ export function lectureWeek(
       if (on !== i + 1 || !time) continue
       const { starts, ends } = time
       const blank = { topic: '', note: '', lessonId: null, version: 0 }
-      lectures.set(key(slot, day), { ...slot, day, starts, ends, ...blank })
+      const media = { meeting: '', recording: '', files: [] }
+      const join = usual(slot)
+      const online = { online: !!join, join }
+      lectures.set(key(slot, day), { ...slot, day, starts, ends, ...blank, ...media, ...online })
     }
   }
   for (const entry of written) {
     const plan = lectures.get(key(entry, entry.day))
     const same = plan?.subjectId === entry.subjectId
+    const join = entry.meeting || usual(entry)
     lectures.set(key(entry, entry.day), {
       ...entry,
       starts: times.get(entry.period)?.starts ?? null,
       ends: times.get(entry.period)?.ends ?? null,
       teacher: same ? plan.teacher : null,
       room: same ? plan.room : null,
+      online: !!join,
+      join,
     })
   }
   return {

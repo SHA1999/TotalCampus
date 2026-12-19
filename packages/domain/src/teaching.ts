@@ -1,4 +1,5 @@
 import {
+  copyCommand,
   courseLessonCommand,
   id as validId,
   lectureCommand,
@@ -12,10 +13,13 @@ import {
   type CourseUnit,
   type Teaching,
 } from '@campus/contracts'
+import { randomUUID } from 'node:crypto'
 import { sql, type Tx } from '@campus/database'
 import { denied, invalid, member, missing, Problem, requireAccess } from './base'
 import { conflict } from './conflict'
-import { workRows } from './classwork'
+import { finishAttempts, workRows } from './classwork'
+import { openQuestions } from './discussion'
+import { attach, sameFiles } from './files'
 import {
   addDays,
   closedReason,
@@ -23,6 +27,7 @@ import {
   mondayOf,
   nextLecture,
   weekday,
+  type OnlineRoom,
   type SchoolWeek,
   type Slot,
   type WrittenLecture,
@@ -69,11 +74,19 @@ const plain = (slots: StaffSlot[]): Slot[] => slots.map(({ login: _, ...slot }) 
 async function written(tx: Tx, from: string, to: string) {
   const { rows } =
     await tx.execute(sql`SELECT l.day::text,l.period,l.section_id AS "sectionId",s.grade,s.name AS section,
-      l.subject_id AS "subjectId",u.name AS subject,l.topic,l.note,l.lesson_id AS "lessonId",l.version
+      l.subject_id AS "subjectId",u.name AS subject,l.topic,l.note,l.lesson_id AS "lessonId",l.version,l.meeting,l.recording,
+      campus.attached(NULL,NULL,NULL,l.section_id,l.day,l.period) AS files
     FROM campus.learning_lectures l JOIN campus.sections s ON (s.school_id,s.id)=(l.school_id,l.section_id)
     JOIN campus.subjects u ON (u.school_id,u.id)=(l.school_id,l.subject_id)
     WHERE l.day BETWEEN ${from} AND ${to}`)
   return rows as unknown as WrittenLecture[]
+}
+
+async function onlineRooms(tx: Tx) {
+  const { rows } = await tx.execute(
+    sql`SELECT section_id AS "sectionId",subject_id AS "subjectId",meeting FROM campus.learning_rooms WHERE meeting<>''`,
+  )
+  return rows as unknown as OnlineRoom[]
 }
 
 const classKey = (x: { sectionId: string; subjectId: string }) => x.sectionId + x.subjectId
@@ -128,6 +141,7 @@ async function visibleSlots(tx: Tx, year: number) {
 }
 
 export async function teaching(tx: Tx): Promise<Teaching> {
+  await finishAttempts(tx)
   const clock = await schoolClock(tx)
   const { today } = clock
   const year = academicYear(today)
@@ -136,13 +150,15 @@ export async function teaching(tx: Tx): Promise<Teaching> {
   const classes = await classCards(tx, year, slots, login, clock, week)
   const own = new Set(classes.map(classKey))
   const notes = (await written(tx, today, today)).filter((x) => own.has(classKey(x)))
-  const { lectures } = lectureWeek(today, mondayOf(today), week, plain(slots), notes)
+  const rooms = await onlineRooms(tx)
+  const { lectures } = lectureWeek(today, mondayOf(today), week, plain(slots), notes, rooms)
   return {
     today,
     closed: closedReason(today, week),
     lectures: lectures.filter((x) => x.day === today),
     classes,
     work: await workRows(tx, sql`s.year=${year}`),
+    questions: await openQuestions(tx, year),
   }
 }
 
@@ -172,13 +188,18 @@ export async function classRights(tx: Tx, sectionKey: string, subjectKey: string
   }
 }
 
-async function courseUnits(tx: Tx, year: number, grade: number, subjectId: string) {
-  const { rows: units } = await tx.execute(sql`SELECT id,title,version FROM campus.learning_units
-    WHERE year=${year} AND grade=${grade} AND subject_id=${subjectId} ORDER BY position,id`)
+const subjectCourse = (year: number, grade: number, subjectId: string) =>
+  sql`u.year=${year} AND u.grade=${grade} AND u.subject_id=${subjectId}`
+
+export async function courseUnits(tx: Tx, course: ReturnType<typeof sql>) {
+  const { rows: units } =
+    await tx.execute(sql`SELECT u.id,u.title,u.version FROM campus.learning_units u
+    WHERE ${course} ORDER BY u.position,u.id`)
   const { rows: lessons } =
-    await tx.execute(sql`SELECT l.unit_id,l.id,l.title,l.body,l.link,l.published,l.version
+    await tx.execute(sql`SELECT l.unit_id,l.id,l.title,l.body,l.link,l.published,l.version,
+      campus.attached(l.id,NULL,NULL,NULL,NULL,NULL) AS files
     FROM campus.learning_lessons l JOIN campus.learning_units u ON (u.school_id,u.id)=(l.school_id,l.unit_id)
-    WHERE u.year=${year} AND u.grade=${grade} AND u.subject_id=${subjectId} ORDER BY l.position,l.id`)
+    WHERE ${course} ORDER BY l.position,l.id`)
   return units.map((unit) => ({
     ...unit,
     lessons: lessons
@@ -193,6 +214,7 @@ export async function classDetail(
   subjectKey: string,
   query: unknown,
 ): Promise<ClassDetail> {
+  await finishAttempts(tx)
   const clock = await schoolClock(tx)
   const { week: chosen } = weekQuery.parse(query)
   const c = await classRights(tx, sectionKey, subjectKey)
@@ -205,7 +227,8 @@ export async function classDetail(
     (x) => x.sectionId === c.sectionId,
   )
   const [card] = await classCards(tx, c.year, own, login, clock, week)
-  const dated = lectureWeek(clock.today, monday, week, plain(own), notes)
+  const rooms = await onlineRooms(tx)
+  const dated = lectureWeek(clock.today, monday, week, plain(own), notes, rooms)
   const { rows: roster } = c.mark
     ? await tx.execute(sql`SELECT a.id AS "enrolmentId",t.name AS student,p.roll,
         (SELECT count(*)::int FROM campus.learning_progress g
@@ -220,24 +243,80 @@ export async function classDetail(
         WHERE x.enrolment_id=a.id AND k.published AND k.section_id=${c.sectionId} AND k.subject_id=${c.subjectId}) w
       WHERE p.section_id=${c.sectionId} AND a.active ORDER BY p.roll`)
     : { rows: [] }
+  const [room] = (
+    await tx.execute(sql`SELECT meeting,discussion,version FROM campus.learning_rooms
+      WHERE section_id=${c.sectionId} AND subject_id=${c.subjectId}`)
+  ).rows
+  const units = await courseUnits(tx, subjectCourse(c.year, c.grade, c.subjectId))
   return {
     ...card,
     week: { ...dated, lectures: dated.lectures.filter((x) => x.subjectId === c.subjectId) },
     teach: c.teach,
     author: c.author,
     mark: c.mark,
-    units: await courseUnits(tx, c.year, c.grade, c.subjectId),
+    room: (room ?? { meeting: '', discussion: true, version: 0 }) as ClassDetail['room'],
+    previous: units.length || !c.author ? 0 : (await lastYear(tx, c)).lessons,
+    units,
     work: await workRows(tx, sql`w.section_id=${c.sectionId} AND w.subject_id=${c.subjectId}`),
     roster: roster as unknown as ClassDetail['roster'],
   }
 }
 
-export async function saveUnit(tx: Tx, input: unknown) {
-  const c = unitCommand.parse(input)
+type Course = Pick<Awaited<ReturnType<typeof classRights>>, 'year' | 'grade' | 'subjectId'>
+async function lastYear(tx: Tx, c: Course) {
+  const course = subjectCourse(c.year - 1, c.grade, c.subjectId)
+  const [row] = (
+    await tx.execute(sql`SELECT count(*)::int AS lessons FROM campus.learning_units u
+      JOIN campus.learning_lessons l ON (l.school_id,l.unit_id)=(u.school_id,u.id) WHERE ${course}`)
+  ).rows
+  return { course, lessons: Number(row.lessons) }
+}
+
+// Starts a new year with last year's units, lessons and files. The old lessons stay as they were.
+export async function copyLessons(tx: Tx, input: unknown) {
+  const c = copyCommand.parse(input)
   const at = await classRights(tx, c.sectionId, c.subjectId)
   if (!at.author) throw denied()
   await lockContent(tx)
-  const course = sql`year=${at.year} AND grade=${at.grade} AND subject_id=${at.subjectId}`
+  const now = await tx.execute(sql`SELECT 1 FROM campus.learning_units u
+    WHERE ${subjectCourse(at.year, at.grade, at.subjectId)} LIMIT 1`)
+  if (now.rowCount) throw new Problem(409, 'This subject already has units this year.')
+  const { course, lessons } = await lastYear(tx, at)
+  if (!lessons) throw new Problem(409, 'There are no lessons to copy from last year.')
+  for (const [position, unit] of (await courseUnits(tx, course)).entries()) {
+    const unitId = randomUUID()
+    await tx.execute(sql`INSERT INTO campus.learning_units(school_id,id,year,grade,subject_id,title,position)
+      VALUES(campus.school_ctx(),${unitId},${at.year},${at.grade},${at.subjectId},${unit.title},${position + 1})`)
+    for (const [place, lesson] of unit.lessons.entries()) {
+      const id = randomUUID()
+      await tx.execute(sql`INSERT INTO campus.learning_lessons(school_id,id,unit_id,title,body,link,position,published,actor)
+        VALUES(campus.school_ctx(),${id},${unitId},${lesson.title},${lesson.body},${lesson.link},${place + 1},
+          ${lesson.published},campus.user_ctx())`)
+      await tx.execute(sql`INSERT INTO campus.learning_attachments(school_id,file_id,lesson_id,position)
+        SELECT school_id,file_id,${id}::uuid,position FROM campus.learning_attachments WHERE lesson_id=${lesson.id}`)
+    }
+  }
+  return { lessons }
+}
+
+export async function saveUnit(tx: Tx, input: unknown) {
+  await requireAccess(tx, 'teach')
+  const c = unitCommand.parse(input)
+  const open = 'courseId' in c
+  const at = open ? null : await classRights(tx, c.sectionId, c.subjectId)
+  if (open) {
+    const [row] = (
+      await tx.execute(
+        sql`SELECT campus.authors_catalog(id) AS author FROM campus.learning_courses WHERE id=${c.courseId}`,
+      )
+    ).rows
+    if (!row) throw missing()
+    if (!row.author) throw denied()
+  } else if (!at!.author) throw denied()
+  await lockContent(tx)
+  const course = open
+    ? sql`course_id=${c.courseId}`
+    : sql`year=${at!.year} AND grade=${at!.grade} AND subject_id=${at!.subjectId}`
   const [old] = (
     await tx.execute(
       sql`SELECT title,version,(${course}) AS here FROM campus.learning_units WHERE id=${c.id}`,
@@ -252,8 +331,9 @@ export async function saveUnit(tx: Tx, input: unknown) {
       sql`UPDATE campus.learning_units SET title=${c.title},version=version+1 WHERE id=${c.id}`,
     )
   else
-    await tx.execute(sql`INSERT INTO campus.learning_units(school_id,id,year,grade,subject_id,title,position)
-      SELECT campus.school_ctx(),${c.id}::uuid,${at.year}::int,${at.grade}::int,${at.subjectId}::uuid,${c.title},
+    await tx.execute(sql`INSERT INTO campus.learning_units(school_id,id,year,grade,subject_id,course_id,title,position)
+      SELECT campus.school_ctx(),${c.id}::uuid,${at?.year ?? null}::int,${at?.grade ?? null}::int,
+        ${at?.subjectId ?? null}::uuid,${open ? c.courseId : null}::uuid,${c.title},
         coalesce(max(position),0)+1 FROM campus.learning_units WHERE ${course}`)
   return { id: c.id }
 }
@@ -273,8 +353,8 @@ export async function saveCourseLesson(tx: Tx, input: unknown) {
   const c = courseLessonCommand.parse(input)
   await lockContent(tx)
   await authorUnit(tx, c.unitId)
-  if (c.published && !c.body && !c.link)
-    throw invalid('Add some text or a link before publishing the lesson.')
+  if (c.published && !c.body && !c.link && !c.files.length)
+    throw invalid('Add some text, a link or a file before publishing the lesson.')
   const [old] = (
     await tx.execute(
       sql`SELECT unit_id,title,body,link,published,version FROM campus.learning_lessons WHERE id=${c.id}`,
@@ -286,7 +366,8 @@ export async function saveCourseLesson(tx: Tx, input: unknown) {
     old.title === c.title &&
     old.body === c.body &&
     old.link === c.link &&
-    old.published === c.published
+    old.published === c.published &&
+    (await sameFiles(tx, { lesson: c.id }, c.files))
   if (same && [c.version, c.version + 1].includes(Number(old.version))) return { id: c.id }
   if (Number(old?.version ?? 0) !== c.version) throw conflict()
   if (old)
@@ -297,6 +378,7 @@ export async function saveCourseLesson(tx: Tx, input: unknown) {
       SELECT campus.school_ctx(),${c.id}::uuid,${c.unitId}::uuid,${c.title},${c.body},${c.link},
         coalesce(max(position),0)+1,${c.published}::boolean,campus.user_ctx()
       FROM campus.learning_lessons WHERE unit_id=${c.unitId}`)
+  await attach(tx, { lesson: c.id }, c.files)
   return { id: c.id }
 }
 
@@ -315,7 +397,8 @@ export async function moveContent(tx: Tx, input: unknown) {
   if (!row) throw missing()
   await authorUnit(tx, String(row.unit))
   const siblings = unit
-    ? sql`(x.year,x.grade,x.subject_id)=(SELECT y.year,y.grade,y.subject_id FROM ${table} y WHERE y.id=${c.id})`
+    ? sql`EXISTS(SELECT FROM ${table} y WHERE y.id=${c.id} AND (x.year,x.grade,x.subject_id,x.course_id)
+        IS NOT DISTINCT FROM (y.year,y.grade,y.subject_id,y.course_id))`
     : sql`x.unit_id=${row.unit}`
   const beyond =
     c.direction === 'up'
@@ -355,8 +438,23 @@ export async function removeContent(tx: Tx, input: unknown) {
     work: {
       table: sql`campus.learning_work`,
       allowed: sql`campus.teaches(x.section_id,x.subject_id)`,
-      used: sql`SELECT 1 FROM campus.learning_submissions WHERE work_id=${c.id} LIMIT 1`,
+      used: sql`SELECT 1 FROM campus.learning_submissions WHERE work_id=${c.id}
+        UNION ALL SELECT 1 FROM campus.learning_attempts WHERE work_id=${c.id} LIMIT 1`,
       message: 'Students have already answered this, so it cannot be deleted.',
+    },
+    // Quizzes keep their own copy of a question, so a bank question can always go.
+    question: {
+      table: sql`campus.learning_questions`,
+      allowed: sql`campus.authors_course(campus.learning_year(),x.grade,x.subject_id)`,
+      used: sql`SELECT 1 WHERE false`,
+      message: '',
+    },
+    course: {
+      table: sql`campus.learning_courses`,
+      allowed: sql`campus.authors_catalog(x.id)`,
+      used: sql`SELECT 1 FROM campus.learning_units WHERE course_id=${c.id}
+        UNION ALL SELECT 1 FROM campus.learning_joins WHERE course_id=${c.id} LIMIT 1`,
+      message: 'Delete the units in this course first. Unpublish it if students have started.',
     },
   }[c.kind]
   const [row] = (
@@ -380,7 +478,7 @@ export async function saveLecture(tx: Tx, input: unknown) {
   const slot = sql`section_id=${at.sectionId} AND day=${c.day} AND period=${c.period}`
   const [old] = (
     await tx.execute(
-      sql`SELECT subject_id,lesson_id,topic,note,version FROM campus.learning_lectures WHERE ${slot}`,
+      sql`SELECT subject_id,lesson_id,topic,note,meeting,recording,version FROM campus.learning_lectures WHERE ${slot}`,
     )
   ).rows
   if (old && old.subject_id !== at.subjectId)
@@ -400,14 +498,24 @@ export async function saveLecture(tx: Tx, input: unknown) {
       WHERE l.id=${c.lessonId} AND u.year=${at.year} AND u.grade=${at.grade} AND u.subject_id=${at.subjectId}`)
     if (!found.rowCount) throw invalid('Choose a lesson from this class.')
   }
-  const same = old && old.lesson_id === c.lessonId && old.topic === c.topic && old.note === c.note
+  const place = { section: at.sectionId, day: c.day, period: c.period }
+  const same =
+    old &&
+    old.lesson_id === c.lessonId &&
+    old.topic === c.topic &&
+    old.note === c.note &&
+    old.meeting === c.meeting &&
+    old.recording === c.recording &&
+    (await sameFiles(tx, place, c.files))
   if (same && [c.version, c.version + 1].includes(Number(old.version))) return { ok: true }
   const saved = c.version
     ? await tx.execute(sql`UPDATE campus.learning_lectures SET lesson_id=${c.lessonId},topic=${c.topic},note=${c.note},
-        actor=campus.user_ctx(),version=version+1 WHERE ${slot} AND version=${c.version}`)
-    : await tx.execute(sql`INSERT INTO campus.learning_lectures(school_id,section_id,day,period,subject_id,lesson_id,topic,note,actor)
+        meeting=${c.meeting},recording=${c.recording},actor=campus.user_ctx(),version=version+1 WHERE ${slot} AND version=${c.version}`)
+    : await tx.execute(sql`INSERT INTO campus.learning_lectures(school_id,section_id,day,period,subject_id,lesson_id,topic,note,
+          meeting,recording,actor)
         VALUES(campus.school_ctx(),${at.sectionId},${c.day},${c.period},${at.subjectId},${c.lessonId},${c.topic},${c.note},
-          campus.user_ctx()) ON CONFLICT DO NOTHING`)
+          ${c.meeting},${c.recording},campus.user_ctx()) ON CONFLICT DO NOTHING`)
   if (!saved.rowCount) throw conflict()
+  await attach(tx, place, c.files)
   return { ok: true }
 }

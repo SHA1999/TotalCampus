@@ -1,15 +1,10 @@
 import { useState } from 'react'
-import type {
-  ClassCard,
-  CourseLesson,
-  CourseLessonCommand,
-  CourseUnit,
-  UnitCommand,
-} from '@campus/contracts'
+import type { CourseLesson, CourseLessonCommand, CourseUnit, UnitCommand } from '@campus/contracts'
 import { Checkbox } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
+import { FilePicker, useUploads } from '../shared/FilePicker'
 
 // The server accepts the same addresses.
 export const linkInput = {
@@ -22,13 +17,16 @@ export const linkInput = {
   autoComplete: 'off',
 } as const
 
+// Lessons belong to a subject in one class, or to a self-paced course.
+export type UnitPlace = { sectionId: string; subjectId: string } | { courseId: string }
+
 export function UnitDialog({
   at,
   unit,
   close,
   done,
 }: {
-  at: Pick<ClassCard, 'sectionId' | 'subjectId'>
+  at: UnitPlace
   unit?: CourseUnit
   close: () => void
   done: () => void
@@ -42,8 +40,7 @@ export function UnitDialog({
       submit={async (form, id) => {
         await request('learning/units', token, {
           id: unit?.id ?? id,
-          sectionId: at.sectionId,
-          subjectId: at.subjectId,
+          ...at,
           title: String(form.get('title')),
           version: unit?.version ?? 0,
         } satisfies UnitCommand)
@@ -78,8 +75,10 @@ export function LessonDialog({
 }) {
   const { token } = useWorkspace()
   const [published, setPublished] = useState(lesson?.published ?? false)
+  const uploads = useUploads(lesson?.files)
   return (
     <ActionDialog
+      disabled={uploads.busy}
       title={lesson ? 'Edit lesson' : 'New lesson'}
       action="Save lesson"
       close={close}
@@ -90,6 +89,7 @@ export function LessonDialog({
           title: String(form.get('title')),
           body: String(form.get('body')),
           link: String(form.get('link')),
+          files: uploads.ids,
           published,
           version: lesson?.version ?? 0,
         } satisfies CourseLessonCommand)
@@ -108,6 +108,7 @@ export function LessonDialog({
         Video or page link (optional)
         <input name="link" defaultValue={lesson?.link} {...linkInput} />
       </label>
+      <FilePicker uploads={uploads} limit="staff" />
       <label className="full check">
         <Checkbox checked={published} onCheckedChange={(value) => setPublished(value === true)} />
         Show this lesson to students

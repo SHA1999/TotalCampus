@@ -8,14 +8,18 @@ import {
 import { sql, type Tx } from '@campus/database'
 import { denied, invalid, missing, Problem, requireAccess } from './base'
 import { conflict } from './conflict'
+import { attach, sameFiles } from './files'
 import { schoolToday } from './ledger'
 import { classRights } from './teaching'
+
+// Timed quizzes that ran out are handed in before anyone reads the results.
+export const finishAttempts = (tx: Tx) => tx.execute(sql`SELECT campus.finish_attempts()`)
 
 // Row security leaves out the classes this person cannot mark.
 export async function workRows(tx: Tx, where: ReturnType<typeof sql>) {
   const { rows } =
     await tx.execute(sql`SELECT w.id,w.section_id AS "sectionId",s.grade,s.name AS section,w.subject_id AS "subjectId",
-      u.name AS subject,w.kind,w.title,w.due::text,w.maximum,w.published,w.version,n.students,n.submitted,n."toMark"
+      u.name AS subject,w.kind,w.title,w.due::text,w.maximum,w.minutes,w.published,w.version,n.students,n.submitted,n."toMark"
     FROM campus.learning_work w JOIN campus.sections s ON (s.school_id,s.id)=(w.school_id,w.section_id)
     JOIN campus.subjects u ON (u.school_id,u.id)=(w.school_id,w.subject_id)
     CROSS JOIN LATERAL (SELECT count(*)::int AS students,count(x.work_id)::int AS submitted,
@@ -30,16 +34,19 @@ export async function workRows(tx: Tx, where: ReturnType<typeof sql>) {
 export async function workDetail(tx: Tx, key: string): Promise<WorkDetail> {
   await requireAccess(tx, 'teach')
   const id = validId.parse(key).toLowerCase()
+  await finishAttempts(tx)
   const [row] = await workRows(tx, sql`w.id=${id}`)
   if (!row) throw missing()
   const [extra] = (
-    await tx.execute(sql`SELECT instructions,questions,campus.teaches(section_id,subject_id) AS teach
+    await tx.execute(sql`SELECT instructions,questions,shuffle,campus.teaches(section_id,subject_id) AS teach,
+      campus.attached(NULL,id,NULL,NULL,NULL,NULL) AS files,
+      EXISTS(SELECT FROM campus.learning_attempts t WHERE t.work_id=learning_work.id) AS started
       FROM campus.learning_work WHERE id=${id}`)
   ).rows
   const { rows: roster } =
     await tx.execute(sql`SELECT a.id AS "enrolmentId",t.name AS student,p.roll,
       CASE WHEN x.work_id IS NOT NULL THEN jsonb_build_object('body',x.body,'link',x.link,'answers',x.answers,
-        'submitted',x.submitted,'late',x.late,'marks',x.marks,'feedback',x.feedback,'version',x.version) END AS submission
+        'files',campus.attached(NULL,x.work_id,x.enrolment_id,NULL,NULL,NULL),'submitted',x.submitted,'late',x.late,'marks',x.marks,'feedback',x.feedback,'version',x.version) END AS submission
     FROM campus.placements p JOIN campus.annual_enrolments a ON (a.school_id,a.id)=(p.school_id,p.enrolment_id)
     JOIN campus.students t ON (t.school_id,t.id)=(a.school_id,a.student_id)
     LEFT JOIN campus.learning_submissions x ON (x.school_id,x.work_id,x.enrolment_id)=(a.school_id,${id}::uuid,a.id)
@@ -54,11 +61,14 @@ export async function saveWork(tx: Tx, input: unknown) {
   const quiz = c.kind === 'Quiz'
   if (quiz !== c.questions.length > 0)
     throw invalid(quiz ? 'Add at least one question.' : 'Only a quiz can have questions.')
+  if (!quiz && (c.minutes !== null || c.shuffle))
+    throw invalid('Only a quiz can have a time limit or a changing order.')
   const maximum = quiz ? c.questions.reduce((sum, q) => sum + q.marks, 0) : c.maximum
   const questions = JSON.stringify(c.questions)
   // The lock waits for answers being saved, so marks always match the questions.
   const [old] = (
-    await tx.execute(sql`SELECT section_id,subject_id,kind,title,instructions,due::text,maximum,published,version,
+    await tx.execute(sql`SELECT section_id,subject_id,kind,title,instructions,due::text,maximum,minutes,shuffle,
+      published,version,
       questions=${questions}::jsonb AS "sameQuestions" FROM campus.learning_work WHERE id=${c.id} FOR UPDATE`)
   ).rows
   if (
@@ -66,13 +76,18 @@ export async function saveWork(tx: Tx, input: unknown) {
     (old.section_id !== at.sectionId || old.subject_id !== at.subjectId || old.kind !== c.kind)
   )
     throw new Problem(409, 'This request ID is already in use.')
-  const sameMarks = old?.sameQuestions && old.maximum === maximum
+  const sameMarks =
+    old?.sameQuestions &&
+    old.maximum === maximum &&
+    old.minutes === c.minutes &&
+    old.shuffle === c.shuffle
   const same =
     sameMarks &&
     old.title === c.title &&
     old.instructions === c.instructions &&
     old.due === c.due &&
-    old.published === c.published
+    old.published === c.published &&
+    (await sameFiles(tx, { work: c.id }, c.files))
   if (same && [c.version, c.version + 1].includes(Number(old.version))) return { id: c.id }
   if (Number(old?.version ?? 0) !== c.version) throw conflict()
   if (old?.due !== c.due && c.due < (await schoolToday(tx)))
@@ -80,16 +95,17 @@ export async function saveWork(tx: Tx, input: unknown) {
   if (!old) {
     const added =
       await tx.execute(sql`INSERT INTO campus.learning_work(school_id,id,section_id,subject_id,kind,title,
-        instructions,due,maximum,questions,published,actor)
+        instructions,due,maximum,questions,minutes,shuffle,published,actor)
       VALUES(campus.school_ctx(),${c.id},${at.sectionId},${at.subjectId},${c.kind},${c.title},${c.instructions},${c.due},
-        ${maximum},${questions}::jsonb,${c.published},campus.user_ctx()) ON CONFLICT DO NOTHING`)
+        ${maximum},${questions}::jsonb,${c.minutes},${c.shuffle},${c.published},campus.user_ctx()) ON CONFLICT DO NOTHING`)
     if (!added.rowCount) throw conflict()
+    await attach(tx, { work: c.id }, c.files)
     return { id: c.id }
   }
   if (!sameMarks || (old.published && !c.published)) {
-    const answered = await tx.execute(
-      sql`SELECT 1 FROM campus.learning_submissions WHERE work_id=${c.id} LIMIT 1`,
-    )
+    const answered =
+      await tx.execute(sql`SELECT 1 FROM campus.learning_submissions WHERE work_id=${c.id}
+        UNION ALL SELECT 1 FROM campus.learning_attempts WHERE work_id=${c.id} LIMIT 1`)
     if (answered.rowCount)
       throw new Problem(
         409,
@@ -97,7 +113,8 @@ export async function saveWork(tx: Tx, input: unknown) {
       )
   }
   await tx.execute(sql`UPDATE campus.learning_work SET title=${c.title},instructions=${c.instructions},due=${c.due},
-    maximum=${maximum},questions=${questions}::jsonb,published=${c.published},version=version+1 WHERE id=${c.id}`)
+    maximum=${maximum},questions=${questions}::jsonb,minutes=${c.minutes},shuffle=${c.shuffle},published=${c.published},version=version+1 WHERE id=${c.id}`)
+  await attach(tx, { work: c.id }, c.files)
   return { id: c.id }
 }
 

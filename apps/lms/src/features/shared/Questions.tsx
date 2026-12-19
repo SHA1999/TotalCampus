@@ -9,7 +9,7 @@ export function Questions({
   questions,
   answers,
 }: {
-  questions: Question[]
+  questions: (Question & { at?: number })[]
   answers?: (number | null)[]
 }) {
   return (
@@ -20,7 +20,7 @@ export function Questions({
           <small>{count(q.marks, 'mark')}</small>
           <ul>
             {q.options.map((option, n) => {
-              const chosen = answers?.[i] === n
+              const chosen = answers?.[q.at ?? i] === n
               const right = q.answer === n
               const wrong = chosen && q.answer !== null && !right
               return (
@@ -37,7 +37,7 @@ export function Questions({
               )
             })}
           </ul>
-          {answers && answers[i] === null && <small>Not answered</small>}
+          {answers && answers[q.at ?? i] === null && <small>Not answered</small>}
         </li>
       ))}
     </ol>

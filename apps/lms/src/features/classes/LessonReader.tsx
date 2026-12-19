@@ -8,27 +8,32 @@ import { useReport } from '@campus/workspace/features/forms/shared'
 import { Pending } from '../shared/Frame'
 import { LessonText } from '../shared/LessonText'
 
-export function LessonReader({
-  child,
-  subjectId,
-  chosen,
-  choose,
-  changed,
-}: {
+type ReaderProps = {
   child: FamilyChild
-  subjectId: string
   chosen?: string
   choose: (lesson: string) => void
   changed: () => void
-}) {
-  const { token } = useWorkspace()
+}
+export function SubjectLessons({ subjectId, ...props }: ReaderProps & { subjectId: string }) {
   const { data, error, reload } = useReport<LearnerCourse>(
-    `learning/students/${child.id}/subjects/${encodeURIComponent(subjectId)}`,
+    `learning/students/${props.child.id}/subjects/${encodeURIComponent(subjectId)}`,
   )
+  if (!data) return <Pending error={error} reload={reload} label="lessons" />
+  return <LessonReader {...props} course={data} reload={reload} />
+}
+
+export function LessonReader({
+  child,
+  course,
+  reload,
+  chosen,
+  choose,
+  changed,
+}: ReaderProps & { course: LearnerCourse; reload: () => Promise<void> }) {
+  const { token } = useWorkspace()
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState('')
-  if (!data) return <Pending error={error} reload={reload} label="lessons" />
-  const lessons = data.units.flatMap((unit) => unit.lessons)
+  const lessons = course.units.flatMap((unit) => unit.lessons)
   if (!lessons.length)
     return (
       <section className="panel" aria-label="Lessons">
@@ -62,7 +67,7 @@ export function LessonReader({
   return (
     <div className="lms-reader">
       <nav className="panel" aria-label="Lessons">
-        {data.units.map((unit) => (
+        {course.units.map((unit) => (
           <div key={unit.id}>
             <h3>{unit.title}</h3>
             {unit.lessons.map((x) => (
@@ -90,7 +95,7 @@ export function LessonReader({
           Lesson {at + 1} of {lessons.length}
         </small>
         <h2 id="lesson-title">{lesson.title}</h2>
-        <LessonText {...lesson} />
+        <LessonText key={lesson.id} {...lesson} />
         {problem && <div role="alert">{problem}</div>}
         <div className="lms-reader-end">
           <Button variant="secondary" disabled={!at} onClick={() => go(-1)}>

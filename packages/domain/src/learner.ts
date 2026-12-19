@@ -1,4 +1,5 @@
 import {
+  answersCommand,
   id as validId,
   progressCommand,
   submitCommand,
@@ -12,10 +13,12 @@ import {
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { denied, invalid, missing, Problem, requireAccess } from './base'
+import { finishAttempts } from './classwork'
 import {
   lectureWeek,
   mondayOf,
   nextLecture,
+  type OnlineRoom,
   type SchoolWeek,
   type Slot,
   type WrittenLecture,
@@ -31,6 +34,10 @@ export async function learners(tx: Tx): Promise<Learners> {
 }
 
 type LearnerRecord = SchoolWeek & {
+  // The student's own sign-in, rather than a parent's.
+  own: boolean
+  rooms: OnlineRoom[]
+  announcements: Learning['announcements']
   slots: Slot[]
   lectures: WrittenLecture[]
   subjects: Pick<LearnerSubject, 'subjectId' | 'subject' | 'lessons' | 'finished'>[]
@@ -41,13 +48,24 @@ export async function learning(tx: Tx, key: string, query: unknown): Promise<Lea
   const id = validId.parse(key)
   const { today, now } = await schoolClock(tx)
   const monday = mondayOf(weekQuery.parse(query).week ?? today)
+  await finishAttempts(tx)
   const [row] = (
     await tx.execute(sql`SELECT campus.learner_record(${id}::uuid,${monday}::date) AS record`)
   ).rows
   if (!row?.record) throw missing()
   const record = row.record as LearnerRecord
+  const { rooms, slots, lectures } = record
+  const week = lectureWeek(today, monday, record, slots, lectures, rooms)
   return {
-    week: lectureWeek(today, monday, record, record.slots, record.lectures),
+    week: {
+      ...week,
+      lectures: week.lectures.map((x) => ({
+        ...x,
+        meeting: '',
+        join: record.own && x.day === today ? x.join : '',
+      })),
+    },
+    announcements: record.announcements,
     subjects: record.subjects.map((subject) => {
       const slots = record.slots.filter((s) => s.subjectId === subject.subjectId)
       return {
@@ -73,6 +91,7 @@ export async function learnerCourse(tx: Tx, key: string, subjectKey: string) {
 export async function learnerWork(tx: Tx, key: string, workKey: string) {
   await requireAccess(tx, 'family')
   const [id, work] = [validId.parse(key), validId.parse(workKey)]
+  await finishAttempts(tx)
   const [row] = (
     await tx.execute(sql`SELECT campus.learner_work(${id}::uuid,${work}::uuid) AS work`)
   ).rows
@@ -81,7 +100,7 @@ export async function learnerWork(tx: Tx, key: string, workKey: string) {
 }
 
 // A parent reads the same pages, but only the student's own sign-in can change anything.
-async function ownRecord(tx: Tx, key: string) {
+export async function ownRecord(tx: Tx, key: string) {
   await requireAccess(tx, 'family')
   const id = validId.parse(key).toLowerCase()
   const child = (await familyChildren(tx)).find((x) => x.id === id)
@@ -106,9 +125,11 @@ export async function finishLesson(tx: Tx, key: string, lessonKey: string, input
 
 const refusals: Record<string, () => Problem> = {
   Missing: missing,
-  Invalid: () => invalid('Write an answer or add a link before submitting.'),
+  Invalid: () => invalid('Write an answer, or add a file or link, before submitting.'),
   Answered: () => new Problem(409, 'You have already answered this quiz.'),
   Closed: () => new Problem(409, 'This quiz closed after its due date.'),
+  Time: () => new Problem(409, 'The time ran out. Your saved answers were handed in.'),
+  Files: () => invalid('A file did not finish uploading. Remove it and add it again.'),
   Marked: () => new Problem(409, 'Your teacher has already marked this.'),
   Changed: () => new Problem(409, 'This work changed. Open it again and retry.'),
 }
@@ -118,9 +139,32 @@ export async function submitWork(tx: Tx, key: string, workKey: string, input: un
   const c = submitCommand.parse(input)
   const [row] = (
     await tx.execute(sql`SELECT campus.submit_work(${id}::uuid,${work}::uuid,${c.body}::text,${c.link}::text,
-      ${JSON.stringify(c.answers)}::jsonb,${c.version}::int) AS result`)
+      ${JSON.stringify(c.answers)}::jsonb,${`{${c.files.join()}}`}::uuid[],${c.version}::int) AS result`)
   ).rows
   const refusal = refusals[String(row.result)]
   if (refusal) throw refusal()
+  return { ok: true }
+}
+
+export async function startWork(tx: Tx, key: string, workKey: string) {
+  const id = await ownRecord(tx, key)
+  const [row] = (
+    await tx.execute(
+      sql`SELECT campus.start_work(${id}::uuid,${validId.parse(workKey)}::uuid) AS result`,
+    )
+  ).rows
+  const refusal = refusals[String(row.result)]
+  if (refusal) throw refusal()
+  return { ok: true }
+}
+// Keeps the choices made so far in a timed quiz.
+export async function keepAnswers(tx: Tx, key: string, workKey: string, input: unknown) {
+  const id = await ownRecord(tx, key)
+  const { answers } = answersCommand.parse(input)
+  const [row] = (
+    await tx.execute(sql`SELECT campus.save_answers(${id}::uuid,${validId.parse(workKey)}::uuid,
+      ${JSON.stringify(answers)}::jsonb) AS ok`)
+  ).rows
+  if (!row.ok) throw refusals.Time()
   return { ok: true }
 }

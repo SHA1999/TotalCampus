@@ -16,6 +16,8 @@ import { SuppliesController } from './supplies.controller'
 import { ServicesController } from './services.controller'
 import { PortalController } from './portal.controller'
 import { LearningController } from './learning.controller'
+import { LearningFilesController } from './files.controller'
+import { OnlineLearningController } from './onlineLearning.controller'
 
 @Module({
   controllers: [
@@ -33,15 +35,28 @@ import { LearningController } from './learning.controller'
     ServicesController,
     PortalController,
     LearningController,
+    OnlineLearningController,
+    LearningFilesController,
   ],
 })
 class ApiModule {}
 export async function start(port = Number(process.env.TC_API_PORT || 4010)) {
   const server = await NestFactory.create<NestFastifyApplication>(
     ApiModule,
-    new FastifyAdapter({ bodyLimit: 7100000 }),
+    // A signed file address is longer than the usual limit on one part of a path.
+    new FastifyAdapter({ bodyLimit: 7100000, routerOptions: { maxParamLength: 300 } }),
     { rawBody: true, logger: ['error', 'warn'] },
   )
+  // Uploaded files arrive in parts as plain bytes. Nest's own method would replace its JSON parser,
+  // which keeps the raw body that provider signatures need.
+  server
+    .getHttpAdapter()
+    .getInstance()
+    .addContentTypeParser(
+      'application/octet-stream',
+      { parseAs: 'buffer', bodyLimit: 5000000 },
+      (_req, body, done) => done(null, body),
+    )
   server.use(
     (_req: unknown, res: { setHeader: (key: string, val: string) => void }, next: () => void) => {
       res.setHeader('Cache-Control', 'private, no-store')

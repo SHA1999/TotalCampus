@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import NextLink from 'next/link'
-import { DoorOpen, Radio, UserRound } from 'lucide-react'
+import { DoorOpen, Radio, UserRound, Video } from 'lucide-react'
 import type { Lecture, NextLecture } from '@campus/contracts'
+import { Join, LectureMedia } from './Join'
 import {
   className,
   lectureState,
@@ -70,11 +71,7 @@ export function NowPanel({
         const passed = on ? minutesBetween(x.starts!, now.time) : 0
         const length = minutesBetween(x.starts!, x.ends!)
         return (
-          <NextLink
-            className="panel lms-now"
-            key={x.sectionId + x.period + x.subjectId}
-            href={href(x)}
-          >
+          <div className="panel lms-now" key={x.sectionId + x.period + x.subjectId}>
             <div>
               <div className="lms-now-top">
                 {on ? <StateBadge state="Now" /> : <StateBadge state="Later" next />}
@@ -82,7 +79,11 @@ export function NowPanel({
                   {x.starts} to {x.ends}
                 </span>
               </div>
-              <h2>{labels.title(x)}</h2>
+              <h2>
+                <NextLink className="lms-cover" href={href(x)}>
+                  {labels.title(x)}
+                </NextLink>
+              </h2>
               {x.topic && <p className="lms-topic">{x.topic}</p>}
               <p className="lms-facts">
                 <span>
@@ -91,6 +92,11 @@ export function NowPanel({
                 <span>
                   <DoorOpen size={14} /> {x.room ?? 'Room not set'}
                 </span>
+                {x.online && (
+                  <span>
+                    <Video size={14} /> Online
+                  </span>
+                )}
               </p>
               {on && (
                 <>
@@ -103,7 +109,8 @@ export function NowPanel({
                 </>
               )}
             </div>
-          </NextLink>
+            <Join lecture={x} now={now} />
+          </div>
         )
       })}
     </section>
@@ -140,13 +147,16 @@ export function DayList({
               {x.topic && x.topic !== labels.title(x) && <span>{x.topic}</span>}
               {x.note && <span className="lms-note">{x.note}</span>}
               <small>
-                {[labels.detail(x), x.room].filter(Boolean).join(' · ') || 'Room not set'}
+                {[labels.detail(x), x.room, x.online && 'Online'].filter(Boolean).join(' · ') ||
+                  'Room not set'}
               </small>
+              <LectureMedia lecture={x} />
             </div>
             <div className="lms-day-end">
               {x.day === now.day && (
                 <StateBadge state={state} next={!!next && x.starts === next.starts} />
               )}
+              <Join lecture={x} now={now} />
               {action(x)}
             </div>
           </li>

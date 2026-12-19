@@ -14,21 +14,58 @@ const link = z
 export const workKinds = ['Assignment', 'Quiz'] as const
 export type WorkKind = (typeof workKinds)[number]
 
+// Uploads travel in parts of this size. Only the last part is shorter.
+export const filePart = 4 * 1024 * 1024
+export const fileLimits = { staff: 200 * 1024 * 1024, student: 25 * 1024 * 1024 } as const
+export const filesPerPlace = 10
+// File name endings that the server accepts. It checks the contents too.
+export const fileTypes = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  txt: 'text/plain',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+} as const
+export const fileCommand = z.strictObject({
+  id,
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(160)
+    .regex(/^[^/\\\p{Cc}]+$/u),
+  bytes: z.number().int().min(1).max(fileLimits.staff),
+})
+export const partNumber = z.coerce.number().int().min(0).max(49)
+// The files shown in one place, in order.
+const files = z
+  .array(id)
+  .max(filesPerPlace)
+  .refine((list) => new Set(list).size === list.length)
+  .default([])
+
 // A class is one subject for one section. Both IDs come from the timetable.
 const inClass = { sectionId: id, subjectId: id }
 // Version 0 creates the record.
-export const unitCommand = z.strictObject({
-  id,
-  ...inClass,
-  title: z.string().trim().min(2).max(120),
-  version,
-})
+const unit = { id, title: z.string().trim().min(2).max(120), version }
+export const unitCommand = z.union([
+  z.strictObject({ ...unit, ...inClass }),
+  z.strictObject({ ...unit, courseId: id }),
+])
 export const courseLessonCommand = z.strictObject({
   id,
   unitId: id,
   title: z.string().trim().min(2).max(120),
   body: z.string().trim().max(20000),
   link,
+  files,
   published: z.boolean(),
   version,
 })
@@ -38,7 +75,7 @@ export const moveCommand = z.strictObject({
   direction: z.enum(['up', 'down']),
 })
 export const removeCommand = z.strictObject({
-  kind: z.enum(['unit', 'lesson', 'work']),
+  kind: z.enum(['unit', 'lesson', 'work', 'question', 'course']),
   id,
   version: z.number().int().positive(),
 })
@@ -49,6 +86,10 @@ export const lectureCommand = z.strictObject({
   lessonId: id.nullable(),
   topic: z.string().trim().min(2).max(120),
   note: z.string().trim().max(2000),
+  // Used instead of the usual link of the class.
+  meeting: link.default(''),
+  recording: link.default(''),
+  files,
   version,
 })
 export const quizQuestion = z
@@ -70,9 +111,51 @@ export const workCommand = z.strictObject({
   // A quiz adds up the marks of its questions instead.
   maximum: z.number().int().min(1).max(1000),
   questions: z.array(quizQuestion).max(50),
+  // A time limit, and a different question order for each student. Both are for quizzes.
+  minutes: z.number().int().min(1).max(300).nullable().default(null),
+  shuffle: z.boolean().default(false),
+  files,
   published: z.boolean(),
   version,
 })
+export const onlineRoomCommand = z.strictObject({
+  ...inClass,
+  meeting: link,
+  discussion: z.boolean(),
+  version,
+})
+const body = z.string().trim().min(1).max(3000)
+export const postCommand = z.strictObject({
+  id,
+  ...inClass,
+  parentId: id.nullable(),
+  announcement: z.boolean(),
+  body,
+})
+export const learnerPostCommand = z.strictObject({ id, parentId: id.nullable(), body })
+export const bankCommand = z.strictObject({
+  id,
+  ...inClass,
+  topic: z.string().trim().max(80),
+  question: quizQuestion,
+  version,
+})
+export const copyCommand = z.strictObject(inClass)
+const grade = z.number().int().min(1).max(12)
+export const courseCommand = z
+  .strictObject({
+    id,
+    title: z.string().trim().min(2).max(120),
+    summary: z.string().trim().max(2000),
+    firstGrade: grade,
+    lastGrade: grade,
+    published: z.boolean(),
+    questions: z.array(quizQuestion).max(50),
+    // The percentage that passes the final test.
+    pass: z.number().int().min(1).max(100),
+    version,
+  })
+  .refine((c) => c.firstGrade <= c.lastGrade)
 export const markCommand = z.strictObject({
   enrolmentId: id,
   marks: z.number().min(0).max(5000).multipleOf(0.01),
@@ -80,13 +163,16 @@ export const markCommand = z.strictObject({
   version: z.number().int().positive(),
 })
 export const progressCommand = z.strictObject({ done: z.boolean() })
+const choices = z.array(z.number().int().min(0).max(5).nullable()).max(50)
 export const submitCommand = z.strictObject({
   body: z.string().trim().max(10000),
   link,
   // One choice for each question, or null when it was left blank.
-  answers: z.array(z.number().int().min(0).max(5).nullable()).max(50),
+  answers: choices,
+  files,
   version,
 })
+export const answersCommand = z.strictObject({ answers: choices })
 export const weekQuery = z.strictObject({ week: day.optional() })
 
 export type UnitCommand = z.input<typeof unitCommand>
@@ -96,6 +182,15 @@ export type QuizQuestion = z.infer<typeof quizQuestion>
 export type WorkCommand = z.input<typeof workCommand>
 export type MarkCommand = z.input<typeof markCommand>
 export type SubmitCommand = z.input<typeof submitCommand>
+export type FileCommand = z.input<typeof fileCommand>
+export type OnlineRoomCommand = z.input<typeof onlineRoomCommand>
+export type PostCommand = z.input<typeof postCommand>
+export type LearnerPostCommand = z.input<typeof learnerPostCommand>
+export type BankCommand = z.input<typeof bankCommand>
+export type CopyCommand = z.input<typeof copyCommand>
+export type CourseCommand = z.input<typeof courseCommand>
+
+export type FileRef = { id: string; name: string; kind: string; bytes: number }
 
 // A timetable period on a real date. Version 0 means the teacher has not written about it yet.
 export type Lecture = {
@@ -113,6 +208,13 @@ export type Lecture = {
   topic: string
   note: string
   lessonId: string | null
+  // The link set for this lecture alone. Families do not receive it.
+  meeting: string
+  online: boolean
+  // Where to join. A student receives it on the day, and a parent never does.
+  join: string
+  recording: string
+  files: FileRef[]
   version: number
 }
 export type ClosedDay = { day: string; name: string }
@@ -149,6 +251,7 @@ export type WorkRow = {
   title: string
   due: string
   maximum: number
+  minutes: number | null
   published: boolean
   version: number
   students: number
@@ -161,12 +264,19 @@ export type Teaching = {
   lectures: Lecture[]
   classes: ClassCard[]
   work: WorkRow[]
+  // Students' questions that no teacher has answered.
+  questions: OpenQuestion[]
 }
+export type OpenQuestion = Pick<
+  ClassCard,
+  'sectionId' | 'grade' | 'section' | 'subjectId' | 'subject'
+> & { id: string; student: string; body: string; created: string }
 export type CourseLesson = {
   id: string
   title: string
   body: string
   link: string
+  files: FileRef[]
   published: boolean
   version: number
 }
@@ -177,6 +287,9 @@ export type ClassDetail = ClassCard & {
   teach: boolean
   author: boolean
   mark: boolean
+  room: { meeting: string; discussion: boolean; version: number }
+  // Lessons that can be copied from last year, counted only while this year has none.
+  previous: number
   units: CourseUnit[]
   work: WorkRow[]
   roster: {
@@ -193,6 +306,7 @@ export type Submission = {
   body: string
   link: string
   answers: (number | null)[]
+  files: FileRef[]
   submitted: string
   late: boolean
   marks: number | null
@@ -201,13 +315,62 @@ export type Submission = {
 }
 export type WorkDetail = WorkRow & {
   instructions: string
+  files: FileRef[]
   questions: QuizQuestion[]
+  shuffle: boolean
+  // A timed quiz that someone has opened cannot change either.
+  started: boolean
   teach: boolean
   roster: {
     enrolmentId: string
     student: string
     roll: number
     submission: Submission | null
+  }[]
+}
+
+export type BankQuestion = { id: string; topic: string; question: QuizQuestion; version: number }
+export type Post = {
+  id: string
+  parentId: string | null
+  announcement: boolean
+  author: string
+  staff: boolean
+  mine: boolean
+  // Empty once the post is removed.
+  body: string
+  created: string
+  removed: boolean
+}
+// `post` says whether this person may write here.
+export type Discussion = { post: boolean; posts: Post[] }
+
+export type CourseCard = {
+  id: string
+  title: string
+  summary: string
+  firstGrade: number
+  lastGrade: number
+  published: boolean
+  version: number
+  lessons: number
+  author: boolean
+  joined: number
+  completed: number
+}
+export type OpenCourse = CourseCard & {
+  questions: QuizQuestion[]
+  pass: number
+  units: CourseUnit[]
+  roster: {
+    studentId: string
+    student: string
+    grade: number | null
+    section: string | null
+    finished: number
+    best: number | null
+    certificate: string | null
+    completed: string | null
   }[]
 }
 
@@ -220,6 +383,7 @@ export type LearnerWork = {
   title: string
   due: string
   maximum: number
+  minutes: number | null
   submitted: string | null
   late: boolean
   marks: number | null
@@ -236,16 +400,47 @@ export type Learning = {
   week: LectureWeek
   subjects: LearnerSubject[]
   work: LearnerWork[]
+  announcements: {
+    id: string
+    subjectId: string
+    subject: string
+    author: string
+    body: string
+    created: string
+  }[]
 }
 export type LearnerLesson = Omit<CourseLesson, 'published' | 'version'> & { finished: boolean }
 export type LearnerCourse = {
   units: { id: string; title: string; lessons: LearnerLesson[] }[]
 }
+// `at` is the place of this question in the answers, whatever order it is shown in.
+export type AskedQuestion = Omit<QuizQuestion, 'answer'> & { at: number; answer: number | null }
 export type LearnerWorkDetail = LearnerWork & {
   instructions: string
+  files: FileRef[]
+  // How many questions there are. A timed quiz lists them only after the student starts.
+  count: number
   // Correct answers appear after the due date, once the student has answered.
-  questions: (Omit<QuizQuestion, 'answer'> & { answer: number | null })[]
+  questions: AskedQuestion[]
+  attempt: { answers: (number | null)[]; seconds: number } | null
   submission: Submission | null
   // A quiz closes after its due date.
   closed: boolean
 }
+
+export type Certificate = { code: string; student: string; course: string; finished: string }
+export type LearnerCourseCard = {
+  id: string
+  title: string
+  summary: string
+  lessons: number
+  finished: number
+  // The number of questions in the final test, and the percentage that passes it.
+  test: number
+  pass: number
+  joined: string | null
+  attempts: number
+  best: number | null
+  certificate: Certificate | null
+}
+export type LearnerOpenCourse = LearnerCourse & { questions: AskedQuestion[] }

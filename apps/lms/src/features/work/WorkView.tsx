@@ -11,6 +11,7 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ActionDialog, useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { Rows } from '@campus/workspace/features/forms/Rows'
 import { classLink, link, Pending } from '../shared/Frame'
+import { Files } from '../shared/Files'
 import { OutsideLink } from '../shared/LessonText'
 import { Questions } from '../shared/Questions'
 import { className, count } from '../shared/time'
@@ -74,7 +75,7 @@ export function WorkView({ id }: { id: string }) {
               <Button variant="secondary" onClick={() => setEditing(true)}>
                 Edit
               </Button>
-              {!data.submitted && (
+              {!data.submitted && !data.started && (
                 <Button variant="secondary" onClick={() => void remove()}>
                   Delete
                 </Button>
@@ -88,14 +89,16 @@ export function WorkView({ id }: { id: string }) {
             {className(data)}, {data.subject}
           </NextLink>{' '}
           · Due {pretty(data.due, true)} · {count(data.maximum, 'mark')}
+          {data.minutes && ` · ${count(data.minutes, 'minute')}`}
           {!data.published && ' · Draft, hidden from students'}
         </p>
       </div>
       {error && <div role="alert">{error}</div>}
       {problem && <div role="alert">{problem}</div>}
-      {(data.instructions || data.questions.length > 0) && (
+      {(data.instructions || data.files.length > 0 || data.questions.length > 0) && (
         <section className="panel lms-body" aria-label="Instructions">
           {data.instructions && <p className="lms-plain">{data.instructions}</p>}
+          <Files files={data.files} />
           {data.questions.length > 0 && (
             <details>
               <summary>Show {count(data.questions.length, 'question')} with answers</summary>
@@ -205,6 +208,7 @@ function MarkDialog({
         {s.late && <span className="badge s3">Handed in late</span>}
         {s.body && <p className="lms-plain">{s.body}</p>}
         {s.link && <OutsideLink href={s.link} />}
+        <Files files={s.files} />
         {work.questions.length > 0 && <Questions questions={work.questions} answers={s.answers} />}
       </div>
       <label>

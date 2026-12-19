@@ -2,6 +2,7 @@ import NextLink from 'next/link'
 import type { Lecture, Teaching } from '@campus/contracts'
 import { useReport } from '@campus/workspace/features/forms/shared'
 import { ClassGrid } from '../classes/ClassGrid'
+import { postTime } from '../discussion/Discussion'
 import { classLink, link, Pending } from '../shared/Frame'
 import { DayList, NowPanel, teacherLabels } from '../shared/Lectures'
 import { className, count, useNewDay, useNow } from '../shared/time'
@@ -68,6 +69,26 @@ export function TeachingHome() {
           )}
         </section>
       </div>
+      {data.questions.length > 0 && (
+        <section className="panel" aria-label="Questions to answer">
+          <div className="finance-heading">
+            <h2>Questions to answer</h2>
+          </div>
+          <ul className="lms-list">
+            {data.questions.map((x) => (
+              <li key={x.id}>
+                <NextLink href={classLink(x, 'Discussion')}>
+                  <strong>
+                    {x.student}, {className(x)}, {x.subject}
+                  </strong>
+                  <span className="lms-excerpt">{x.body}</span>
+                  <small>{postTime(x.created)}</small>
+                </NextLink>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <ClassGrid classes={data.classes} today={data.today} />
     </>
   )

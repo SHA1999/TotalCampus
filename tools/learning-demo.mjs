@@ -15,7 +15,36 @@ const section = 'LMS'
 const grade = 7
 const dates = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' })
 
-// `call` sends one API request and returns { status, data }.
+// A one-page worksheet, written by hand so that the demo needs no binary file.
+function worksheet() {
+  const lines = [
+    'Shadows worksheet',
+    '1. Name an opaque object.',
+    '2. When is your shadow longest?',
+  ]
+  const text = lines.map((x, i) => `BT /F1 ${i ? 14 : 22} Tf 60 ${760 - i * 40} Td (${x}) Tj ET`)
+  const stream = text.join('\n')
+  const objects = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+    `<</Length ${stream.length}>>\nstream\n${stream}\nendstream`,
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+  ]
+  let pdf = '%PDF-1.4\n'
+  const places = objects.map((x, i) => {
+    const at = pdf.length
+    pdf += `${i + 1} 0 obj\n${x}\nendobj\n`
+    return String(at).padStart(10, '0') + ' 00000 n \n'
+  })
+  const size = objects.length + 1
+  const table = `xref\n0 ${size}\n0000000000 65535 f \n${places.join('')}`
+  return Buffer.from(
+    `${pdf}${table}trailer\n<</Size ${size}/Root 1 0 R>>\nstartxref\n${pdf.length}\n%%EOF\n`,
+  )
+}
+
+// `call` sends one API request and returns { status, data }. Plain bytes go as they are.
 export async function addLearningDemo(call, school = 'maple') {
   const send = async (path, token, body, method) => {
     const { status, data } = await call(path, token, body, method)
@@ -115,15 +144,20 @@ export async function addLearningDemo(call, school = 'maple') {
     for (const [title, lessons] of units) {
       const unitId = randomUUID()
       await send('learning/units', teacher, { id: unitId, ...at, title, version: 0 })
-      for (const [title, body, published = true] of lessons) {
+      for (const [title, body, published = true, files = []] of lessons) {
         const id = randomUUID()
-        const lesson = { id, unitId, title, body, link: '', published, version: 0 }
+        const lesson = { id, unitId, title, body, link: '', files, published, version: 0 }
         await send('learning/lessons', teacher, lesson)
         ids.push(id)
       }
     }
     return ids
   }
+  const file = randomUUID()
+  const pdf = worksheet()
+  const name = 'Shadows worksheet.pdf'
+  await send('learning/files', teacher, { id: file, name, bytes: pdf.length })
+  await send(`learning/files/${file}/parts/0`, teacher, pdf)
   const lessons = await course(science, [
     [
       'Light',
@@ -135,6 +169,8 @@ export async function addLearningDemo(call, school = 'maple') {
         [
           'Shadows',
           'A shadow forms where an object blocks light.\n\n1. Opaque objects give a dark shadow.\n2. Translucent objects give a faint shadow.\n3. Transparent objects give almost none.\n\nMove the object closer to the torch and the shadow grows.',
+          true,
+          [file],
         ],
         ['Mirrors and reflection', 'A flat mirror sends light back at the same angle it arrived.'],
       ],
@@ -166,10 +202,14 @@ export async function addLearningDemo(call, school = 'maple') {
       version: 0,
     })
 
-  const work = async (at, kind, title, due, instructions, questions = []) => {
+  // A made-up address. Paste a real meeting link in "Online class" to try it.
+  const meeting = 'https://meet.example.com/class-7-science'
+  await send('learning/rooms', teacher, { ...science, meeting, discussion: true, version: 0 })
+
+  const work = async (at, kind, title, due, instructions, questions = [], minutes = null) => {
     const id = randomUUID()
     const body = { id, ...at, kind, title, instructions, due: shift(due), maximum: 10, questions }
-    await send('learning/work', teacher, { ...body, published: true, version: 0 })
+    await send('learning/work', teacher, { ...body, minutes, published: true, version: 0 })
     return id
   }
   const drawing = await work(
@@ -208,24 +248,86 @@ export async function addLearningDemo(call, school = 'maple') {
   await answer(classmate, rehan, quiz, { answers: [1, 0] })
   for (const lesson of lessons.slice(0, 1))
     await send(`learning/students/${tanvi}/lessons/${lesson}`, student, { done: true })
+
+  const sums = [
+    { prompt: 'What is 1/2 + 1/4?', options: ['2/6', '3/4', '1/6'], answer: 1, marks: 2 },
+    { prompt: 'Which equals 1/2?', options: ['3/6', '2/5', '4/6'], answer: 0, marks: 2 },
+  ]
+  await work(maths, 'Quiz', 'Fractions in ten minutes', 4, '', sums, 10)
+  for (const question of sums) {
+    const entry = { id: randomUUID(), ...maths, topic: 'Fractions', question, version: 0 }
+    await send('learning/questions', teacher, entry)
+  }
+  const question = { id: randomUUID(), parentId: null, body: 'Why is my shadow longer at 5 pm?' }
+  await send(`learning/students/${rehan}/subjects/${science.subjectId}/posts`, classmate, question)
+  await send('learning/posts', teacher, {
+    ...science,
+    id: randomUUID(),
+    parentId: null,
+    announcement: true,
+    body: 'Please bring a torch, a ruler and some thick card for the next lecture.',
+  })
+
+  const skills = {
+    id: randomUUID(),
+    title: 'Study skills',
+    summary: 'Plan your week, take useful notes and revise without stress.',
+    firstGrade: 6,
+    lastGrade: 12,
+    published: false,
+    pass: 60,
+    version: 0,
+    questions: [
+      {
+        prompt: 'When should you read your notes again?',
+        options: ['Within a day', 'Only before the exam'],
+        answer: 0,
+        marks: 1,
+      },
+      {
+        prompt: 'A good study plan has',
+        options: ['Six hours without a stop', 'Short sessions with breaks'],
+        answer: 1,
+        marks: 1,
+      },
+    ],
+  }
+  await send('learning/courses', teacher, skills)
+  await course({ courseId: skills.id }, [
+    [
+      'Getting organised',
+      [
+        ['Plan your week', 'Write down every fixed hour first. Then give each subject two slots.'],
+        ['Take useful notes', 'Write the idea in your own words, then one example.'],
+      ],
+    ],
+  ])
+  await send('learning/courses', teacher, { ...skills, published: true, version: 1 })
   return { added: true, school }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const api = 'http://127.0.0.1:' + (process.env.TC_API_PORT || 4010) + '/'
-  const school = process.argv[2] ?? 'maple'
-  const call = async (path, token, body, method = body ? 'POST' : 'GET') => {
-    const res = await fetch(api + path, {
+// Sends one request to the API at this address.
+export const caller =
+  (api) =>
+  async (path, token, body, method = body ? 'POST' : 'GET') => {
+    const bytes = Buffer.isBuffer(body)
+    const res = await fetch(api + '/' + path, {
       method,
       headers: {
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(body
+          ? { 'Content-Type': bytes ? 'application/octet-stream' : 'application/json' }
+          : {}),
         ...(token ? { Authorization: 'Bearer ' + token } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      body: !body || bytes ? body : JSON.stringify(body),
     })
     return { status: res.status, data: await res.json() }
   }
-  const { added } = await addLearningDemo(call, school)
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const api = 'http://127.0.0.1:' + (process.env.TC_API_PORT || 4010)
+  const school = process.argv[2] ?? 'maple'
+  const { added } = await addLearningDemo(caller(api), school)
   console.log(
     added
       ? `Added Class ${grade} ${section} to ${school}. Choose "Sign in with a username" and use ${Object.values(logins).join(', ')}. The sample password is in tools/learning-demo.mjs.`

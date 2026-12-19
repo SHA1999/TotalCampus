@@ -20,8 +20,8 @@ Each account belongs to a school. There is no cross-school administrator in the 
 | ERP | Education User | Read enrolled student names and IDs, courses, sections, placements and the timetable. As a class teacher, mark attendance, decide leave and enter exam marks for that section. A subject teacher in the timetable can enter that subject's marks. Private student details and guardian contacts require an administrator role |
 | ERP | Accounts Manager | Fee list, fee plans, bills, payments, journal entries, year close, purchasing, stock and assets. Read transport and hostel places and issue their bills |
 | ERP | Accounts User | Read fees, bills, accounts, purchasing, stock and assets |
-| LMS | Moderator, Batch Evaluator | Learning roster, lesson previews and recording demo completion. A Moderator runs every class. A Batch Evaluator marks every class |
-| LMS | Course Creator | Learning roster, lesson previews and lessons for every class |
+| LMS | Moderator, Batch Evaluator | Learning roster, lesson previews and recording demo completion. A Moderator runs every class and course. A Batch Evaluator marks every class |
+| LMS | Course Creator | Learning roster, lesson previews, and lessons and courses for every class |
 | LMS | LMS Student | Sample catalogue only. No staff roster or personal records |
 | HRMS | HR Manager | Staff records, attendance, leave, salaries and payroll. Accounts posts and pays payroll |
 | HRMS | HR User | Read staff, mark attendance and record leave requests |

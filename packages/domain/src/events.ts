@@ -1,12 +1,19 @@
 import { scoped, sql, type DB } from '@campus/database'
 import { dispatch } from './delivery'
 
+// Uploads that nothing uses are cleared once an hour.
+const cleaned = new Map<string, number>()
+
 export async function processEvents(db: DB) {
   const schools = (await db.execute(sql`SELECT id FROM campus.schools ORDER BY id`)).rows
   for (const { id } of schools) {
     await dispatch(db, String(id))
     await scoped(db, { school: String(id), user: 'worker' }, async (tx) => {
       await tx.execute(sql`DELETE FROM campus.media WHERE expires<=now()`)
+      if (Date.now() - (cleaned.get(String(id)) ?? 0) > 3600000) {
+        await tx.execute(sql`SELECT campus.clean_files()`)
+        cleaned.set(String(id), Date.now())
+      }
       await tx.execute(sql`WITH batch AS (
      SELECT school_id,id FROM campus.events WHERE processed IS NULL ORDER BY created LIMIT 50 FOR UPDATE SKIP LOCKED
    ), claimed AS (

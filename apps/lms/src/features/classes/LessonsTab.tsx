@@ -1,13 +1,14 @@
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react'
-import type { ClassDetail, CourseLesson, CourseUnit } from '@campus/contracts'
+import { ArrowDown, ArrowUp, Copy, Paperclip, Pencil, Plus, Trash2 } from 'lucide-react'
+import type { CourseLesson, CourseUnit } from '@campus/contracts'
 import { Button, Dialog, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LessonText } from '../shared/LessonText'
 import { count } from '../shared/time'
+import type { UnitPlace } from './ContentDialogs'
 
 const loading = () => <LoadingOverlay />
 const UnitDialog = dynamic(() => import('./ContentDialogs').then((m) => m.UnitDialog), { loading })
@@ -20,10 +21,22 @@ type Open =
   | { kind: 'read'; lesson: CourseLesson }
 
 export function LessonsTab({
-  detail,
+  at,
+  units,
+  author,
+  about,
+  removal,
+  previous = 0,
   done,
 }: {
-  detail: ClassDetail
+  at: UnitPlace
+  units: CourseUnit[]
+  author: boolean
+  about: string
+  // Says who loses a unit or lesson when it is deleted.
+  removal: string
+  // Lessons that last year's class can pass on.
+  previous?: number
   done: (message: string) => void
 }) {
   const { token } = useWorkspace()
@@ -78,7 +91,7 @@ export function LessonsTab({
         onClick={async () => {
           const sure = await ask({
             title: `Delete ${row.title}?`,
-            description: `This ${kind} will be removed for every section of Class ${detail.grade}.`,
+            description: `This ${kind} will be removed for ${removal}.`,
             action: `Delete ${kind}`,
             destructive: true,
           })
@@ -96,31 +109,38 @@ export function LessonsTab({
       <div className="finance-heading">
         <div>
           <h2>Lessons</h2>
-          <p>
-            Shared by every section of Class {detail.grade} that takes {detail.subject}.
-          </p>
+          <p>{about}</p>
         </div>
-        {detail.author && (
+        {author && (
           <Button onClick={() => setOpen({ kind: 'unit' })}>
             <Plus size={17} /> New unit
           </Button>
         )}
       </div>
       {problem && <div role="alert">{problem}</div>}
-      {!detail.units.length && (
-        <p className="finance-empty">
-          {detail.author
-            ? 'No lessons yet. Create a unit, then add lessons to it.'
-            : 'No lessons yet.'}
-        </p>
+      {!units.length && (
+        <div className="finance-empty">
+          <p>
+            {author ? 'No lessons yet. Create a unit, then add lessons to it.' : 'No lessons yet.'}
+          </p>
+          {previous > 0 && (
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => void send('learning/copy', at, 'Lessons copied from last year')}
+            >
+              <Copy size={16} /> Copy {count(previous, 'lesson')} from last year
+            </Button>
+          )}
+        </div>
       )}
-      {detail.units.map((unit, i) => (
+      {units.map((unit, i) => (
         <section className="lms-unit" key={unit.id} aria-label={unit.title}>
           <div className="lms-unit-title">
             <h3>{unit.title}</h3>
             <small>{count(unit.lessons.length, 'lesson')}</small>
-            {detail.author &&
-              controls('unit', unit, i, detail.units.length, () => setOpen({ kind: 'unit', unit }))}
+            {author &&
+              controls('unit', unit, i, units.length, () => setOpen({ kind: 'unit', unit }))}
           </div>
           <ul>
             {unit.lessons.map((lesson, n) => (
@@ -132,17 +152,22 @@ export function LessonsTab({
                 >
                   {lesson.title}
                 </button>
+                {lesson.files.length > 0 && (
+                  <small className="lms-attached">
+                    <Paperclip size={13} aria-hidden /> {count(lesson.files.length, 'file')}
+                  </small>
+                )}
                 <span className={'badge ' + (lesson.published ? 's4' : 's1')}>
                   {lesson.published ? 'Published' : 'Draft'}
                 </span>
-                {detail.author &&
+                {author &&
                   controls('lesson', lesson, n, unit.lessons.length, () =>
                     setOpen({ kind: 'lesson', unitId: unit.id, lesson }),
                   )}
               </li>
             ))}
           </ul>
-          {detail.author && (
+          {author && (
             <button
               className="text-action lms-add"
               aria-label={'Add lesson to ' + unit.title}
@@ -155,7 +180,7 @@ export function LessonsTab({
       ))}
       {open?.kind === 'unit' && (
         <UnitDialog
-          at={detail}
+          at={at}
           unit={open.unit}
           close={() => setOpen(undefined)}
           done={() => finish('Unit saved')}
@@ -172,7 +197,7 @@ export function LessonsTab({
       {open?.kind === 'read' && (
         <Dialog title={open.lesson.title} close={() => setOpen(undefined)}>
           <div className="lms-dialog">
-            {open.lesson.body || open.lesson.link ? (
+            {open.lesson.body || open.lesson.link || open.lesson.files.length ? (
               <LessonText {...open.lesson} />
             ) : (
               <p>This draft is empty.</p>

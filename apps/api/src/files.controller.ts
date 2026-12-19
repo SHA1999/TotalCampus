@@ -1,0 +1,85 @@
+import { Body, Controller, Get, Headers, Param, Post, Res } from '@nestjs/common'
+import { Readable } from 'node:stream'
+import { filePart } from '@campus/contracts'
+import { createFile, fileInfo, readFilePart, saveFilePart } from '@campus/domain'
+import { actor, attempt, fileTicket, openTicket, run } from './session'
+
+type Reply = {
+  code: (status: number) => Reply
+  headers: (values: Record<string, string | number>) => Reply
+  send: (body?: unknown) => void
+}
+const attachment = (kind: string) => kind.startsWith('application/vnd')
+
+@Controller('learning')
+export class LearningFilesController {
+  @Post('files') create(@Headers('authorization') auth: string, @Body() body: unknown) {
+    return run(auth, (tx) => createFile(tx, body))
+  }
+  @Post('files/:id/parts/:part') part(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Param('part') part: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => saveFilePart(tx, id, part, body))
+  }
+  @Get('files/:id') async open(@Headers('authorization') auth: string, @Param('id') id: string) {
+    const file = await run(auth, (tx) => fileInfo(tx, id))
+    return { path: 'learning/media/' + fileTicket(actor(auth), file.id) }
+  }
+  @Get('media/:ticket') async media(
+    @Param('ticket') ticket: string,
+    @Headers('range') range: string | undefined,
+    @Res() reply: Reply,
+  ) {
+    const { session, file: id } = openTicket(ticket)
+    const file = await attempt(
+      () => session,
+      (tx) => fileInfo(tx, id),
+    )
+    const read = (part: number) =>
+      attempt(
+        () => session,
+        (tx) => readFilePart(tx, id, part),
+      )
+    const name = encodeURIComponent(file.name).replace(
+      /['()*]/g,
+      (c) => '%' + c.charCodeAt(0).toString(16),
+    )
+    reply.headers({
+      'Content-Type': file.kind + (file.kind === 'text/plain' ? '; charset=utf-8' : ''),
+      'Content-Disposition':
+        (attachment(file.kind) ? 'attachment' : 'inline') + "; filename*=UTF-8''" + name,
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'Accept-Ranges': 'bytes',
+    })
+    const asked = /^bytes=(\d*)-(\d*)$/.exec(range ?? '')
+    if (asked && (asked[1] || asked[2])) {
+      // "bytes=-500" asks for the end of the file.
+      const start = asked[1] ? Number(asked[1]) : Math.max(0, file.bytes - Number(asked[2]))
+      const last = asked[1] && asked[2] ? Number(asked[2]) : file.bytes - 1
+      if (start >= file.bytes || last < start)
+        return reply
+          .code(416)
+          .headers({ 'Content-Range': 'bytes */' + file.bytes })
+          .send()
+      // One stored part at a time. The player asks for the next range itself.
+      const part = Math.floor(start / filePart)
+      const end = Math.min(last, file.bytes - 1, (part + 1) * filePart - 1)
+      const bytes = (await read(part)).subarray(start - part * filePart, end + 1 - part * filePart)
+      return reply
+        .code(206)
+        .headers({
+          'Content-Range': `bytes ${start}-${end}/${file.bytes}`,
+          'Content-Length': bytes.length,
+        })
+        .send(bytes)
+    }
+    async function* whole() {
+      for (let part = 0; part * filePart < file.bytes; part++) yield await read(part)
+    }
+    reply.headers({ 'Content-Length': file.bytes }).send(Readable.from(whole()))
+  }
+}

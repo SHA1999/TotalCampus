@@ -3,23 +3,30 @@ import NextLink from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { Learning } from '@campus/contracts'
 import { Tabs } from '@campus/ui'
+import { request } from '@campus/api-client'
+import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { useReport } from '@campus/workspace/features/forms/shared'
+import { Discussion } from '../discussion/Discussion'
 import { Pending, type Learner } from '../shared/Frame'
 import { nextLabel, useNow } from '../shared/time'
 import { Week } from '../shared/Week'
 import { LearnerWorkTable } from '../work/WorkTable'
-import { LessonReader } from './LessonReader'
+import { SubjectLessons } from './LessonReader'
 import { Progress } from './SubjectGrid'
 
-const views = ['Lessons', 'Lectures', 'Classwork']
 export function SubjectView({ subjectId, child, link }: Learner & { subjectId: string }) {
+  const { token } = useWorkspace()
   const router = useRouter()
-  const lesson = useSearchParams().get('lesson') ?? undefined
+  const query = useSearchParams()
+  const lesson = query.get('lesson') ?? undefined
+  const parent = !!child.relationship
+  const posts = parent ? 'Announcements' : 'Discussion'
+  const views = ['Lessons', 'Lectures', 'Classwork', posts]
   const [week, setWeek] = useState<string>()
   const { data, error, reload } = useReport<Learning>(
     'learning/students/' + child.id + (week ? '?week=' + week : ''),
   )
-  const [view, setView] = useState('Lessons')
+  const [view, setView] = useState(query.get('tab') === 'posts' ? posts : 'Lessons')
   const now = useNow()
   const read = (id: string) => {
     setView('Lessons')
@@ -58,7 +65,7 @@ export function SubjectView({ subjectId, child, link }: Learner & { subjectId: s
       </div>
       {error && <div role="alert">{error}</div>}
       {view === 'Lessons' && (
-        <LessonReader
+        <SubjectLessons
           child={child}
           subjectId={subjectId}
           chosen={lesson}
@@ -86,6 +93,20 @@ export function SubjectView({ subjectId, child, link }: Learner & { subjectId: s
               </button>
             )
           }
+        />
+      )}
+      {view === posts && (
+        <Discussion
+          parent={parent}
+          path={`learning/students/${child.id}/subjects/${subjectId}/posts`}
+          save={({ id, parentId, body }) =>
+            request(`learning/students/${child.id}/subjects/${subjectId}/posts`, token, {
+              id,
+              parentId,
+              body,
+            })
+          }
+          removePath={(id) => `learning/students/${child.id}/posts/${id}/remove`}
         />
       )}
       {view === 'Classwork' && (

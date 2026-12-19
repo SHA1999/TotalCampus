@@ -8,7 +8,12 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { useReport } from '@campus/workspace/features/forms/shared'
 import './lms.css'
 
-export const paths = { home: '/lms', classes: '/lms/classes', work: '/lms/classwork' } as const
+export const paths = {
+  home: '/lms',
+  classes: '/lms/classes',
+  work: '/lms/classwork',
+  courses: '/lms/courses',
+} as const
 export type Params = Record<string, string>
 export type Link = (to: keyof typeof paths, params?: Params) => string
 export const link: Link = (to, params = {}) => {
@@ -16,8 +21,8 @@ export const link: Link = (to, params = {}) => {
   return paths[to] + (query && '?' + query)
 }
 
-export const classLink = (x: { sectionId: string; subjectId: string }) =>
-  link('classes', { class: x.sectionId + '.' + x.subjectId })
+export const classLink = (x: { sectionId: string; subjectId: string }, tab?: string) =>
+  link('classes', { class: x.sectionId + '.' + x.subjectId, ...(tab ? { tab } : {}) })
 
 export type Learner = { child: FamilyChild; today: string; link: Link }
 type FrameProps = {

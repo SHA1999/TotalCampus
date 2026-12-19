@@ -31,9 +31,25 @@ export function actor(header?: string) {
     throw new HttpException('Sign in again to renew your session.', 401)
   return { school, user, revision: Number(revision) }
 }
-export async function run<T>(header: string, fn: (tx: Tx) => Promise<T>) {
+// A video player cannot send the session header, so it gets an address that opens one file for a few hours.
+// Access is checked again on every request.
+type Session = ReturnType<typeof actor>
+export function fileTicket({ school, user, revision }: Session, file: string) {
+  const data = [school, user, revision, Date.now() + 14400000, file].join('.')
+  return data + '.' + sign('file.' + data)
+}
+export function openTicket(ticket: string) {
+  const [school, user, revision, expiry, file, sig, ...extra] = ticket.split('.')
+  const data = [school, user, revision, expiry, file].join('.')
+  if (extra.length || !sig || !equal(sig, sign('file.' + data)) || Number(expiry) <= Date.now())
+    throw new HttpException('This link has expired. Open the file again.', 401)
+  return { session: { school, user, revision: Number(revision) }, file }
+}
+export const run = <T>(header: string, fn: (tx: Tx) => Promise<T>) =>
+  attempt(() => actor(header), fn)
+export async function attempt<T>(session: () => Session, fn: (tx: Tx) => Promise<T>) {
   try {
-    return await asStaff(db, actor(header), fn)
+    return await asStaff(db, session(), fn)
   } catch (err) {
     if (err instanceof HttpException) throw err
     if (err instanceof Problem) throw new HttpException(err.message, err.status)
