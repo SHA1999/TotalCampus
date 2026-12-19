@@ -2,6 +2,8 @@ import { crmTests } from './crm-checks.mjs'
 import { academicTests } from './academic-checks.mjs'
 import { progressionTests } from './progression-checks.mjs'
 import { studentRecordTests } from './student-record-checks.mjs'
+import { financeTests } from './finance-checks.mjs'
+import { schoolDayTests } from './school-day-checks.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -340,5 +342,7 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   })
   await academicTests({ t, call, read, a, b, form, db: api.db, scoped, sql, worker })
   await studentRecordTests({ t, call, read, a, b, form, db: api.db, scoped, sql, worker, original })
-  await progressionTests({t,call,read,a,b,db:api.db,scoped,sql,worker})
+  await progressionTests({ t, call, read, a, b, db: api.db, scoped, sql, worker })
+  await financeTests({ t, call, read, a, b, db: api.db, scoped, sql, worker })
+  await schoolDayTests({ t, call, read, a, b, db: api.db, scoped, sql, worker })
 })

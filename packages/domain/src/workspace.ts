@@ -31,7 +31,7 @@ export async function workspace(tx: Tx): Promise<Workspace> {
       : (
           await tx.execute(sql`SELECT a.id, x.enquiry_id AS "enquiryId", s.id AS "studentId", s.name AS student, a.grade, x.enrolled::text,
     'TC-'||lpad(x.admission_no::text,greatest(4,length(x.admission_no::text)),'0') AS "admissionNo",
-    c.title AS course, i.amount, r.issued IS NOT NULL AS paid, l.completed_at IS NOT NULL AS "lessonComplete",
+    c.title AS course, i.amount, r.outstanding::float8 AS due, l.completed_at IS NOT NULL AS "lessonComplete",
     CASE WHEN p.enrolment_id IS NOT NULL THEN jsonb_build_object('sectionId',p.section_id,'roll',p.roll,'version',p.version) END AS placement,
     CASE WHEN ${p.roster} THEN (
       SELECT jsonb_agg(jsonb_build_object('id',h.id,'year',h.year,'grade',h.grade,'kind',h.kind,'active',h.active,
@@ -43,7 +43,8 @@ export async function workspace(tx: Tx): Promise<Workspace> {
     JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)
     JOIN campus.courses c ON (c.school_id,c.grade)=(a.school_id,a.grade)
     JOIN campus.invoices i ON (i.school_id,i.enrolment_id)=(x.school_id,x.id)
-    LEFT JOIN campus.receipts r ON (r.school_id,r.enrolment_id)=(x.school_id,x.id)
+    LEFT JOIN LATERAL (SELECT outstanding FROM campus.fee_balances b
+      WHERE (b.school_id,b.admission_id)=(x.school_id,x.id) OFFSET 0) r ON true
     LEFT JOIN campus.lesson_completions l ON (l.school_id,l.enrolment_id)=(a.school_id,a.id)
     LEFT JOIN campus.placements p ON (p.school_id,p.enrolment_id)=(a.school_id,a.id)
     WHERE a.active ORDER BY x.admission_no DESC`)
@@ -62,10 +63,10 @@ export async function workspace(tx: Tx): Promise<Workspace> {
     enquiries,
     sections,
     students: students.map(
-      ({ amount, paid, lessonComplete, enquiryId, placement, studentId, history, ...student }) => ({
+      ({ amount, due, lessonComplete, enquiryId, placement, studentId, history, ...student }) => ({
         ...student,
         ...(p.crmRead && visible.has(enquiryId) ? { enquiryId } : {}),
-        ...(p.fees ? { amount, paid } : {}),
+        ...(p.fees ? { amount, due, paid: due === 0 } : {}),
         ...(p.lessons ? { lessonComplete } : {}),
         ...(p.roster && placement ? { placement } : {}),
         ...(p.roster ? { studentId, history } : {}),

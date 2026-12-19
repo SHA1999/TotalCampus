@@ -8,6 +8,8 @@ import { CRMController } from './crm.controller'
 import { IntegrationsController } from './integrations.controller'
 import { AdmissionsController } from './admissions.controller'
 import { SchoolController } from './school.controller'
+import { FinanceController } from './finance.controller'
+import { SchoolDayController } from './schoolDay.controller'
 
 @Module({
   controllers: [
@@ -16,6 +18,8 @@ import { SchoolController } from './school.controller'
     IntegrationsController,
     AdmissionsController,
     SchoolController,
+    FinanceController,
+    SchoolDayController,
   ],
 })
 class ApiModule {}

@@ -1,0 +1,123 @@
+.timetable-grid {
+  overflow-x: auto;
+  border-top: 1px solid var(--edge);
+}
+.timetable-grid table {
+  width: 100%;
+  min-width: 1000px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12.5px;
+}
+.timetable-grid th,
+.timetable-grid td {
+  border-bottom: 1px solid var(--edge);
+  text-align: left;
+  vertical-align: top;
+  height: 62px;
+  padding: 4px;
+}
+.timetable-grid th {
+  padding: 9px 12px;
+  color: var(--secondary-ink);
+  font-weight: 560;
+}
+.timetable-grid thead th {
+  height: auto;
+  background: var(--muted);
+}
+.timetable-grid th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 104px;
+  background: var(--muted);
+}
+.timetable-grid tr > * + * {
+  border-left: 1px solid var(--edge);
+}
+.timetable-grid tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.timetable-grid small {
+  display: block;
+  color: var(--sub);
+  font-size: 11.5px;
+  font-weight: 430;
+  overflow-wrap: anywhere;
+}
+.timetable-grid td > * {
+  display: block;
+  width: 100%;
+  min-height: 54px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.timetable-grid td button {
+  color: var(--ink);
+}
+.timetable-grid td button > svg {
+  color: var(--sub);
+}
+.timetable-grid td button:hover {
+  background: var(--shade);
+}
+.timetable-times {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--edge);
+  border-bottom: 1px solid var(--edge);
+}
+.timetable-times > div {
+  padding: 11px 21px;
+}
+.timetable-times dt {
+  color: var(--sub);
+  font-size: 12px;
+}
+.timetable-times dd {
+  margin: 2px 0 0;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+.grid label.timetable-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  font-weight: 450;
+}
+.timetable-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+}
+.timetable-period {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+@media (max-width: 650px) {
+  .timetable-times {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .timetable-times > div {
+    padding: 10px 14px;
+  }
+}
+@media print {
+  .timetable-grid {
+    overflow: visible;
+  }
+  .timetable-grid table {
+    min-width: 0;
+  }
+  .timetable-grid td button > svg {
+    display: none;
+  }
+}

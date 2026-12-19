@@ -1,0 +1,300 @@
+'use client'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  paymentMethods,
+  type BillDetail,
+  type FeePayment,
+  type SettleBill,
+} from '@campus/contracts'
+import { Button, DatePicker, Dialog, Select } from '@campus/ui'
+import { request } from '@campus/api-client'
+import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { LoadingPanel } from '@campus/workspace/layouts/Loading'
+import { exactMoney, pretty } from '@campus/workspace/lib/format'
+import {
+  ActionDialog,
+  ReasonDialog,
+  rupeeInput,
+  toPaise,
+  toRupees,
+  useReport,
+} from '../finance/shared'
+import { StatusBadge } from './StatusBadge'
+
+type View = 'Payment' | 'Concession' | 'Cancel' | FeePayment
+
+export function BillDialog({
+  id,
+  close,
+  changed,
+}: {
+  id: string
+  close: () => void
+  changed: (message: string) => void
+}) {
+  const { data: bill, error, reload } = useReport<BillDetail>('erp/bills/' + id)
+  const canPost = useWorkspace().data.permissions.payment
+  const [view, setView] = useState<View>()
+  const [printing, setPrinting] = useState<FeePayment>()
+  const back = () => setView(undefined)
+  const done = (message: string) => {
+    back()
+    void reload()
+    changed(message)
+  }
+
+  if (bill && (view === 'Payment' || view === 'Concession'))
+    return <SettleDialog bill={bill} kind={view} close={back} done={done} />
+  if (bill && view === 'Cancel')
+    return (
+      <ReasonDialog
+        title="Cancel bill"
+        action="Cancel this bill"
+        copy={`This reverses ${bill.voucher} for ${exactMoney(bill.amount)} on today's date. The original stays in the journal.`}
+        path={`erp/bills/${id}/cancel`}
+        close={back}
+        done={() => done('Bill cancelled')}
+      />
+    )
+  if (bill && typeof view === 'object')
+    return (
+      <ReasonDialog
+        title={'Reverse ' + view.kind.toLowerCase()}
+        action={'Reverse ' + view.kind.toLowerCase()}
+        copy={`${exactMoney(view.amount)} from ${view.voucher} goes back onto the student's balance. The original stays in the journal.`}
+        path={`erp/payments/${view.id}/reverse`}
+        close={back}
+        done={() => done(view.kind + ' reversed')}
+      />
+    )
+  return (
+    <Dialog title={bill ? 'Bill ' + bill.voucher : 'Fee bill'} close={close}>
+      {error && (
+        <div role="alert">
+          {error} <button onClick={() => void reload()}>Try again</button>
+        </div>
+      )}
+      {!bill ? (
+        !error && <LoadingPanel label="bill" />
+      ) : (
+        <>
+          <div className="finance-bill">
+            <div className="finance-bill-title">
+              <div>
+                <strong>{bill.student}</strong>
+                <p className="finance-copy">
+                  {bill.admissionNo} · Class {bill.grade} · {bill.label}
+                </p>
+                <p className="finance-copy">
+                  Billed {pretty(bill.issued, true)}, due {pretty(bill.due, true)}
+                </p>
+              </div>
+              <StatusBadge status={bill.status} />
+            </div>
+            <section aria-label="Charges">
+              <h3>Charges</h3>
+              <div className="finance-rows">
+                {bill.items.map((item, i) => (
+                  <div key={i}>
+                    <span>{item.name}</span>
+                    <span>{exactMoney(item.amount)}</span>
+                  </div>
+                ))}
+                <div>
+                  <strong>Balance due</strong>
+                  <strong>{exactMoney(bill.outstanding)}</strong>
+                </div>
+              </div>
+            </section>
+            <section aria-label="Payments and concessions">
+              <h3>Payments and concessions</h3>
+              {bill.payments.length ? (
+                <div className="finance-rows">
+                  {bill.payments.map((payment) => (
+                    <div key={payment.id}>
+                      <span className={payment.reversed ? 'finance-reversed' : undefined}>
+                        {payment.method ?? payment.kind} · {exactMoney(payment.amount)}
+                        <small>
+                          {payment.voucher} · {pretty(payment.posted, true)}
+                          {payment.reference && ' · ' + payment.reference}
+                        </small>
+                      </span>
+                      <span className="finance-actions">
+                        {payment.reversed ? (
+                          'Reversed'
+                        ) : (
+                          <>
+                            {payment.kind === 'Payment' && (
+                              <button
+                                className="text-action"
+                                aria-label={'Print receipt ' + payment.voucher}
+                                onClick={() => setPrinting(payment)}
+                              >
+                                Print receipt
+                              </button>
+                            )}
+                            {canPost && (
+                              <button
+                                className="text-action"
+                                aria-label={'Reverse ' + payment.voucher}
+                                onClick={() => setView(payment)}
+                              >
+                                Reverse
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="finance-copy">Nothing recorded yet.</p>
+              )}
+            </section>
+          </div>
+          <footer className="finance-actions">
+            {canPost && !bill.admission && bill.outstanding === bill.amount && (
+              <Button variant="secondary" onClick={() => setView('Cancel')}>
+                Cancel bill
+              </Button>
+            )}
+            {canPost && bill.outstanding > 0 ? (
+              <>
+                <Button variant="secondary" onClick={() => setView('Concession')}>
+                  Give concession
+                </Button>
+                <Button onClick={() => setView('Payment')}>Record payment</Button>
+              </>
+            ) : (
+              <Button variant="secondary" onClick={close}>
+                Done
+              </Button>
+            )}
+          </footer>
+          {printing && (
+            <Receipt bill={bill} payment={printing} done={() => setPrinting(undefined)} />
+          )}
+        </>
+      )}
+    </Dialog>
+  )
+}
+
+function SettleDialog({
+  bill,
+  kind,
+  close,
+  done,
+}: {
+  bill: BillDetail
+  kind: 'Payment' | 'Concession'
+  close: () => void
+  done: (message: string) => void
+}) {
+  const { token } = useWorkspace()
+  const payment = kind === 'Payment'
+  return (
+    <ActionDialog
+      title={payment ? 'Record payment' : 'Give concession'}
+      action={payment ? 'Save payment' : 'Save concession'}
+      close={close}
+      submit={async (form, requestId) => {
+        const text = (name: string) => String(form.get(name) ?? '')
+        const common = { requestId, posted: text('posted'), amount: toPaise(form.get('amount')) }
+        const body: SettleBill = payment
+          ? {
+              ...common,
+              kind: 'Payment',
+              method: paymentMethods.find((m) => m === text('method')) ?? 'Cash',
+              reference: text('reference'),
+            }
+          : { ...common, kind: 'Concession', reason: text('reason') }
+        await request(`erp/bills/${bill.id}/payments`, token, body)
+        done(kind + ' recorded')
+      }}
+    >
+      <p className="full finance-copy">
+        {bill.student} owes {exactMoney(bill.outstanding)} on {bill.voucher}.{' '}
+        {payment
+          ? 'This records money you have already received.'
+          : 'A concession reduces the balance and is recorded as a school expense.'}
+      </p>
+      <label>
+        Amount (₹)
+        <input
+          {...rupeeInput}
+          name="amount"
+          required
+          defaultValue={payment ? toRupees(bill.outstanding) : ''}
+        />
+      </label>
+      <DatePicker
+        label="Date"
+        name="posted"
+        required
+        today={bill.today}
+        defaultValue={bill.today}
+      />
+      {payment ? (
+        <>
+          <label>
+            Method
+            <Select name="method" label="Method" options={paymentMethods} />
+          </label>
+          <label>
+            Reference
+            <input name="reference" maxLength={80} placeholder="UPI or cheque number" />
+          </label>
+        </>
+      ) : (
+        <label className="full">
+          Reason
+          <input name="reason" required minLength={3} maxLength={200} />
+        </label>
+      )}
+    </ActionDialog>
+  )
+}
+
+function Receipt({
+  bill,
+  payment,
+  done,
+}: {
+  bill: BillDetail
+  payment: FeePayment
+  done: () => void
+}) {
+  useEffect(() => {
+    window.addEventListener('afterprint', done, { once: true })
+    window.print()
+    return () => window.removeEventListener('afterprint', done)
+  }, [])
+  const fields = [
+    ['Receipt number', payment.voucher],
+    ['Date', pretty(payment.posted, true)],
+    ['Student', `${bill.student} (${bill.admissionNo})`],
+    ['Class', String(bill.grade)],
+    ['For', `${bill.label}, bill ${bill.voucher}`],
+    ['Amount received', exactMoney(payment.amount)],
+    ['Paid by', [payment.method, payment.reference].filter(Boolean).join(' · ')],
+    ['Balance on this bill today', exactMoney(bill.outstanding)],
+  ]
+  return createPortal(
+    <section className="receipt-sheet" aria-label="Printable receipt">
+      <h1>{bill.school}</h1>
+      <h2>Fee receipt · Demo record</h2>
+      <dl>
+        {fields.map(([label, value]) => (
+          <div key={label} style={{ display: 'contents' }}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>,
+    document.body,
+  )
+}

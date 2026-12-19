@@ -1,7 +1,7 @@
 'use client'
 import { Button, Dialog } from '@campus/ui'
 import { request } from '@campus/api-client'
-import { money } from '@campus/workspace/lib/format'
+import { exactMoney } from '@campus/workspace/lib/format'
 import { RecordsPage } from '@campus/workspace/features/records/RecordsPage'
 import type { RecordsModel } from '@campus/workspace/features/records/useRecords'
 function paymentDialog({
@@ -34,8 +34,8 @@ function paymentDialog({
         <Dialog title="Record demo payment" close={() => setPaying(null)}>
           <div className="switcher">
             <p>
-              Record {money(paying.amount!)} for <b>{paying.student}</b>? This settles the demo
-              admission fee. No money will move.
+              Record {exactMoney(paying.due ?? paying.amount!)} in cash for <b>{paying.student}</b>?
+              This settles the demo admission fee and posts to Accounting. No money will move.
             </p>
           </div>
           <footer>

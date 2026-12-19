@@ -19,9 +19,19 @@ type DateProps = {
   today: string
   required?: boolean
   disabled?: boolean
+  // Called with each complete date, as YYYY-MM-DD.
+  onChange?: (day: string) => void
 }
 
-export function DatePicker({ label, name, defaultValue, today, required, disabled }: DateProps) {
+export function DatePicker({
+  label,
+  name,
+  defaultValue,
+  today,
+  required,
+  disabled,
+  onChange,
+}: DateProps) {
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
@@ -35,6 +45,8 @@ export function DatePicker({ label, name, defaultValue, today, required, disable
       next && !readDate(next) ? 'Enter a valid date in DD/MM/YYYY format.' : '',
     )
     setText(next)
+    const date = readDate(next)
+    if (date) onChange?.(format(date, 'yyyy-MM-dd'))
   }
   function choose(date?: Date) {
     update(date ? format(date, display) : '')

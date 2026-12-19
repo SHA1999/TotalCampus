@@ -13,8 +13,12 @@ import {
   BookOpen,
   Building2,
   CalendarCheck,
+  CalendarDays,
   ChevronsUpDown,
+  ClipboardCheck,
   Inbox,
+  Landmark,
+  ReceiptText,
   Users,
   Wallet,
   X,
@@ -34,7 +38,17 @@ const crmIcons = [
   ChartColumn,
   Settings,
 ]
-const icons = [Inbox, CalendarCheck, Users, Wallet, BookOpen]
+const icons = [
+  Inbox,
+  CalendarCheck,
+  Users,
+  ClipboardCheck,
+  CalendarDays,
+  Wallet,
+  ReceiptText,
+  Landmark,
+  BookOpen,
+]
 export function Sidebar({
   app,
   data,

@@ -1,0 +1,225 @@
+'use client'
+import dynamic from 'next/dynamic'
+import { useState } from 'react'
+import { Plus, Printer } from 'lucide-react'
+import type { JournalEntry, Ledger, LedgerAccount } from '@campus/contracts'
+import { Button, Select, Tabs } from '@campus/ui'
+import { request } from '@campus/api-client'
+import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
+import { academicLabel, ActionDialog, ReasonDialog, useNotice, useReport } from '../finance/shared'
+import { JournalList } from './JournalList'
+import { BalanceSheet, IncomeStatement, TrialBalance } from './Statements'
+
+const loading = () => <LoadingOverlay />
+const JournalDialog = dynamic(() => import('./AccountingDialogs').then((m) => m.JournalDialog), {
+  loading,
+})
+const AccountDialog = dynamic(() => import('./AccountingDialogs').then((m) => m.AccountDialog), {
+  loading,
+})
+const views = [
+  'Journal',
+  'Trial balance',
+  'Income and expenditure',
+  'Balance sheet',
+  'Accounts',
+] as const
+
+export function AccountingPage() {
+  const { data: workspace, token } = useWorkspace()
+  const canPost = workspace.permissions.payment
+  const [year, setYear] = useState<number>()
+  const [view, setView] = useState<string>('Journal')
+  const [account, setAccount] = useState<string>()
+  // Bumped after a posting so the journal list loads the new entry.
+  const [revision, setRevision] = useState(0)
+  const [writing, setWriting] = useState(false)
+  const [editing, setEditing] = useState<LedgerAccount | 'new'>()
+  const [reversing, setReversing] = useState<JournalEntry>()
+  const [closing, setClosing] = useState(false)
+  const { setNotice, toast } = useNotice()
+  const { data, error, reload } = useReport<Ledger>('erp/ledger' + (year ? '?year=' + year : ''))
+
+  function done(message: string) {
+    setWriting(false)
+    setEditing(undefined)
+    setReversing(undefined)
+    setClosing(false)
+    setNotice(message)
+    setRevision((n) => n + 1)
+    void reload()
+  }
+  function openAccount(code: string) {
+    setAccount(code)
+    setView('Journal')
+  }
+  if (!data)
+    return error ? (
+      <div role="alert">
+        {error} <button onClick={() => void reload()}>Try again</button>
+      </div>
+    ) : (
+      <LoadingPanel label="accounts" />
+    )
+  const years = [...new Set([data.currentYear, ...data.years.map((y) => y.year)])].sort(
+    (a, b) => b - a,
+  )
+  const closed = data.years.some((y) => y.year === data.year && y.closed)
+  const canClose = canPost && !closed && data.year < data.currentYear
+  const label = academicLabel(data.year)
+  return (
+    <div className="finance-page">
+      <header className="heading">
+        <div>
+          <h1>Accounting</h1>
+          <p>
+            Financial year {label}, 1 April to 31 March{closed && ' · Closed'}
+          </p>
+        </div>
+        {canPost && (
+          <div className="finance-actions no-print">
+            {canClose && (
+              <Button variant="secondary" onClick={() => setClosing(true)}>
+                Close year
+              </Button>
+            )}
+            <Button onClick={() => setWriting(true)}>
+              <Plus size={17} /> New journal entry
+            </Button>
+          </div>
+        )}
+      </header>
+      {error && <div role="alert">{error}</div>}
+      <section className="panel" aria-label={view}>
+        <div className="toolbar no-print">
+          <Tabs
+            values={views}
+            value={view}
+            select={(next) => {
+              setAccount(undefined)
+              setView(next)
+            }}
+          />
+          <div className="tools">
+            <Select
+              label="Financial year"
+              value={String(data.year)}
+              options={years.map((y) => ({ value: String(y), label: academicLabel(y) }))}
+              onChange={(value) => setYear(Number(value))}
+            />
+            <Button variant="secondary" onClick={() => window.print()}>
+              <Printer size={16} /> Print
+            </Button>
+          </div>
+        </div>
+        {view === 'Journal' && (
+          <JournalList
+            key={`${data.year}-${account ?? ''}-${revision}`}
+            year={data.year}
+            account={data.accounts.find((x) => x.code === account)}
+            clear={() => setAccount(undefined)}
+            reverse={canPost ? setReversing : undefined}
+          />
+        )}
+        {view === 'Trial balance' && <TrialBalance ledger={data} open={openAccount} />}
+        {view === 'Income and expenditure' && <IncomeStatement ledger={data} />}
+        {view === 'Balance sheet' && <BalanceSheet ledger={data} />}
+        {view === 'Accounts' && (
+          <>
+            <div className="finance-heading">
+              <div>
+                <h2>Chart of accounts</h2>
+                <p>Accounts that TotalCampus posts to can be renamed but not turned off.</p>
+              </div>
+              {canPost && (
+                <Button variant="secondary" onClick={() => setEditing('new')}>
+                  <Plus size={16} /> New account
+                </Button>
+              )}
+            </div>
+            <div className="table-wrap finance-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Account</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th aria-label="Actions" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.accounts.map((row) => (
+                    <tr key={row.code}>
+                      <td>
+                        <button className="text-action" onClick={() => openAccount(row.code)}>
+                          {row.code} {row.name}
+                        </button>
+                      </td>
+                      <td data-label="Type">{row.type}</td>
+                      <td data-label="Status">{row.active ? 'Active' : 'Inactive'}</td>
+                      <td>
+                        {canPost && (
+                          <button
+                            className="text-action"
+                            aria-label={'Edit ' + row.name}
+                            onClick={() => setEditing(row)}
+                          >
+                            Edit
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </section>
+      {writing && (
+        <JournalDialog
+          accounts={data.accounts}
+          today={data.today}
+          close={() => setWriting(false)}
+          done={() => done('Journal entry posted')}
+        />
+      )}
+      {editing && (
+        <AccountDialog
+          account={editing === 'new' ? undefined : editing}
+          close={() => setEditing(undefined)}
+          done={() => done('Account saved')}
+        />
+      )}
+      {reversing && (
+        <ReasonDialog
+          title="Reverse journal entry"
+          action="Reverse entry"
+          copy={`This posts the opposite of ${reversing.voucher} on today's date. The original stays in the journal.`}
+          path={`erp/journal/${reversing.id}/reverse`}
+          close={() => setReversing(undefined)}
+          done={() => done('Journal entry reversed')}
+        />
+      )}
+      {closing && (
+        <ActionDialog
+          title={'Close ' + label}
+          action="Close financial year"
+          destructive
+          close={() => setClosing(false)}
+          submit={async (_, requestId) => {
+            await request(`erp/fiscal-years/${data.year}/close`, token, { requestId })
+            done('Financial year closed')
+          }}
+        >
+          <p className="full finance-copy">
+            This moves the year’s income and expenditure into the General fund and stops any further
+            entries dated in {label}. A closed year cannot be reopened.
+          </p>
+        </ActionDialog>
+      )}
+      {toast}
+    </div>
+  )
+}

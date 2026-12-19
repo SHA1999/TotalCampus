@@ -1,0 +1,125 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { sql, type Tx } from '@campus/database'
+import { invalid, Problem } from './base'
+
+// Fees receivable mirrors the fee bills, so only bills and payments may post to it.
+export const receivable = '1200'
+export const generalFund = '3000'
+export const concessions = '5900'
+export const bank = { Cash: '1000', UPI: '1010', 'Bank transfer': '1010', Cheque: '1010' } as const
+
+const series = {
+  Journal: 'JV',
+  'Fee bill': 'FB',
+  'Fee payment': 'RC',
+  Concession: 'CN',
+  Reversal: 'RV',
+  'Year close': 'CL',
+} as const
+export type Line = { account: string; debit?: number; credit?: number; student?: string }
+type Request = { id: string; hash: string }
+type Posting = {
+  kind: keyof typeof series
+  posted: string
+  memo: string
+  lines: Line[]
+  reverses?: string
+  request?: Request
+}
+
+export const digest = (...parts: unknown[]) =>
+  createHash('sha256').update(JSON.stringify(parts)).digest('hex')
+export const fiscalYear = (date: string) =>
+  Number(date.slice(0, 4)) - (Number(date.slice(5, 7)) < 4 ? 1 : 0)
+export const fiscalLabel = (year: number) => year + '–' + String((year + 1) % 100).padStart(2, '0')
+
+// Serialise postings in a school so balances, numbering and closing stay consistent.
+export async function lockLedger(tx: Tx) {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(9,hashtext(campus.school_ctx()))`)
+}
+
+export async function schoolToday(tx: Tx) {
+  const { rows } = await tx.execute(
+    sql`SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text AS today`,
+  )
+  return String(rows[0].today)
+}
+
+// Returns the earlier entry when the same command is sent again.
+export async function replayed(tx: Tx, request: Request) {
+  const [entry] = (
+    await tx.execute(
+      sql`SELECT id,payload_hash FROM campus.journal_entries WHERE request_id=${request.id}`,
+    )
+  ).rows
+  if (entry && entry.payload_hash !== request.hash)
+    throw new Problem(409, 'This request ID is already in use.')
+  return entry ? String(entry.id) : undefined
+}
+
+export async function checkPostingDate(tx: Tx, posted: string) {
+  const today = await schoolToday(tx)
+  if (posted > today) throw invalid('Choose a posting date on or before today.')
+  const year = fiscalYear(posted)
+  if (year < fiscalYear(today) - 1)
+    throw invalid('Choose a date in the current or previous financial year.')
+  const closed = await tx.execute(
+    sql`SELECT 1 FROM campus.fiscal_years WHERE year=${year} AND closing_entry IS NOT NULL`,
+  )
+  if (closed.rowCount)
+    throw new Problem(409, `Financial year ${fiscalLabel(year)} is closed. Choose a later date.`)
+}
+
+export async function reserveNumbers(tx: Tx, kind: Posting['kind'], posted: string, count = 1) {
+  const year = fiscalYear(posted)
+  await tx.execute(
+    sql`INSERT INTO campus.fiscal_years(school_id,year) VALUES(campus.school_ctx(),${year}) ON CONFLICT DO NOTHING`,
+  )
+  const [row] = (
+    await tx.execute(sql`INSERT INTO campus.voucher_counters AS c(school_id,series,year,last)
+      VALUES(campus.school_ctx(),${series[kind]},${year},${count})
+      ON CONFLICT(school_id,series,year) DO UPDATE SET last=c.last+excluded.last RETURNING last`)
+  ).rows
+  return { series: series[kind], year, first: Number(row.last) - count + 1 }
+}
+
+// The caller holds the ledger lock and has checked the posting date.
+export async function post(tx: Tx, p: Posting) {
+  const id = randomUUID()
+  const n = await reserveNumbers(tx, p.kind, p.posted)
+  await tx.execute(sql`INSERT INTO campus.journal_entries(school_id,id,series,number,year,posted,kind,memo,actor,reverses,request_id,payload_hash)
+    VALUES(campus.school_ctx(),${id},${n.series},${n.first},${n.year},${p.posted},${p.kind},${p.memo},campus.user_ctx(),
+      ${p.reverses ?? null},${p.request?.id ?? null},${p.request?.hash ?? null})`)
+  const lines = p.lines.map((line, i) => ({
+    line: i + 1,
+    account: line.account,
+    student: line.student ?? null,
+    debit: line.debit ?? 0,
+    credit: line.credit ?? 0,
+  }))
+  await tx.execute(sql`INSERT INTO campus.journal_lines(school_id,entry_id,line,account,student_id,debit,credit)
+    SELECT campus.school_ctx(),${id}::uuid,x.line,x.account,x.student,x.debit,x.credit
+    FROM jsonb_to_recordset(${JSON.stringify(lines)}::jsonb) x(line smallint,account text,student uuid,debit bigint,credit bigint)`)
+  return id
+}
+
+// Post the opposite of an existing entry on today's date.
+export async function reverse(tx: Tx, entry: string, reason: string, request: Request) {
+  const { rows } =
+    await tx.execute(sql`SELECT e.voucher,l.account,l.student_id,l.debit::float8,l.credit::float8
+      FROM campus.journal_entries e JOIN campus.journal_lines l ON (l.school_id,l.entry_id)=(e.school_id,e.id)
+      WHERE e.id=${entry} ORDER BY l.line`)
+  return post(tx, {
+    kind: 'Reversal',
+    posted: await schoolToday(tx),
+    memo: `Reversal of ${rows[0].voucher}: ${reason}`,
+    reverses: entry,
+    request,
+    lines: rows.map((row) => ({
+      account: String(row.account),
+      student: row.student_id ? String(row.student_id) : undefined,
+      debit: Number(row.credit),
+      credit: Number(row.debit),
+    })),
+  })
+}

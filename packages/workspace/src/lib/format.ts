@@ -7,6 +7,14 @@ export const pretty = (date: string, year = false) =>
     ...(year ? { year: 'numeric' } : {}),
     timeZone: 'Asia/Kolkata',
   })
+// Keeps paise when an amount is not in whole rupees.
+export const exactMoney = (paise: number) =>
+  new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: paise % 100 ? 2 : 0,
+    maximumFractionDigits: 2,
+  }).format(paise / 100)
 export const money = (paise: number) =>
   new Intl.NumberFormat('en-IN', {
     style: 'currency',

@@ -8,7 +8,7 @@ import ts from 'typescript'
 const allowed = {
   'apps/web': ['ui', 'workspace'],
   'apps/crm': ['ui', 'workspace', 'contracts', 'api-client'],
-  'apps/erp': ['ui', 'workspace', 'api-client'],
+  'apps/erp': ['ui', 'workspace', 'contracts', 'api-client'],
   'apps/lms': ['ui', 'workspace', 'contracts', 'api-client'],
   'apps/hrms': ['workspace'],
   'packages/workspace': ['ui', 'contracts', 'api-client'],

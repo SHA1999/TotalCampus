@@ -17,9 +17,9 @@ Each account belongs to a school. There is no cross-school administrator in the 
 | CRM | CRM Viewer (Viewer) | School-wide read access to CRM records and reports, excluding media, settings and mutations |
 | CRM | CRM Contractor | Only assigned task titles, due dates and completion states. No contact list or mutations |
 | ERP | ERP Admin | Manage student profiles, guardian contacts and per-child verification, create sections, set placements and rolls, view fees and record simulated receipts |
-| ERP | Education User | Read enrolled student names and IDs, courses, sections and placements. Private student details and guardian contacts require an administrator role |
-| ERP | Accounts Manager | Fee list and simulated receipts |
-| ERP | Accounts User | Fee list only |
+| ERP | Education User | Read enrolled student names and IDs, courses, sections, placements and the timetable. As a class teacher, mark attendance and decide leave for that section. Private student details and guardian contacts require an administrator role |
+| ERP | Accounts Manager | Fee list, fee plans, bills, payments, journal entries and year close |
+| ERP | Accounts User | Read fees, bills and accounts |
 | LMS | Moderator, Batch Evaluator | Learning roster, lesson previews and recording demo completion |
 | LMS | Course Creator | Learning roster and lesson previews only |
 | LMS | LMS Student | Sample catalogue only. No staff roster or personal records |
@@ -28,7 +28,7 @@ Each account belongs to a school. There is no cross-school administrator in the 
 | HRMS | Leave Approver | Leave queue preview |
 | HRMS | Employee | Personal leave and attendance previews |
 
-HRMS uses fixed fictional examples. ERP and LMS examples sit alongside the existing working enrolment, demo fee and lesson flows. No payroll, ledger, attendance, course authoring or learner identity system runs here. A role that grants only sample content never needs school records for that content.
+HRMS uses fixed fictional examples. ERP and LMS examples sit alongside the existing working enrolment, demo fee and lesson flows. No payroll, staff attendance, course authoring or learner identity system runs here. A role that grants only sample content never needs school records for that content.
 
 ## Frappe references and local choices
 

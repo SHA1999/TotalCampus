@@ -43,7 +43,7 @@ Keep one transactional backend. The school is the current organization boundary.
 | CRM | Leads, sales contacts and acquisition activity. The existing admission transaction locks the lead and creates an enrolment and invoice. ERP owns subsequent student and guardian corrections. |
 | School ERP | Sections, seat limits and placements. Each placement references a school enrolment. A section belongs to one start year and class. The class still determines LMS access. |
 | Shared platform | Sessions, scoped transactions, permissions, validation and API transport. The demo selector cannot verify a person's identity. |
-| Finance | Today each enrolment has one invoice in integer paise and at most one simulated receipt. Future billing and ledger operations should take document IDs and amounts independently of classroom rules. |
+| Finance | Fee plans, bills, payments and a balanced ledger in integer paise. The admission charge is imported as a bill. See the [finance guide](finance.md). |
 
 Migration `007_academic_placements.sql` adds sections, current placements and append-only academic events. Composite foreign keys enforce school and grade agreement. Forced row security applies to all three tables. The worker has no academic table grants. Academic activity stays separate from CRM communication history.
 
@@ -65,14 +65,15 @@ The [pinned inventory](reference-inventory.md) records Education 322c01dc and ER
 | CRM handoff | Implemented | One admission produces one enrolment, course and nominal charge even under competing requests. |
 | Section setup and placement | Tested in demo | Two schools, last-seat contention, retries, transfers and role filtering passed [academic checks](../tests/academic-checks.mjs). The [browser journey](../tests/browser.mjs) covers setup, validation, assignment, filtering and mobile editing. |
 | Student and guardian records | Tested in demo | Upgrade and fresh admission tests cover permanent IDs, independent CRM details, shared guardians, per-child verification and restricted reads. The browser journey covers desktop and mobile records. |
-| Annual enrolment | Next | Add academic periods and reuse existing identities for returning students. Preserve prior enrolments on return or promotion. |
+| Annual enrolment | Tested in demo | Promotion and repeat years keep the student ID, earlier placements and admission charge. Covered by [progression checks](../tests/progression-checks.mjs). |
 | Organization setup | Planned | Add branch scope, fiscal calendars, academic term dates and school numbering policies. Test branch access and closed years before posting transactions. |
-| Accounting and fee plans | Planned | Define accounts and balanced immutable journal entries with reversals. Version fee schedules by class and year. Reconcile existing demo invoices before enabling new billing. |
-| Collections and receipts | Planned | Allocate partial payments to invoices, reject overpayment, issue numbered printable receipts and reconcile balances to the ledger. |
-| Daily operations | Planned | Teacher assignment, attendance and timetable depend on annual rosters. Exams, results and guardian access follow verified relationships. |
+| Accounting and fee plans | Tested in demo | Balanced permanent journal entries, reversals, year close and class fee plans. Existing demo charges reconcile to the ledger. Covered by [finance checks](../tests/finance-checks.mjs). |
+| Collections and receipts | Tested in demo | Part payments, concessions, overpayment checks and numbered printable receipts. One payment settles one bill. |
+| Daily operations | Tested in demo | Class teachers, timetable, daily attendance and student leave. See the [school day guide](school-day.md). Covered by [school day checks](../tests/school-day-checks.mjs). |
+| Exams and report cards | Next | Build on subjects and annual rosters. Guardian access follows verified relationships. |
 | Later modules | Deferred | Procurement, inventory, assets, transport, automation and GST integration each need a separate business workflow and approval. |
 
-Keep each iteration independently testable. Update this registry when a workflow changes. The first finance milestone ends when a school can enrol a student, issue the applicable charges, record a payment, reproduce its receipt and reconcile balanced postings. The current simulation covers only full settlement.
+Keep each iteration independently testable. Update this registry when a workflow changes. The first finance milestone ends when a school can enrol a student, issue the applicable charges, record a payment, reproduce its receipt and reconcile balanced postings. That milestone is in place for the demo.
 
 ## Next migration plan
 

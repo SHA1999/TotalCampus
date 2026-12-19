@@ -1,19 +1,14 @@
 'use client'
 import { AppHome } from '@campus/workspace/AppHome'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
-import { money } from '@campus/workspace/lib/format'
+import { exactMoney } from '@campus/workspace/lib/format'
 
 export default function Page() {
   const { permissions, students, sections } = useWorkspace().data
   const placed = students.filter((student) => student.placement).length
   const outstanding = students.filter((student) => student.paid === false)
-  const total = (paid: boolean) =>
-    money(
-      students.reduce(
-        (sum, student) => (student.paid === paid ? sum + (student.amount ?? 0) : sum),
-        0,
-      ),
-    )
+  const due = students.reduce((sum, student) => sum + (student.due ?? 0), 0)
+  const billed = students.reduce((sum, student) => sum + (student.amount ?? 0), 0)
   return (
     <AppHome app="ERP" title="School operations">
       <div className="app-grid">
@@ -44,10 +39,10 @@ export default function Page() {
               Unpaid invoices <strong>{outstanding.length}</strong>
             </div>
             <div>
-              Outstanding <strong>{total(false)}</strong>
+              Outstanding <strong>{exactMoney(due)}</strong>
             </div>
             <div>
-              Collected <strong>{total(true)}</strong>
+              Settled <strong>{exactMoney(billed - due)}</strong>
             </div>
           </section>
         )}

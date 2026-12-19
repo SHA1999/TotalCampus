@@ -11,6 +11,8 @@ This guide describes the runnable demo. [Architecture](architecture.md) covers t
 | Change record lists, filters or pagination state | `packages/workspace/src/features/records` |
 | Change enquiry fields, stage labels or the lesson preview | `packages/workspace/src/features/admissions` or `apps/lms/src/features/learning` |
 | Change a CRM screen | `apps/crm/src/features/crm`, with forms in `editor` and conversations in `inbox` |
+| Change fee billing or accounting | `apps/erp/src/features` and `packages/domain/src/{ledger,accounting,billing}.ts` |
+| Change the timetable or attendance | `apps/erp/src/features/{timetable,attendance}` and `packages/domain/src/{timetable,attendance}.ts` |
 | Change a control used across screens | `packages/ui/src` and `packages/ui/styles.css` |
 | Change the HTTP transport | `packages/api-client/src/index.ts` and `apps/web/next.config.mjs` |
 | Change request validation or response types | `packages/contracts` |
@@ -33,7 +35,7 @@ Root **pnpm build** creates all five production bundles. **pnpm start** serves t
 
 ## Navigation and state
 
-My apps opens at `/`. App homes are `/crm`, `/erp`, `/lms` and `/hrms`. School administrators manage roles at `/access`. Leads opens at `/admissions`. Append `?lead=<uuid>` to open a full record from either the list or follow-ups. Follow-ups uses `/admissions/follow-ups`. CRM screens use `/crm/inbox`, `/crm/contacts`, `/crm/deals`, `/crm/tasks`, `/crm/calls`, `/crm/reports` and `/crm/settings`. The school pages use `/erp/students`, `/erp/fees` and `/lms/learning`.
+My apps opens at `/`. App homes are `/crm`, `/erp`, `/lms` and `/hrms`. School administrators manage roles at `/access`. Leads opens at `/admissions`. Append `?lead=<uuid>` to open a full record from either the list or follow-ups. Follow-ups uses `/admissions/follow-ups`. CRM screens use `/crm/inbox`, `/crm/contacts`, `/crm/deals`, `/crm/tasks`, `/crm/calls`, `/crm/reports` and `/crm/settings`. The school pages use `/erp/students`, `/erp/fees`, `/erp/billing`, `/erp/accounting`, `/erp/attendance`, `/erp/timetable` and `/lms/learning`.
 
 Navigation within a product uses the Next.js router. Switching products performs a full page navigation at the shell origin. Each route selects a feature screen. Hooks own filters, mutations and form state. Changing sessions remounts the feature tree so drafts cannot move between schools. URLs identify screens. Selected contacts, open forms and filters remain temporary. The domain filters the workspace using [app permissions](app-access.md). Search within that response runs in memory. Staff sessions are tab-scoped and revalidated through the API on reload.
 

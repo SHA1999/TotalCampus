@@ -1,7 +1,17 @@
 import { type Enquiry, type Permissions, type App } from '@campus/contracts'
 import { day } from '../lib/format'
 
-export const pages = ['Leads', 'Follow-ups', 'Students', 'Fees', 'Learning'] as const
+export const pages = [
+  'Leads',
+  'Follow-ups',
+  'Students',
+  'Attendance',
+  'Timetable',
+  'Fees',
+  'Fee billing',
+  'Accounting',
+  'Learning',
+] as const
 export const crmPages = [
   'Inbox',
   'Contacts',
@@ -22,7 +32,11 @@ export const paths = {
   Leads: '/admissions',
   'Follow-ups': '/admissions/follow-ups',
   Students: '/erp/students',
+  Attendance: '/erp/attendance',
+  Timetable: '/erp/timetable',
   Fees: '/erp/fees',
+  'Fee billing': '/erp/billing',
+  Accounting: '/erp/accounting',
   Learning: '/lms/learning',
   Inbox: '/crm/inbox',
   Contacts: '/crm/contacts',
@@ -37,7 +51,7 @@ export const todayOrLate = (e: Enquiry) =>
 
 export const sections: Record<App, Page[]> = {
   CRM: ['Leads', 'Follow-ups', ...crmPages],
-  ERP: ['Students', 'Fees'],
+  ERP: ['Students', 'Attendance', 'Timetable', 'Fees', 'Fee billing', 'Accounting'],
   LMS: ['Learning'],
   HRMS: [],
 }
@@ -60,8 +74,12 @@ export function allowed(page: Page, p: Permissions) {
     case 'HRMS':
       return p.apps.includes(page)
     case 'Students':
+    case 'Attendance':
+    case 'Timetable':
       return p.roster
     case 'Fees':
+    case 'Fee billing':
+    case 'Accounting':
       return p.fees
     case 'Learning':
       return p.lessons

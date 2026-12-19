@@ -1,5 +1,7 @@
 export * from './crm'
 export * from './students'
+export * from './finance'
+export * from './schoolDay'
 import { contactEmail, contactPhone, type CRM } from './crm'
 import { z } from 'zod'
 export const stages = ['New', 'Contacted', 'Visit scheduled', 'Applied', 'Admitted'] as const
@@ -104,6 +106,8 @@ export type Enrollment = {
   placement?: Placement
   history?: AnnualRecord[]
   amount?: number
+  // Balance left on the admission charge after payments and concessions.
+  due?: number
   paid?: boolean
   lessonComplete?: boolean
 }

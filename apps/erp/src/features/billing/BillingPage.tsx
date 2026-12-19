@@ -1,0 +1,327 @@
+'use client'
+import dynamic from 'next/dynamic'
+import { useEffect, useState } from 'react'
+import { CircleAlert, HandCoins, Plus, ReceiptText, Search, Wallet, X } from 'lucide-react'
+import { billStatuses, type Billing, type FeePlan } from '@campus/contracts'
+import { Button, Pagination, Select } from '@campus/ui'
+import { request } from '@campus/api-client'
+import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
+import { exactMoney, pretty } from '@campus/workspace/lib/format'
+import { academicLabel, useNotice, useReport } from '../finance/shared'
+import { StatusBadge } from './StatusBadge'
+
+const loading = () => <LoadingOverlay />
+const PlanDialog = dynamic(() => import('./PlanDialogs').then((m) => m.PlanDialog), { loading })
+const IssueDialog = dynamic(() => import('./PlanDialogs').then((m) => m.IssueDialog), { loading })
+const BillDialog = dynamic(() => import('./BillDialog').then((m) => m.BillDialog), { loading })
+
+export function BillingPage() {
+  const { data: workspace, token, refresh } = useWorkspace()
+  const canPost = workspace.permissions.payment
+  const [q, setQ] = useState('')
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('All')
+  const [page, setPage] = useState(0)
+  const [creating, setCreating] = useState(false)
+  const [issuing, setIssuing] = useState<FeePlan>()
+  const [billId, setBillId] = useState<string>()
+  const [planError, setPlanError] = useState('')
+  const { setNotice, toast } = useNotice()
+  const query = new URLSearchParams({ q: search, status, page: String(page) })
+  const { data, error, reload } = useReport<Billing>('erp/billing?' + query)
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(q.trim())
+      setPage(0)
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [q])
+
+  async function changed(message: string) {
+    setNotice(message)
+    await Promise.all([reload(), refresh()])
+  }
+  async function archive(plan: FeePlan) {
+    setPlanError('')
+    try {
+      const body = { active: !plan.active, version: plan.version }
+      await request('erp/fee-plans/' + plan.id, token, body)
+      await changed(plan.active ? 'Fee plan archived' : 'Fee plan restored')
+    } catch (err) {
+      setPlanError((err as Error).message)
+    }
+  }
+
+  const summary = data?.summary
+  const metrics = [
+    { Icon: ReceiptText, label: 'Billed', value: summary?.billed },
+    { Icon: HandCoins, label: 'Outstanding', value: summary?.outstanding },
+    { Icon: CircleAlert, label: 'Overdue', value: summary?.overdue },
+    { Icon: Wallet, label: 'Collected', value: summary?.paid },
+  ]
+  return (
+    <div className="finance-page">
+      <header className="heading">
+        <div>
+          <h1>Fee billing</h1>
+          <p>Bill a class from a fee plan and record what families pay. No money moves here.</p>
+        </div>
+        {canPost && (
+          <Button disabled={!data} onClick={() => setCreating(true)}>
+            <Plus size={17} /> New fee plan
+          </Button>
+        )}
+      </header>
+      {error && (
+        <div role="alert">
+          {error} <button onClick={() => void reload()}>Try again</button>
+        </div>
+      )}
+      {!data ? (
+        !error && <LoadingPanel label="fee bills" />
+      ) : (
+        <>
+          <div className="metrics">
+            {metrics.map(({ Icon, label, value }, i) => (
+              <div className={'metric m' + i} key={label}>
+                <div>
+                  <span className="metric-icon">
+                    <Icon size={16} />
+                  </span>
+                  {label}
+                </div>
+                <div>
+                  <b>{exactMoney(value ?? 0)}</b>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <section className="panel" aria-labelledby="fee-plans-title">
+            <div className="finance-heading">
+              <div>
+                <h2 id="fee-plans-title">Fee plans</h2>
+                <p>Each plan lists the charges for one class in an academic year.</p>
+              </div>
+            </div>
+            {planError && <div role="alert">{planError}</div>}
+            {data.plans.length ? (
+              <div className="table-wrap finance-table">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Plan</th>
+                      <th>Class</th>
+                      <th>Charges</th>
+                      <th className="amount">Per student</th>
+                      <th>Students</th>
+                      <th aria-label="Actions" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.plans.map((plan) => (
+                      <tr key={plan.id}>
+                        <td>
+                          <strong>{plan.name}</strong>
+                          {!plan.active && <small>Archived</small>}
+                        </td>
+                        <td data-label="Class">
+                          Class {plan.grade} · {academicLabel(plan.year)}
+                        </td>
+                        <td data-label="Charges" className="wrap">
+                          {plan.items.map((item) => item.name).join(', ')}
+                        </td>
+                        <td className="amount" data-label="Per student">
+                          {exactMoney(plan.total)}
+                        </td>
+                        <td data-label="Students">{plan.students}</td>
+                        <td>
+                          {canPost && (
+                            <>
+                              {plan.active && (
+                                <button
+                                  className="text-action"
+                                  aria-label={`Issue bills for ${plan.name}`}
+                                  onClick={() => setIssuing(plan)}
+                                >
+                                  Issue bills
+                                </button>
+                              )}
+                              <button
+                                className="text-action"
+                                aria-label={`${plan.active ? 'Archive' : 'Restore'} ${plan.name}`}
+                                onClick={() => void archive(plan)}
+                              >
+                                {plan.active ? 'Archive' : 'Restore'}
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="finance-empty">
+                No fee plans yet.{canPost && ' Create one to bill a whole class.'}
+              </p>
+            )}
+          </section>
+
+          <section className="panel" aria-labelledby="ageing-title">
+            <div className="finance-heading">
+              <h2 id="ageing-title">Unpaid fees by age</h2>
+            </div>
+            <div className="finance-ageing">
+              {data.ageing.map(({ label, amount }) => (
+                <div key={label}>
+                  <span>{label}</span>
+                  <strong>{exactMoney(amount)}</strong>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="panel" aria-labelledby="bills-title">
+            <div className="finance-heading">
+              <h2 id="bills-title">Bills</h2>
+            </div>
+            <div className="toolbar">
+              <label className="search">
+                <Search size={17} />
+                <input
+                  aria-label="Search"
+                  placeholder="Search student, bill or term…"
+                  maxLength={80}
+                  value={q}
+                  onChange={(event) => setQ(event.target.value)}
+                />
+                {q && (
+                  <button type="button" aria-label="Clear search" onClick={() => setQ('')}>
+                    <X size={16} />
+                  </button>
+                )}
+              </label>
+              <div className="tools">
+                <Select
+                  label="Filter status"
+                  value={status}
+                  options={[
+                    { value: 'All', label: 'All bills' },
+                    { value: 'Open', label: 'With a balance' },
+                    ...billStatuses,
+                  ]}
+                  onChange={(value) => {
+                    setStatus(value)
+                    setPage(0)
+                  }}
+                />
+              </div>
+            </div>
+            {data.bills.length ? (
+              <>
+                <div className="table-wrap finance-table">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Student</th>
+                        <th>Bill</th>
+                        <th>Due</th>
+                        <th className="amount">Amount</th>
+                        <th className="amount">Balance</th>
+                        <th>Status</th>
+                        <th aria-label="Actions" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.bills.map((bill) => (
+                        <tr key={bill.id}>
+                          <td>
+                            <span>
+                              <strong>{bill.student}</strong>
+                              <small>
+                                {bill.admissionNo} · Class {bill.grade}
+                              </small>
+                            </span>
+                          </td>
+                          <td data-label="Bill">
+                            <span>
+                              {bill.label}
+                              <small>{bill.voucher}</small>
+                            </span>
+                          </td>
+                          <td data-label="Due">{pretty(bill.due, true)}</td>
+                          <td className="amount" data-label="Amount">
+                            {exactMoney(bill.amount)}
+                          </td>
+                          <td className="amount" data-label="Balance">
+                            {exactMoney(bill.outstanding)}
+                          </td>
+                          <td data-label="Status">
+                            <StatusBadge status={bill.status} />
+                          </td>
+                          <td>
+                            <button
+                              className="text-action"
+                              aria-label={`Open bill ${bill.voucher}`}
+                              onClick={() => setBillId(bill.id)}
+                            >
+                              Open bill
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <Pagination
+                  start={page * data.pageSize}
+                  count={data.pageSize}
+                  total={data.total}
+                  page={page}
+                  last={Math.max(0, Math.ceil(data.total / data.pageSize) - 1)}
+                  setPage={setPage}
+                />
+              </>
+            ) : (
+              <p className="finance-empty">No bills match this search.</p>
+            )}
+          </section>
+          {creating && (
+            <PlanDialog
+              accounts={data.accounts}
+              today={data.today}
+              close={() => setCreating(false)}
+              done={() => {
+                setCreating(false)
+                void changed('Fee plan created')
+              }}
+            />
+          )}
+          {issuing && (
+            <IssueDialog
+              plan={issuing}
+              today={data.today}
+              close={() => setIssuing(undefined)}
+              done={(students) => {
+                setIssuing(undefined)
+                void changed(`${students} ${students === 1 ? 'bill' : 'bills'} issued`)
+              }}
+            />
+          )}
+          {billId && (
+            <BillDialog
+              id={billId}
+              close={() => setBillId(undefined)}
+              changed={(message) => void changed(message)}
+            />
+          )}
+        </>
+      )}
+      {toast}
+    </div>
+  )
+}

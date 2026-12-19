@@ -1,6 +1,6 @@
 # TotalCampus
 
-**[ERP guide and feature registry](docs/erp.md)** · In **ERP → Students**, administrators can open a student's name to manage permanent records and guardian relationships, create class sections, assign students and track available seats. The ERP home summarizes placements and simulated admission fees for the selected school.
+**[ERP guide and feature registry](docs/erp.md)** · In **ERP → Students**, administrators can open a student's name to manage permanent records and guardian relationships, create class sections, assign students and track available seats. The ERP home summarizes placements and simulated admission fees for the selected school. **Fee billing** and **Accounting** add fee plans, part payments, receipts and a double-entry ledger. See the [finance guide](docs/finance.md). **Timetable** and **Attendance** cover weekly lessons, class teachers, daily registers and student leave. See the [school day guide](docs/school-day.md).
 
 **[App launcher and role guide](docs/app-access.md)** · **CRM release** · [Workflow guide, access roles, connector configuration and known limits](docs/crm.md)
 
@@ -75,4 +75,4 @@ To repeat discovery, place clean Git checkouts named `frappe`, `crm`, `education
 
 ## Release limits
 
-Staff mode supports local passwords and multiple school-scoped app roles. Production identity verification, finer resource checks, backups, privacy controls and production operations remain open. A single mock receipt is the entire settlement model. There is no gateway, refund, ledger or ERPNext integration. Learning contains a staff preview of one sample lesson per class with four grade bands. Learner login, authoring and graded assessments remain open.
+Staff mode supports local passwords and multiple school-scoped app roles. Production identity verification, finer resource checks, backups, privacy controls and production operations remain open. Fee billing records payments in a local ledger. There is no payment gateway, bank reconciliation, tax handling or ERPNext integration. Learning contains a staff preview of one sample lesson per class with four grade bands. Learner login, authoring and graded assessments remain open.
