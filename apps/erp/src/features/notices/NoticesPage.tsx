@@ -1,0 +1,215 @@
+'use client'
+import { useState } from 'react'
+import { Plus } from 'lucide-react'
+import {
+  audiences,
+  grades,
+  type Audience,
+  type Notice,
+  type NoticeCommand,
+  type Notices,
+} from '@campus/contracts'
+import { Button, DatePicker, Select, Tabs } from '@campus/ui'
+import { request } from '@campus/api-client'
+import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { LoadingPanel } from '@campus/workspace/layouts/Loading'
+import { pretty } from '@campus/workspace/lib/format'
+import { ActionDialog, useNotice, useReport } from '@campus/workspace/features/forms/shared'
+
+const past = (notice: Notice, today: string) =>
+  !notice.active || (!!notice.ends && notice.ends < today)
+
+export function NoticesPage() {
+  const { data, error, reload } = useReport<Notices>('erp/notices')
+  const [view, setView] = useState('Current')
+  const [editing, setEditing] = useState<Notice | 'new'>()
+  const { setNotice, toast } = useNotice()
+  if (!data)
+    return error ? (
+      <div role="alert">
+        {error} <button onClick={() => void reload()}>Try again</button>
+      </div>
+    ) : (
+      <LoadingPanel label="notices" />
+    )
+  const shown = data.notices.filter((n) => past(n, data.today) === (view === 'Past'))
+  return (
+    <div className="finance-page">
+      <header className="heading">
+        <div>
+          <h1>Notices</h1>
+          <p>Staff see notices on each app’s home page. Families see theirs in the portal.</p>
+        </div>
+        <Button onClick={() => setEditing('new')}>
+          <Plus size={17} /> New notice
+        </Button>
+      </header>
+      {error && <div role="alert">{error}</div>}
+      <section className="panel" aria-label={view}>
+        <div className="toolbar">
+          <Tabs values={['Current', 'Past']} value={view} select={setView} />
+        </div>
+        {shown.length ? (
+          <div className="table-wrap finance-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Notice</th>
+                  <th>For</th>
+                  <th>Dates</th>
+                  <th aria-label="Actions" />
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((notice) => (
+                  <tr key={notice.id}>
+                    <td className="wrap">
+                      <strong>{notice.title}</strong>
+                      <small>{notice.body.slice(0, 140)}</small>
+                    </td>
+                    <td data-label="For">
+                      {notice.audience}
+                      {notice.grade && `, Class ${notice.grade}`}
+                    </td>
+                    <td data-label="Dates">
+                      <span>
+                        {pretty(notice.starts, true)}
+                        {notice.ends && ' to ' + pretty(notice.ends, true)}
+                        {(!notice.active || notice.starts > data.today) && (
+                          <small>{notice.active ? 'Not shown yet' : 'Withdrawn'}</small>
+                        )}
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        className="text-action"
+                        aria-label={'Edit ' + notice.title}
+                        onClick={() => setEditing(notice)}
+                      >
+                        Edit
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="finance-empty">
+            {view === 'Past' ? 'No past notices.' : 'No notices right now.'}
+          </p>
+        )}
+      </section>
+      {editing && (
+        <NoticeDialog
+          notice={editing === 'new' ? undefined : editing}
+          today={data.today}
+          close={() => setEditing(undefined)}
+          done={() => {
+            setEditing(undefined)
+            setNotice('Notice saved')
+            void reload()
+          }}
+        />
+      )}
+      {toast}
+    </div>
+  )
+}
+
+function NoticeDialog({
+  notice,
+  today,
+  close,
+  done,
+}: {
+  notice?: Notice
+  today: string
+  close: () => void
+  done: () => void
+}) {
+  const { token } = useWorkspace()
+  const [audience, setAudience] = useState<string>(notice?.audience ?? 'Everyone')
+  return (
+    <ActionDialog
+      title={notice ? 'Edit notice' : 'New notice'}
+      action="Save notice"
+      close={close}
+      submit={async (form, id) => {
+        const text = (name: string) => String(form.get(name) ?? '')
+        const grade = Number(text('grade'))
+        const body = {
+          id: notice?.id ?? id,
+          title: text('title'),
+          body: text('body'),
+          audience: audience as Audience,
+          grade: audience === 'Families' && grade ? grade : null,
+          starts: text('starts'),
+          ends: text('ends') || null,
+          active: text('status') !== 'Withdrawn',
+          version: notice?.version ?? 0,
+        } satisfies NoticeCommand
+        await request('erp/notices', token, body)
+        done()
+      }}
+    >
+      <label className="full">
+        Title
+        <input name="title" required minLength={3} maxLength={120} defaultValue={notice?.title} />
+      </label>
+      <label className="full">
+        Message
+        <textarea
+          name="body"
+          required
+          minLength={3}
+          maxLength={2000}
+          rows={5}
+          defaultValue={notice?.body}
+        />
+      </label>
+      <label>
+        For
+        <Select label="For" value={audience} options={audiences} onChange={setAudience} />
+      </label>
+      {audience === 'Families' && (
+        <label>
+          Class
+          <Select
+            name="grade"
+            label="Class"
+            defaultValue={String(notice?.grade ?? 0)}
+            options={[
+              { value: '0', label: 'All classes' },
+              ...grades.map((label, i) => ({ value: String(i + 1), label })),
+            ]}
+          />
+        </label>
+      )}
+      <DatePicker
+        label="Show from"
+        name="starts"
+        required
+        today={today}
+        defaultValue={notice?.starts ?? today}
+      />
+      <DatePicker
+        label="Last day (optional)"
+        name="ends"
+        today={today}
+        defaultValue={notice?.ends ?? undefined}
+      />
+      {notice && (
+        <label>
+          Status
+          <Select
+            name="status"
+            label="Status"
+            options={['Published', 'Withdrawn']}
+            defaultValue={notice.active ? 'Published' : 'Withdrawn'}
+          />
+        </label>
+      )}
+    </ActionDialog>
+  )
+}

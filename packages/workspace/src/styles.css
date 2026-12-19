@@ -137,6 +137,12 @@ aside nav button:hover {
   margin: 40px 0 0;
   color: var(--faint);
 }
+/* Leave room for the longest menu and the signed-in name. */
+@media (max-height: 1060px) {
+  .school-sketch {
+    display: none;
+  }
+}
 .school-sketch svg {
   display: block;
   width: 100%;

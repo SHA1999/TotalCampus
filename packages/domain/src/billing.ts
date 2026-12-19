@@ -157,6 +157,72 @@ export async function changeFeePlan(tx: Tx, key: string, input: unknown) {
   return { id }
 }
 
+type Charge = { name: string; account: string; amount: number }
+
+// Returns the earlier result when the same bills are issued again.
+export async function earlierIssue(tx: Tx, requestId: string, hash: string) {
+  const [earlier] = (
+    await tx.execute(
+      sql`SELECT payload_hash,students FROM campus.fee_schedules WHERE request_id=${requestId}`,
+    )
+  ).rows
+  if (!earlier) return
+  if (earlier.payload_hash !== hash) throw new Problem(409, 'This request ID is already in use.')
+  return { students: Number(earlier.students) }
+}
+
+// Issue one bill to each student. The caller holds the ledger lock and has checked
+// that this is not a repeat and that nobody here already has the bill.
+export async function chargeStudents(
+  tx: Tx,
+  c: {
+    requestId: string
+    hash: string
+    label: string
+    posted: string
+    due: string
+    memo: string
+    planId?: string
+    service?: string
+    pupils: { id: string; studentId: string; items: Charge[] }[]
+  },
+) {
+  if (c.due < c.posted) throw invalid('The due date cannot be before the bill date.')
+  await checkPostingDate(tx, c.posted)
+  const n = await reserveNumbers(tx, 'Fee bill', c.posted, c.pupils.length)
+  const rows = c.pupils.map((pupil, i) => ({
+    number: n.first + i,
+    student: pupil.studentId,
+    enrolment: pupil.id,
+    bill: randomUUID(),
+    entry: randomUUID(),
+    amount: pupil.items.reduce((sum, item) => sum + item.amount, 0),
+    items: pupil.items.map((item, line) => ({ ...item, line: line + 1 })),
+  }))
+  const total = rows.reduce((sum, row) => sum + row.amount, 0)
+  const schedule = randomUUID()
+  const planId = c.planId ?? null
+  const service = c.service ?? null
+  await tx.execute(sql`INSERT INTO campus.fee_schedules(school_id,id,plan_id,service,label,posted,due,students,total,actor,request_id,payload_hash)
+    VALUES(campus.school_ctx(),${schedule},${planId},${service},${c.label},${c.posted},${c.due},${rows.length},${total},
+      campus.user_ctx(),${c.requestId},${c.hash})`)
+  const batch = sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
+    x(number int,student uuid,enrolment uuid,bill uuid,entry uuid,amount bigint,items jsonb)`
+  const charges = sql`${batch} CROSS JOIN LATERAL jsonb_to_recordset(x.items) y(line smallint,name text,account text,amount bigint)`
+  await tx.execute(sql`INSERT INTO campus.journal_entries(school_id,id,series,number,year,posted,kind,memo,actor)
+    SELECT campus.school_ctx(),x.entry,${n.series},x.number,${n.year}::int,${c.posted}::date,'Fee bill',
+      ${c.memo},campus.user_ctx() FROM ${batch}`)
+  await tx.execute(sql`INSERT INTO campus.journal_lines(school_id,entry_id,line,account,student_id,debit,credit)
+    SELECT campus.school_ctx(),x.entry,1,${receivable},x.student,x.amount,0::bigint FROM ${batch}
+    UNION ALL SELECT campus.school_ctx(),x.entry,y.line+1,y.account,NULL::uuid,0::bigint,y.amount FROM ${charges}`)
+  await tx.execute(sql`INSERT INTO campus.fee_bills(school_id,id,student_id,enrolment_id,plan_id,service,schedule_id,label,issued,due,amount,entry_id)
+    SELECT campus.school_ctx(),x.bill,x.student,x.enrolment,${planId}::uuid,${service}::text,${schedule}::uuid,${c.label},
+      ${c.posted}::date,${c.due}::date,x.amount,x.entry FROM ${batch}`)
+  await tx.execute(sql`INSERT INTO campus.fee_bill_items(school_id,bill_id,line,name,account,amount)
+    SELECT campus.school_ctx(),x.bill,y.line,y.name,y.account,y.amount FROM ${charges}`)
+  return { students: rows.length }
+}
+
 // Bill each active student in the plan's class and year who does not already have this term's bill.
 export async function issuePlan(tx: Tx, key: string, input: unknown) {
   await requireAccess(tx, 'payment')
@@ -165,15 +231,8 @@ export async function issuePlan(tx: Tx, key: string, input: unknown) {
   const hash = digest('issue', planId, c)
   if (c.due < c.posted) throw invalid('The due date cannot be before the bill date.')
   await lockLedger(tx)
-  const [earlier] = (
-    await tx.execute(
-      sql`SELECT payload_hash,students FROM campus.fee_schedules WHERE request_id=${c.requestId}`,
-    )
-  ).rows
-  if (earlier) {
-    if (earlier.payload_hash !== hash) throw new Problem(409, 'This request ID is already in use.')
-    return { students: Number(earlier.students) }
-  }
+  const earlier = await earlierIssue(tx, c.requestId, hash)
+  if (earlier) return earlier
   await checkPostingDate(tx, c.posted)
   const [plan] = (
     await tx.execute(sql`SELECT year,grade,name,active FROM campus.fee_plans WHERE id=${planId}`)
@@ -195,33 +254,22 @@ export async function issuePlan(tx: Tx, key: string, input: unknown) {
   if (!due.length)
     throw new Problem(409, `Every student already has a ${c.label} bill for this plan.`)
 
-  const amount = items.reduce((sum, item) => sum + Number(item.amount), 0)
-  const schedule = randomUUID()
-  await tx.execute(sql`INSERT INTO campus.fee_schedules(school_id,id,plan_id,label,posted,due,students,total,actor,request_id,payload_hash)
-    VALUES(campus.school_ctx(),${schedule},${planId},${c.label},${c.posted},${c.due},${due.length},${amount * due.length},
-      campus.user_ctx(),${c.requestId},${hash})`)
-  const n = await reserveNumbers(tx, 'Fee bill', c.posted, due.length)
-  const rows = due.map((pupil, i) => ({
-    number: n.first + i,
-    student: pupil.student_id,
-    enrolment: pupil.id,
-    bill: randomUUID(),
-    entry: randomUUID(),
+  const charges = items.map((item) => ({
+    name: String(item.name),
+    account: String(item.account),
+    amount: Number(item.amount),
   }))
-  const batch = sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) x(number int,student uuid,enrolment uuid,bill uuid,entry uuid)`
-  const charges = sql`jsonb_to_recordset(${JSON.stringify(items)}::jsonb) y(line smallint,name text,account text,amount bigint)`
-  await tx.execute(sql`INSERT INTO campus.journal_entries(school_id,id,series,number,year,posted,kind,memo,actor)
-    SELECT campus.school_ctx(),x.entry,${n.series},x.number,${n.year}::int,${c.posted}::date,'Fee bill',
-      ${plan.name + ' · ' + c.label},campus.user_ctx() FROM ${batch}`)
-  await tx.execute(sql`INSERT INTO campus.journal_lines(school_id,entry_id,line,account,student_id,debit,credit)
-    SELECT campus.school_ctx(),x.entry,1,${receivable},x.student,${amount}::bigint,0::bigint FROM ${batch}
-    UNION ALL SELECT campus.school_ctx(),x.entry,y.line+1,y.account,NULL::uuid,0::bigint,y.amount FROM ${batch} CROSS JOIN ${charges}`)
-  await tx.execute(sql`INSERT INTO campus.fee_bills(school_id,id,student_id,enrolment_id,plan_id,schedule_id,label,issued,due,amount,entry_id)
-    SELECT campus.school_ctx(),x.bill,x.student,x.enrolment,${planId}::uuid,${schedule}::uuid,${c.label},
-      ${c.posted}::date,${c.due}::date,${amount}::bigint,x.entry FROM ${batch}`)
-  await tx.execute(sql`INSERT INTO campus.fee_bill_items(school_id,bill_id,line,name,account,amount)
-    SELECT campus.school_ctx(),x.bill,y.line,y.name,y.account,y.amount FROM ${batch} CROSS JOIN ${charges}`)
-  return { students: due.length }
+  return chargeStudents(tx, {
+    ...c,
+    hash,
+    planId,
+    memo: plan.name + ' · ' + c.label,
+    pupils: due.map((pupil) => ({
+      id: String(pupil.id),
+      studentId: String(pupil.student_id),
+      items: charges,
+    })),
+  })
 }
 
 export async function settle(tx: Tx, key: string, input: unknown) {

@@ -5,6 +5,7 @@ import { schoolDayJourney } from './school-day-browser.mjs'
 import { examJourney } from './exam-browser.mjs'
 import { staffJourney } from './staff-browser.mjs'
 import { supplyJourney } from './supply-browser.mjs'
+import { serviceJourney } from './service-browser.mjs'
 import { chromium } from 'playwright'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -399,6 +400,7 @@ try {
   await examJourney({ page, button, snap, dialog, choose })
   await staffJourney({ page, button, snap, dialog, choose, switchProduct })
   await supplyJourney({ page, button, snap, dialog, choose })
+  await serviceJourney({ page, button, snap, dialog, choose })
   await switchProduct('LMS')
   await button('Learning').click()
   await page
@@ -500,6 +502,9 @@ try {
       'Attendance',
       'Timetable',
       'Exams',
+      'Transport',
+      'Hostel',
+      'Notices',
       'Fees',
       'Fee billing',
       'Accounting',

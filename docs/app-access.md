@@ -18,7 +18,7 @@ Each account belongs to a school. There is no cross-school administrator in the 
 | CRM | CRM Contractor | Only assigned task titles, due dates and completion states. No contact list or mutations |
 | ERP | ERP Admin | Manage student profiles, guardian contacts and per-child verification, create sections, set placements and rolls, view fees and record simulated receipts |
 | ERP | Education User | Read enrolled student names and IDs, courses, sections, placements and the timetable. As a class teacher, mark attendance, decide leave and enter exam marks for that section. A subject teacher in the timetable can enter that subject's marks. Private student details and guardian contacts require an administrator role |
-| ERP | Accounts Manager | Fee list, fee plans, bills, payments, journal entries, year close, purchasing, stock and assets |
+| ERP | Accounts Manager | Fee list, fee plans, bills, payments, journal entries, year close, purchasing, stock and assets. Read transport and hostel places and issue their bills |
 | ERP | Accounts User | Read fees, bills, accounts, purchasing, stock and assets |
 | LMS | Moderator, Batch Evaluator | Learning roster, lesson previews and recording demo completion |
 | LMS | Course Creator | Learning roster and lesson previews only |

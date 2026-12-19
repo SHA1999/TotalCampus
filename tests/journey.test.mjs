@@ -7,6 +7,7 @@ import { schoolDayTests } from './school-day-checks.mjs'
 import { examTests } from './exam-checks.mjs'
 import { staffTests } from './staff-checks.mjs'
 import { supplyTests } from './supply-checks.mjs'
+import { serviceTests } from './service-checks.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -351,4 +352,5 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await examTests({ t, call, read, a, b, db: api.db, scoped, sql, worker })
   await staffTests({ t, call, a, b, db: api.db, scoped, sql, worker })
   await supplyTests({ t, call, a, b, db: api.db, scoped, sql })
+  await serviceTests({ t, call, a, b, db: api.db, scoped, sql })
 })

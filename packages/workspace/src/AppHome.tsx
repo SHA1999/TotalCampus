@@ -4,6 +4,8 @@ import type { ReactNode } from 'react'
 import type { App } from '@campus/contracts'
 import { useWorkspace } from './layouts/workspace'
 import { allowed, sections } from './layouts/navigation'
+import { NoticeBoard } from './features/notices/NoticeBoard'
+
 export function AppHome({
   app,
   title,
@@ -27,6 +29,7 @@ export function AppHome({
           </p>
         </div>
       </header>
+      <NoticeBoard />
       {links.length > 0 && (
         <section className="app-grid">
           {links.map((page) => (

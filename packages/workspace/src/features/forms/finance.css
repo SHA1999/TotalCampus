@@ -321,3 +321,8 @@
     font-weight: 600;
   }
 }
+/* Keeps a time field the same height as the text fields beside it. */
+.finance-line input::-webkit-calendar-picker-indicator {
+  height: 1em;
+  padding: 0;
+}

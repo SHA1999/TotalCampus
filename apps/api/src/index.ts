@@ -13,6 +13,7 @@ import { SchoolDayController } from './schoolDay.controller'
 import { ExamsController } from './exams.controller'
 import { PayrollAccountsController, StaffController } from './staff.controller'
 import { SuppliesController } from './supplies.controller'
+import { ServicesController } from './services.controller'
 
 @Module({
   controllers: [
@@ -27,6 +28,7 @@ import { SuppliesController } from './supplies.controller'
     StaffController,
     PayrollAccountsController,
     SuppliesController,
+    ServicesController,
   ],
 })
 class ApiModule {}

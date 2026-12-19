@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict'
+
+// Starts and ends in ERP as the Maple Grove administrator.
+export async function serviceJourney({ page, button, snap, dialog, choose }) {
+  const open = async (name) => {
+    await page.locator('aside nav').getByRole('button', { name, exact: true }).click()
+    await page.getByRole('heading', { name, exact: true }).waitFor()
+  }
+  const closed = () => dialog.waitFor({ state: 'hidden' })
+  const row = (text) => page.locator('tr').filter({ hasText: text })
+  const stop = (n) => dialog.getByRole('group', { name: 'Stop ' + n })
+  const narrow = async (name) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      name + ' overflow',
+    )
+    await snap('service-' + name + '-mobile')
+    await page.setViewportSize({ width: 1440, height: 1000 })
+  }
+  // Picks the first student in the list and returns the name.
+  const firstStudent = async () => {
+    await dialog.getByRole('combobox', { name: 'Student' }).click()
+    const option = page.getByRole('option').first()
+    const name = (await option.innerText()).split(',')[0].trim()
+    await option.click()
+    return name
+  }
+
+  await open('Transport')
+  await button('New route').press('Enter')
+  await dialog.getByLabel('Route name').fill('North route')
+  await dialog.getByLabel('Vehicle number').fill('TS 00 AB 1234')
+  await dialog.getByLabel('Seats').fill('1')
+  await dialog.getByLabel('Fee for each bill').fill('1500')
+  await stop(1).getByLabel('Stop', { exact: true }).fill('Lake View')
+  await stop(1).getByLabel('Pickup').fill('07:30')
+  await stop(1).getByLabel('Drop').fill('15:45')
+  await button('Add stop').click()
+  await stop(2).getByLabel('Stop', { exact: true }).fill('Lake view')
+  await stop(2).getByLabel('Pickup').fill('07:40')
+  await stop(2).getByLabel('Drop').fill('15:35')
+  await button('Save route').click()
+  await dialog.getByRole('alert').filter({ hasText: 'different name' }).waitFor()
+  await stop(2).getByLabel('Stop', { exact: true }).fill('Old Market')
+  await snap('service-route')
+  await button('Save route').click()
+  await closed()
+  await button('Add student').click()
+  const rider = await firstStudent()
+  await choose(dialog, 'Stop', 'Old Market, 07:40')
+  await snap('service-rider')
+  await dialog.getByRole('button', { name: 'Add student' }).click()
+  await closed()
+  await row(rider).getByText('Old Market').waitFor()
+  await snap('service-transport')
+  await narrow('transport')
+  await button('Routes').click()
+  await row('North route').getByText('1 of 1').waitFor()
+  await snap('service-routes')
+  await narrow('routes')
+  await button('Issue bills').click()
+  await dialog.getByLabel('Name on the bill').fill('Bus, April')
+  await dialog.getByRole('button', { name: 'Issue bills' }).click()
+  await closed()
+  await page.getByText('1 bill issued').waitFor()
+
+  await open('Hostel')
+  await button('New room').click()
+  await dialog.getByLabel('Room').fill('101')
+  await dialog.getByLabel('Building').fill('Block A')
+  await dialog.getByLabel('Beds').fill('2')
+  await button('Save room').click()
+  await closed()
+  await button('Add student').click()
+  const boarder = await firstStudent()
+  await dialog.getByRole('button', { name: 'Add student' }).click()
+  await closed()
+  await row(boarder).getByText('Block A, 101').waitFor()
+  await snap('service-hostel')
+  await button('End place for ' + boarder).press('Enter')
+  await dialog.getByRole('button', { name: 'End place' }).click()
+  await closed()
+  await button('Past').click()
+  await row(boarder).getByText('Block A, 101').waitFor()
+
+  await open('Notices')
+  await button('New notice').click()
+  await dialog.getByLabel('Title').fill('Sports day')
+  await dialog.getByLabel('Message').fill('Wear house colours.\nGates open at 8.')
+  await snap('service-notice')
+  await button('Save notice').click()
+  await closed()
+  await row('Sports day').getByText('Everyone').waitFor()
+  await snap('service-notices')
+  await narrow('notices')
+  await page.locator('aside nav').getByRole('button', { name: 'ERP', exact: true }).click()
+  await page.getByRole('heading', { name: 'Notices' }).waitFor()
+  await page.getByText('Gates open at 8.').waitFor()
+  await snap('service-home')
+  await open('Fee billing')
+  await page.getByText('Bus, April').first().waitFor()
+}
