@@ -29,6 +29,8 @@ export const roles = [
   'HR User',
   'Leave Approver',
   'Employee',
+  'Parent',
+  'Student',
 ] as const
 export const providers = ['Gmail', 'WhatsApp', 'Twilio', 'Exotel'] as const
 export const connectorFields = {

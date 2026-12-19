@@ -40,6 +40,7 @@ export const paths = {
   ERP: '/erp',
   LMS: '/lms',
   HRMS: '/hrms',
+  Portal: '/portal',
   'Team access': '/access',
   Leads: '/admissions',
   'Follow-ups': '/admissions/follow-ups',
@@ -92,6 +93,7 @@ export const sections: Record<App, Page[]> = {
   ],
   LMS: ['Learning'],
   HRMS: ['Staff', 'Staff attendance', 'Staff leave', 'Payroll', 'My HR'],
+  Portal: [],
 }
 export function owner(page: Page): App | undefined {
   if (page === 'Apps') return
@@ -110,6 +112,7 @@ export function allowed(page: Page, p: Permissions) {
     case 'LMS':
     case 'ERP':
     case 'HRMS':
+    case 'Portal':
       return p.apps.includes(page)
     case 'Students':
     case 'Attendance':

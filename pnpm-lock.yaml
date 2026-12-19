@@ -75,9 +75,6 @@ importers:
 
   apps/crm:
     dependencies:
-      '@campus/workspace':
-        specifier: workspace:*
-        version: link:../../packages/workspace
       '@campus/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
@@ -87,6 +84,9 @@ importers:
       '@campus/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@campus/workspace':
+        specifier: workspace:*
+        version: link:../../packages/workspace
       '@fontsource-variable/inter':
         specifier: ^5.2.0
         version: 5.3.2
@@ -112,9 +112,6 @@ importers:
 
   apps/erp:
     dependencies:
-      '@campus/workspace':
-        specifier: workspace:*
-        version: link:../../packages/workspace
       '@campus/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
@@ -124,6 +121,9 @@ importers:
       '@campus/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@campus/workspace':
+        specifier: workspace:*
+        version: link:../../packages/workspace
       '@fontsource-variable/inter':
         specifier: ^5.2.0
         version: 5.3.2
@@ -149,9 +149,6 @@ importers:
 
   apps/hrms:
     dependencies:
-      '@campus/workspace':
-        specifier: workspace:*
-        version: link:../../packages/workspace
       '@campus/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
@@ -161,6 +158,9 @@ importers:
       '@campus/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@campus/workspace':
+        specifier: workspace:*
+        version: link:../../packages/workspace
       '@fontsource-variable/inter':
         specifier: ^5.2.0
         version: 5.3.2
@@ -186,9 +186,6 @@ importers:
 
   apps/lms:
     dependencies:
-      '@campus/workspace':
-        specifier: workspace:*
-        version: link:../../packages/workspace
       '@campus/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
@@ -198,6 +195,46 @@ importers:
       '@campus/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@campus/workspace':
+        specifier: workspace:*
+        version: link:../../packages/workspace
+      '@fontsource-variable/inter':
+        specifier: ^5.2.0
+        version: 5.3.2
+      lucide-react:
+        specifier: ^0.562.0
+        version: 0.562.0(react@19.3.1)
+      next:
+        specifier: ^16.1.0
+        version: 16.5.2(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: ^19.2.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.2.0
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.0
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: ^19.2.0
+        version: 19.3.0(@types/react@19.3.4)
+
+  apps/portal:
+    dependencies:
+      '@campus/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@campus/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@campus/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@campus/workspace':
+        specifier: workspace:*
+        version: link:../../packages/workspace
       '@fontsource-variable/inter':
         specifier: ^5.2.0
         version: 5.3.2
@@ -223,9 +260,6 @@ importers:
 
   apps/web:
     dependencies:
-      '@campus/workspace':
-        specifier: workspace:*
-        version: link:../../packages/workspace
       '@campus/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
@@ -235,40 +269,9 @@ importers:
       '@campus/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@fontsource-variable/inter':
-        specifier: ^5.2.0
-        version: 5.3.2
-      lucide-react:
-        specifier: ^0.562.0
-        version: 0.562.0(react@19.3.1)
-      next:
-        specifier: ^16.1.0
-        version: 16.5.2(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      react:
-        specifier: ^19.2.0
-        version: 19.3.1
-      react-dom:
-        specifier: ^19.2.0
-        version: 19.3.1(react@19.3.1)
-    devDependencies:
-      '@types/react':
-        specifier: ^19.2.0
-        version: 19.3.4
-      '@types/react-dom':
-        specifier: ^19.2.0
-        version: 19.3.0(@types/react@19.3.4)
-
-  packages/workspace:
-    dependencies:
-      '@campus/api-client':
+      '@campus/workspace':
         specifier: workspace:*
-        version: link:../api-client
-      '@campus/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@campus/ui':
-        specifier: workspace:*
-        version: link:../ui
+        version: link:../../packages/workspace
       '@fontsource-variable/inter':
         specifier: ^5.2.0
         version: 5.3.2
@@ -378,6 +381,40 @@ importers:
       react:
         specifier: ^19.2.0
         version: 19.3.1
+
+  packages/workspace:
+    dependencies:
+      '@campus/api-client':
+        specifier: workspace:*
+        version: link:../api-client
+      '@campus/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@campus/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@fontsource-variable/inter':
+        specifier: ^5.2.0
+        version: 5.3.2
+      lucide-react:
+        specifier: ^0.562.0
+        version: 0.562.0(react@19.3.1)
+      next:
+        specifier: ^16.1.0
+        version: 16.5.2(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: ^19.2.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.2.0
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.0
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: ^19.2.0
+        version: 19.3.0(@types/react@19.3.4)
 
 packages:
 

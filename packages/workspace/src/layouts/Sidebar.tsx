@@ -7,6 +7,7 @@ import {
   ContactRound,
   GraduationCap,
   Handshake,
+  House,
   ListChecks,
   MessagesSquare,
   PhoneCall,
@@ -124,7 +125,9 @@ export function Sidebar({
                       ? Building2
                       : x === 'LMS'
                         ? BookOpen
-                        : BriefcaseBusiness
+                        : x === 'Portal'
+                          ? House
+                          : BriefcaseBusiness
             return (
               <button
                 key={x}

@@ -213,7 +213,7 @@ export async function leaveList(tx: Tx): Promise<LeaveList> {
   return { today: await schoolToday(tx), students, requests } as unknown as LeaveList
 }
 
-const lockLeave = (tx: Tx) =>
+export const lockLeave = (tx: Tx) =>
   tx.execute(sql`SELECT pg_advisory_xact_lock(11,hashtext(campus.school_ctx()))`)
 
 export async function requestLeave(tx: Tx, input: unknown) {

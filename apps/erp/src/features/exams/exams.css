@@ -83,38 +83,3 @@
     padding: 12px 14px;
   }
 }
-@media print {
-  .report-card {
-    display: grid;
-    gap: 16px;
-    break-after: page;
-  }
-  .report-card:last-child {
-    break-after: auto;
-  }
-  .report-card table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  .report-card th,
-  .report-card td {
-    padding: 7px 9px;
-    border: 1px solid #999;
-    color: #000;
-    text-align: left;
-  }
-  .report-card tfoot td {
-    font-weight: 650;
-  }
-  .report-signatures {
-    display: flex;
-    justify-content: space-between;
-    gap: 24px;
-    margin-top: 56px;
-  }
-  .report-signatures span {
-    flex: 1;
-    padding-top: 6px;
-    border-top: 1px solid #000;
-  }
-}

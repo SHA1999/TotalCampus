@@ -6,6 +6,7 @@ import { examJourney } from './exam-browser.mjs'
 import { staffJourney } from './staff-browser.mjs'
 import { supplyJourney } from './supply-browser.mjs'
 import { serviceJourney } from './service-browser.mjs'
+import { portalJourney } from './portal-browser.mjs'
 import { chromium } from 'playwright'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -88,7 +89,7 @@ try {
   }
   await page.route('**/*', localRequests(origin))
   {
-    const products = ['crm', 'erp', 'lms', 'hrms']
+    const products = ['crm', 'erp', 'lms', 'hrms', 'portal']
     for (const [index, product] of products.entries()) {
       const port = zones[product].port
       const address = 'http://127.0.0.1:' + port
@@ -121,6 +122,12 @@ try {
           await delay(200)
         }
         await tab.goto(address)
+        // An administrator has no family record, so the portal opens without one.
+        if (product === 'portal') {
+          await tab.getByText(/don’t have access/).waitFor()
+          console.log(product + ' standalone passed')
+          continue
+        }
         await tab.getByRole('heading', { name: product.toUpperCase(), exact: true }).waitFor()
         assert.equal(new URL(tab.url()).pathname, '/' + product)
         for (const other of products.filter((x) => x !== product)) {
@@ -401,6 +408,15 @@ try {
   await staffJourney({ page, button, snap, dialog, choose, switchProduct })
   await supplyJourney({ page, button, snap, dialog, choose })
   await serviceJourney({ page, button, snap, dialog, choose })
+  const openTab = async () => {
+    const tab = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
+    tab.setDefaultTimeout(isolated ? 15000 : 5500)
+    tab.on('pageerror', (e) => errors.push(e.message))
+    await tab.route('**/*', localRequests(origin))
+    await tab.goto(origin)
+    return tab
+  }
+  await portalJourney({ page, button, dialog, choose, switchProduct, openTab })
   await switchProduct('LMS')
   await button('Learning').click()
   await page
@@ -556,7 +572,7 @@ try {
   await dialog.waitFor({ state: 'hidden' })
   await page.getByText('Test Employee', { exact: true }).waitFor()
   await button('Switch schools').click()
-  await dialog.getByText('Staff sign-in').click()
+  await dialog.getByText('Sign in with a username').click()
   await dialog.getByLabel('Username').fill('testemployee')
   await dialog.getByLabel('Password').fill('samplepassphrase123')
   await button('Sign in').click()

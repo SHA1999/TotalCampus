@@ -74,7 +74,7 @@ The [pinned inventory](reference-inventory.md) records Education 322c01dc and ER
 | Staff and payroll | Tested in demo | Staff records, attendance, leave, salaries, payslips and their accounting entries. See the [staff guide](staff.md). Covered by [staff checks](../tests/staff-checks.mjs). |
 | Purchasing, stock and assets | Tested in demo | Suppliers, orders, bills, payments, stock and an asset register with depreciation. See the [supplies guide](supplies.md). Covered by [supply checks](../tests/supply-checks.mjs). |
 | Transport, hostel and notices | Tested in demo | Routes, rooms, places, their fee bills and staff notices. See the [services guide](services.md). Covered by [service checks](../tests/service-checks.mjs). |
-| Guardian access | Planned | Parent logins follow verified relationships. |
+| Guardian access | Tested in demo | Parent and student sign-ins follow verified links. See the [portal guide](portal.md). Covered by [portal checks](../tests/portal-checks.mjs). |
 | Later modules | Deferred | Automation and GST integration each need a separate business workflow and approval. |
 
 Keep each iteration independently testable. Update this registry when a workflow changes. The first finance milestone ends when a school can enrol a student, issue the applicable charges, record a payment, reproduce its receipt and reconcile balanced postings. That milestone is in place for the demo.
@@ -82,7 +82,7 @@ Keep each iteration independently testable. Update this registry when a workflow
 ## Next migration plan
 
 1. Add an explicit returning-student lookup using the permanent ID and an administrator review step. Keep ambiguous matches separate until resolved.
-2. Introduce authenticated guardian accounts and separate permissions for each child before offering family access. Recheck revocations on every request.
+2. Guardian accounts are in place for the demo. Replace the demo sign-in with a production identity service before real families use it.
 3. Add academic periods and bind each annual enrolment to a period. Resolve pending records before enforcing the new constraint. Preserve existing placement events, invoice IDs and course progress. A returning student reuses the student key and receives a new enrolment.
 4. Move the existing nominal invoice behind a school billing policy. Use one billable source key per enrolment, charge and installment. Replaying a source event must return the same invoice. Reconcile the before-and-after school totals before enabling the policy.
 5. Add a general ledger with organization, fiscal period, account, document and posting lines. Require equal debit and credit totals in paise within one transaction. Use a linked reversal for corrections. Reject cross-school allocations and duplicate receipt references. Keep external payment processing disabled until reconciliation and recovery tests pass.

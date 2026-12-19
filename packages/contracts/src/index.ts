@@ -6,6 +6,7 @@ export * from './exams'
 export * from './staff'
 export * from './supplies'
 export * from './services'
+export * from './portal'
 import { contactEmail, contactPhone, type CRM } from './crm'
 import { z } from 'zod'
 export const stages = ['New', 'Contacted', 'Visit scheduled', 'Applied', 'Admitted'] as const
@@ -115,7 +116,7 @@ export type Enrollment = {
   paid?: boolean
   lessonComplete?: boolean
 }
-export const apps = ['CRM', 'ERP', 'LMS', 'HRMS'] as const
+export const apps = ['CRM', 'ERP', 'LMS', 'HRMS', 'Portal'] as const
 export type App = (typeof apps)[number]
 export type Permissions = {
   apps: App[]
@@ -134,6 +135,8 @@ export type Permissions = {
   hrLeave: boolean
   // Sees their own staff record.
   hrSelf: boolean
+  // Sees their own children, or themselves, in the portal.
+  family: boolean
   lessons: boolean
   grade: boolean
 }

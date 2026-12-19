@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { contactEmail, contactPhone } from './crm'
+import { contactEmail, contactPhone, login } from './crm'
 
 const recordId = z.uuid().toLowerCase()
 const version = z.number().int().positive()
@@ -35,6 +35,15 @@ export const studentRecordCommand = z.discriminatedUnion('action', [
     status,
     linkVersion: version,
   }),
+  // Links a portal sign-in to a guardian, or to the student when there is no guardian.
+  z.strictObject({
+    ...command,
+    action: z.literal('portal'),
+    guardianId: recordId.nullable(),
+    login: login.nullable(),
+    // The sign-in shown before this change.
+    current: login.nullable(),
+  }),
 ])
 export type StudentRecordCommand = z.infer<typeof studentRecordCommand>
 
@@ -48,6 +57,7 @@ export type GuardianRecord = {
   status: (typeof guardianStatuses)[number]
   linkVersion: number
   studentCount: number
+  login: string | null
 }
 
 export type StudentRecord = {
@@ -55,5 +65,6 @@ export type StudentRecord = {
   name: string
   birthDate: string
   version: number
+  login: string | null
   guardians: GuardianRecord[]
 }

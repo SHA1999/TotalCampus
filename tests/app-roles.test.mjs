@@ -9,10 +9,11 @@ test('Each membership profile opens only its assigned apps', () => {
     ERP: ['ERP Admin', 'Education User', 'Accounts Manager', 'Accounts User'],
     LMS: ['Moderator', 'Course Creator', 'Batch Evaluator', 'LMS Student'],
     HRMS: ['HR Manager', 'HR User', 'Leave Approver', 'Employee'],
+    Portal: ['Parent', 'Student'],
   }
   assert.deepEqual([...roles].sort(), ['Admin', ...Object.values(groups).flat()].sort())
   assert.deepEqual(permissions([]).apps, [])
-  assert.deepEqual(permissions(['Admin']).apps, Object.keys(groups))
+  assert.deepEqual(permissions(['Admin']).apps, ['CRM', 'ERP', 'LMS', 'HRMS'])
   for (const [app, profiles] of Object.entries(groups)) {
     for (const role of profiles) {
       const access = permissions([role])
@@ -27,6 +28,7 @@ test('Each membership profile opens only its assigned apps', () => {
       assert.equal(access.hrStaff, ['HR Manager', 'HR User'].includes(role), role)
       assert.equal(access.hrLeave, ['HR Manager', 'Leave Approver'].includes(role), role)
       assert.equal(access.hrSelf, role === 'Employee', role)
+      assert.equal(access.family, app === 'Portal', role)
     }
   }
   const teacher = permissions(['Course Creator', 'Employee', 'Education User'])

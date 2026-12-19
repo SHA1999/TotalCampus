@@ -10,7 +10,7 @@ Each account belongs to a school. There is no cross-school administrator in the 
 
 | Area | Assignable role | Effective access |
 | --- | --- | --- |
-| School | School admin (Admin) | All four apps and Team access at this school |
+| School | School admin (Admin) | CRM, ERP, LMS, HRMS and Team access at this school |
 | CRM | CRM Admin | Manager capabilities plus settings, connector sync, export and file deletion |
 | CRM | CRM Manager | School-wide enquiries, admissions, communications, files, deals, tasks, contacts and reports |
 | CRM | CRM User | Own contacts and linked enquiries, deals, tasks, files and interactions. Shared organisations and templates. New enquiries belong to the creator. Can admit a student and trigger the normal invoice and course assignment |
@@ -27,6 +27,8 @@ Each account belongs to a school. There is no cross-school administrator in the 
 | HRMS | HR User | Read staff, mark attendance and record leave requests |
 | HRMS | Leave Approver | Read and decide staff leave, except their own |
 | HRMS | Employee | Their own leave, attendance and payslips, once HR links their sign-in |
+| Portal | Parent | Students whose guardian link is verified, and leave requests for them. See the [portal guide](portal.md) |
+| Portal | Student | Read their own record |
 
 HRMS works with the records described in the [staff guide](staff.md). LMS examples sit alongside the existing working enrolment, demo fee and lesson flows. No course authoring or learner identity system runs here. A role that grants only sample content never needs school records for that content.
 

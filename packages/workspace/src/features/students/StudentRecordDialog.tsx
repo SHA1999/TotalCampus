@@ -12,14 +12,15 @@ import { CopyIdentifier } from './CopyIdentifier'
 import {
   EditRelationship,
   EditStudentDetails,
+  LinkPortal,
   LinkGuardian,
   ManageGuardian,
   type RecordChange,
 } from './StudentRecordForms'
 
 type View =
-  | { kind: 'overview' | 'student' | 'create' | 'link' }
-  | { kind: 'guardian' | 'relationship'; id: string }
+  | { kind: 'overview' | 'student' | 'create' | 'link' | 'portal' }
+  | { kind: 'guardian' | 'relationship' | 'guardianPortal'; id: string }
 
 function GuardianCard({
   guardian,
@@ -27,12 +28,16 @@ function GuardianCard({
   edit,
   editRelationship,
   changeStatus,
+  linkPortal,
+  unlinkPortal,
 }: {
   guardian: GuardianRecord
   busy: boolean
   edit: () => void
   editRelationship: () => void
   changeStatus: (status: GuardianRecord['status']) => void
+  linkPortal: () => void
+  unlinkPortal: () => void
 }) {
   const status = guardian.status
   return (
@@ -58,6 +63,10 @@ function GuardianCard({
         <div>
           <dt>Email</dt>
           <dd>{guardian.email || 'Not recorded'}</dd>
+        </div>
+        <div>
+          <dt>Portal sign-in</dt>
+          <dd>{guardian.login ?? 'Not linked'}</dd>
         </div>
       </dl>
       <CopyIdentifier value={guardian.id} label="Guardian ID" owner={guardian.name} />
@@ -92,6 +101,17 @@ function GuardianCard({
           <Button disabled={busy} onClick={() => changeStatus('Pending')}>
             Restore guardian
           </Button>
+        )}
+        {guardian.login ? (
+          <Button variant="secondary" disabled={busy} onClick={unlinkPortal}>
+            Unlink sign-in
+          </Button>
+        ) : (
+          status === 'Verified' && (
+            <Button variant="secondary" disabled={busy} onClick={linkPortal}>
+              Link sign-in
+            </Button>
+          )
         )}
       </div>
     </article>
@@ -209,6 +229,10 @@ export function StudentRecordDialog({
     )
   }
 
+  function unlinkPortal(guardianId: string | null, current: string | null) {
+    void save({ action: 'portal', guardianId, login: null, current }, 'Sign-in unlinked')
+  }
+
   const actions = {
     busy: saving,
     cancel: () => open({ kind: 'overview' }),
@@ -290,6 +314,10 @@ export function StudentRecordDialog({
                           {record.birthDate ? pretty(record.birthDate, true) : 'Not recorded'}
                         </dd>
                       </div>
+                      <div>
+                        <dt>Portal sign-in</dt>
+                        <dd>{record.login ?? 'Not linked'}</dd>
+                      </div>
                     </dl>
                     <Button
                       variant="secondary"
@@ -297,6 +325,15 @@ export function StudentRecordDialog({
                       onClick={() => open({ kind: 'student' })}
                     >
                       <UserRound size={15} /> Edit student details
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      disabled={saving}
+                      onClick={() =>
+                        record.login ? unlinkPortal(null, record.login) : open({ kind: 'portal' })
+                      }
+                    >
+                      {record.login ? 'Unlink student sign-in' : 'Link student sign-in'}
                     </Button>
                   </section>
                   <section className="record-guardians" aria-labelledby="guardians-title">
@@ -332,6 +369,8 @@ export function StudentRecordDialog({
                             edit={() => open({ kind: 'guardian', id: g.id })}
                             editRelationship={() => open({ kind: 'relationship', id: g.id })}
                             changeStatus={(status) => changeStatus(g, status)}
+                            linkPortal={() => open({ kind: 'guardianPortal', id: g.id })}
+                            unlinkPortal={() => unlinkPortal(g.id, g.login)}
                           />
                         ))}
                       </div>
@@ -354,6 +393,10 @@ export function StudentRecordDialog({
               <ManageGuardian {...actions} />
             ) : view.kind === 'link' ? (
               <LinkGuardian {...actions} />
+            ) : view.kind === 'portal' ? (
+              <LinkPortal token={token} student={record} {...actions} />
+            ) : view.kind === 'guardianPortal' && guardian ? (
+              <LinkPortal token={token} student={record} guardian={guardian} {...actions} />
             ) : view.kind === 'guardian' && guardian ? (
               <ManageGuardian guardian={guardian} {...actions} />
             ) : view.kind === 'relationship' && guardian ? (

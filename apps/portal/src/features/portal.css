@@ -1,0 +1,74 @@
+.portal-metrics.metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.portal-metrics small {
+  display: block;
+  margin-top: 6px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.portal-notices > .notice-board {
+  margin: 0;
+}
+.portal-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 16px 21px;
+  border-top: 1px solid var(--edge);
+}
+.portal-facts dt {
+  color: var(--sub);
+  font-size: 12px;
+}
+.portal-facts dd {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+.portal-bill {
+  padding: 16px 21px;
+  border-top: 1px solid var(--edge);
+}
+.portal-bill-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 14px;
+}
+.portal-bill-title h3,
+.portal-report h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.portal-bill-title small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.portal-report .text-action {
+  font-size: 12.5px;
+  font-weight: 560;
+}
+.portal-report {
+  border-top: 1px solid var(--edge);
+}
+/* Shared tables end with actions. These end with a value, which lines up with its heading. */
+.finance-page .finance-table td[data-label]:last-child {
+  text-align: left;
+}
+/* Phones hide page descriptions, but a parent must see whose record this is. */
+.heading p.portal-child {
+  display: block;
+}
+@media (max-width: 650px) {
+  .portal-metrics.metrics {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .portal-facts,
+  .portal-bill {
+    padding: 14px;
+  }
+}

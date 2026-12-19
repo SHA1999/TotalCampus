@@ -1,4 +1,4 @@
-import { BookOpen, Building2, MessagesSquare, Users } from 'lucide-react'
+import { BookOpen, Building2, House, MessagesSquare, Users } from 'lucide-react'
 
 export const catalog = {
   CRM: {
@@ -26,5 +26,13 @@ export const catalog = {
     tone: 'tone4',
     name: 'Human resources',
     description: 'Manage staff, attendance, leave and payroll.',
+  },
+  Portal: {
+    icon: House,
+    tone: 'tone1',
+    name: 'Family portal',
+    description: 'See attendance, timetable, results and fees.',
+    limitedDescription: 'See attendance, timetable, results and fees.',
+    limitedLabel: 'For parents and students',
   },
 }

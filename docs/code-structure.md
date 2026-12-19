@@ -13,6 +13,7 @@ This guide describes the runnable demo. [Architecture](architecture.md) covers t
 | Change a CRM screen | `apps/crm/src/features/crm`, with forms in `editor` and conversations in `inbox` |
 | Change fee billing or accounting | `apps/erp/src/features` and `packages/domain/src/{ledger,accounting,billing}.ts` |
 | Change purchasing, stock or assets | `apps/erp/src/features/{purchasing,stock,assets}` and `packages/domain/src/{purchasing,stock,assets}.ts` |
+| Change the family portal | `apps/portal/src/features`, `packages/domain/src/portal.ts` and migration 016 |
 | Change transport, hostel or notices | `apps/erp/src/features/{services,notices}` and `packages/domain/src/{services,notices}.ts` |
 | Change the timetable or attendance | `apps/erp/src/features/{timetable,attendance}` and `packages/domain/src/{timetable,attendance}.ts` |
 | Change exams or report cards | `apps/erp/src/features/exams` and `packages/domain/src/exams.ts` |
@@ -26,7 +27,7 @@ This guide describes the runnable demo. [Architecture](architecture.md) covers t
 
 ## Running individual apps
 
-Run **pnpm dev** from the project root to start all five frontends, the API and the worker. The shell on 3000 proxies product pages and assets to the other four servers. The shell contains no product pages or imports. Each product owns its routes and has a unique asset prefix. Each product uses its own sidebar on both direct and proxied URLs. On the shell origin, the Apps button in the header returns to the launcher. The commands below are for running just one product with an existing API, when the full dev stack is stopped.
+Run **pnpm dev** from the project root to start all six frontends, the API and the worker. The shell on 3000 proxies product pages and assets to the other five servers. The shell contains no product pages or imports. Each product owns its routes and has a unique asset prefix. Each product uses its own sidebar on both direct and proxied URLs. On the shell origin, the Apps button in the header returns to the launcher. The commands below are for running just one product with an existing API, when the full dev stack is stopped.
 
 | Project | Command | Loopback port |
 | --- | --- | --- |
@@ -34,12 +35,13 @@ Run **pnpm dev** from the project root to start all five frontends, the API and 
 | apps/erp | `pnpm --filter @campus/erp dev` | 3002 |
 | apps/lms | `pnpm --filter @campus/lms dev` | 3003 |
 | apps/hrms | `pnpm --filter @campus/hrms dev` | 3004 |
+| apps/portal | `pnpm --filter @campus/portal dev` | 3005 |
 
-Root **pnpm build** creates all five production bundles. **pnpm start** serves the whole stack. Use the same TC_API_PORT at build time and runtime. Each standalone origin has a separate browser session. Use the shell for a single session across products. Configure product ports, path ownership and asset prefixes in `packages/workspace/zones.mjs` and keep individual app scripts in sync.
+Root **pnpm build** creates all six production bundles. **pnpm start** serves the whole stack. Use the same TC_API_PORT at build time and runtime. Each standalone origin has a separate browser session. Use the shell for a single session across products. Configure product ports, path ownership and asset prefixes in `packages/workspace/zones.mjs` and keep individual app scripts in sync.
 
 ## Navigation and state
 
-My apps opens at `/`. App homes are `/crm`, `/erp`, `/lms` and `/hrms`. School administrators manage roles at `/access`. Leads opens at `/admissions`. Append `?lead=<uuid>` to open a full record from either the list or follow-ups. Follow-ups uses `/admissions/follow-ups`. CRM screens use `/crm/inbox`, `/crm/contacts`, `/crm/deals`, `/crm/tasks`, `/crm/calls`, `/crm/reports` and `/crm/settings`. The school pages use `/erp/students`, `/erp/fees`, `/erp/billing`, `/erp/accounting`, `/erp/purchasing`, `/erp/stock`, `/erp/assets`, `/erp/attendance`, `/erp/timetable`, `/erp/exams`, `/erp/transport`, `/erp/hostel`, `/erp/notices` and `/lms/learning`. HR pages use `/hrms/staff`, `/hrms/attendance`, `/hrms/leave`, `/hrms/payroll` and `/hrms/me`.
+My apps opens at `/`. App homes are `/crm`, `/erp`, `/lms`, `/hrms` and `/portal`. School administrators manage roles at `/access`. Leads opens at `/admissions`. Append `?lead=<uuid>` to open a full record from either the list or follow-ups. Follow-ups uses `/admissions/follow-ups`. CRM screens use `/crm/inbox`, `/crm/contacts`, `/crm/deals`, `/crm/tasks`, `/crm/calls`, `/crm/reports` and `/crm/settings`. The school pages use `/erp/students`, `/erp/fees`, `/erp/billing`, `/erp/accounting`, `/erp/purchasing`, `/erp/stock`, `/erp/assets`, `/erp/attendance`, `/erp/timetable`, `/erp/exams`, `/erp/transport`, `/erp/hostel`, `/erp/notices` and `/lms/learning`. HR pages use `/hrms/staff`, `/hrms/attendance`, `/hrms/leave`, `/hrms/payroll` and `/hrms/me`.
 
 Navigation within a product uses the Next.js router. Switching products performs a full page navigation at the shell origin. Each route selects a feature screen. Hooks own filters, mutations and form state. Changing sessions remounts the feature tree so drafts cannot move between schools. URLs identify screens. Selected contacts, open forms and filters remain temporary. The domain filters the workspace using [app permissions](app-access.md). Search within that response runs in memory. Staff sessions are tab-scoped and revalidated through the API on reload.
 

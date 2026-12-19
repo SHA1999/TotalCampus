@@ -1,0 +1,110 @@
+import { z } from 'zod'
+import type { Notice } from './services'
+import type { ReportCard } from './exams'
+import { registerDay } from './schoolDay'
+
+export const familyLeaveCommand = z.strictObject({
+  id: z.uuid().toLowerCase(),
+  from: registerDay,
+  to: registerDay,
+  reason: z.string().trim().min(3).max(200),
+})
+export const familyLeaveCancel = z.strictObject({ version: z.number().int().positive() })
+export type FamilyLeaveCommand = z.input<typeof familyLeaveCommand>
+
+// Sign-ins with a family role, for linking to a guardian or student.
+export type PortalLogin = {
+  login: string
+  name: string
+  role: 'Parent' | 'Student'
+  linked: boolean
+}
+
+export type FamilyChild = {
+  id: string
+  name: string
+  // Null when students open their own record.
+  relationship: string | null
+  admissionNo: string
+  enrolmentId: string
+  // False once the student has left. The latest year is shown.
+  active: boolean
+  year: number | null
+  grade: number
+  section: string | null
+  roll: number | null
+}
+export type Family = { today: string; children: FamilyChild[]; notices: Notice[] }
+
+type AttendanceMark = 'Present' | 'Absent' | 'Late' | 'Half day' | 'Leave'
+export type FamilyLeave = {
+  id: string
+  from: string
+  to: string
+  reason: string
+  status: 'Pending' | 'Approved' | 'Rejected' | 'Cancelled'
+  version: number
+  mine: boolean
+}
+export type FamilyBill = {
+  id: string
+  label: string
+  issued: string
+  due: string
+  // All amounts are in paise.
+  amount: number
+  paid: number
+  conceded: number
+  outstanding: number
+  items: { name: string; amount: number }[]
+  payments: {
+    kind: 'Payment' | 'Concession'
+    method: string | null
+    reference: string
+    posted: string
+    amount: number
+  }[]
+}
+export type FamilyRecord = {
+  attendance: { day: string; status: AttendanceMark }[]
+  // Share of marked days attended. A half day counts as half.
+  percent: number | null
+  leave: FamilyLeave[]
+  holidays: { day: string; name: string }[]
+  days: number[]
+  lessons: {
+    weekday: number
+    period: number
+    starts: string
+    ends: string
+    subject: string
+    teacher: string | null
+    room: string | null
+  }[]
+  papers: {
+    exam: string
+    subject: string
+    held: string
+    starts: string
+    ends: string
+    maximum: number
+  }[]
+  reports: {
+    examId: string
+    exam: string
+    year: number
+    grade: number
+    issue: number
+    card: ReportCard
+  }[]
+  bills: FamilyBill[]
+  services: {
+    kind: 'Transport' | 'Hostel'
+    name: string
+    place: string
+    contact: string
+    phone: string
+    starts: string
+    stop: { name: string; pickup: string; drop: string } | null
+  }[]
+}

@@ -14,6 +14,9 @@ export function permissions(profiles: Role[]): Permissions {
   if (roster || fees) apps.push('ERP')
   if (lessons || has('LMS Student')) apps.push('LMS')
   if (has('HR Manager', 'HR User', 'Leave Approver', 'Employee')) apps.push('HRMS')
+  // An administrator has no family record, so this needs its own role.
+  const family = profiles.includes('Parent') || profiles.includes('Student')
+  if (family) apps.push('Portal')
   return {
     apps,
     profiles,
@@ -29,6 +32,7 @@ export function permissions(profiles: Role[]): Permissions {
     hrStaff: has('HR Manager', 'HR User'),
     hrLeave: has('HR Manager', 'Leave Approver'),
     hrSelf: has('Employee'),
+    family,
     lessons,
     grade,
   }

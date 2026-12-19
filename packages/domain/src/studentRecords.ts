@@ -11,13 +11,15 @@ import { invalid, missing, Problem, requireAccess } from './base'
 
 async function readRecord(tx: Tx, id: string): Promise<StudentRecord> {
   const [student] = (
-    await tx.execute(sql`SELECT s.id,s.name,coalesce(campus.student_record_birth_date(s.id)::text,'') AS "birthDate",s.version
+    await tx.execute(sql`SELECT s.id,s.name,coalesce(campus.student_record_birth_date(s.id)::text,'') AS "birthDate",s.version,
+      (SELECT login FROM campus.portal_logins p WHERE p.student_id=s.id) AS login
       FROM campus.students s WHERE s.id=${id}`)
   ).rows
   if (!student) throw missing()
   const { rows: guardians } =
     await tx.execute(sql`SELECT g.id,g.name,g.phone,g.email,g.version,l.relationship,l.status,l.version AS "linkVersion",
-    (SELECT count(*)::int FROM campus.student_guardians other WHERE (other.school_id,other.guardian_id)=(g.school_id,g.id)) AS "studentCount"
+    (SELECT count(*)::int FROM campus.student_guardians other WHERE (other.school_id,other.guardian_id)=(g.school_id,g.id)) AS "studentCount",
+    (SELECT login FROM campus.portal_logins p WHERE p.guardian_id=g.id) AS login
     FROM campus.student_guardians l JOIN campus.guardians g ON (g.school_id,g.id)=(l.school_id,l.guardian_id)
     WHERE l.student_id=${id} ORDER BY g.name,g.id`)
   return { ...student, guardians } as unknown as StudentRecord
@@ -26,6 +28,34 @@ async function readRecord(tx: Tx, id: string): Promise<StudentRecord> {
 export async function studentRecord(tx: Tx, key: string) {
   await requireAccess(tx, 'manageAcademics')
   return readRecord(tx, validId.parse(key))
+}
+
+async function linkPortal(
+  tx: Tx,
+  id: string,
+  c: Extract<StudentRecordCommand, { action: 'portal' }>,
+) {
+  const record = await readRecord(tx, id)
+  const guardian = record.guardians.find((g) => g.id === c.guardianId)
+  if (c.guardianId && !guardian) throw missing()
+  const target = guardian ?? record
+  if (target.login !== c.current) throw conflict()
+  if (c.login && guardian && guardian.status !== 'Verified')
+    throw new Problem(409, 'Verify this guardian before linking a sign-in.')
+  if (target.login)
+    await tx.execute(sql`DELETE FROM campus.portal_logins WHERE login=${target.login}`)
+  if (c.login) {
+    const role = guardian ? 'Parent' : 'Student'
+    const ready = await tx.execute(
+      sql`SELECT 1 FROM campus.portal_candidates() WHERE login=${c.login} AND role=${role}`,
+    )
+    if (!ready.rowCount) throw invalid(`Choose an active sign-in with the ${role} role.`)
+    const linked =
+      await tx.execute(sql`INSERT INTO campus.portal_logins(school_id,login,guardian_id,student_id,actor)
+        VALUES(campus.school_ctx(),${c.login},${c.guardianId},${guardian ? null : id},campus.user_ctx()) ON CONFLICT DO NOTHING`)
+    if (!linked.rowCount) throw new Problem(409, 'This sign-in is already linked to someone else.')
+  }
+  return { guardianId: c.guardianId, version: guardian?.linkVersion ?? record.version }
 }
 
 async function applyRecordCommand(tx: Tx, id: string, c: StudentRecordCommand) {
@@ -92,6 +122,8 @@ async function applyRecordCommand(tx: Tx, id: string, c: StudentRecordCommand) {
       if (!updated.rowCount) throw conflict()
       return { guardianId: c.guardianId, version: c.linkVersion + 1 }
     }
+    case 'portal':
+      return linkPortal(tx, id, c)
   }
 }
 

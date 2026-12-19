@@ -23,7 +23,7 @@ Transport uses the Transport fees account (4020) by default. There is no hostel 
 
 Write a notice for everyone, for staff, or for families. A notice for families can be limited to one class. It shows from its first day to its last. **Withdraw** hides it at once.
 
-Staff see notices on the home page of each app they use. Nothing is sent by email, SMS or WhatsApp.
+Staff see notices on the home page of each app they use. Families see theirs in the [portal](portal.md). Nothing is sent by email, SMS or WhatsApp.
 
 ## Roles
 

@@ -280,7 +280,7 @@ export function WorkspaceShell({ children, app }: { children: ReactNode; app?: A
         </div>
       </main>
       {login && (
-        <Dialog title="Staff sign-in" close={() => setLogin(false)}>
+        <Dialog title="Sign in" close={() => setLogin(false)}>
           <StaffLogin submit={(t) => load(undefined, t)} close={() => setLogin(false)} />
           {(data.crm.staffOnly || sessionStorage.getItem('tc-staff')) && (
             <footer>
@@ -319,7 +319,7 @@ export function WorkspaceShell({ children, app }: { children: ReactNode; app?: A
                 setLogin(true)
               }}
             >
-              Staff sign-in
+              Sign in with a username
               <ArrowRight size={18} />
             </button>
           </div>

@@ -11,6 +11,7 @@ const allowed = {
   'apps/erp': ['ui', 'workspace', 'contracts', 'api-client'],
   'apps/lms': ['ui', 'workspace', 'contracts', 'api-client'],
   'apps/hrms': ['ui', 'workspace', 'contracts', 'api-client'],
+  'apps/portal': ['ui', 'workspace', 'contracts', 'api-client'],
   'packages/workspace': ['ui', 'contracts', 'api-client'],
   'packages/ui': [],
   'packages/api-client': ['contracts'],
