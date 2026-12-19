@@ -1,0 +1,59 @@
+import { z } from 'zod'
+import { contactEmail, contactPhone } from './crm'
+
+const recordId = z.uuid().toLowerCase()
+const version = z.number().int().positive()
+const name = z.string().trim().min(2).max(80)
+const relationship = z.string().trim().min(1).max(120)
+const guardian = { name, phone: contactPhone, email: contactEmail }
+export const guardianStatuses = ['Pending', 'Verified', 'Revoked'] as const
+const status = z.enum(guardianStatuses)
+const command = { requestId: recordId }
+
+export const studentRecordCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    ...command,
+    action: z.literal('student'),
+    name,
+    birthDate: z.union([z.literal(''), z.iso.date()]),
+    version,
+  }),
+  z.strictObject({ ...command, action: z.literal('create'), ...guardian, relationship }),
+  z.strictObject({ ...command, action: z.literal('link'), guardianId: recordId, relationship }),
+  z.strictObject({
+    ...command,
+    action: z.literal('guardian'),
+    guardianId: recordId,
+    ...guardian,
+    version,
+  }),
+  z.strictObject({
+    ...command,
+    action: z.literal('relationship'),
+    guardianId: recordId,
+    relationship,
+    status,
+    linkVersion: version,
+  }),
+])
+export type StudentRecordCommand = z.infer<typeof studentRecordCommand>
+
+export type GuardianRecord = {
+  id: string
+  name: string
+  phone: string
+  email: string
+  version: number
+  relationship: string
+  status: (typeof guardianStatuses)[number]
+  linkVersion: number
+  studentCount: number
+}
+
+export type StudentRecord = {
+  id: string
+  name: string
+  birthDate: string
+  version: number
+  guardians: GuardianRecord[]
+}

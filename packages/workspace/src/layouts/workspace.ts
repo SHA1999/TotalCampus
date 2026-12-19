@@ -6,7 +6,7 @@ type Session = {
   open: (page: Page) => void
   data: Workspace
   token: string
-  refresh: () => Promise<void>
+  refresh: () => Promise<boolean>
   inboxLead?: string
   openInbox: (lead: string) => void
   busy: boolean

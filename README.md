@@ -1,5 +1,7 @@
 # TotalCampus
 
+**[ERP guide and feature registry](docs/erp.md)** · In **ERP → Students**, administrators can open a student's name to manage permanent records and guardian relationships, create class sections, assign students and track available seats. The ERP home summarizes placements and simulated admission fees for the selected school.
+
 **[App launcher and role guide](docs/app-access.md)** · **CRM release** · [Workflow guide, access roles, connector configuration and known limits](docs/crm.md)
 
 The CRM adds a shared inbox, calls, private recordings and attachments, contact and organisation records, deals, tasks, team access, templates, source rules, first-response reporting and CSV export. Default mode is entirely simulated.

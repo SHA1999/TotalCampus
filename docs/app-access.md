@@ -16,8 +16,8 @@ Each account belongs to a school. There is no cross-school administrator in the 
 | CRM | CRM User | Own contacts and linked enquiries, deals, tasks, files and interactions. Shared organisations and templates. New enquiries belong to the creator. Can admit a student and trigger the normal invoice and course assignment |
 | CRM | CRM Viewer (Viewer) | School-wide read access to CRM records and reports, excluding media, settings and mutations |
 | CRM | CRM Contractor | Only assigned task titles, due dates and completion states. No contact list or mutations |
-| ERP | ERP Admin | Students, fees and simulated receipts |
-| ERP | Education User | Enrolled student roster and courses |
+| ERP | ERP Admin | Manage student profiles, guardian contacts and per-child verification, create sections, set placements and rolls, view fees and record simulated receipts |
+| ERP | Education User | Read enrolled student names and IDs, courses, sections and placements. Private student details and guardian contacts require an administrator role |
 | ERP | Accounts Manager | Fee list and simulated receipts |
 | ERP | Accounts User | Fee list only |
 | LMS | Moderator, Batch Evaluator | Learning roster, lesson previews and recording demo completion |

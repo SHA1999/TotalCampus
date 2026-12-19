@@ -29,27 +29,48 @@ export async function workspace(tx: Tx): Promise<Workspace> {
     !p.roster && !p.fees && !p.lessons
       ? []
       : (
-          await tx.execute(sql`SELECT x.id, x.enquiry_id AS "enquiryId", e.student, x.grade, x.enrolled::text,
+          await tx.execute(sql`SELECT a.id, x.enquiry_id AS "enquiryId", s.id AS "studentId", s.name AS student, a.grade, x.enrolled::text,
     'TC-'||lpad(x.admission_no::text,greatest(4,length(x.admission_no::text)),'0') AS "admissionNo",
-    c.title AS course, i.amount, r.issued IS NOT NULL AS paid, l.completed_at IS NOT NULL AS "lessonComplete"
-    FROM campus.enrolments x JOIN campus.enquiries e ON (e.school_id,e.id)=(x.school_id,x.enquiry_id)
-    JOIN campus.courses c ON (c.school_id,c.grade)=(x.school_id,x.grade)
+    c.title AS course, i.amount, r.issued IS NOT NULL AS paid, l.completed_at IS NOT NULL AS "lessonComplete",
+    CASE WHEN p.enrolment_id IS NOT NULL THEN jsonb_build_object('sectionId',p.section_id,'roll',p.roll,'version',p.version) END AS placement,
+    CASE WHEN ${p.roster} THEN (
+      SELECT jsonb_agg(jsonb_build_object('id',h.id,'year',h.year,'grade',h.grade,'kind',h.kind,'active',h.active,
+        'sectionId',q.section_id,'roll',q.roll) ORDER BY h.year DESC NULLS LAST,h.created DESC,h.id)
+      FROM campus.annual_enrolments h LEFT JOIN campus.placements q ON (q.school_id,q.enrolment_id)=(h.school_id,h.id)
+      WHERE (h.school_id,h.student_id)=(a.school_id,a.student_id)
+    ) END AS history
+    FROM campus.annual_enrolments a JOIN campus.students s ON (s.school_id,s.id)=(a.school_id,a.student_id)
+    JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)
+    JOIN campus.courses c ON (c.school_id,c.grade)=(a.school_id,a.grade)
     JOIN campus.invoices i ON (i.school_id,i.enrolment_id)=(x.school_id,x.id)
     LEFT JOIN campus.receipts r ON (r.school_id,r.enrolment_id)=(x.school_id,x.id)
-    LEFT JOIN campus.lesson_completions l ON (l.school_id,l.enrolment_id)=(x.school_id,x.id)
-    ORDER BY x.admission_no DESC`)
+    LEFT JOIN campus.lesson_completions l ON (l.school_id,l.enrolment_id)=(a.school_id,a.id)
+    LEFT JOIN campus.placements p ON (p.school_id,p.enrolment_id)=(a.school_id,a.id)
+    WHERE a.active ORDER BY x.admission_no DESC`)
         ).rows
+  const sections = p.roster
+    ? (
+        await tx.execute(
+          sql`SELECT id,year,grade,name,capacity FROM campus.sections ORDER BY year DESC,grade,name,id`,
+        )
+      ).rows
+    : []
   return {
     ...meta,
     permissions: p,
     assignments,
     enquiries,
-    students: students.map(({ amount, paid, lessonComplete, enquiryId, ...student }) => ({
-      ...student,
-      ...(p.crmRead && visible.has(enquiryId) ? { enquiryId } : {}),
-      ...(p.fees ? { amount, paid } : {}),
-      ...(p.lessons ? { lessonComplete } : {}),
-    })),
+    sections,
+    students: students.map(
+      ({ amount, paid, lessonComplete, enquiryId, placement, studentId, history, ...student }) => ({
+        ...student,
+        ...(p.crmRead && visible.has(enquiryId) ? { enquiryId } : {}),
+        ...(p.fees ? { amount, paid } : {}),
+        ...(p.lessons ? { lessonComplete } : {}),
+        ...(p.roster && placement ? { placement } : {}),
+        ...(p.roster ? { studentId, history } : {}),
+      }),
+    ),
     crm,
   } as unknown as Workspace
 }

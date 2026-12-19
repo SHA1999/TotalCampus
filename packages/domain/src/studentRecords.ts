@@ -1,0 +1,124 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { sql, type Tx } from '@campus/database'
+import {
+  id as validId,
+  studentRecordCommand,
+  type StudentRecord,
+  type StudentRecordCommand,
+} from '@campus/contracts'
+import { conflict } from './conflict'
+import { invalid, missing, Problem, requireAccess } from './base'
+
+async function readRecord(tx: Tx, id: string): Promise<StudentRecord> {
+  const [student] = (
+    await tx.execute(sql`SELECT s.id,s.name,coalesce(campus.student_record_birth_date(s.id)::text,'') AS "birthDate",s.version
+      FROM campus.students s WHERE s.id=${id}`)
+  ).rows
+  if (!student) throw missing()
+  const { rows: guardians } =
+    await tx.execute(sql`SELECT g.id,g.name,g.phone,g.email,g.version,l.relationship,l.status,l.version AS "linkVersion",
+    (SELECT count(*)::int FROM campus.student_guardians other WHERE (other.school_id,other.guardian_id)=(g.school_id,g.id)) AS "studentCount"
+    FROM campus.student_guardians l JOIN campus.guardians g ON (g.school_id,g.id)=(l.school_id,l.guardian_id)
+    WHERE l.student_id=${id} ORDER BY g.name,g.id`)
+  return { ...student, guardians } as unknown as StudentRecord
+}
+
+export async function studentRecord(tx: Tx, key: string) {
+  await requireAccess(tx, 'manageAcademics')
+  return readRecord(tx, validId.parse(key))
+}
+
+async function applyRecordCommand(tx: Tx, id: string, c: StudentRecordCommand) {
+  switch (c.action) {
+    case 'student': {
+      if (c.birthDate) {
+        const [date] = (await tx.execute(sql`SELECT CURRENT_DATE::text AS today`)).rows
+        if (c.birthDate < '0001-01-01' || c.birthDate > String(date.today))
+          throw invalid('Enter a valid birth date on or before today.')
+      }
+      const updated =
+        await tx.execute(sql`UPDATE campus.students SET name=${c.name},birth_date=${c.birthDate || null}::date,version=version+1
+        WHERE id=${id} AND version=${c.version} RETURNING version`)
+      if (!updated.rowCount) throw conflict()
+      return { guardianId: null, version: c.version + 1 }
+    }
+    case 'create': {
+      const guardianId = randomUUID()
+      await tx.execute(sql`INSERT INTO campus.guardians(school_id,id,name,phone,email)
+        VALUES(campus.school_ctx(),${guardianId},${c.name},${c.phone},${c.email})`)
+      await tx.execute(sql`INSERT INTO campus.student_guardians(school_id,student_id,guardian_id,relationship,status)
+        VALUES(campus.school_ctx(),${id},${guardianId},${c.relationship},'Pending')`)
+      return { guardianId, version: 1 }
+    }
+    case 'link': {
+      const guardian = await tx.execute(
+        sql`SELECT 1 FROM campus.guardians WHERE id=${c.guardianId}`,
+      )
+      if (!guardian.rowCount) throw missing()
+      const linked =
+        await tx.execute(sql`INSERT INTO campus.student_guardians(school_id,student_id,guardian_id,relationship,status)
+        VALUES(campus.school_ctx(),${id},${c.guardianId},${c.relationship},'Pending') ON CONFLICT DO NOTHING RETURNING version`)
+      if (!linked.rowCount)
+        throw new Problem(409, 'This guardian is already linked to the student.')
+      return { guardianId: c.guardianId, version: 1 }
+    }
+    case 'guardian': {
+      const linked = await tx.execute(
+        sql`SELECT 1 FROM campus.student_guardians WHERE student_id=${id} AND guardian_id=${c.guardianId}`,
+      )
+      if (!linked.rowCount) throw missing()
+      const updated =
+        await tx.execute(sql`UPDATE campus.guardians SET name=${c.name},phone=${c.phone},email=${c.email},version=version+1
+        WHERE id=${c.guardianId} AND version=${c.version} RETURNING version`)
+      if (!updated.rowCount) throw conflict()
+      return { guardianId: c.guardianId, version: c.version + 1 }
+    }
+    case 'relationship': {
+      const [link] = (
+        await tx.execute(
+          sql`SELECT relationship,status,version FROM campus.student_guardians WHERE student_id=${id} AND guardian_id=${c.guardianId}`,
+        )
+      ).rows
+      if (!link) throw missing()
+      if (link.version !== c.linkVersion) throw conflict()
+      if (link.status === 'Revoked' && c.status === 'Verified')
+        throw new Problem(409, 'Restore the revoked link to Pending before verifying it.')
+      // A changed relationship needs fresh verification; an explicit revocation still takes effect.
+      const status =
+        link.relationship !== c.relationship && c.status !== 'Revoked' ? 'Pending' : c.status
+      const updated =
+        await tx.execute(sql`UPDATE campus.student_guardians SET relationship=${c.relationship},status=${status},version=version+1
+        WHERE student_id=${id} AND guardian_id=${c.guardianId} AND version=${c.linkVersion} RETURNING version`)
+      if (!updated.rowCount) throw conflict()
+      return { guardianId: c.guardianId, version: c.linkVersion + 1 }
+    }
+  }
+}
+
+export async function changeStudentRecord(tx: Tx, key: string, input: unknown) {
+  await requireAccess(tx, 'manageAcademics')
+  const id = validId.parse(key).toLowerCase()
+  const c = studentRecordCommand.parse(input)
+  const hash = createHash('sha256').update(JSON.stringify(c)).digest('hex')
+
+  // Shared guardians can be edited through several student records in the same school.
+  // Serialize these mutations, including the request identity check and its audit entry.
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(8,hashtext(campus.school_ctx()))`)
+  const [previous] = (
+    await tx.execute(
+      sql`SELECT student_id,payload_hash FROM campus.student_record_events WHERE request_id=${c.requestId}`,
+    )
+  ).rows
+  if (previous) {
+    if (previous.student_id !== id || previous.payload_hash !== hash)
+      throw new Problem(409, 'This request ID is already in use.')
+    return readRecord(tx, id)
+  }
+
+  const student = await tx.execute(sql`SELECT 1 FROM campus.students WHERE id=${id}`)
+  if (!student.rowCount) throw missing()
+  const changed = await applyRecordCommand(tx, id, c)
+  await tx.execute(sql`INSERT INTO campus.student_record_events(school_id,student_id,guardian_id,actor,action,version,request_id,payload_hash)
+    VALUES(campus.school_ctx(),${id},${changed.guardianId},campus.user_ctx(),${c.action},${changed.version},${c.requestId},${hash})`)
+  return readRecord(tx, id)
+}

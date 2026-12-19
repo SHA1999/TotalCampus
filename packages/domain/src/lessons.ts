@@ -32,7 +32,10 @@ const samples = [
 
 export async function assignedLesson(tx: Tx, id: string) {
   const [row] = (
-    await tx.execute(sql`SELECT grade,enquiry_id FROM campus.enrolments WHERE id=${id}`)
+    await tx.execute(sql`SELECT a.grade,e.enquiry_id FROM campus.annual_enrolments a
+      JOIN campus.students s ON (s.school_id,s.id)=(a.school_id,a.student_id)
+      JOIN campus.enrolments e ON (e.school_id,e.id)=(s.school_id,s.origin_enrolment_id)
+      WHERE a.id=${id} AND a.active`)
   ).rows
   if (!row) return null
   const { answer, ...lesson } = samples[Math.floor((Number(row.grade) - 1) / 3)]

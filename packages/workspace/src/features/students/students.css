@@ -1,0 +1,607 @@
+.student-roster .student-metrics .metric {
+  cursor: default;
+  min-width: 0;
+}
+
+.student-roster .student-metrics .metric:hover {
+  border-color: var(--edge);
+}
+
+.student-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 19px 21px 0;
+}
+
+.student-panel-header h2 {
+  font-size: 17px;
+}
+
+.student-panel-header p {
+  color: var(--sub);
+  font-size: 12.5px;
+  margin-top: 4px;
+}
+
+.student-panel-count {
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 520;
+  flex-shrink: 0;
+  margin-top: 5px;
+}
+
+.student-toolbar .tools .select-trigger {
+  max-width: 230px;
+}
+
+.student-table tbody tr {
+  cursor: default;
+}
+
+.student-table .person {
+  display: flex;
+  text-align: left;
+}
+
+.roster-identity {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  justify-items: start;
+}
+
+.student-identifier {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.student-identifier > span:first-child {
+  color: var(--sub);
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.student-identifier > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.student-identifier code {
+  color: var(--secondary-ink);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 450;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.identifier-copy {
+  width: 27px;
+  height: 27px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1px solid var(--edge);
+  color: var(--sub);
+  background: var(--surface);
+}
+
+.identifier-copy:hover {
+  color: var(--ink);
+  background: var(--shade);
+}
+
+.compact-identifier {
+  max-width: 235px;
+  width: 100%;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.compact-identifier > span:first-child {
+  font-size: 10.5px;
+}
+
+.compact-identifier > div {
+  flex: 1 1 175px;
+}
+
+.compact-identifier code {
+  font-size: 10.5px;
+}
+
+.compact-identifier .identifier-copy {
+  width: 24px;
+  height: 24px;
+}
+
+.student-identifier small[role='status'] {
+  color: var(--danger);
+  font-size: 11px;
+}
+
+.student-table .student-course {
+  white-space: normal;
+  min-width: 110px;
+}
+
+.student-table .student-section small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--sub);
+}
+
+.student-table .text-action {
+  font-weight: 560;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.student-table .text-action:hover {
+  text-decoration: underline;
+}
+
+.student-dash {
+  color: var(--sub);
+}
+
+.student-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.student-empty {
+  padding: 43px 20px;
+  border-top: 1px solid var(--edge);
+}
+
+.academic-sections {
+  margin-top: 24px;
+}
+
+.academic-empty {
+  margin: 16px 21px 21px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 17px;
+  border: 1px dashed var(--edge);
+  border-radius: 9px;
+  background: var(--muted);
+}
+
+.academic-empty .metric-icon {
+  background: var(--shade);
+  color: var(--sub);
+  border-radius: 9px;
+  width: 40px;
+  height: 40px;
+}
+
+.academic-empty strong {
+  font-size: 13px;
+}
+
+.academic-empty p {
+  font-size: 12.5px;
+  color: var(--sub);
+  margin-top: 3px;
+}
+
+.academic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+  padding: 16px 21px 21px;
+}
+
+.academic-card {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+  text-align: left;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  padding: 14px;
+  background: var(--surface);
+}
+
+.academic-card:hover,
+.academic-card[aria-pressed='true'] {
+  border-color: var(--ring);
+  background: var(--muted);
+}
+
+.academic-card-title,
+.academic-occupancy {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.academic-card-title strong {
+  font-size: 13px;
+  word-break: break-word;
+}
+
+.academic-card-title small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--sub);
+}
+
+.academic-progress {
+  display: block;
+  overflow: hidden;
+  height: 6px;
+  border-radius: 5px;
+  background: var(--selected);
+}
+
+.academic-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--success);
+}
+
+.academic-card:has(.badge.s2) .academic-progress > span {
+  background: var(--warning);
+}
+
+.academic-occupancy {
+  color: var(--sub);
+  font-size: 11.5px;
+}
+
+.student-dialog-grid .student-dialog-copy {
+  font-size: 13px;
+  color: var(--sub);
+  line-height: 1.5;
+}
+
+.student-dialog-grid label small {
+  font-size: 11.5px;
+  font-weight: 430;
+  color: var(--sub);
+}
+
+.placement-student {
+  display: grid;
+  gap: 3px;
+  padding: 13px 15px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: var(--muted);
+}
+
+.placement-student small {
+  color: var(--sub);
+}
+
+.student-inline-warning {
+  font-size: 12px;
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-radius: 7px;
+  padding: 8px 11px;
+}
+
+.student-inline-warning button {
+  display: inline;
+  text-decoration: underline;
+}
+
+.record-overview {
+  display: grid;
+  gap: 22px;
+  padding: 20px 23px 24px;
+}
+
+.record-profile {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  justify-items: start;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid var(--edge);
+  background: var(--muted);
+}
+
+.record-profile-heading,
+.record-guardian-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+}
+
+.record-profile-heading > .avatar {
+  width: 44px;
+  height: 44px;
+  font-size: 14px;
+}
+
+.record-profile-heading > div,
+.record-guardian-heading > div {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.record-profile-heading strong {
+  font-size: 19px;
+  line-height: 1.3;
+  letter-spacing: -0.4px;
+}
+
+.record-profile-heading small,
+.record-guardian-heading small,
+.record-link-count,
+.record-guardians-heading > small {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.record-profile .student-identifier {
+  width: 100%;
+}
+
+.record-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 16px;
+  width: 100%;
+  margin: 0;
+}
+
+.record-fields dt {
+  color: var(--sub);
+  font-weight: 530;
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+
+.record-fields dd {
+  margin: 0;
+  color: var(--secondary-ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.record-guardians-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.record-guardians-heading h3,
+.record-form-grid h3 {
+  font-size: 15px;
+  font-weight: 670;
+  letter-spacing: -0.25px;
+  margin: 0;
+}
+
+.record-guardians-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.record-section-copy {
+  color: var(--sub);
+  font-size: 12.5px;
+  margin: 5px 0 12px;
+}
+
+.record-add-actions,
+.record-card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.record-add-actions > button,
+.record-card-actions > button,
+.record-profile > button {
+  min-height: 32px;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+
+.record-guardian-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.record-guardian {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  padding: 14px;
+  min-width: 0;
+}
+
+.record-guardian-heading strong {
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.record-guardian-heading .badge {
+  flex-shrink: 0;
+}
+
+.record-card-actions {
+  border-top: 1px solid var(--edge);
+  padding-top: 12px;
+}
+
+.record-no-guardians {
+  color: var(--sub);
+  background: var(--muted);
+  border: 1px dashed var(--edge);
+  border-radius: 8px;
+  padding: 13px;
+  margin-top: 14px;
+  font-size: 12.5px;
+}
+
+.record-loading,
+.record-success {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 20px 23px;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.record-success {
+  padding: 9px 12px;
+  margin: 12px 23px 0;
+  border: 1px solid color-mix(in srgb, var(--success) 24%, transparent);
+  border-radius: 7px;
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+@media (max-width: 650px) {
+  .student-panel-header {
+    padding: 15px 14px 0;
+  }
+
+  .student-panel-header p {
+    font-size: 12px;
+  }
+
+  .student-toolbar .tools .select-trigger {
+    flex: 1;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .student-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      'name name'
+      'status action'
+      'grade enrolled'
+      'section roll'
+      'course course';
+    gap: 8px 9px;
+  }
+
+  .table-wrap.student-table tbody tr td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 5px;
+    justify-self: stretch;
+    text-align: left;
+    padding: 0;
+  }
+
+  .student-table tbody tr td[data-label]::before {
+    content: attr(data-label);
+    font-size: 11px;
+    color: var(--sub);
+  }
+
+  .student-table tbody tr td.student-name {
+    grid-area: name;
+  }
+  .student-table tbody tr td.student-grade {
+    grid-area: grade;
+  }
+  .student-table tbody tr td.student-section {
+    grid-area: section;
+  }
+  .student-table tbody tr td.student-roll {
+    grid-area: roll;
+  }
+  .student-table tbody tr td.student-enrolled {
+    grid-area: enrolled;
+  }
+  .student-table tbody tr td.student-course {
+    grid-area: course;
+  }
+  .student-table tbody tr td.student-status {
+    grid-area: status;
+  }
+  .student-table tbody tr td.student-action {
+    grid-area: action;
+    justify-content: flex-end;
+  }
+
+  .student-table .student-section small {
+    display: inline;
+  }
+
+  .compact-identifier {
+    max-width: 100%;
+  }
+
+  .record-overview {
+    padding: 15px;
+    gap: 18px;
+  }
+
+  .record-profile,
+  .record-guardian {
+    padding: 12px;
+  }
+
+  .record-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .record-success {
+    margin-inline: 15px;
+  }
+
+  .student-table .text-action {
+    font-size: 12px;
+    white-space: normal;
+  }
+
+  .academic-sections {
+    margin-top: 18px;
+  }
+
+  .academic-grid {
+    padding: 14px;
+  }
+
+  .academic-empty {
+    margin: 14px;
+    padding: 13px;
+  }
+}

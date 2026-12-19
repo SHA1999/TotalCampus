@@ -77,7 +77,7 @@ export function WorkspaceShell({ children, app }: { children: ReactNode; app?: A
         ? (await request<{ token: string }>('demo', undefined, { school: which })).token
         : auth || token
       const payload = await request<Workspace>('workspace', ticket)
-      if (sequence.current !== step) return
+      if (sequence.current !== step) return false
       setToken(ticket)
       if (standalone === 'ERP') payload.students.forEach((student) => delete student.enquiryId)
       setData(payload)
@@ -91,6 +91,7 @@ export function WorkspaceShell({ children, app }: { children: ReactNode; app?: A
         if (data || auth) open(standalone ?? 'Apps')
         setSchoolMenu(false)
       }
+      return true
     } catch (err) {
       if (sequence.current === step) {
         if (
@@ -106,6 +107,7 @@ export function WorkspaceShell({ children, app }: { children: ReactNode; app?: A
         setError((err as Error).message)
         if ((err as Error).message.includes('sign-in required')) setRequireLogin(true)
       }
+      return false
     } finally {
       if (sequence.current === step) setBusy(false)
     }

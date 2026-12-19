@@ -1,4 +1,5 @@
 export * from './crm'
+export * from './students'
 import { contactEmail, contactPhone, type CRM } from './crm'
 import { z } from 'zod'
 export const stages = ['New', 'Contacted', 'Visit scheduled', 'Applied', 'Admitted'] as const
@@ -54,14 +55,54 @@ export type Draft = z.input<typeof createEnquiry>
 export type Edit = z.infer<typeof changeEnquiry>
 export type Stage = (typeof stages)[number]
 export type Enquiry = Edit & { id: string; created: string; updated: string }
+export const createSection = z.strictObject({
+  id: z.uuid(),
+  year: z.number().int().min(2000).max(2100),
+  grade: z.number().int().min(1).max(12),
+  name: z
+    .string()
+    .trim()
+    .regex(/^[a-zA-Z0-9]{1,12}$/)
+    .toUpperCase(),
+  capacity: z.number().int().min(1).max(999),
+})
+export const changePlacement = z.strictObject({
+  sectionId: z.uuid(),
+  roll: z.number().int().min(1).max(999),
+  version: z.number().int().nonnegative(),
+})
+export const progressEnrolment = z.strictObject({
+  requestId: z.uuid().toLowerCase(),
+  sectionId: z.uuid().toLowerCase(),
+  roll: z.number().int().min(1).max(999),
+  version: z.number().int().positive(),
+  kind: z.enum(['Promotion', 'Repeat']),
+})
+export type Section = z.infer<typeof createSection>
+export type SectionDraft = z.input<typeof createSection>
+export type Placement = z.infer<typeof changePlacement>
+export type PlacementEdit = z.input<typeof changePlacement>
+export type Progression = z.input<typeof progressEnrolment>
+export type AnnualRecord = {
+  id: string
+  year: number | null
+  grade: number
+  kind: 'Admission' | 'Promotion' | 'Repeat'
+  active: boolean
+  sectionId: string | null
+  roll: number | null
+}
 export type Enrollment = {
   id: string
+  studentId?: string
   enquiryId?: string
   student: string
   grade: number
   enrolled: string
   admissionNo: string
   course: string
+  placement?: Placement
+  history?: AnnualRecord[]
   amount?: number
   paid?: boolean
   lessonComplete?: boolean
@@ -76,6 +117,7 @@ export type Permissions = {
   crmRead: boolean
   crmWrite: boolean
   roster: boolean
+  manageAcademics: boolean
   fees: boolean
   payment: boolean
   lessons: boolean
@@ -90,6 +132,7 @@ export type Workspace = {
   operator: string
   enquiries: Enquiry[]
   students: Enrollment[]
+  sections: Section[]
 }
 export const id = z.uuid()
 export type Lesson = { title: string; text: string; question: string }

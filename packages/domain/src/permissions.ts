@@ -22,6 +22,7 @@ export function permissions(profiles: Role[]): Permissions {
     crmRead,
     crmWrite,
     roster,
+    manageAcademics: has('ERP Admin'),
     fees,
     payment: has('ERP Admin', 'Accounts Manager'),
     lessons,

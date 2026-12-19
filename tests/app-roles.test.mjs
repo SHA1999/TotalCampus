@@ -22,6 +22,7 @@ test('Each membership profile opens only its assigned apps', () => {
       assert.equal(access.payment, ['ERP Admin', 'Accounts Manager'].includes(role), role)
       assert.equal(access.grade, ['Moderator', 'Batch Evaluator'].includes(role), role)
       assert.equal(access.roster, ['ERP Admin', 'Education User'].includes(role), role)
+      assert.equal(access.manageAcademics, role === 'ERP Admin', role)
     }
   }
   const teacher = permissions(['Course Creator', 'Employee', 'Education User'])

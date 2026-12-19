@@ -1,4 +1,4 @@
-import { RecordsPage } from '@campus/workspace/features/records/RecordsPage'
+import { StudentRoster } from '@campus/workspace/features/students/StudentRoster'
 export default function Page() {
-  return <RecordsPage section="Students" />
+  return <StudentRoster />
 }

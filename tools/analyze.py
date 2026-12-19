@@ -52,7 +52,7 @@ def main():
         for path in sorted((repo / name).glob("**/doctype/*/*.json")):
             entity = describe(path)
             if entity:
-                types.append(dict(entity, source=str(path.relative_to(repo))))
+                types.append(dict(entity, source=path.relative_to(repo).as_posix()))
         result[name] = dict(revision=revision, entities=types)
         edges = sum(link["kind"] != "Dynamic Link" for e in types for link in e["links"])
         report.append(f"| {name} | [{revision[:8]}](https://github.com/frappe/{name}/tree/{revision}) | {len(types)} | {sum(e['child'] for e in types)} | {edges} |")
@@ -93,14 +93,15 @@ def main():
     report.extend(unresolved + skipped)
     selected = {"CRM Lead", "CRM Deal", "Student Applicant", "Student", "Program Enrollment", "Student Group", "Guardian", "Fee Schedule", "Sales Invoice", "Payment Entry", "LMS Batch Enrollment", "LMS Enrollment", "LMS Course"}
     report.extend(["", "## First workflows", "", "Each link points to the original definition. The scanner lists selected lifecycle hooks and whitelisted handler names from the corresponding controller.", ""])
+    selected.update({"Academic Year", "Course Enrollment", "Student Promotion", "Student Promotion Student"})
     for name, app in result.items():
         for item in app["entities"]:
             if item["name"] in selected:
                 url = f"https://github.com/frappe/{name}/blob/{app['revision']}/{item['source']}"
                 report.extend([f"### [{item['name']}]({url})", "", "Required fields — " + (", ".join(item["required"]) or "none declared") + ".", "", "Controller — " + (", ".join(item["hooks"]) or "no matching hooks") + ".", ""])
     args.output.mkdir(parents=True, exist_ok=True)
-    (args.output / "inventory.json").write_text(json.dumps(result, indent=2, ensure_ascii=False)+"\n")
-    (args.output / "inventory.md").write_text("\n".join(report).rstrip()+"\n")
+    (args.output / "inventory.json").write_text(json.dumps(result, indent=2, ensure_ascii=False)+"\n", encoding="utf-8")
+    (args.output / "inventory.md").write_text("\n".join(report).rstrip()+"\n", encoding="utf-8")
     print("\n".join(report[:14]))
 
 
