@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict'
+
+// Follows the school day journey: Test Learner Rao is in Class 5 A, and Mathematics is a subject.
+export async function examJourney({ page, button, snap, dialog, choose }) {
+  const open = async (name) => {
+    await page.locator('aside nav button').filter({ hasText: name }).click()
+    await page.getByRole('heading', { name, exact: true }).waitFor()
+  }
+  const closed = () => dialog.waitFor({ state: 'hidden' })
+  const alert = page.getByRole('alertdialog')
+  const fits = async (name) =>
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      name + ' overflow',
+    )
+  await open('Exams')
+  await page.getByText('No exams yet this year.').waitFor()
+  await button('New exam').press('Enter')
+  await dialog.getByLabel('Exam name').fill('Half yearly')
+  await button('Create exam').click()
+  await closed()
+  await page.getByText('No papers yet.').waitFor()
+  await button('Add paper').click()
+  await dialog.getByLabel('Pass mark').fill('90')
+  await button('Save paper').click()
+  await dialog.getByRole('alert').filter({ hasText: 'pass mark' }).waitFor()
+  await dialog.getByLabel('Pass mark').fill('27')
+  await snap('exam-paper')
+  await button('Save paper').click()
+  await closed()
+
+  await button('Results').click()
+  await page.getByText('1 mark is still missing', { exact: false }).waitFor()
+  assert.ok(await button('Publish').isDisabled())
+  await button('← Half yearly').click()
+  await button('Marks for Mathematics, section A').press('Enter')
+  const marks = page.getByLabel('Marks for Test Learner Rao')
+  await marks.fill('81')
+  await button('Save marks').click()
+  await page.getByRole('alert').filter({ hasText: 'more than 80' }).waitFor()
+  await marks.fill('64.5')
+  await page.getByText('Every student is entered').waitFor()
+  await snap('exam-marks')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await fits('Marks')
+  await snap('exam-marks-mobile')
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await button('← Half yearly').click()
+  await alert.getByRole('button', { name: 'Cancel' }).click()
+  await button('Save marks').click()
+  await button('Marks for Mathematics, section A').getByText('A · 1 of 1').waitFor()
+  await snap('exam')
+
+  await button('Results').click()
+  await button('Publish').click()
+  await alert.getByRole('button', { name: 'Publish' }).click()
+  await page.getByRole('heading', { name: 'Report cards', exact: true }).waitFor()
+  await page.getByText('80.6%').waitFor()
+  await snap('exam-results')
+  await page.evaluate(() => {
+    window.print = () => {
+      window.cardText = document.querySelector('.receipt-sheet').innerText
+    }
+  })
+  await button('Print report card for Test Learner Rao').click()
+  await page.waitForFunction(() => window.cardText?.includes('64.5'))
+  await page.emulateMedia({ media: 'print' })
+  await page.screenshot({ path: '.local/exam-report-card.png' })
+  await page.emulateMedia({ media: null })
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+  await page.locator('.receipt-sheet').waitFor({ state: 'detached' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await fits('Results')
+  await button('← Half yearly').click()
+  await fits('Exam')
+  await button('Marks for Mathematics, section A').click()
+  await page.getByText('The results are published.', { exact: false }).waitFor()
+  assert.ok(await page.getByLabel('Marks for Test Learner Rao').isDisabled())
+  await button('← Half yearly').click()
+  await button('← All exams').click()
+  await fits('Exams')
+  await button('Grades').click()
+  await page.getByRole('region', { name: 'Grades' }).getByText('A1', { exact: true }).waitFor()
+  await fits('Grades')
+  await button('Edit grades').click()
+  await dialog.getByRole('group', { name: 'Grade 8' }).getByLabel('From').fill('5')
+  await button('Save grades').click()
+  await dialog.getByRole('alert').filter({ hasText: 'start at 0%' }).waitFor()
+  await snap('exam-grades-mobile')
+  await page.keyboard.press('Escape')
+  await closed()
+  await page.setViewportSize({ width: 1440, height: 1000 })
+}

@@ -2,6 +2,7 @@ export * from './crm'
 export * from './students'
 export * from './finance'
 export * from './schoolDay'
+export * from './exams'
 import { contactEmail, contactPhone, type CRM } from './crm'
 import { z } from 'zod'
 export const stages = ['New', 'Contacted', 'Visit scheduled', 'Applied', 'Admitted'] as const

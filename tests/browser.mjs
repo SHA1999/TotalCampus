@@ -2,6 +2,7 @@ import { zones } from '../packages/workspace/zones.mjs'
 import { crmJourney } from './crm-browser.mjs'
 import { financeJourney } from './finance-browser.mjs'
 import { schoolDayJourney } from './school-day-browser.mjs'
+import { examJourney } from './exam-browser.mjs'
 import { chromium } from 'playwright'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -393,6 +394,7 @@ try {
   await page.locator('tr').filter({ hasText: 'Test Learner' }).getByText('Paid').waitFor()
   await financeJourney({ page, button, snap, dialog, choose, switchProduct })
   await schoolDayJourney({ page, button, snap, dialog, choose })
+  await examJourney({ page, button, snap, dialog, choose })
   await switchProduct('LMS')
   await button('Learning').click()
   await page
@@ -493,6 +495,7 @@ try {
       'Students',
       'Attendance',
       'Timetable',
+      'Exams',
       'Fees',
       'Fee billing',
       'Accounting',

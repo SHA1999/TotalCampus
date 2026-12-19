@@ -70,7 +70,8 @@ The [pinned inventory](reference-inventory.md) records Education 322c01dc and ER
 | Accounting and fee plans | Tested in demo | Balanced permanent journal entries, reversals, year close and class fee plans. Existing demo charges reconcile to the ledger. Covered by [finance checks](../tests/finance-checks.mjs). |
 | Collections and receipts | Tested in demo | Part payments, concessions, overpayment checks and numbered printable receipts. One payment settles one bill. |
 | Daily operations | Tested in demo | Class teachers, timetable, daily attendance and student leave. See the [school day guide](school-day.md). Covered by [school day checks](../tests/school-day-checks.mjs). |
-| Exams and report cards | Next | Build on subjects and annual rosters. Guardian access follows verified relationships. |
+| Exams and report cards | Tested in demo | Papers, marks by section, grade scale and published report cards. See the [exam guide](exams.md). Covered by [exam checks](../tests/exam-checks.mjs). |
+| Guardian access | Planned | Parent logins follow verified relationships. |
 | Later modules | Deferred | Procurement, inventory, assets, transport, automation and GST integration each need a separate business workflow and approval. |
 
 Keep each iteration independently testable. Update this registry when a workflow changes. The first finance milestone ends when a school can enrol a student, issue the applicable charges, record a payment, reproduce its receipt and reconcile balanced postings. That milestone is in place for the demo.

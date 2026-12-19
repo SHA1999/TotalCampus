@@ -7,6 +7,7 @@ export const pages = [
   'Students',
   'Attendance',
   'Timetable',
+  'Exams',
   'Fees',
   'Fee billing',
   'Accounting',
@@ -34,6 +35,7 @@ export const paths = {
   Students: '/erp/students',
   Attendance: '/erp/attendance',
   Timetable: '/erp/timetable',
+  Exams: '/erp/exams',
   Fees: '/erp/fees',
   'Fee billing': '/erp/billing',
   Accounting: '/erp/accounting',
@@ -51,7 +53,7 @@ export const todayOrLate = (e: Enquiry) =>
 
 export const sections: Record<App, Page[]> = {
   CRM: ['Leads', 'Follow-ups', ...crmPages],
-  ERP: ['Students', 'Attendance', 'Timetable', 'Fees', 'Fee billing', 'Accounting'],
+  ERP: ['Students', 'Attendance', 'Timetable', 'Exams', 'Fees', 'Fee billing', 'Accounting'],
   LMS: ['Learning'],
   HRMS: [],
 }
@@ -76,6 +78,7 @@ export function allowed(page: Page, p: Permissions) {
     case 'Students':
     case 'Attendance':
     case 'Timetable':
+    case 'Exams':
       return p.roster
     case 'Fees':
     case 'Fee billing':
