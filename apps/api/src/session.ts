@@ -32,8 +32,15 @@ export function actor(header?: string) {
   return { school, user, revision: Number(revision) }
 }
 export async function run<T>(header: string, fn: (tx: Tx) => Promise<T>) {
+  return runAs(() => actor(header), fn)
+}
+// Runs as a given member. Webhooks and verified payments use the school's owner account.
+export async function runAs<T>(
+  who: () => { school: string; user: string; revision?: number },
+  fn: (tx: Tx) => Promise<T>,
+) {
   try {
-    return await asStaff(db, actor(header), fn)
+    return await asStaff(db, who(), fn)
   } catch (err) {
     if (err instanceof HttpException) throw err
     if (err instanceof Problem) throw new HttpException(err.message, err.status)

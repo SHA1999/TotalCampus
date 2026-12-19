@@ -14,6 +14,9 @@ import {
 } from '@campus/workspace/features/forms/shared'
 
 type Row = { key: number; name: string; account: string; amount: string }
+type Part = { key: number; label: string; due: string; percent: string }
+// Percent with up to two decimals, stored as basis points.
+const toShare = (percent: string) => Math.round(Number(percent || 0) * 100)
 
 export function PlanDialog({
   accounts,
@@ -30,6 +33,10 @@ export function PlanDialog({
   const next = useRef(1)
   const first = accounts[0]?.code ?? ''
   const [rows, setRows] = useState<Row[]>([{ key: 0, name: '', account: first, amount: '' }])
+  const [parts, setParts] = useState<Part[]>([])
+  const changePart = (key: number, fields: Partial<Part>) =>
+    setParts(parts.map((part) => (part.key === key ? { ...part, ...fields } : part)))
+  const shares = parts.reduce((sum, part) => sum + toShare(part.percent), 0)
   const change = (key: number, fields: Partial<Row>) =>
     setRows(rows.map((row) => (row.key === key ? { ...row, ...fields } : row)))
   const total = rows.reduce((sum, row) => sum + (toPaise(row.amount) || 0), 0)
@@ -52,7 +59,16 @@ export function PlanDialog({
             account: row.account,
             amount: toPaise(row.amount),
           })),
+          instalments: parts.map((part) => ({
+            label: part.label,
+            due: part.due,
+            share: toShare(part.percent),
+          })),
+          lateFee: form.get('lateFee') ? toPaise(form.get('lateFee')) : null,
+          lateAfter: form.get('lateFee') ? Number(form.get('lateAfter') || 0) : 0,
         }
+        if (parts.length && shares !== 10_000)
+          throw new Error('Instalment shares must add up to 100%.')
         await request('erp/fee-plans', token, body satisfies FeePlanCommand)
         done()
       }}
@@ -134,6 +150,84 @@ export function PlanDialog({
         <span>Total for each student</span>
         <strong>{exactMoney(total)}</strong>
       </div>
+      <fieldset className="full finance-lines">
+        <legend>Instalments (optional)</legend>
+        {parts.map((part, i) => (
+          <div
+            className="finance-line"
+            key={part.key}
+            role="group"
+            aria-label={`Instalment ${i + 1}`}
+          >
+            <label>
+              Name
+              <input
+                required
+                maxLength={60}
+                placeholder="Quarter 1"
+                value={part.label}
+                onChange={(event) => changePart(part.key, { label: event.target.value })}
+              />
+            </label>
+            <label>
+              Due date
+              <input
+                type="date"
+                required
+                value={part.due}
+                onChange={(event) => changePart(part.key, { due: event.target.value })}
+              />
+            </label>
+            <label>
+              Share (%)
+              <input
+                inputMode="decimal"
+                required
+                pattern="\d{1,3}(\.\d{1,2})?"
+                placeholder="25"
+                value={part.percent}
+                onChange={(event) => changePart(part.key, { percent: event.target.value })}
+              />
+            </label>
+            <button
+              type="button"
+              className="icon"
+              aria-label={`Remove instalment ${i + 1}`}
+              onClick={() => setParts(parts.filter((x) => x.key !== part.key))}
+            >
+              <Trash2 size={16} />
+            </button>
+          </div>
+        ))}
+        <div>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={parts.length >= 12}
+            onClick={() =>
+              setParts([...parts, { key: next.current++, label: '', due: today, percent: '' }])
+            }
+          >
+            <Plus size={16} /> Add instalment
+          </Button>
+        </div>
+        {parts.length > 0 && (
+          <small aria-live="polite">
+            {shares === 10_000
+              ? 'Shares add up to 100%.'
+              : `Shares add up to ${shares / 100}%. They must add up to 100%.`}
+          </small>
+        )}
+      </fieldset>
+      <label>
+        Late fee (₹, optional)
+        <input name="lateFee" {...rupeeInput} placeholder="250" />
+        <small>Charged once on each bill left unpaid after the grace period.</small>
+      </label>
+      <label>
+        Grace period (days)
+        <input name="lateAfter" type="number" min={0} max={365} defaultValue={0} />
+      </label>
       <p className="full finance-copy">
         Charges are fixed once the plan is created. To change them, archive the plan and create
         another.
@@ -154,6 +248,8 @@ export function IssueDialog({
   done: (students: number) => void
 }) {
   const { token } = useWorkspace()
+  const [instalment, setInstalment] = useState('whole')
+  const part = plan.instalments.find((x) => String(x.line) === instalment)
   return (
     <ActionDialog
       title="Issue bills"
@@ -163,9 +259,10 @@ export function IssueDialog({
       submit={async (form, requestId) => {
         const body = {
           requestId,
-          label: String(form.get('label')),
+          label: part ? part.label : String(form.get('label')),
           posted: String(form.get('posted')),
-          due: String(form.get('due')),
+          due: part ? part.due : String(form.get('due')),
+          ...(part ? { instalment: part.line } : {}),
         }
         const result = await request<{ students: number }>(
           `erp/fee-plans/${plan.id}/issue`,
@@ -180,12 +277,37 @@ export function IssueDialog({
           ? `${plan.name} charges ${exactMoney(plan.total)} to each of the ${plan.students} students in Class ${plan.grade}, ${academicLabel(plan.year)}. Anyone who already has a bill with this name is skipped.`
           : `No students are placed in Class ${plan.grade}, ${academicLabel(plan.year)} yet. Place them from Students first.`}
       </p>
-      <label className="full">
-        Term or month
-        <input name="label" required maxLength={60} placeholder="Term 1" />
-      </label>
+      {plan.instalments.length > 0 && (
+        <label className="full">
+          Instalment
+          <Select
+            label="Instalment"
+            value={instalment}
+            onChange={setInstalment}
+            options={[
+              { value: 'whole', label: 'Whole plan' },
+              ...plan.instalments.map((x) => ({
+                value: String(x.line),
+                label: `${x.label} · ${x.share / 100}% · due ${x.due}`,
+              })),
+            ]}
+          />
+        </label>
+      )}
+      {part ? (
+        <p className="full finance-copy">
+          Bills {part.share / 100}% of each charge as “{part.label}”, due {part.due}.
+        </p>
+      ) : (
+        <label className="full">
+          Term or month
+          <input name="label" required maxLength={60} placeholder="Term 1" />
+        </label>
+      )}
       <DatePicker label="Bill date" name="posted" required today={today} defaultValue={today} />
-      <DatePicker label="Due date" name="due" required today={today} defaultValue={today} />
+      {!part && (
+        <DatePicker label="Due date" name="due" required today={today} defaultValue={today} />
+      )}
     </ActionDialog>
   )
 }

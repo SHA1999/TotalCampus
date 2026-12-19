@@ -1,0 +1,91 @@
+# Online fee collection
+
+This adds instalments, late fees, receipts that settle several bills, parent payment in the portal, refunds and collection reports to [Fee billing](finance.md). The demo uses a local **payment sandbox** that behaves like Razorpay test mode. No money moves, and the sandbox is marked as such on every screen that uses it. Use fictional data only.
+
+## For the accounts office
+
+Open **ERP → Fee billing**.
+
+- **Instalments.** In **New fee plan**, choose **Add instalment** for each part of the year, with a name, a due date and a share. Shares must add up to 100%. **Issue bills** then offers each instalment. It bills that share of every charge under the instalment's name and due date. The parts of a charge always add up to the charge itself: each instalment takes the difference of rounded running totals.
+- **Late fees.** A plan can have a flat late fee and a grace period in days. **Apply late fees** bills the fee once for every bill of that plan still unpaid after its due date plus the grace period. The bill is named "Late fee · <term>" and posts to the new **Late fees** income account (4050). Bills that already have a late fee are skipped, so it is safe to run every day. Cancelling a late-fee bill lets it be charged again.
+- **Collect payment.** Search a student by name or admission number, tick their open bills (or a brother's or sister's), and enter the amount for each. One receipt voucher (RC) covers them all. Reversing any payment from that receipt reverses the whole receipt.
+- **Collections tab.** Daily collection by date and method for up to three months, the receipts behind it, online refunds, the latest online payments, and **Overdue fees by student** with the guardian's name and phone, largest balance first.
+- **Refunds.** In **Online payments**, **Refund in full** returns the whole payment through the gateway and reopens its bills. **Refund advance** returns only money received above what the bills still owed (see below). A refund cannot be undone. An online payment cannot be reversed from the bill: refund it instead, so the ledger and the gateway agree.
+
+Admin, ERP Admin and Accounts Manager can collect, apply late fees and refund. Accounts User can read the reports.
+
+## For parents
+
+In **Portal → Fees**, a parent with a verified link sees **Pay ₹… online** with every open bill ticked. Untick any bill to leave it for later. In the sandbox a dialog offers **Pay (test)** and **Make it fail**. A failed attempt charges nothing and can be retried. After payment each bill shows "Paid online" with the payment ID, and **Online payments** lists every attempt with its status. Student sign-ins see the same bills without the button.
+
+## How a payment is recorded
+
+1. The parent's request creates a **payment order** with the bills and amounts fixed at that moment. The database only accepts an order for open bills of the parent's own verified children.
+2. Checkout returns a payment ID and an HMAC-SHA256 signature over `order_id|payment_id`. The API verifies the signature, then records the payment.
+3. The gateway also sends a signed webhook (`payment.captured` or `order.paid`) to `POST /api/hooks/<school>/Razorpay`. The `X-Razorpay-Signature` header is checked against the raw body. Each `X-Razorpay-Event-Id` is stored and handled once; a replay returns the earlier outcome.
+4. Whichever arrives first posts the receipt. The second sees the same payment ID and changes nothing.
+5. If a bill was paid at the office in the meantime, the receipt takes only what each bill still owes. The rest is held in **Fee advances** (2300) for the office to refund.
+6. If the gateway reports a different amount or a currency other than INR, the order is held as **Review** and nothing is posted.
+
+Parents have no ledger access, so steps 2 to 6 run as the school's owner account (`staff-<school>`), the same account the existing webhooks use. If that account is turned off, payments are not recorded and the gateway retries its webhook.
+
+| Event | Debit | Credit | Voucher |
+| --- | --- | --- | --- |
+| Receipt across bills | Cash in hand, Bank account, or Payment gateway for online | Fees receivable for each bill, and Fee advances for any excess | RC |
+| Late fee | Fees receivable | Late fees | FB |
+| Full refund | Fees receivable for each bill it paid, and Fee advances still held | Payment gateway | RF |
+| Advance refund | Fee advances | Payment gateway | RF |
+
+**Payment gateway** (1020) holds online money until the gateway settles to the bank. Record each settlement with a journal entry: debit Bank account and Gateway charges (an expense account the school adds), credit Payment gateway.
+
+## Using Razorpay test mode
+
+The sandbox runs unless all of these are set on the API server: `TC_STAFF_ONLY=1`, `TC_LIVE=1`, `TC_RAZORPAY_KEY_ID` starting with `rzp_test_`, `TC_RAZORPAY_KEY_SECRET` and `TC_RAZORPAY_WEBHOOK_SECRET`. Point the Razorpay webhook at `https://<your host>/api/hooks/<school>/Razorpay` with the events `payment.captured`, `order.paid`, `payment.failed`, `refund.processed` and `refund.failed`. The portal then opens Razorpay's hosted checkout from `checkout.razorpay.com`. Live keys are refused by design until the school's finance owner approves live use. One set of keys serves every school on the server.
+
+The sandbox signs with `payments.key`, which `pnpm db:seed` creates beside the demo database.
+
+## Implementation
+
+Migration `020_online_fees.sql` adds `fee_instalments`, late-fee columns on `fee_plans` and `fee_bills.late_for`, `fee_receipts` with `fee_payments.receipt_id`, `payment_orders`, `payment_refunds` and `gateway_events`, the three accounts, the `RF` voucher series and the `Online` method. Every new table has forced row security. Families reach orders only through `family_open_bills()`, `family_owns_bills()` and `family_orders()`.
+
+| Boundary | Where it is enforced |
+| --- | --- |
+| Every posting balances | The existing deferred trigger. Checks reconcile Fees receivable to unpaid bills after each step |
+| One late fee per bill | Partial unique index on `fee_bills.late_for` |
+| A receipt settles each bill once | Partial unique index on `fee_payments(receipt_id,bill_id)` |
+| A payment is recorded once | Unique gateway payment ID per gateway, order row lock, and the per-school ledger lock |
+| A webhook is handled once | Primary key on `gateway_events(school,gateway,event_id)` |
+| A parent pays only their children's bills | Insert policy on `payment_orders` and the domain check |
+| A refund happens once | Request ID on the refund entry and a unique full refund per order |
+| The gateway is never called on a failed posting | The refund call is the last step of the transaction |
+
+Code: `packages/domain/src/onlineFees.ts`, changes in `billing.ts`, `packages/integrations/src/razorpay.ts`, `packages/contracts/src/finance.ts` and `portal.ts`, `apps/api/src/payments.controller.ts`, `apps/erp/src/features/billing/{CollectDialog,CollectionsPanel,PlanDialogs}.tsx` and `apps/portal/src/features/FeesView.tsx`. Checks are in [online-fee-checks.mjs](../tests/online-fee-checks.mjs), with browser steps in [finance-browser.mjs](../tests/finance-browser.mjs) and [portal-browser.mjs](../tests/portal-browser.mjs).
+
+| API | Purpose |
+| --- | --- |
+| GET `erp/open-bills?q=` | Open bills for a student search |
+| POST `erp/receipts` | One receipt across several bills |
+| POST `erp/late-fees` | Bill due late fees |
+| GET `erp/fee-reports?from=&to=` | Daily collection, receipts, refunds, defaulters and online orders |
+| POST `erp/payment-orders/:id/refund` | Full or advance refund |
+| GET, POST `portal/payments` | A family's orders, or start paying chosen bills |
+| POST `portal/payments/:id/sandbox` | The sandbox checkout |
+| POST `portal/payments/:id/confirm` | Verify checkout's signature and record the payment |
+| POST `hooks/:school/Razorpay` | Signed gateway webhook |
+
+## Reference and differences
+
+Compared with the record definitions of ERPNext Payment Request, Payment Entry (references table) and Dunning, Education Fee Schedule and Fees, and Frappe Payments' Razorpay Settings, and with Razorpay's documented order, checkout signature, webhook and refund flows. No upstream code is used. Their controllers were not run.
+
+| Here | Frappe apps |
+| --- | --- |
+| Instalments are shares of one plan | Payment terms templates on the fee structure |
+| One flat late fee per plan, billed on demand | Dunning types with interest and fees, and letters |
+| Advance held when a bill was paid meanwhile | Unallocated amount on Payment Entry |
+| One set of Razorpay test keys per server | Gateway settings per company |
+
+## Not built yet
+
+- **Fee reminders.** The defaulter list has the guardian's phone. Sending reminders waits for the notifications workstream, which can trigger on bills that pass their due date and on each receipt.
+- Automatic daily late fees from the worker, percentage late fees, partial refunds of an allocated payment, gateway settlement import, GST on fees, and per-school gateway keys.
+- Decisions for the school's accountant: whether late fees are income or a separate fund, how gateway charges are booked, and receipt wording before real use.

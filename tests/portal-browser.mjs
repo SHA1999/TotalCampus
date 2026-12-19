@@ -81,6 +81,20 @@ export async function portalJourney({ page, button, dialog, choose, switchProduc
   await snap('attendance')
   await tab.getByRole('button', { name: 'Cancel leave from 10 Mar 2027' }).press('Enter')
   await request.getByText('Cancelled').waitFor()
+  // A parent pays online through the sandbox. A failed attempt charges nothing.
+  await press('Fees')
+  await tab.getByRole('button', { name: /^Pay ₹.* online$/ }).waitFor()
+  await tab.getByRole('button', { name: /^Pay ₹.* online$/ }).click()
+  const pay = tab.getByRole('dialog')
+  await pay.getByText('no money moves').waitFor()
+  await snap('sandbox')
+  await pay.getByRole('button', { name: 'Make it fail' }).click()
+  await pay.getByRole('alert').filter({ hasText: 'Nothing was charged' }).waitFor()
+  await pay.getByRole('button', { name: 'Pay (test)' }).click()
+  await pay.waitFor({ state: 'hidden' })
+  await tab.getByRole('status').filter({ hasText: 'paid' }).waitFor()
+  await tab.getByText('Paid online').first().waitFor()
+  await tab.getByText('Online payments').waitFor()
   for (const view of ['Overview', 'Attendance', 'Timetable', 'Exams', 'Fees']) {
     await press(view)
     if (view === 'Timetable') {
@@ -107,6 +121,9 @@ export async function portalJourney({ page, button, dialog, choose, switchProduc
   await student.press('Attendance')
   await student.tab.getByText('Family wedding').waitFor()
   assert.equal(await student.tab.getByRole('button', { name: 'Request leave' }).count(), 0)
+  await student.press('Fees')
+  await student.tab.getByText('Paid online').first().waitFor()
+  assert.equal(await student.tab.getByRole('button', { name: /online$/ }).count(), 0)
   await student.tab.close()
 
   // Unlinking takes effect on the next request.

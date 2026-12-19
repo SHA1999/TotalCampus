@@ -44,6 +44,7 @@ Keep one transactional backend. The school is the current organization boundary.
 | School ERP | Sections, seat limits and placements. Each placement references a school enrolment. A section belongs to one start year and class. The class still determines LMS access. |
 | Shared platform | Sessions, scoped transactions, permissions, validation and API transport. The demo selector cannot verify a person's identity. |
 | Finance | Fee plans, bills, payments and a balanced ledger in integer paise. The admission charge is imported as a bill. See the [finance guide](finance.md). |
+| Online fees | Instalments, late fees, one receipt across several bills, parent payment through a Razorpay-style sandbox with signed callbacks, refunds and collection reports. See the [online fees guide](online-fees.md). |
 
 Migration `007_academic_placements.sql` adds sections, current placements and append-only academic events. Composite foreign keys enforce school and grade agreement. Forced row security applies to all three tables. The worker has no academic table grants. Academic activity stays separate from CRM communication history.
 
@@ -68,6 +69,7 @@ The [pinned inventory](reference-inventory.md) records Education 322c01dc and ER
 | Annual enrolment | Tested in demo | Promotion and repeat years keep the student ID, earlier placements and admission charge. Covered by [progression checks](../tests/progression-checks.mjs). |
 | Organization setup | Planned | Add branch scope, fiscal calendars, academic term dates and school numbering policies. Test branch access and closed years before posting transactions. |
 | Accounting and fee plans | Tested in demo | Balanced permanent journal entries, reversals, year close and class fee plans. Existing demo charges reconcile to the ledger. Covered by [finance checks](../tests/finance-checks.mjs). |
+| Online fee collection | Tested in demo | Instalments, late fees, multi-bill receipts, sandbox gateway orders, webhooks, advances and refunds. Every step reconciles to the ledger. See the [online fees guide](online-fees.md). Covered by [online fee checks](../tests/online-fee-checks.mjs). |
 | Collections and receipts | Tested in demo | Part payments, concessions, overpayment checks and numbered printable receipts. One payment settles one bill. |
 | Daily operations | Tested in demo | Class teachers, timetable, daily attendance and student leave. See the [school day guide](school-day.md). Covered by [school day checks](../tests/school-day-checks.mjs). |
 | Exams and report cards | Tested in demo | Papers, marks by section, grade scale and published report cards. See the [exam guide](exams.md). Covered by [exam checks](../tests/exam-checks.mjs). |

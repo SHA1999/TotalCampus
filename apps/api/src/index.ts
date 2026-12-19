@@ -9,6 +9,7 @@ import { IntegrationsController } from './integrations.controller'
 import { AdmissionsController } from './admissions.controller'
 import { SchoolController } from './school.controller'
 import { FinanceController } from './finance.controller'
+import { PaymentsController } from './payments.controller'
 import { SchoolDayController } from './schoolDay.controller'
 import { ExamsController } from './exams.controller'
 import { PayrollAccountsController, StaffController } from './staff.controller'
@@ -25,6 +26,7 @@ import { LearningController } from './learning.controller'
     AdmissionsController,
     SchoolController,
     FinanceController,
+    PaymentsController,
     SchoolDayController,
     ExamsController,
     StaffController,

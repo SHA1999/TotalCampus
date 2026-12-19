@@ -32,6 +32,12 @@ export const journalCommand = z.strictObject({
 })
 export const reversalCommand = z.strictObject({ requestId, reason })
 export const closeYearCommand = z.strictObject({ requestId })
+const instalment = z.strictObject({
+  label: z.string().trim().min(1).max(60),
+  due: z.iso.date(),
+  // Basis points of the plan total. The shares add up to 10000.
+  share: z.number().int().min(1).max(10_000),
+})
 export const feePlanCommand = z.strictObject({
   id: requestId,
   year: z.number().int().min(2000).max(2100),
@@ -43,6 +49,15 @@ export const feePlanCommand = z.strictObject({
     )
     .min(1)
     .max(20),
+  instalments: z
+    .array(instalment)
+    .max(12)
+    .default([])
+    .refine((list) => !list.length || list.reduce((sum, x) => sum + x.share, 0) === 10_000, {
+      message: 'Instalment shares must add up to 100%.',
+    }),
+  lateFee: z.number().int().min(1).max(10_000_000).nullable().default(null),
+  lateAfter: z.number().int().min(0).max(365).default(0),
 })
 export const feePlanStatus = z.strictObject({ active: z.boolean(), version })
 export const issueBills = z.strictObject({
@@ -50,7 +65,45 @@ export const issueBills = z.strictObject({
   label: z.string().trim().min(1).max(60),
   posted: z.iso.date(),
   due: z.iso.date(),
+  // Bill one instalment of the plan. Its label and due date replace the ones above.
+  instalment: z.number().int().min(1).max(12).optional(),
 })
+export const lateFeeCommand = z.strictObject({ requestId, posted: z.iso.date() })
+export const receiptCommand = z
+  .strictObject({
+    requestId,
+    posted: z.iso.date(),
+    method: z.enum(paymentMethods),
+    reference: z.string().trim().max(80),
+    amount: z.number().int().min(1).max(2_000_000_000),
+    allocations: z
+      .array(z.strictObject({ bill: z.uuid().toLowerCase(), amount: z.number().int().min(1) }))
+      .min(1)
+      .max(20),
+  })
+  .refine((c) => c.allocations.reduce((sum, x) => sum + x.amount, 0) === c.amount, {
+    message: 'The amounts for each bill must add up to the amount received.',
+  })
+  .refine((c) => new Set(c.allocations.map((x) => x.bill)).size === c.allocations.length)
+export const refundCommand = z.strictObject({
+  requestId,
+  scope: z.enum(['Full', 'Advance']),
+  reason,
+})
+export const familyPayCommand = z.strictObject({
+  requestId,
+  bills: z.array(z.uuid().toLowerCase()).min(1).max(20),
+})
+export const checkoutResult = z.strictObject({
+  payment: z.string().regex(/^pay_[A-Za-z0-9]{6,40}$/),
+  signature: z.string().regex(/^[0-9a-f]{64}$/),
+})
+export const sandboxOutcome = z.strictObject({ outcome: z.enum(['success', 'failure']) })
+export const feeReportQuery = z.strictObject({
+  from: z.iso.date(),
+  to: z.iso.date(),
+})
+export const studentBillsQuery = z.strictObject({ q: z.string().trim().min(2).max(80) })
 const settlement = {
   requestId,
   posted: z.iso.date(),
@@ -80,6 +133,8 @@ export type JournalCommand = z.input<typeof journalCommand>
 export type FeePlanCommand = z.input<typeof feePlanCommand>
 export type IssueBills = z.input<typeof issueBills>
 export type SettleBill = z.input<typeof settleBill>
+export type ReceiptCommand = z.input<typeof receiptCommand>
+export type RefundCommand = z.input<typeof refundCommand>
 
 export type LedgerAccount = {
   code: string
@@ -124,6 +179,9 @@ export type FeePlan = {
   total: number
   students: number
   items: { name: string; account: string; amount: number }[]
+  instalments: { line: number; label: string; due: string; share: number }[]
+  lateFee: number | null
+  lateAfter: number
 }
 export type FeeBill = {
   id: string
@@ -153,6 +211,8 @@ export type Billing = {
 export type FeePayment = {
   id: string
   voucher: string
+  // Set when one receipt settled several bills.
+  receipt: string | null
   kind: 'Payment' | 'Concession'
   method: string | null
   reference: string
@@ -166,4 +226,58 @@ export type BillDetail = FeeBill & {
   admission: boolean
   items: { name: string; amount: number }[]
   payments: FeePayment[]
+}
+
+export type OpenBill = {
+  id: string
+  voucher: string
+  student: string
+  studentId: string
+  admissionNo: string
+  label: string
+  due: string
+  outstanding: number
+}
+export type PaymentOrder = {
+  id: string
+  gateway: 'Razorpay' | 'Sandbox'
+  gatewayOrder: string
+  gatewayPayment: string | null
+  amount: number
+  status: 'Created' | 'Paid' | 'Failed' | 'Review' | 'Refunded'
+  note: string
+  createdBy: string
+  created: string
+  receipt: string | null
+  advance: number
+  advanceRefunded: number
+  bills: { bill: string; label: string; student: string; amount: number }[]
+  refunds: { scope: 'Full' | 'Advance'; amount: number; status: string; created: string }[]
+}
+export type FeeReport = {
+  from: string
+  to: string
+  days: { day: string; method: string; receipts: number; amount: number }[]
+  receipts: {
+    voucher: string
+    posted: string
+    method: string
+    reference: string
+    amount: number
+    students: string
+  }[]
+  refunds: number
+  defaulters: {
+    studentId: string
+    student: string
+    admissionNo: string
+    grade: number
+    guardian: string
+    phone: string
+    bills: number
+    overdue: number
+    oldestDue: string
+    days: number
+  }[]
+  orders: PaymentOrder[]
 }

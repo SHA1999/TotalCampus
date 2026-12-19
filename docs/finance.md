@@ -1,6 +1,6 @@
 # Accounting and fee billing
 
-Open **ERP → Fee billing** to bill a class and record what families pay. Open **ERP → Accounting** for the journal, trial balance, income and expenditure, balance sheet and chart of accounts. Use fictional data only. The app records payments. It does not collect money.
+Open **ERP → Fee billing** to bill a class and record what families pay. Open **ERP → Accounting** for the journal, trial balance, income and expenditure, balance sheet and chart of accounts. Use fictional data only. The app records payments. Online collection through a sandbox gateway, instalments, late fees and refunds are in the [online fees guide](online-fees.md).
 
 ## Bill a class
 
@@ -71,7 +71,7 @@ The workflow was compared with record definitions in [ERPNext 8c6e8065](https://
 | Here | Frappe apps |
 | --- | --- |
 | Flat list of accounts | Account tree with groups |
-| One payment settles one bill | One payment can be split across several invoices |
+| One receipt can settle several bills. See [online fees](online-fees.md) | One payment can be split across several invoices |
 | Concession entered on a bill | Pricing rules and student categories |
 | Rupees only | Multiple currencies |
 
@@ -79,5 +79,5 @@ The workflow was compared with record definitions in [ERPNext 8c6e8065](https://
 
 - The chart of accounts, and whether concessions should show as an expense or reduce income.
 - Whether fee income should be spread over the term. It is recognised in full on the bill date.
-- GST, TDS, late fees and refunds of money already banked are not built.
+- GST and TDS are not built. Late fees and refunds of online payments are in [online fees](online-fees.md).
 - Voucher numbering and receipt wording before any real use.

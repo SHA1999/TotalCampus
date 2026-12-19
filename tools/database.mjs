@@ -95,6 +95,7 @@ try {
     console.log('Seeded two fictional schools.')
   }
   if (!existsSync(join(home, 'media.key'))) put('media.key', secret())
+  if (!existsSync(join(home, 'payments.key'))) put('payments.key', secret())
   if (cmd === 'seed') {
     const accounts = existsSync(join(home, 'accounts.json'))
       ? JSON.parse(read('accounts.json'))

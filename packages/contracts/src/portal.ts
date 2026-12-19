@@ -108,3 +108,24 @@ export type FamilyRecord = {
     stop: { name: string; pickup: string; drop: string } | null
   }[]
 }
+
+export type FamilyOrder = {
+  id: string
+  gateway: 'Razorpay' | 'Sandbox'
+  amount: number
+  status: 'Created' | 'Paid' | 'Failed' | 'Review' | 'Refunded'
+  created: string
+  paid: string | null
+  refunded: number
+  bills: { bill: string; amount: number }[]
+}
+export type FamilyPayments = { gateway: 'Razorpay' | 'Sandbox'; orders: FamilyOrder[] }
+// What the browser needs to open checkout for one order.
+export type CheckoutOrder = {
+  id: string
+  gateway: 'Razorpay' | 'Sandbox'
+  keyId: string
+  gatewayOrder: string
+  amount: number
+  school: string
+}

@@ -88,7 +88,9 @@ function ChildRecord({ family, child }: { family: Family; child: FamilyChild }) 
       {view === 'Attendance' && <AttendanceView {...shared} reload={reload} />}
       {view === 'Timetable' && <TimetableView record={data} today={family.today} />}
       {view === 'Exams' && <ExamsView record={data} />}
-      {view === 'Fees' && <FeesView record={data} today={family.today} />}
+      {view === 'Fees' && (
+        <FeesView record={data} child={child} today={family.today} reload={reload} />
+      )}
     </>
   )
 }
