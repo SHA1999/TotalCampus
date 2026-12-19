@@ -23,6 +23,8 @@ A member of staff who is also a parent can hold both kinds of role. A school adm
 | Timetable | Lessons by day with teacher and room, and coming holidays |
 | Exams | Coming papers and published report cards, which can be printed |
 | Fees | Bills, payments, concessions and balances |
+| Messages | Conversations with the child's teachers or the school office. Parents can start one |
+| Alerts | School alerts for every linked child, and the parent's alert settings. See the [notifications guide](notifications.md) |
 
 Class teachers see a parent's request in **ERP → Attendance → Leave** with the others.
 

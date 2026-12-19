@@ -522,6 +522,8 @@ try {
       'Transport',
       'Hostel',
       'Notices',
+      'Notifications',
+      'Family messages',
       'Fees',
       'Fee billing',
       'Accounting',

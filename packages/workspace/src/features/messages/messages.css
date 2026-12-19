@@ -1,0 +1,150 @@
+.messages-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
+  min-height: 420px;
+}
+.messages-layout > :first-child {
+  border-right: 1px solid var(--edge);
+}
+.thread-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.thread-list button {
+  display: grid;
+  justify-content: stretch;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--edge);
+}
+.thread-list button:hover,
+.thread-list button[aria-current='true'] {
+  background: var(--shade);
+}
+.thread-top,
+.thread-who {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.thread-top strong {
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.thread-top small,
+.thread-last,
+.thread-who {
+  color: var(--sub);
+  font-size: 12px;
+}
+.thread-last {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.thread-view {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.thread-view > header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--edge);
+}
+.thread-view h2 {
+  margin: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.thread-view header p {
+  margin: 3px 0 0;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+.thread-messages {
+  list-style: none;
+  margin: 0;
+  padding: 16px 20px;
+  display: grid;
+  gap: 10px;
+  flex: 1;
+  align-content: start;
+}
+.thread-messages li {
+  max-width: min(560px, 92%);
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--shade);
+}
+.thread-messages li.mine {
+  justify-self: end;
+  background: var(--selected);
+}
+.thread-messages p {
+  margin: 3px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+}
+.thread-meta {
+  color: var(--sub);
+  font-size: 11.5px;
+}
+.thread-reply {
+  display: grid;
+  gap: 8px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--edge);
+}
+.thread-reply label {
+  display: grid;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 560;
+}
+.thread-reply button {
+  justify-self: end;
+}
+.alert-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.alert-list li {
+  display: grid;
+  gap: 3px;
+  padding: 13px 21px;
+  border-top: 1px solid var(--edge);
+}
+.alert-list li.unread {
+  background: var(--muted);
+}
+.alert-list p {
+  margin: 0;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.finance-page .preference-table td[data-label],
+.finance-page .preference-table th:not(:first-child) {
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .messages-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .messages-layout > :first-child {
+    border-right: 0;
+    border-bottom: 1px solid var(--edge);
+  }
+  .messages-layout.reading > :first-child {
+    display: none;
+  }
+}
+.table-wrap.template-table td:last-child {
+  text-align: left;
+}

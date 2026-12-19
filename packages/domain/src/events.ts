@@ -1,10 +1,12 @@
 import { scoped, sql, type DB } from '@campus/database'
 import { dispatch } from './delivery'
+import { deliverNotifications } from './notifications'
 
 export async function processEvents(db: DB) {
   const schools = (await db.execute(sql`SELECT id FROM campus.schools ORDER BY id`)).rows
   for (const { id } of schools) {
     await dispatch(db, String(id))
+    await deliverNotifications(db, String(id))
     await scoped(db, { school: String(id), user: 'worker' }, async (tx) => {
       await tx.execute(sql`DELETE FROM campus.media WHERE expires<=now()`)
       await tx.execute(sql`WITH batch AS (

@@ -11,6 +11,8 @@ export const pages = [
   'Transport',
   'Hostel',
   'Notices',
+  'Notifications',
+  'Family messages',
   'Fees',
   'Fee billing',
   'Accounting',
@@ -53,6 +55,8 @@ export const paths = {
   Transport: '/erp/transport',
   Hostel: '/erp/hostel',
   Notices: '/erp/notices',
+  Notifications: '/erp/notifications',
+  'Family messages': '/erp/messages',
   Fees: '/erp/fees',
   'Fee billing': '/erp/billing',
   Accounting: '/erp/accounting',
@@ -88,6 +92,8 @@ export const sections: Record<App, Page[]> = {
     'Transport',
     'Hostel',
     'Notices',
+    'Notifications',
+    'Family messages',
     'Fees',
     'Fee billing',
     'Accounting',
@@ -127,7 +133,10 @@ export function allowed(page: Page, p: Permissions) {
     case 'Hostel':
       return p.roster || p.fees
     case 'Notices':
+    case 'Notifications':
       return p.manageAcademics
+    case 'Family messages':
+      return p.roster
     case 'Fees':
     case 'Fee billing':
     case 'Accounting':

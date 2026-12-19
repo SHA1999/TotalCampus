@@ -1,0 +1,202 @@
+import {
+  id as validId,
+  messageCommand,
+  notificationChannels,
+  preferenceCommand,
+  readCommand,
+  templateCommand,
+  threadCommand,
+  type Delivery,
+  type FamilyInbox,
+  type FamilyNotification,
+  type FamilyPreference,
+  type MessageContact,
+  type MessageGuardian,
+  type Messages,
+  type MessageStudent,
+  type MessageThread,
+  type NotificationCentre,
+  type NotificationChannel,
+  type NotificationTemplate,
+  type ThreadMessage,
+} from '@campus/contracts'
+import { scoped, sql, type DB, type Tx } from '@campus/database'
+import { notificationProviders, sendNotification, type Outgoing } from '@campus/integrations'
+import { account, accounts, connectorReady } from './accounts'
+import { denied, member, missing, Problem, requireAccess } from './base'
+import { conflict } from './conflict'
+
+// Staff: templates, delivery log and which outside channels can send.
+export async function notificationCentre(tx: Tx): Promise<NotificationCentre> {
+  await requireAccess(tx, 'manageAcademics')
+  const templates = (await tx.execute(sql`SELECT * FROM campus.notification_settings()`))
+    .rows as unknown as NotificationTemplate[]
+  const log = (
+    await tx.execute(sql`SELECT n.id,n.event,n.channel,s.name AS student,g.name AS guardian,n.destination,
+      n.subject,n.status,n.detail,n.created,n.updated FROM campus.notifications n
+      JOIN campus.students s ON (s.school_id,s.id)=(n.school_id,n.student_id)
+      JOIN campus.guardians g ON (g.school_id,g.id)=(n.school_id,n.guardian_id)
+      ORDER BY n.created DESC,n.id LIMIT 300`)
+  ).rows as unknown as Delivery[]
+  const [{ school }] = (await tx.execute(sql`SELECT campus.school_ctx() AS school`)).rows as {
+    school: string
+  }[]
+  const saved = connectorReady() ? accounts(school) : {}
+  const connected = notificationChannels.filter(
+    (c): c is Exclude<NotificationChannel, 'In-app'> =>
+      c !== 'In-app' && !!saved[notificationProviders[c]],
+  )
+  return { templates, log, connected }
+}
+
+export async function saveTemplate(tx: Tx, input: unknown) {
+  await requireAccess(tx, 'manageAcademics')
+  const c = templateCommand.parse(input)
+  const [current] = (
+    await tx.execute(sql`SELECT enabled,subject,body,version FROM campus.notification_settings()
+      WHERE event=${c.event} AND channel=${c.channel}`)
+  ).rows as { enabled: boolean; subject: string; body: string; version: number }[]
+  // A retry of the save that just succeeded.
+  if (
+    current.enabled === c.enabled &&
+    current.subject === c.subject &&
+    current.body === c.body &&
+    (current.version === c.version || current.version === c.version + 1)
+  )
+    return { version: current.version }
+  if (current.version !== c.version) throw conflict()
+  const saved = c.version
+    ? await tx.execute(sql`UPDATE campus.notification_templates SET enabled=${c.enabled},subject=${c.subject},
+        body=${c.body},version=version+1,actor=campus.user_ctx(),updated=now()
+        WHERE event=${c.event} AND channel=${c.channel} AND version=${c.version}`)
+    : await tx.execute(sql`INSERT INTO campus.notification_templates(school_id,event,channel,enabled,subject,body,actor)
+        VALUES(campus.school_ctx(),${c.event},${c.channel},${c.enabled},${c.subject},${c.body},campus.user_ctx())
+        ON CONFLICT DO NOTHING`)
+  if (!saved.rowCount) throw conflict()
+  return { version: c.version + 1 }
+}
+
+// Worker: turn committed events into notifications, then send at most a few outside messages per school.
+export async function deliverNotifications(db: DB, school: string, batch = 5) {
+  const actor = { school, user: 'worker' }
+  await scoped(db, actor, async (tx) => {
+    await tx.execute(sql`SELECT campus.queue_fee_reminders()`)
+    await tx.execute(sql`SELECT campus.fan_out_notifications()`)
+  })
+  for (let i = 0; i < batch; i++) {
+    const item = (await scoped(
+      db,
+      actor,
+      async (tx) => (await tx.execute(sql`SELECT * FROM campus.claim_notification()`)).rows[0],
+    )) as Outgoing | undefined
+    if (!item) return
+    let receipt: string | null = null
+    let note: string | null = null
+    const cfg = account(school, notificationProviders[item.channel])
+    if (!cfg) note = 'No ' + notificationProviders[item.channel] + ' connector is set up.'
+    else
+      try {
+        const external = await sendNotification(item, cfg)
+        if (typeof external === 'string' && external.length) receipt = external
+      } catch {
+        /* An unclear result goes to review. Never resend blindly. */
+      }
+    await scoped(db, actor, (tx) =>
+      tx.execute(sql`SELECT campus.finish_notification(${item.id},${receipt},${note})`),
+    )
+  }
+}
+
+// Families: in-app alerts and the events they want on each channel.
+export async function familyInbox(tx: Tx): Promise<FamilyInbox> {
+  await requireAccess(tx, 'family')
+  const notifications = (await tx.execute(sql`SELECT * FROM campus.family_notifications()`))
+    .rows as unknown as FamilyNotification[]
+  const preferences = (await tx.execute(sql`SELECT * FROM campus.family_preferences()`))
+    .rows as unknown as FamilyPreference[]
+  return { notifications, unread: notifications.filter((n) => !n.read).length, preferences }
+}
+export async function readNotifications(tx: Tx, input: unknown) {
+  await requireAccess(tx, 'family')
+  const { ids } = readCommand.parse(input)
+  const [row] = (
+    await tx.execute(
+      sql`SELECT campus.read_family_notifications(${
+        ids
+          ? sql`ARRAY[${sql.join(
+              ids.map((x) => sql`${x}::uuid`),
+              sql`,`,
+            )}]::uuid[]`
+          : sql`NULL::uuid[]`
+      }) AS changed`,
+    )
+  ).rows
+  return { changed: Number(row.changed) }
+}
+export async function setPreference(tx: Tx, input: unknown) {
+  await requireAccess(tx, 'family')
+  const c = preferenceCommand.parse(input)
+  const [row] = (
+    await tx.execute(
+      sql`SELECT campus.set_family_preference(${c.event},${c.channel},${c.enabled}) AS ok`,
+    )
+  ).rows
+  if (!row.ok) throw new Problem(403, 'Only a parent linked to a student can change alerts.')
+  return c
+}
+
+// Messages between families and staff. The database decides who can see and write in each thread.
+export async function messageThreads(tx: Tx): Promise<Messages> {
+  const me = await member(tx)
+  if (!me.permissions.family && !me.permissions.roster) throw denied()
+  const threads = (await tx.execute(sql`SELECT * FROM campus.message_threads()`))
+    .rows as unknown as MessageThread[]
+  return { threads, unread: threads.filter((t) => t.unread).length }
+}
+export async function threadMessages(tx: Tx, key: string) {
+  const thread = validId.parse(key)
+  const [seen] = (await tx.execute(sql`SELECT campus.see_thread(${thread}) AS ok`)).rows
+  if (!seen.ok) throw missing()
+  const messages = (await tx.execute(sql`SELECT * FROM campus.thread_messages(${thread})`))
+    .rows as unknown as ThreadMessage[]
+  return { messages }
+}
+const outcome = (result: string) => {
+  if (result === 'denied') throw missing()
+  if (result === 'conflict') throw new Problem(409, 'This message ID is already in use.')
+}
+export async function postMessage(tx: Tx, key: string, input: unknown) {
+  const thread = validId.parse(key)
+  const c = messageCommand.parse(input)
+  const [row] = (
+    await tx.execute(sql`SELECT campus.post_family_message(${thread},${c.id},${c.body}) AS result`)
+  ).rows
+  outcome(String(row.result))
+  return { id: c.id }
+}
+export async function startThread(tx: Tx, input: unknown) {
+  const c = threadCommand.parse(input)
+  const [row] = (
+    await tx.execute(sql`SELECT campus.start_family_thread(${c.id},${c.studentId},${c.guardianId}::uuid,
+      ${c.staff}::text,${c.subject},${c.messageId},${c.body}) AS result`)
+  ).rows
+  outcome(String(row.result))
+  return { id: c.id }
+}
+export async function familyContacts(tx: Tx, key: string) {
+  await requireAccess(tx, 'family')
+  const student = validId.parse(key)
+  return (await tx.execute(sql`SELECT * FROM campus.family_contacts(${student})`))
+    .rows as unknown as MessageContact[]
+}
+export async function messageStudents(tx: Tx) {
+  await requireAccess(tx, 'roster')
+  return (await tx.execute(sql`SELECT * FROM campus.messageable_students()`))
+    .rows as unknown as MessageStudent[]
+}
+export async function messageGuardians(tx: Tx, key: string) {
+  await requireAccess(tx, 'roster')
+  const student = validId.parse(key)
+  return (await tx.execute(sql`SELECT * FROM campus.message_guardians(${student})`))
+    .rows as unknown as MessageGuardian[]
+}
