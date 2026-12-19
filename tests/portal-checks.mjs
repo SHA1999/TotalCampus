@@ -215,7 +215,7 @@ export async function portalTests({ t, call, read, a, b, db, scoped, sql }) {
 
   await t.test('A family sign-in cannot read school records', async () => {
     const { permissions, students, enquiries, sections, crm } = await read(maple.parent)
-    assert.deepEqual(permissions.apps, ['Portal'])
+    assert.deepEqual(permissions.apps, ['LMS', 'Portal'])
     assert.deepEqual([students, enquiries, sections, crm.team, crm.contacts], [[], [], [], [], []])
     for (const path of ['erp/billing', 'erp/exams', 'erp/leave', 'erp/accounts', 'hrms/staff'])
       assert.notEqual((await call(path, maple.parent)).status, 200, path)
@@ -288,7 +288,7 @@ export async function portalTests({ t, call, read, a, b, db, scoped, sql }) {
 
     // A teacher who is also a parent keeps both kinds of access.
     const both = await member(a, 'maple', 'familyparent', 'Education User', ['Parent'])
-    assert.deepEqual((await read(both)).permissions.apps, ['ERP', 'Portal'])
+    assert.deepEqual((await read(both)).permissions.apps, ['ERP', 'LMS', 'Portal'])
     await ok(open(both, child))
     await fails(404, open(both, maple.other))
     const teacher = await member(a, 'maple', 'familyparent', 'Education User')

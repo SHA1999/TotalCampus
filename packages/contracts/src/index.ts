@@ -7,6 +7,7 @@ export * from './staff'
 export * from './supplies'
 export * from './services'
 export * from './portal'
+export * from './learning'
 import { contactEmail, contactPhone, type CRM } from './crm'
 import { z } from 'zod'
 export const stages = ['New', 'Contacted', 'Visit scheduled', 'Applied', 'Admitted'] as const
@@ -137,6 +138,8 @@ export type Permissions = {
   hrSelf: boolean
   // Sees their own children, or themselves, in the portal.
   family: boolean
+  // Opens classes as staff. The timetable decides which ones a teacher sees.
+  teach: boolean
   lessons: boolean
   grade: boolean
 }

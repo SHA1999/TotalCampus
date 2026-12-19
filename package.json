@@ -18,6 +18,7 @@
     "analyze": "python3 tools/analyze.py",
     "format": "prettier --write \"apps/**/src/**/*.{ts,tsx,css}\" \"packages/**/src/**/*.{ts,tsx,css}\" \"packages/ui/styles.css\" \"tools/*.mjs\" \"tests/*.mjs\"",
     "test:inventory": "python3 -m unittest discover -s tests -p \"test_*.py\"",
+    "demo:learning": "node tools/learning-demo.mjs",
     "verify": "pnpm build && pnpm test && pnpm test:inventory && pnpm test:ui",
     "watch:server": "turbo watch build --filter=@campus/api... --filter=@campus/worker..."
   },

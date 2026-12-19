@@ -15,7 +15,7 @@ import { schoolToday } from './ledger'
 import { academicYear } from './timetable'
 
 // The database functions here return only students linked to this sign-in.
-async function children(tx: Tx) {
+export async function familyChildren(tx: Tx) {
   const { rows } = await tx.execute(sql`SELECT id,name,relationship,"admissionNo","enrolmentId",
     active,year,grade,section,roll FROM campus.family_children() ORDER BY grade DESC,name,id`)
   return rows as unknown as FamilyChild[]
@@ -26,7 +26,7 @@ export async function family(tx: Tx): Promise<Family> {
   const { rows } = await tx.execute(sql`SELECT * FROM campus.family_notices()`)
   return {
     today: await schoolToday(tx),
-    children: await children(tx),
+    children: await familyChildren(tx),
     notices: rows as unknown as Family['notices'],
   }
 }
@@ -52,7 +52,7 @@ export async function requestFamilyLeave(tx: Tx, key: string, input: unknown) {
   const c = familyLeaveCommand.parse(input)
   if (c.to < c.from) throw invalid('The last day cannot be before the first day.')
   await lockLeave(tx)
-  const child = (await children(tx)).find((x) => x.id === id)
+  const child = (await familyChildren(tx)).find((x) => x.id === id)
   if (!child) throw missing()
   if (!child.relationship) throw denied()
   const { leave } = await familyRecord(tx, id)

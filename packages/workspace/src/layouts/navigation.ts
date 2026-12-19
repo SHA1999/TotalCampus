@@ -17,6 +17,8 @@ export const pages = [
   'Purchasing',
   'Stock',
   'Assets',
+  'My classes',
+  'Classwork',
   'Learning',
   'Staff',
   'Staff attendance',
@@ -57,6 +59,8 @@ export const paths = {
   Purchasing: '/erp/purchasing',
   Stock: '/erp/stock',
   Assets: '/erp/assets',
+  'My classes': '/lms/classes',
+  Classwork: '/lms/classwork',
   Learning: '/lms/learning',
   Staff: '/hrms/staff',
   'Staff attendance': '/hrms/attendance',
@@ -91,7 +95,7 @@ export const sections: Record<App, Page[]> = {
     'Stock',
     'Assets',
   ],
-  LMS: ['Learning'],
+  LMS: ['My classes', 'Classwork', 'Learning'],
   HRMS: ['Staff', 'Staff attendance', 'Staff leave', 'Payroll', 'My HR'],
   Portal: [],
 }
@@ -131,6 +135,9 @@ export function allowed(page: Page, p: Permissions) {
     case 'Stock':
     case 'Assets':
       return p.fees
+    case 'My classes':
+    case 'Classwork':
+      return p.teach || p.family
     case 'Learning':
       return p.lessons
     case 'Staff':

@@ -1,0 +1,658 @@
+.finance-page a {
+  color: inherit;
+  text-decoration: none;
+}
+.finance-page a:focus-visible,
+.modal a:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.finance-page .text-action,
+.lms-row-link {
+  font-size: 12.5px;
+  font-weight: 560;
+}
+.finance-page a.text-action:hover,
+.finance-page .lms-row-link,
+.lms-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.finance-page .lms-row-link {
+  font-size: inherit;
+  text-decoration-color: var(--faint);
+}
+.finance-page .lms-row-link:hover {
+  text-decoration-color: currentColor;
+}
+.lms-title {
+  margin-bottom: 14px;
+}
+.finance-page + .notice-board {
+  margin-top: 22px;
+}
+/* Phones hide page descriptions, but a parent must see whose record this is. */
+.heading p.lms-child {
+  display: block;
+}
+/* Shared tables end with actions. These end with a value, which lines up with its heading. */
+.finance-page .finance-table td[data-label]:last-child {
+  text-align: left;
+}
+progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--shade);
+}
+progress::-webkit-progress-bar {
+  background: var(--shade);
+}
+progress::-webkit-progress-value {
+  background: var(--success);
+  border-radius: 6px;
+}
+progress::-moz-progress-bar {
+  background: var(--success);
+}
+
+.lms-now-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 17px;
+}
+.lms-now {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 21px;
+  min-width: 0;
+}
+.lms-now > div {
+  flex: 1;
+  min-width: 0;
+}
+a.lms-now:hover,
+.lms-card:hover {
+  border-color: var(--ring);
+}
+.lms-now h2 {
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.lms-now p,
+.lms-now small {
+  color: var(--sub);
+  font-size: 13px;
+}
+.lms-now .lms-topic {
+  color: var(--ink);
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.lms-now progress {
+  margin: 14px 0 6px;
+}
+.lms-now-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  color: var(--secondary-ink);
+  font-size: 13px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+.lms-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+}
+.lms-facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lms-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.lms-day,
+.lms-list,
+.lms-unit ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lms-day li {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 13px 21px;
+  border-top: 1px solid var(--edge);
+}
+.lms-day time {
+  font-size: 13px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+.lms-day time small,
+.lms-day li > div:not(.lms-day-end) > * {
+  display: block;
+}
+.lms-day small,
+.lms-day .lms-note {
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 430;
+}
+.lms-day strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.lms-day span:not(.badge) {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.lms-day .lms-note {
+  white-space: pre-line;
+}
+.lms-day-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 14px;
+}
+.lms-day li[data-state='Now'] {
+  background: var(--muted);
+  box-shadow: inset 3px 0 var(--success);
+}
+.lms-week-day h3 {
+  margin: 0;
+  padding: 12px 21px 9px;
+  border-top: 1px solid var(--edge);
+  background: var(--muted);
+  font-size: 12.5px;
+  font-weight: 620;
+}
+.lms-week-day .finance-empty {
+  padding: 16px 21px;
+  text-align: left;
+}
+.lms-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 21px;
+  border-top: 1px solid var(--edge);
+}
+.lms-list a {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+}
+.lms-list a:hover strong {
+  text-decoration: underline;
+}
+.lms-list strong {
+  font-weight: 600;
+}
+.lms-list small {
+  color: var(--sub);
+}
+
+.lms-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr));
+  gap: 17px;
+}
+.lms-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  transition: border-color 0.15s;
+}
+.lms-card .avatar {
+  margin-bottom: 9px;
+  border-radius: 10px;
+}
+.lms-card strong {
+  font-size: 15px;
+  font-weight: 620;
+}
+.lms-card small {
+  color: var(--sub);
+}
+.lms-card progress {
+  margin: 8px 0 2px;
+}
+.lms-card .lms-card-end {
+  margin-top: auto;
+  padding-top: 11px;
+  color: var(--secondary-ink);
+  font-weight: 520;
+}
+
+.lms-banner {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+}
+.lms-banner h2 {
+  font-size: 21px;
+  overflow-wrap: anywhere;
+}
+.lms-banner p {
+  color: var(--sub);
+  font-size: 13px;
+}
+.lms-banner > .tabs {
+  margin: 7px 0 -8px -12px;
+}
+.lms-banner-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  width: 100%;
+}
+.lms-progress {
+  width: min(300px, 100%);
+  margin-top: 5px;
+}
+.lms-progress small {
+  display: block;
+  margin-top: 5px;
+  color: var(--sub);
+}
+
+.lms-unit {
+  border-top: 1px solid var(--edge);
+  padding-bottom: 12px;
+}
+.lms-unit-title,
+.lms-unit li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 5px 21px;
+}
+.lms-unit-title {
+  padding-top: 11px;
+}
+.lms-unit h3 {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.lms-unit-title small {
+  color: var(--sub);
+  white-space: nowrap;
+}
+.lms-unit li {
+  padding-left: 33px;
+}
+.lms-unit li:hover {
+  background: var(--muted);
+}
+.lms-lesson {
+  min-width: 0;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.lms-lesson:hover {
+  text-decoration: underline;
+}
+.lms-controls {
+  display: flex;
+  margin-left: auto;
+}
+.lms-unit .lms-add {
+  margin: 6px 33px;
+}
+
+.lms-reader {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.lms-reader nav {
+  padding: 16px 12px;
+  display: grid;
+  gap: 14px;
+}
+.lms-reader nav h3 {
+  margin: 0 0 5px 9px;
+  font-size: 12px;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.lms-reader nav button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 9px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--secondary-ink);
+}
+.lms-reader nav button svg {
+  color: var(--faint);
+}
+.lms-reader nav button svg[aria-label] {
+  color: var(--success);
+}
+.lms-reader nav span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lms-reader nav button:hover,
+.lms-reader nav button[aria-current] {
+  background: var(--shade);
+  color: var(--brand);
+}
+.lms-reader nav button[aria-current] {
+  font-weight: 620;
+}
+.lms-reader article {
+  padding: 26px 28px;
+  min-width: 0;
+}
+.lms-reader article > small {
+  color: var(--sub);
+}
+.lms-reader article h2 {
+  margin: 3px 0 16px;
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+.lms-reader-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--edge);
+}
+.lms-text p,
+.lms-plain {
+  max-width: 72ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.lms-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin-top: 14px;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 560;
+}
+.lms-link span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lms-dialog {
+  padding: 22px 23px;
+}
+
+.lms-body {
+  display: grid;
+  gap: 12px;
+  padding: 20px 21px;
+}
+.lms-body > small,
+.lms-body > p:not(.lms-plain) {
+  color: var(--sub);
+  font-size: 13px;
+}
+.lms-body summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 560;
+}
+.lms-body details[open] summary {
+  margin-bottom: 14px;
+}
+.lms-questions {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+.lms-questions strong {
+  font-weight: 600;
+}
+.lms-questions small {
+  margin-left: 8px;
+  color: var(--sub);
+}
+.lms-questions > li > small:last-child {
+  margin-left: 0;
+}
+.lms-questions ul {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lms-questions ul li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.lms-questions ul small {
+  margin-left: auto;
+  color: inherit;
+}
+.lms-questions [data-right] {
+  color: var(--success);
+  background: var(--success-bg);
+}
+.lms-questions [data-wrong] {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+.lms-answer {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 13px 15px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: var(--muted);
+  font-size: 13px;
+}
+.lms-answer .lms-questions {
+  width: 100%;
+}
+.lms-answer .lms-link {
+  margin-top: 0;
+}
+.lms-form {
+  display: grid;
+  gap: 20px;
+}
+.lms-form .grid {
+  padding: 0;
+}
+.lms-ask {
+  display: grid;
+  gap: 7px;
+}
+.lms-ask legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.lms-ask legend small {
+  margin-left: 6px;
+  color: var(--sub);
+  font-weight: 430;
+}
+.lms-ask label {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 13px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  font-size: 13.5px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.lms-ask label:hover,
+.lms-ask label:has(:checked) {
+  border-color: var(--ring);
+}
+.lms-ask label:has(:checked) {
+  background: var(--shade);
+}
+.finance-page input[type='radio'],
+.modal .grid .lms-option input[type='radio'] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  padding: 0;
+  flex: none;
+}
+.lms-form-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 18px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.lms-form-end span {
+  margin-right: auto;
+}
+
+.lms-builder {
+  display: grid;
+  gap: 14px;
+}
+.lms-builder > [role='group'] {
+  display: grid;
+  justify-items: stretch;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.lms-builder small {
+  color: var(--sub);
+}
+.lms-builder .text-action {
+  justify-self: start;
+  font-size: 12.5px;
+  font-weight: 560;
+}
+.lms-builder .finance-total {
+  align-items: center;
+}
+.lms-builder-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lms-builder-top strong {
+  margin-right: auto;
+  font-size: 13px;
+}
+.grid .lms-builder-top label {
+  display: flex;
+  align-items: center;
+}
+.grid .lms-builder-top input {
+  width: 72px;
+}
+.lms-option {
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .lms-columns,
+  .lms-reader {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 650px) {
+  .lms-now,
+  .lms-body,
+  .lms-reader article {
+    padding: 16px 14px;
+  }
+  .lms-day li {
+    grid-template-columns: 50px minmax(0, 1fr);
+    padding: 13px 14px;
+  }
+  .lms-day-end {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+  .lms-day-end:empty {
+    display: none;
+  }
+  .lms-week-day h3,
+  .lms-list li {
+    padding-inline: 14px;
+  }
+  .lms-unit-title,
+  .lms-unit li {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 8px 14px;
+  }
+  .lms-unit .lms-add {
+    margin: 6px 14px;
+  }
+  .lms-controls {
+    margin-left: -8px;
+    width: 100%;
+  }
+  .lms-reader-end .primary,
+  .lms-reader-end .secondary {
+    padding-inline: 12px;
+  }
+}

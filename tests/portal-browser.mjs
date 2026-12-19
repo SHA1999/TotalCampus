@@ -30,7 +30,7 @@ export async function portalJourney({ page, button, dialog, choose, switchProduc
     await tab.getByLabel('Password').fill(password)
     await press('Sign in')
     await tab.getByRole('button', { name: 'Open Portal', exact: true }).waitFor()
-    assert.equal(await tab.locator('.app-card').count(), 1)
+    assert.equal(await tab.locator('.app-card').count(), 2)
     await press('Open Portal')
     await tab.getByRole('heading', { name: 'Portal', exact: true }).waitFor()
     const snap = async (name) => {

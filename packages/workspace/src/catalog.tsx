@@ -19,7 +19,7 @@ export const catalog = {
     icon: BookOpen,
     tone: 'tone3',
     name: 'Learning',
-    description: 'Explore courses, lessons and progress.',
+    description: 'See lectures, lessons and classwork.',
   },
   HRMS: {
     icon: Users,

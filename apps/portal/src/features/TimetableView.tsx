@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { weekdays, type FamilyRecord } from '@campus/contracts'
 import { Tabs } from '@campus/ui'
 import { pretty } from '@campus/workspace/lib/format'
-import { Rows } from './Rows'
+import { Rows } from '@campus/workspace/features/forms/Rows'
 
 export function TimetableView({ record, today }: { record: FamilyRecord; today: string }) {
   const days: string[] = [...record.days].sort().map((day) => weekdays[day - 1])

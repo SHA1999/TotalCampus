@@ -28,6 +28,8 @@ Class teachers see a parent's request in **ERP → Attendance → Leave** with t
 
 Exam dates show as soon as a paper is added. Marks show only after results are published, and disappear while results are withdrawn. A student who has left keeps read access to their last year until the school unlinks them.
 
+The same sign-ins open the [learning platform](learning.md) for lessons and classwork.
+
 ## How access is enforced
 
 Migration 016 adds the sign-in links and the database functions that return family data. Each function works out the caller's students from the session. The portal has no direct access to the school's tables, and a restrictive rule also closes the early CRM and admission tables to family sign-ins.

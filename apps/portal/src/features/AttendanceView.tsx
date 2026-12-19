@@ -6,7 +6,7 @@ import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ActionDialog, useNotice } from '@campus/workspace/features/forms/shared'
 import { pretty } from '@campus/workspace/lib/format'
-import { Rows } from './Rows'
+import { Rows } from '@campus/workspace/features/forms/Rows'
 
 export function AttendanceView({
   record,

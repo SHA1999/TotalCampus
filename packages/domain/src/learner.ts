@@ -1,0 +1,126 @@
+import {
+  id as validId,
+  progressCommand,
+  submitCommand,
+  weekQuery,
+  type LearnerCourse,
+  type Learners,
+  type LearnerSubject,
+  type LearnerWork,
+  type LearnerWorkDetail,
+  type Learning,
+} from '@campus/contracts'
+import { sql, type Tx } from '@campus/database'
+import { denied, invalid, missing, Problem, requireAccess } from './base'
+import {
+  lectureWeek,
+  mondayOf,
+  nextLecture,
+  type SchoolWeek,
+  type Slot,
+  type WrittenLecture,
+} from './lectures'
+import { familyChildren } from './portal'
+import { schoolClock } from './teaching'
+
+// The database functions here return only students linked to this sign-in.
+export async function learners(tx: Tx): Promise<Learners> {
+  await requireAccess(tx, 'family')
+  const { today } = await schoolClock(tx)
+  return { today, children: await familyChildren(tx) }
+}
+
+type LearnerRecord = SchoolWeek & {
+  slots: Slot[]
+  lectures: WrittenLecture[]
+  subjects: Pick<LearnerSubject, 'subjectId' | 'subject' | 'lessons' | 'finished'>[]
+  work: LearnerWork[]
+}
+export async function learning(tx: Tx, key: string, query: unknown): Promise<Learning> {
+  await requireAccess(tx, 'family')
+  const id = validId.parse(key)
+  const { today, now } = await schoolClock(tx)
+  const monday = mondayOf(weekQuery.parse(query).week ?? today)
+  const [row] = (
+    await tx.execute(sql`SELECT campus.learner_record(${id}::uuid,${monday}::date) AS record`)
+  ).rows
+  if (!row?.record) throw missing()
+  const record = row.record as LearnerRecord
+  return {
+    week: lectureWeek(today, monday, record, record.slots, record.lectures),
+    subjects: record.subjects.map((subject) => {
+      const slots = record.slots.filter((s) => s.subjectId === subject.subjectId)
+      return {
+        ...subject,
+        teachers: [...new Set(slots.flatMap((s) => s.teacher ?? []))],
+        next: nextLecture(today, now, record, slots),
+      }
+    }),
+    work: record.work,
+  }
+}
+
+export async function learnerCourse(tx: Tx, key: string, subjectKey: string) {
+  await requireAccess(tx, 'family')
+  const [id, subject] = [validId.parse(key), validId.parse(subjectKey)]
+  const [row] = (
+    await tx.execute(sql`SELECT campus.learner_course(${id}::uuid,${subject}::uuid) AS course`)
+  ).rows
+  if (!row?.course) throw missing()
+  return row.course as LearnerCourse
+}
+
+export async function learnerWork(tx: Tx, key: string, workKey: string) {
+  await requireAccess(tx, 'family')
+  const [id, work] = [validId.parse(key), validId.parse(workKey)]
+  const [row] = (
+    await tx.execute(sql`SELECT campus.learner_work(${id}::uuid,${work}::uuid) AS work`)
+  ).rows
+  if (!row?.work) throw missing()
+  return row.work as LearnerWorkDetail
+}
+
+// A parent reads the same pages, but only the student's own sign-in can change anything.
+async function ownRecord(tx: Tx, key: string) {
+  await requireAccess(tx, 'family')
+  const id = validId.parse(key).toLowerCase()
+  const child = (await familyChildren(tx)).find((x) => x.id === id)
+  if (!child) throw missing()
+  if (child.relationship) throw denied()
+  if (!child.active) throw new Problem(409, 'This school record is closed.')
+  return id
+}
+
+export async function finishLesson(tx: Tx, key: string, lessonKey: string, input: unknown) {
+  const id = await ownRecord(tx, key)
+  const lesson = validId.parse(lessonKey)
+  const { done } = progressCommand.parse(input)
+  const [row] = (
+    await tx.execute(
+      sql`SELECT campus.finish_lesson(${id}::uuid,${lesson}::uuid,${done}::boolean) AS ok`,
+    )
+  ).rows
+  if (!row.ok) throw missing()
+  return { ok: true }
+}
+
+const refusals: Record<string, () => Problem> = {
+  Missing: missing,
+  Invalid: () => invalid('Write an answer or add a link before submitting.'),
+  Answered: () => new Problem(409, 'You have already answered this quiz.'),
+  Closed: () => new Problem(409, 'This quiz closed after its due date.'),
+  Marked: () => new Problem(409, 'Your teacher has already marked this.'),
+  Changed: () => new Problem(409, 'This work changed. Open it again and retry.'),
+}
+export async function submitWork(tx: Tx, key: string, workKey: string, input: unknown) {
+  const id = await ownRecord(tx, key)
+  const work = validId.parse(workKey)
+  const c = submitCommand.parse(input)
+  const [row] = (
+    await tx.execute(sql`SELECT campus.submit_work(${id}::uuid,${work}::uuid,${c.body}::text,${c.link}::text,
+      ${JSON.stringify(c.answers)}::jsonb,${c.version}::int) AS result`)
+  ).rows
+  const refusal = refusals[String(row.result)]
+  if (refusal) throw refusal()
+  return { ok: true }
+}

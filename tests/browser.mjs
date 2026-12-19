@@ -7,6 +7,7 @@ import { staffJourney } from './staff-browser.mjs'
 import { supplyJourney } from './supply-browser.mjs'
 import { serviceJourney } from './service-browser.mjs'
 import { portalJourney } from './portal-browser.mjs'
+import { learningJourney } from './learning-browser.mjs'
 import { chromium } from 'playwright'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -527,6 +528,8 @@ try {
       'Purchasing',
       'Stock',
       'Assets',
+      'My classes',
+      'Classwork',
       'Learning',
       'Staff',
       'Staff attendance',
@@ -535,7 +538,7 @@ try {
       'My HR',
     ]) {
       if (section === 'Students') await switchProduct('ERP')
-      if (section === 'Learning') await switchProduct('LMS')
+      if (section === 'My classes') await switchProduct('LMS')
       if (section === 'Staff') await switchProduct('HRMS')
       await page.locator('aside nav button').filter({ hasText: section }).first().click()
       await page.getByRole('heading', { name: section, exact: true }).waitFor()
@@ -558,6 +561,8 @@ try {
       )
     }
   }
+  // The sample class adds students, so it runs after the checks that count them.
+  await learningJourney({ api: apiOrigin, openTab })
   await button('Apps').click()
   await button('Team access').click()
   await button('New member').click()

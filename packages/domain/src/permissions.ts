@@ -9,13 +9,14 @@ export function permissions(profiles: Role[]): Permissions {
   const fees = has('ERP Admin', 'Accounts Manager', 'Accounts User')
   const grade = has('Moderator', 'Batch Evaluator')
   const lessons = grade || has('Course Creator')
+  const teach = roster || lessons
+  // An administrator has no family record, so this needs its own role.
+  const family = profiles.includes('Parent') || profiles.includes('Student')
   const apps: App[] = []
   if (crmRead || has('CRM Contractor')) apps.push('CRM')
   if (roster || fees) apps.push('ERP')
-  if (lessons || has('LMS Student')) apps.push('LMS')
+  if (teach || family || has('LMS Student')) apps.push('LMS')
   if (has('HR Manager', 'HR User', 'Leave Approver', 'Employee')) apps.push('HRMS')
-  // An administrator has no family record, so this needs its own role.
-  const family = profiles.includes('Parent') || profiles.includes('Student')
   if (family) apps.push('Portal')
   return {
     apps,
@@ -33,6 +34,7 @@ export function permissions(profiles: Role[]): Permissions {
     hrLeave: has('HR Manager', 'Leave Approver'),
     hrSelf: has('Employee'),
     family,
+    teach,
     lessons,
     grade,
   }

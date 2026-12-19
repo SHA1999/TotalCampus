@@ -17,7 +17,15 @@ test('Each membership profile opens only its assigned apps', () => {
   for (const [app, profiles] of Object.entries(groups)) {
     for (const role of profiles) {
       const access = permissions([role])
-      assert.deepEqual(access.apps, [app], role)
+      // Teachers and families also open the learning platform.
+      const learns = ['ERP Admin', 'Education User', 'Parent', 'Student'].includes(role)
+      const expected = learns ? [app, 'LMS'] : [app]
+      assert.deepEqual([...access.apps].sort(), expected.sort(), role)
+      assert.equal(
+        access.teach,
+        app === 'LMS' ? role !== 'LMS Student' : ['ERP Admin', 'Education User'].includes(role),
+        role,
+      )
       assert.equal(access.schoolAdmin, false, role)
       assert.equal(access.crmAdmin, role === 'CRM Admin', role)
       assert.equal(access.payment, ['ERP Admin', 'Accounts Manager'].includes(role), role)

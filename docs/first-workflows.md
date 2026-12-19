@@ -35,7 +35,7 @@ See the [pinned source inventory](reference-inventory.md) for the definitions an
 1. **Staff sign-in and permissions.** Use an authenticated session, verified school membership, scoped staff roles and a school switch restricted to active memberships. Test a removed member, a clerk who cannot mark a lesson and a teacher who cannot post a payment. Replace full-workspace reads with paged, role-specific responses.
 2. **Student records and admissions.** Separate the permanent student ID, guardian links, academic year, class, section and enrolment. Test two siblings with one phone, duplicate imports, last-seat contention and a returning student. Include waitlist, withdrawal and audit history.
 3. **Finance.** Agree the school fee structure and ledger boundary. Implement instalments, concessions, payment orders and signed gateway callbacks in a sandbox. Reconcile duplicates, refunds and daily totals before using real money.
-4. **Learning and teaching.** Add a real learner session, content ownership, publication, roster changes, attempts and assignment feedback. Test that leaving a class revokes access and history survives. Keep official exam results separate.
+4. **Learning and teaching.** The first version is in the [learning guide](learning.md). The original goal: add a real learner session, content ownership, publication, roster changes, attempts and assignment feedback. Test that leaving a class revokes access and history survives. Keep official exam results separate.
 5. **Pilot preparation.** Rehearse a synthetic import and single-school restore. Test attendance peaks and reporting load, document backup and deletion policies, review children's data obligations for India and confirm operational support.
 
 ## Running future cloud sessions

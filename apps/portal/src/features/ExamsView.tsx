@@ -4,7 +4,7 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ReportCards, resultOf } from '@campus/workspace/features/exams/ReportCards'
 import { academicLabel } from '@campus/workspace/features/forms/shared'
 import { pretty } from '@campus/workspace/lib/format'
-import { Rows } from './Rows'
+import { Rows } from '@campus/workspace/features/forms/Rows'
 
 export function ExamsView({ record }: { record: FamilyRecord }) {
   const { data } = useWorkspace()
