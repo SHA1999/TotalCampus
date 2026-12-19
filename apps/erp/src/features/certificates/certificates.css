@@ -1,0 +1,114 @@
+.certificates .row-actions {
+  white-space: nowrap;
+}
+.certificates tr.cancelled {
+  opacity: 0.62;
+}
+.certificates-warning {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  color: var(--warning);
+  background: var(--warning-bg);
+  font-size: 12.5px;
+}
+.id-preview,
+.id-sheet {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+  padding: 16px 20px 20px;
+}
+.id-card {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 10px 14px;
+  padding: 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 12.5px;
+  break-inside: avoid;
+}
+.id-card header {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 2px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--brand);
+}
+.id-card header small {
+  color: var(--sub);
+}
+.id-photo {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 78px;
+  border-radius: 8px;
+  background: var(--shade);
+  color: var(--sub);
+  font-weight: 650;
+  font-size: 18px;
+}
+.id-card dl {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 4px 8px;
+  margin: 0;
+}
+.id-card dt {
+  color: var(--sub);
+}
+.id-card dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+@media print {
+  .certificate-page {
+    display: grid;
+    gap: 18px;
+    break-after: page;
+    line-height: 1.6;
+  }
+  .certificate-page:last-child {
+    break-after: auto;
+  }
+  .certificate-page header {
+    text-align: center;
+    border-bottom: 2px solid #000;
+    padding-bottom: 10px;
+  }
+  .certificate-page h1,
+  .certificate-page h2 {
+    margin: 0;
+  }
+  .certificate-page h2 {
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-size: 16px;
+  }
+  .certificate-signatures {
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    margin-top: 72px;
+  }
+  .certificate-signatures span {
+    flex: 1;
+    padding-top: 6px;
+    border-top: 1px solid #000;
+  }
+  .id-sheet {
+    grid-template-columns: repeat(2, 85.6mm);
+    gap: 6mm;
+    padding: 0;
+  }
+  .id-card {
+    min-height: 54mm;
+    border-color: #000;
+    color: #000;
+  }
+}

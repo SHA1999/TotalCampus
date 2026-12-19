@@ -29,7 +29,13 @@ const StaffLogin = dynamic(() => import('../features/auth/StaffLogin').then((m) 
 })
 
 const names = { maple: 'Maple Grove School', cedar: 'Cedar Heights School' }
+// Families apply without signing in. Their pages skip the staff session entirely.
 export function WorkspaceShell({ children, app }: { children: ReactNode; app?: App }) {
+  const pathname = usePathname()
+  if (pathname?.startsWith('/apply/')) return <div className="public-page">{children}</div>
+  return <StaffShell app={app}>{children}</StaffShell>
+}
+function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   const router = useRouter()
   const pathname = usePathname()
   const section = (Object.keys(paths) as Page[]).find((p) => paths[p] === pathname) ?? 'Apps'

@@ -1,0 +1,173 @@
+import { createHash } from 'node:crypto'
+import { sql, type Tx } from '@campus/database'
+import {
+  employeeCommand,
+  importCommand,
+  type EmployeeCommand,
+  type ImportResult,
+} from '@campus/contracts'
+import { denied, member, Problem } from './base'
+import { admitFamily, type Admission } from './onlineAdmissions'
+import { saveEmployee } from './staff'
+
+// Row IDs come from the request, so sending the same import again saves nothing new.
+const rowId = (request: string, kind: string, row: number) => {
+  const h = createHash('sha256').update(`${request}:${kind}:${row}`).digest('hex')
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`
+}
+const get = (row: Record<string, string>, key: string) => {
+  const found = Object.keys(row).find(
+    (k) => k.trim().toLowerCase().replace(/[\s_]/g, '') === key.toLowerCase(),
+  )
+  return found ? row[found].trim() : ''
+}
+// Accepts 2014-06-30, 30/06/2014 and 30-06-2014.
+export function csvDate(value: string) {
+  const local = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(value)
+  const iso = local
+    ? `${local[3]}-${local[2].padStart(2, '0')}-${local[1].padStart(2, '0')}`
+    : value
+  const [y, m, d] = iso.split('-').map(Number)
+  const day = new Date(Date.UTC(y, m - 1, d))
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) && day.getUTCDate() === d && day.getUTCMonth() === m - 1
+    ? iso
+    : ''
+}
+
+type Checked<T> = { rows: { row: number; value: T }[]; errors: ImportResult['errors'] }
+
+async function checkStudents(tx: Tx, input: Record<string, string>[], request: string) {
+  const [{ today, year }] = (
+    await tx.execute(sql`SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text AS today,
+      extract(year FROM now() AT TIME ZONE 'Asia/Kolkata')::int AS year`)
+  ).rows
+  const out: Checked<Admission> = { rows: [], errors: [] }
+  const seen = new Set<string>()
+  for (const [i, raw] of input.entries()) {
+    const row = i + 2 // The header is line 1 of the file.
+    const problems: string[] = []
+    const student = get(raw, 'student') || get(raw, 'name')
+    const guardian = get(raw, 'guardian')
+    const birthDate = csvDate(get(raw, 'birthDate') || get(raw, 'dob'))
+    const grade = Number(get(raw, 'grade').replace(/^class\s*/i, ''))
+    const phone = get(raw, 'phone')
+      .replace(/[\s-]/g, '')
+      .replace(/^(\+91|0)/, '')
+    const email = get(raw, 'email')
+    if (student.length < 2 || student.length > 80) problems.push('student name is missing')
+    if (guardian.length < 2 || guardian.length > 80) problems.push('guardian name is missing')
+    if (!birthDate || birthDate > String(today)) problems.push('birth date is not a valid date')
+    if (!Number.isInteger(grade) || grade < 1 || grade > 12) problems.push('class must be 1 to 12')
+    if (!/^[6-9]\d{9}$/.test(phone)) problems.push('phone must be a 10 digit mobile number')
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problems.push('email is not valid')
+    const key = `${student.toLowerCase()}|${birthDate}`
+    if (!problems.length && seen.has(key))
+      problems.push('the same student appears earlier in the file')
+    seen.add(key)
+    if (problems.length) {
+      out.errors.push({ row, message: problems.join('; ') })
+      continue
+    }
+    out.rows.push({
+      row,
+      value: {
+        id: rowId(request, 'students', i),
+        student,
+        guardian,
+        phone,
+        email,
+        grade,
+        birthDate,
+        relationship: get(raw, 'relationship') || 'Guardian',
+        previousSchool: get(raw, 'previousSchool'),
+        address: get(raw, 'address'),
+        academicYear: String(year),
+        note: 'Imported from a student list',
+        source: 'Walk-in',
+      },
+    })
+  }
+  // A lead with the same child and phone is probably this student already.
+  for (const r of out.rows) {
+    const dup = await tx.execute(sql`SELECT 1 FROM campus.enquiries WHERE id<>${r.value.id}
+      AND lower(student)=lower(${r.value.student}) AND phone=${r.value.phone} LIMIT 1`)
+    if (dup.rowCount)
+      out.errors.push({ row: r.row, message: 'a lead with this student and phone already exists' })
+  }
+  out.rows = out.rows.filter((r) => !out.errors.some((e) => e.row === r.row))
+  return out
+}
+
+async function checkStaff(tx: Tx, input: Record<string, string>[], request: string) {
+  const out: Checked<EmployeeCommand> = { rows: [], errors: [] }
+  const codes = new Set<string>()
+  for (const [i, raw] of input.entries()) {
+    const row = i + 2
+    const value = {
+      id: rowId(request, 'staff', i),
+      code: get(raw, 'code').toUpperCase(),
+      name: get(raw, 'name'),
+      designation: get(raw, 'designation'),
+      department: get(raw, 'department'),
+      joined: csvDate(get(raw, 'joined')),
+      left: null,
+      login: null,
+      version: 0,
+    }
+    const parsed = employeeCommand.safeParse(value)
+    const problems = parsed.success
+      ? []
+      : [...new Set(parsed.error.issues.map((x) => String(x.path[0])))].map((f) =>
+          f === 'code'
+            ? 'staff number must be letters, digits, / or -'
+            : f === 'joined'
+              ? 'joining date is not a valid date'
+              : `${f} must be 2 to ${f === 'name' ? 80 : 60} characters`,
+        )
+    if (!problems.length && codes.has(value.code)) problems.push('staff number repeats in the file')
+    codes.add(value.code)
+    if (!problems.length) {
+      const taken = await tx.execute(
+        sql`SELECT 1 FROM campus.employees WHERE code=${value.code} AND id<>${value.id}`,
+      )
+      if (taken.rowCount) problems.push('another staff member has this staff number')
+    }
+    if (problems.length) out.errors.push({ row, message: problems.join('; ') })
+    else out.rows.push({ row, value })
+  }
+  return out
+}
+
+export async function importRecords(tx: Tx, input: unknown): Promise<ImportResult> {
+  const c = importCommand.parse(input)
+  const { permissions: p } = await member(tx)
+  if (c.kind === 'students' ? !p.crmWrite : !p.hrManage) throw denied()
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(23,hashtext(campus.school_ctx()))`)
+  // A repeated student import finds its own leads and reports what was saved before.
+  if (c.kind === 'students') {
+    const ids = c.rows.map((_, i) => rowId(c.requestId, 'students', i))
+    const done = await tx.execute(
+      sql`SELECT count(*)::int AS n FROM campus.enquiries WHERE id = ANY(${sql.param(ids)}::uuid[])`,
+    )
+    const n = Number(done.rows[0].n)
+    if (n) return { total: c.rows.length, valid: n, errors: [], saved: n }
+  }
+  const checked =
+    c.kind === 'students'
+      ? await checkStudents(tx, c.rows, c.requestId)
+      : await checkStaff(tx, c.rows, c.requestId)
+  const result = {
+    total: c.rows.length,
+    valid: checked.rows.length,
+    errors: checked.errors.sort((x, y) => x.row - y.row),
+    saved: 0,
+  }
+  if (!c.commit) return result
+  if (result.errors.length)
+    throw new Problem(400, 'Fix the rows with errors, or remove them, before importing.')
+  for (const r of checked.rows) {
+    if (c.kind === 'students') await admitFamily(tx, r.value as Admission)
+    else await saveEmployee(tx, r.value)
+  }
+  return { ...result, saved: checked.rows.length }
+}

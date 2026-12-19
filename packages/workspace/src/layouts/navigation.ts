@@ -4,6 +4,7 @@ import { day } from '../lib/format'
 export const pages = [
   'Leads',
   'Follow-ups',
+  'Applications',
   'Students',
   'Attendance',
   'Timetable',
@@ -11,6 +12,7 @@ export const pages = [
   'Transport',
   'Hostel',
   'Notices',
+  'Certificates',
   'Fees',
   'Fee billing',
   'Accounting',
@@ -46,6 +48,7 @@ export const paths = {
   'Team access': '/access',
   Leads: '/admissions',
   'Follow-ups': '/admissions/follow-ups',
+  Applications: '/admissions/applications',
   Students: '/erp/students',
   Attendance: '/erp/attendance',
   Timetable: '/erp/timetable',
@@ -53,6 +56,7 @@ export const paths = {
   Transport: '/erp/transport',
   Hostel: '/erp/hostel',
   Notices: '/erp/notices',
+  Certificates: '/erp/certificates',
   Fees: '/erp/fees',
   'Fee billing': '/erp/billing',
   Accounting: '/erp/accounting',
@@ -79,7 +83,7 @@ export const todayOrLate = (e: Enquiry) =>
   e.stage !== 'Admitted' && e.followUp && e.followUp <= day()
 
 export const sections: Record<App, Page[]> = {
-  CRM: ['Leads', 'Follow-ups', ...crmPages],
+  CRM: ['Leads', 'Follow-ups', 'Applications', ...crmPages],
   ERP: [
     'Students',
     'Attendance',
@@ -88,6 +92,7 @@ export const sections: Record<App, Page[]> = {
     'Transport',
     'Hostel',
     'Notices',
+    'Certificates',
     'Fees',
     'Fee billing',
     'Accounting',
@@ -127,6 +132,7 @@ export function allowed(page: Page, p: Permissions) {
     case 'Hostel':
       return p.roster || p.fees
     case 'Notices':
+    case 'Certificates':
       return p.manageAcademics
     case 'Fees':
     case 'Fee billing':

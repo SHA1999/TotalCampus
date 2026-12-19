@@ -1,0 +1,121 @@
+.public-page {
+  min-height: 100dvh;
+  background: var(--muted);
+}
+.apply-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px clamp(14px, 4vw, 40px);
+  border-bottom: 1px solid var(--edge);
+  background: var(--surface);
+}
+.apply-main {
+  display: grid;
+  gap: 16px;
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: 28px clamp(12px, 4vw, 24px) 48px;
+}
+.apply-title p {
+  margin: 0 0 4px;
+  color: var(--sub);
+  font-weight: 560;
+}
+.apply-title h1 {
+  margin: 0;
+  font-size: clamp(22px, 4vw, 28px);
+  letter-spacing: -0.5px;
+}
+.apply-note,
+.apply-hint {
+  margin: 0;
+  color: var(--secondary-ink);
+  font-size: 13.5px;
+}
+.apply .panel h2 {
+  margin: 0;
+  padding: 18px 24px 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.apply footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.apply-fee {
+  margin-right: auto;
+  color: var(--sub);
+  font-size: 13px;
+}
+.apply-document {
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.apply-document input {
+  width: 100%;
+  border-radius: 7px;
+  padding: 10px 11px;
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  font-size: 13px;
+}
+.apply-done {
+  display: grid;
+  gap: 14px;
+  padding: 22px 24px;
+  font-size: 14px;
+}
+.apply-done h2 {
+  padding: 0 !important;
+}
+.apply-done p {
+  margin: 0;
+}
+.apply-done dl {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 9px 14px;
+  margin: 0;
+}
+.apply-done dt {
+  color: var(--sub);
+}
+.apply-done dd {
+  margin: 0;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+.apply-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.apply-foot {
+  margin: 0;
+  font-size: 13px;
+  color: var(--sub);
+}
+@media (max-width: 600px) {
+  .apply .grid {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+  .apply-document {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .apply-document .select-trigger {
+    grid-column: 1 / -1;
+  }
+  .apply-done dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .apply-done dd {
+    margin-bottom: 6px;
+  }
+}

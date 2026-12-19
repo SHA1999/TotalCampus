@@ -1,0 +1,88 @@
+# Online admissions, certificates and imports
+
+This guide covers the family application form, the staff review desk, students who leave, bonafide and transfer certificates, ID cards and CSV imports. Use fictional data only. Migration `022_online_admissions.sql` adds the tables.
+
+## Take applications online
+
+1. Open **CRM → Applications** as Admin, CRM Admin, CRM Manager, CRM User or Counsellor. Viewer can read the desk but not change it.
+2. Choose **Admission settings**. Tick **Accept applications on the public form**, set the admission year, choose the open classes, the application fee in rupees (0 for none) and a note for families. Save.
+3. Share the link shown under the heading, for example `/apply/maple`. It opens without signing in.
+4. The family fills in the child, the guardian, an optional previous admission number and the documents they will bring, then sends the form. The page shows a reference such as `APP-2027-3` and an 8 character access code. The code is stored only as a hash. Staff never see it, so a lost code means the family calls the school.
+5. The family opens **Check your application** at `/apply/<school>/status` with the reference and code. They see the status, fee state, interview slot, waitlist position and offer date. They can accept or decline an open offer and withdraw an open application.
+
+The same child (name, date of birth and mobile number) cannot have two open applications in one year. Each address may send 25 applications and 60 status checks in ten minutes.
+
+## Review an application
+
+Open a row on the Applications desk. **Next step** lists only the steps the current status allows. The server checks the same rules.
+
+| Status | Steps |
+| --- | --- |
+| Submitted, Interview | Book an interview or test, record the fee, add notes, offer a place, move to the waitlist, do not offer a place, record a withdrawal |
+| Waitlisted | Offer a place, rebook, record the fee, notes, do not offer, withdrawal |
+| Offered | Record the family's answer, record the fee, notes |
+| Accepted | **Admit as a student**, record the fee, withdrawal |
+
+- **Interview slots** holds dated interview or test sittings with a room and a number of families. A full or closed slot cannot be booked. Closing a slot keeps existing bookings.
+- An offer needs the application fee paid, waived or not required, and an answer-by date. The family cannot accept after that date.
+- The waitlist is ordered by when the application arrived, per class and year.
+- **Admit as a student** runs the existing admission step: it creates the lead in CRM at stage Admitted, the enrolment, the student and guardian records and the admission charge, in one transaction. The application then links to that lead.
+- **Possible earlier record** appears when the previous admission number, the name and birth date, or the first name and a guardian's phone match a student the school already has. It shows whether that student left. Staff decide; nothing is merged automatically.
+
+Every step adds a line to the application's history with the staff member's name, or "Family" for public steps.
+
+The application fee is recorded by hand with a receipt reference. Online payment comes with the online fee collection work. Documents are names only until the shared upload service from the learning work is available.
+
+## Record that a student left
+
+Open **ERP → Certificates** as Admin or ERP Admin. On the **Students** tab choose **Record leaving**, enter the last day, the conduct and the reason.
+
+- The current annual enrolment closes, so the student leaves this year's class lists. Bus seats and hostel beds end on the last day. Attendance, marks, fees and history stay.
+- A student who has not been placed in a section this year must be placed first, because a closed annual enrolment needs its year.
+- The last day cannot be in the future or before admission.
+
+## Issue certificates
+
+- **Bonafide** is for a current student. Add a purpose such as a bank account.
+- **Transfer certificate** is for a student who has left and owes no fees. The dialog shows the outstanding amount and the server refuses while any remains. A student holds one valid transfer certificate at a time.
+- Each kind is numbered separately per school, for example `BC/2026/0004` and `TC/2026/0001`. The certificate stores the name, class, section, birth date, guardians, admission date and leaving details as they were when it was issued. Later record changes do not alter it.
+- **Issued** lists every certificate. **Print** opens the printable page. **Cancel** needs a reason, keeps the number used and marks it cancelled. A new transfer certificate can then be issued.
+
+## Print ID cards
+
+The **ID cards** tab picks a class section and previews the cards. **Print** lays out credit-card sized cards with the school, name, admission number, class and roll, birth date and a guardian's phone. There is no photo yet; the card shows initials until uploads are available.
+
+## Import students and staff from CSV
+
+- **CRM → Applications → Import students** expects `student, birthDate, grade, guardian, relationship, phone, email`. Optional columns: `previousSchool`, `address`. Dates may be `2016-02-14`, `14/02/2016` or `14-02-2016`. `grade` may be `5` or `Class 5`. Phones may carry `+91` or spaces.
+- **HRMS → Staff → Import staff** expects `code, name, designation, department, joined`. It needs HR Manager.
+- Choosing a file checks every row and lists the line numbers and what to fix. Nothing is saved while any row has an error. Up to 500 rows per file.
+- An imported student goes through the same admission step as an online application, including the demo admission charge. A row whose child and phone already exist as a lead is refused.
+- The import ID is fixed for the chosen file, so sending it again after a lost response saves nothing new.
+
+## API
+
+| Endpoint | Who | What |
+| --- | --- | --- |
+| GET /public/admissions/:school | Anyone | Form settings: school name, open, year, classes, fee, note |
+| POST /public/admissions/:school | Anyone | Sends an application. Returns the reference, access code and fee |
+| POST /public/admissions/:school/status | Anyone with reference and code | Progress |
+| POST /public/admissions/:school/answer | Anyone with reference and code | Accept, decline or withdraw |
+| GET /applications, GET /applications/:id | CRM readers | Desk and one application with history and earlier-record matches |
+| POST /applications/:id | CRM writers | One step, with the version last seen |
+| POST /admission-settings, POST /admission-slots | CRM writers | Settings and slots, with versions |
+| POST /imports | CRM writers for students, HR Manager for staff | Preview (`commit: false`) or import |
+| GET /erp/certificates, POST /erp/certificates, POST /erp/certificates/:id/cancel, POST /erp/withdrawals | Admin, ERP Admin | Certificates desk, issue, cancel, record leaving |
+
+The public routes take the school from the URL and run without a user. They only reach the database through `SECURITY DEFINER` functions (`admission_form`, `submit_application`, `application_status`, `answer_application`) that name the school and touch only applications. Staff tables use forced row security by school with the CRM roles for applications and the student record roles for certificates and withdrawals. The access code hash column is not granted to the API role. See the [contracts](../packages/contracts/src/admissions.ts) and the [integration checks](../tests/admission-checks.mjs).
+
+## Reference
+
+Frappe Education's Student Applicant (statuses Applied, Approved, Rejected, Admitted and an application fee flag), Student Admission (published admission window per program) and the transfer and bonafide print formats informed this design. Differences: the family keeps a reference and access code instead of a portal account, interviews are bookable slots, and the waitlist is explicit.
+
+## Not done yet
+
+- Online payment of the application fee and automatic receipts (online fee collection).
+- Document uploads, applicant photos on ID cards (shared uploads).
+- Email or SMS to families when the status changes (notifications).
+- Readmitting a returning student under the same permanent student record. Today a returning student is admitted as a new student and the earlier record is shown for review.

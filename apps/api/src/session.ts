@@ -31,17 +31,35 @@ export function actor(header?: string) {
     throw new HttpException('Sign in again to renew your session.', 401)
   return { school, user, revision: Number(revision) }
 }
+function translate(err: unknown): never {
+  if (err instanceof HttpException) throw err
+  if (err instanceof Problem) throw new HttpException(err.message, err.status)
+  if (err instanceof Error && err.name === 'ZodError') {
+    // Show the first field message written for people, such as a mobile number hint.
+    const issue = (err as unknown as { issues?: { message?: string }[] }).issues?.find((i) =>
+      /^[A-Z].*\.$/.test(i.message ?? ''),
+    )
+    throw new HttpException(issue?.message ?? 'Check the submitted fields.', 400)
+  }
+  if ((err as { cause?: { code?: string } }).cause?.code === '23505')
+    throw new HttpException('That entry already exists.', 409)
+  console.error('Database operation failed', err instanceof Error ? err.name : 'Unknown error')
+  throw new HttpException('Could not save or load records. Try again.', 500)
+}
 export async function run<T>(header: string, fn: (tx: Tx) => Promise<T>) {
   try {
     return await asStaff(db, actor(header), fn)
   } catch (err) {
-    if (err instanceof HttpException) throw err
-    if (err instanceof Problem) throw new HttpException(err.message, err.status)
-    if (err instanceof Error && err.name === 'ZodError')
-      throw new HttpException('Check the submitted fields.', 400)
-    if ((err as { cause?: { code?: string } }).cause?.code === '23505')
-      throw new HttpException('That entry already exists.', 409)
-    console.error('Database operation failed', err instanceof Error ? err.name : 'Unknown error')
-    throw new HttpException('Could not save or load records. Try again.', 500)
+    translate(err)
+  }
+}
+// Steps a family takes without signing in. The school comes from the URL and no user is set.
+export async function runPublic<T>(school: string, fn: (tx: Tx, school: string) => Promise<T>) {
+  if (!sessionChoice.safeParse({ school }).success)
+    throw new HttpException('Record not found for this school.', 404)
+  try {
+    return await db.transaction((tx) => fn(tx, school))
+  } catch (err) {
+    translate(err)
   }
 }

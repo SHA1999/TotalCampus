@@ -1,7 +1,7 @@
 'use client'
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Plus, Upload } from 'lucide-react'
 import type { StaffDirectory, StaffMember } from '@campus/contracts'
 import { Button, Tabs } from '@campus/ui'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -12,12 +12,17 @@ import { pretty } from '@campus/workspace/lib/format'
 const StaffDialog = dynamic(() => import('./StaffDialog').then((m) => m.StaffDialog), {
   loading: () => <LoadingOverlay />,
 })
+const ImportDialog = dynamic(
+  () => import('@campus/workspace/features/forms/ImportDialog').then((m) => m.ImportDialog),
+  { loading: () => <LoadingOverlay /> },
+)
 
 export function StaffPage() {
   const { permissions } = useWorkspace().data
   const { data, error, reload } = useReport<StaffDirectory>('hrms/staff')
   const [view, setView] = useState('Working')
   const [editing, setEditing] = useState<StaffMember | 'new'>()
+  const [importing, setImporting] = useState(false)
   const { setNotice, toast } = useNotice()
   if (!data)
     return error ? (
@@ -37,9 +42,14 @@ export function StaffPage() {
           <p>{data.staff.filter((s) => !hasLeft(s)).length} people working at the school.</p>
         </div>
         {permissions.hrManage && (
-          <Button onClick={() => setEditing('new')}>
-            <Plus size={17} /> New staff member
-          </Button>
+          <div className="finance-actions">
+            <Button variant="secondary" onClick={() => setImporting(true)}>
+              <Upload size={16} /> Import staff
+            </Button>
+            <Button onClick={() => setEditing('new')}>
+              <Plus size={17} /> New staff member
+            </Button>
+          </div>
         )}
       </header>
       {error && <div role="alert">{error}</div>}
@@ -104,6 +114,17 @@ export function StaffPage() {
           done={() => {
             setEditing(undefined)
             setNotice('Staff record saved')
+            void reload()
+          }}
+        />
+      )}
+      {importing && (
+        <ImportDialog
+          kind="staff"
+          close={() => setImporting(false)}
+          done={(saved) => {
+            setImporting(false)
+            setNotice(`${saved} staff members added`)
             void reload()
           }}
         />
