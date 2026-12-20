@@ -113,11 +113,12 @@ export function WorkspaceShell({ children, app }: { children: ReactNode; app?: A
     }
   }
   useEffect(() => {
-    request<{ mode: string }>('health')
+    request<{ mode: string; demo?: boolean }>('health')
       .then((r) => {
         const session = sessionStorage.getItem('tc-session')
         if (session) void load(undefined, session, true)
-        else if (r.mode === 'staff' || sessionStorage.getItem('tc-staff')) setRequireLogin(true)
+        else if (r.mode === 'staff' || r.demo === false || sessionStorage.getItem('tc-staff'))
+          setRequireLogin(true)
         else void load(sessionStorage.getItem('tc-school') === 'cedar' ? 'cedar' : 'maple')
       })
       .catch(() => setError('The demo API is unavailable.'))
@@ -171,6 +172,33 @@ export function WorkspaceShell({ children, app }: { children: ReactNode; app?: A
       </div>
     )
 
+  // A password change returns a new token. Keep the current page.
+  async function renew(next: string) {
+    sessionStorage.setItem('tc-staff', '1')
+    sessionStorage.setItem('tc-session', next)
+    return load(undefined, next, true)
+  }
+  function signOut() {
+    void request('auth/logout', token, {}).catch(() => undefined)
+    sessionStorage.removeItem('tc-session')
+    sequence.current++
+    setToken('')
+    setLogin(false)
+    setData(undefined)
+    setRequireLogin(true)
+    setError('')
+  }
+  const security = (close: () => void) => (
+    <button
+      className="text-action"
+      onClick={() => {
+        close()
+        open('Security')
+      }}
+    >
+      Security and sessions
+    </button>
+  )
   const accountMenu = () => {
     if (data.crm.staffOnly || sessionStorage.getItem('tc-staff')) setLogin(true)
     else setSchoolMenu(true)
@@ -260,6 +288,7 @@ export function WorkspaceShell({ children, app }: { children: ReactNode; app?: A
               token,
               busy,
               refresh: () => load(),
+              renew,
               inboxLead,
               openInbox: (lead) => open('Inbox', lead),
             }}
@@ -284,18 +313,8 @@ export function WorkspaceShell({ children, app }: { children: ReactNode; app?: A
           <StaffLogin submit={(t) => load(undefined, t)} close={() => setLogin(false)} />
           {(data.crm.staffOnly || sessionStorage.getItem('tc-staff')) && (
             <footer>
-              <button
-                className="text-action"
-                onClick={() => {
-                  sessionStorage.removeItem('tc-session')
-                  sequence.current++
-                  setToken('')
-                  setLogin(false)
-                  setData(undefined)
-                  setRequireLogin(true)
-                  setError('')
-                }}
-              >
+              {security(() => setLogin(false))}
+              <button className="text-action" onClick={signOut}>
                 Sign out
               </button>
             </footer>
@@ -322,6 +341,7 @@ export function WorkspaceShell({ children, app }: { children: ReactNode; app?: A
               Sign in with a username
               <ArrowRight size={18} />
             </button>
+            {security(() => setSchoolMenu(false))}
           </div>
         </Dialog>
       )}

@@ -9,14 +9,20 @@ import { Problem, staffOnly, equal, asStaff } from '@campus/domain'
 const key = readFileSync(join(home, 'session.key'))
 export const db = connection('api')
 const sign = (body: string) => createHmac('sha256', key).update(body).digest('hex')
-export function ticket(school: string, user: string, revision: number) {
-  const data = [school, user, revision, Date.now() + 43200000, staffOnly() ? 'staff' : 'demo'].join(
-    '.',
-  )
+const mode = () => (staffOnly() ? 'staff' : 'demo')
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+// The token names a server-side session, which can be ended before the signed expiry.
+export function ticket(
+  school: string,
+  user: string,
+  opened: { id: string; expires: number; revision: number },
+) {
+  const data = [school, user, opened.revision, opened.expires, mode(), opened.id].join('.')
   return { token: data + '.' + sign(data) }
 }
 export function actor(header?: string) {
-  const [school, user, revision, expiry, mode, sig, ...extra] = (
+  const [school, user, revision, expiry, kind, session, sig, ...extra] = (
     header?.startsWith('Bearer ') ? header.slice(7) : ''
   ).split('.')
   if (
@@ -24,12 +30,44 @@ export function actor(header?: string) {
     !sig ||
     !sessionChoice.safeParse({ school }).success ||
     !login.safeParse(user).success ||
-    mode !== (staffOnly() ? 'staff' : 'demo') ||
-    !equal(sig, sign([school, user, revision, expiry, mode].join('.'))) ||
+    kind !== mode() ||
+    !uuid.test(session) ||
+    !equal(sig, sign([school, user, revision, expiry, kind, session].join('.'))) ||
     Number(expiry) <= Date.now()
   )
     throw new HttpException('Sign in again to renew your session.', 401)
-  return { school, user, revision: Number(revision) }
+  return { school, user, revision: Number(revision), session }
+}
+
+// A short-lived proof that the password was right, exchanged for a session with a two-step code.
+export function challenge(school: string, user: string, revision: number) {
+  const data = ['two-step', school, user, revision, Date.now() + 300000].join('.')
+  return data + '.' + sign(data)
+}
+export function readChallenge(value: string) {
+  const [kind, school, user, revision, expiry, sig, ...extra] = value.split('.')
+  if (
+    kind !== 'two-step' ||
+    extra.length ||
+    !sig ||
+    !sessionChoice.safeParse({ school }).success ||
+    !login.safeParse(user).success ||
+    !equal(sig, sign([kind, school, user, revision, expiry].join('.'))) ||
+    Number(expiry) <= Date.now()
+  )
+    throw new HttpException('Sign in again. The code request has expired.', 401)
+  return { school: school as 'maple' | 'cedar', user, revision: Number(revision) }
+}
+
+export function failure(err: unknown): never {
+  if (err instanceof HttpException) throw err
+  if (err instanceof Problem) throw new HttpException(err.message, err.status)
+  if (err instanceof Error && err.name === 'ZodError')
+    throw new HttpException('Check the submitted fields.', 400)
+  if ((err as { cause?: { code?: string } }).cause?.code === '23505')
+    throw new HttpException('That entry already exists.', 409)
+  console.error('Database operation failed', err instanceof Error ? err.name : 'Unknown error')
+  throw new HttpException('Could not save or load records. Try again.', 500)
 }
 // A video player cannot send the session header, so it gets an address that opens one file for a few hours.
 // Access is checked again on every request.
@@ -51,13 +89,6 @@ export async function attempt<T>(session: () => Session, fn: (tx: Tx) => Promise
   try {
     return await asStaff(db, session(), fn)
   } catch (err) {
-    if (err instanceof HttpException) throw err
-    if (err instanceof Problem) throw new HttpException(err.message, err.status)
-    if (err instanceof Error && err.name === 'ZodError')
-      throw new HttpException('Check the submitted fields.', 400)
-    if ((err as { cause?: { code?: string } }).cause?.code === '23505')
-      throw new HttpException('That entry already exists.', 409)
-    console.error('Database operation failed', err instanceof Error ? err.name : 'Unknown error')
-    throw new HttpException('Could not save or load records. Try again.', 500)
+    failure(err)
   }
 }

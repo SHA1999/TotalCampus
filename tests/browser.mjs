@@ -8,6 +8,7 @@ import { supplyJourney } from './supply-browser.mjs'
 import { serviceJourney } from './service-browser.mjs'
 import { portalJourney } from './portal-browser.mjs'
 import { learningJourney } from './learning-browser.mjs'
+import { securityJourney } from './security-browser.mjs'
 import { chromium } from 'playwright'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -418,6 +419,8 @@ try {
     return tab
   }
   await portalJourney({ page, button, dialog, choose, switchProduct, openTab })
+  const { totp } = await import('../packages/domain/dist/index.js')
+  await securityJourney({ page, button, dialog, choose, snap, openTab, totp })
   await switchProduct('LMS')
   await button('Learning').click()
   await page

@@ -17,7 +17,7 @@ The working demo uses fictional Maple Grove and Cedar Heights administrators. Bo
 | View students | Uses the permanent student name for the roster, fee and course views. Admin and ERP Admin can correct the student profile and manage guardian relationships. | Each admission creates a separate student. Returning-student matching, annual progression and family sign-in are still planned. |
 | Record payment | The Fees screen settles the remaining admission charge in cash and posts it to the ledger. The worker adds one activity entry. [Fee billing](finance.md) covers class bills, part payments, concessions and receipts. | No money moves. No payment gateway, taxes or refunds. |
 | Open a lesson | Class placement determines access. One worked maths example and question are selected by grade band. The server marks the answer. Only a correct answer saves completion. | Staff can simulate a learner. No student credentials, teacher authoring, deadlines, proctoring or school marks. |
-| Change schools | Fetches a new demo session and clears the old filters. The server sets school and actor inside every application transaction. | Real authentication, school-host verification and membership selection must replace the public demo selector before any deployment. |
+| Change schools | Fetches a new demo session and clears the old filters. The server sets school and actor inside every application transaction. | Password, two-step and parent mobile sign-in exist (see [security](security.md)). Turn the public demo selector off with `TC_DEMO_SELECTOR=0` and add school-host verification before any deployment. |
 
 ## Relevant Frappe concepts
 

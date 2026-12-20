@@ -7,6 +7,8 @@ type Session = {
   data: Workspace
   token: string
   refresh: () => Promise<boolean>
+  // Replaces the session token, for example after a password change.
+  renew: (token: string) => Promise<boolean>
   inboxLead?: string
   openInbox: (lead: string) => void
   busy: boolean

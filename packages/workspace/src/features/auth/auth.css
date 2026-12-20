@@ -1,0 +1,38 @@
+form > .tabs {
+  padding: 16px 24px 0;
+}
+.sign-copy {
+  color: var(--sub);
+  font-size: 13px;
+}
+.sign-link {
+  justify-self: start;
+  font-size: 12.5px;
+  font-weight: 560;
+}
+.sign-note,
+.sign-sandbox {
+  grid-column: 1 / -1;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.sign-note {
+  margin: 12px;
+  color: var(--success);
+  background: var(--success-bg);
+  border-color: transparent;
+}
+.sign-sandbox {
+  background: var(--muted);
+}
+.sign-sandbox strong {
+  display: block;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--sub);
+  margin-bottom: 2px;
+}
