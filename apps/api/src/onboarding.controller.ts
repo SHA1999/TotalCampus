@@ -21,6 +21,7 @@ import {
   familyPayment,
   finishActivation,
   hashPassword,
+  identityMode,
   onboardingCase,
   onboardingDashboard,
   onboardingSettings,
@@ -37,6 +38,7 @@ import {
 } from '@campus/domain'
 import { sql } from '@campus/database'
 import { run, runAs } from './session'
+import { activateMember } from './accounts'
 
 const sqlSetPassword = (hashed: string) => sql`SELECT campus.set_own_password(${hashed})`
 
@@ -191,6 +193,7 @@ export class OnboardingController {
   ) {
     spend(req, 'activate', 20)
     const { login, password } = await runAs(asSchool(school), (tx) => readActivation(tx, body))
+    if (identityMode() === 'keycloak') return activateMember(school, login, password)
     const hashed = await hashPassword(password)
     await runAs(
       () => ({ school, user: login }),

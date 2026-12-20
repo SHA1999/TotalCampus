@@ -163,7 +163,7 @@ export const uploadQuery = z.strictObject({
 })
 export const activationCommand = z.strictObject({
   token: z.string().min(20).max(200),
-  password: z.string().min(10, 'Use at least 10 characters.').max(200),
+  password: z.string().min(12, 'Use at least 12 characters.').max(128),
 })
 
 // Staff steps on a case.

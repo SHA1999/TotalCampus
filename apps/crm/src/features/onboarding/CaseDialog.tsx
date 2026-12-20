@@ -100,7 +100,7 @@ export function CaseDialog({
   const view = async (doc: CaseDocument) => {
     setError('')
     const response = await fetch(`/api/onboarding/${id}/documents/${doc.id}/file`, {
-      headers: { Authorization: 'Bearer ' + token },
+      headers: token ? { Authorization: 'Bearer ' + token } : {},
       cache: 'no-store',
     })
     if (!response.ok) {

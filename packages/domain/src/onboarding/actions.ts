@@ -12,6 +12,7 @@ import { registerActions, registerWorkflow, type JobContext } from '../workflow'
 import { runChecks, recordChecks } from './checks'
 import { admissionNumber, caseOf, leadEvent, pad, rupees, settingsOf, type CaseRow } from './common'
 import { onboardingDefinition } from './definition'
+import { identityMode, keycloakUsername } from '../identity'
 import { activationToken } from './links'
 
 const days = (n: number) => new Date(Date.now() + n * 86_400_000)
@@ -71,7 +72,7 @@ async function compose(tx: Tx, c: CaseRow, purpose: Purpose, extra: Record<strin
     case 'Confirmation':
       return {
         subject: `${firstName(child)} is admitted to ${school}`,
-        body: `${greet} ${child} is admitted to Class ${c.grade} at ${school}. Student ID ${extra.studentNumber}, admission number ${extra.admissionNo}.${extra.receipt ? ' Receipt ' + extra.receipt + '.' : ''} Parents sign in to the portal with mobile ${extra.maskedPhone} and a one-time code. ${child} can set a password at {activation:${extra.login}} . ${ref}`,
+        body: `${greet} ${child} is admitted to Class ${c.grade} at ${school}. Student ID ${extra.studentNumber}, admission number ${extra.admissionNo}.${extra.receipt ? ' Receipt ' + extra.receipt + '.' : ''} ${extra.parents} ${child} can set a password at {activation:${extra.login}} . ${ref}`,
       }
     case 'Cancelled':
       return {
@@ -571,6 +572,14 @@ async function activate(ctx: JobContext) {
       throw new Problem(409, `The sign-in ${login} is already used by someone else.`)
     return !!m
   }
+  const keycloak = identityMode() === 'keycloak'
+  const created = Math.floor(Date.now() / 1000)
+  // The family chooses the password of a new sign-in from a one-time link.
+  const invite = (login: string) =>
+    tx.execute(sql`INSERT INTO campus.account_activations(school_id,login,token_hash,onboarding_id,expires,created)
+    VALUES(campus.school_ctx(),${login},${activationToken(school, login, created).hash},${c.id},
+      now()+interval '14 days',to_timestamp(${created})) ON CONFLICT DO NOTHING`)
+  let newParent = false
   let parentLogin = String(ctx.instance.facts.parentLogin ?? '')
   if (!parentLogin && guardian) {
     const [linked] = (
@@ -578,10 +587,12 @@ async function activate(ctx: JobContext) {
     ).rows
     parentLogin = linked ? String(linked.login) : 'parent-' + c.reference.toLowerCase()
     if (!linked) {
-      if (!(await used(parentLogin, 'Parent')))
+      if (!(await used(parentLogin, 'Parent'))) {
         await tx.execute(
           sql`SELECT campus.save_staff(${parentLogin},${main.name},ARRAY['Parent'],true,NULL)`,
         )
+        newParent = true
+      }
       await tx.execute(sql`INSERT INTO campus.portal_logins(school_id,login,guardian_id,actor)
         VALUES(campus.school_ctx(),${parentLogin},${guardian.id},campus.user_ctx()) ON CONFLICT DO NOTHING`)
     }
@@ -593,10 +604,9 @@ async function activate(ctx: JobContext) {
     )
   await tx.execute(sql`INSERT INTO campus.portal_logins(school_id,login,student_id,actor)
     VALUES(campus.school_ctx(),${studentLogin},${c.student_id},campus.user_ctx()) ON CONFLICT DO NOTHING`)
-  const created = Math.floor(Date.now() / 1000)
-  await tx.execute(sql`INSERT INTO campus.account_activations(school_id,login,token_hash,onboarding_id,expires,created)
-    VALUES(campus.school_ctx(),${studentLogin},${activationToken(school, studentLogin, created).hash},${c.id},
-      now()+interval '14 days',to_timestamp(${created})) ON CONFLICT DO NOTHING`)
+  await invite(studentLogin)
+  // Keycloak has no sign-in by mobile code, so a new parent also chooses a password.
+  if (keycloak && newParent) await invite(parentLogin)
   const today = await schoolToday(tx)
   const idCard = {
     school: await schoolName(tx),
@@ -614,7 +624,13 @@ async function activate(ctx: JobContext) {
     studentNumber: c.student_number,
     admissionNo: idCard.admissionNo,
     receipt: String(ctx.instance.facts.receipt ?? ''),
-    maskedPhone: idCard.guardianPhone,
+    parents: !keycloak
+      ? `Parents sign in to the portal with mobile ${idCard.guardianPhone} and a one-time code.`
+      : newParent
+        ? `Parents can set a password at {activation:${parentLogin}} .`
+        : parentLogin
+          ? `Parents sign in to the portal as ${keycloakUsername(school, parentLogin)}.`
+          : '',
     login: studentLogin,
   })
   await ctx.raise(

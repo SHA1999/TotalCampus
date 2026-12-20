@@ -191,7 +191,7 @@ Family (public, school from the URL, rate limited per address). These routes run
 | POST /public/onboarding/:school/submit | `{ consent: true, version }` |
 | POST /public/onboarding/:school/pay | The open payment order's checkout details, or `{ preparing: true }` while the worker makes a new order |
 | POST /public/onboarding/:school/sandbox-pay | Sandbox only: the server signs and handles a `payment.captured` webhook |
-| POST /public/activate/:school | `{ token, password }` → sets the Student sign-in's password once |
+| POST /public/activate/:school | `{ token, password }` → sets the password of a new sign-in once. With Keycloak this creates the account, and new parents get a link too |
 
 Gateway: the existing `POST /hooks/:school/Razorpay` webhook settles onboarding orders too.
 
@@ -200,7 +200,7 @@ Gateway: the existing `POST /hooks/:school/Razorpay` webhook settles onboarding 
 - **CRM → Onboarding** (`/admissions/onboarding`): tiles for each queue and the two rates, a table filtered by queue, and a case page with stage, documents with **View**, **Verify**, **Reject** and **Ask for a correction**, the checks, the fee and concession, actions, and a timeline merging transitions, messages, checks, decisions and payment events.
 - **Onboarding settings** dialog on the same page: Student ID format with a preview, link lifetime and reminders, review policy, retention, consent text, and the document requirements.
 - **Family form** (`/apply/<school>/onboard?t=…`, in the portal zone with the other public admission pages): confirm the code, then one form with the child, guardians, address and previous school, the documents and consent. **Save and finish later** keeps a draft; each upload is saved at once. The page shows each document's status and reason, then the payment step and finally the Student ID, admission number and digital ID card. It works on a phone without sideways scrolling and refreshes itself while the school is working on the case.
-- **Activation** (`/apply/<school>/activate?t=…`): the student chooses a password once. Staff can copy a fresh link from the case with **Copy the student’s activation link**.
+- **Activation** (`/apply/<school>/activate?t=…`): the student chooses a password once. With [Keycloak](keycloak.md) a new parent gets a link as well, because parents cannot sign in with a mobile code there. Staff can copy a fresh link from the case with **Copy the student’s activation link**.
 - **ID card**: the digital ID card with the Student ID is shown on the case and on the family's confirmation page, ready to print.
 
 ## 1.11 Security and compliance

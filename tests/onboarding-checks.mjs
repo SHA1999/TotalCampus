@@ -485,7 +485,27 @@ export async function onboardingTests({
     assert.notEqual(again.orderId, view.payment.orderId)
     const paid = await ok(as('sandbox-pay', { outcome: 'success' }))
     assert.equal(paid.outcome, 'Recorded with an advance')
-    await settle()
+    // Only the worker runs in this mode here. tests/keycloak covers the links themselves.
+    process.env.TC_AUTH = 'keycloak'
+    try {
+      await settle()
+    } finally {
+      process.env.TC_AUTH = 'local'
+    }
+    // Keycloak has no sign-in by mobile code, so a new parent also gets a link to choose a password.
+    const { rows: invited } = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+      tx.execute(sql`SELECT login FROM campus.account_activations ORDER BY login`),
+    )
+    assert.equal(invited.length, 2)
+    const { rows: told } = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+      tx.execute(sql`SELECT body FROM campus.onboarding_messages WHERE purpose='Confirmation'`),
+    )
+    assert.ok(told.length)
+    for (const { login } of invited)
+      assert.ok(
+        told.every((m) => m.body.includes('{activation:' + login + '}')),
+        login,
+      )
     c = await caseOf(anaya.id)
     assert.equal(c.state, 'Completed', JSON.stringify(c.timeline.slice(-5)))
     assert.match(c.studentNumber, new RegExp('^MGS-' + year + '-000001$'))
@@ -568,7 +588,7 @@ export async function onboardingTests({
       await fails(
         400,
         call('public/activate/maple', null, { token, password: 'short' }),
-        /10 characters/,
+        /12 characters/,
       )
       const password = 'Anaya-' + randomUUID()
       const done = await ok(call('public/activate/maple', null, { token, password }))

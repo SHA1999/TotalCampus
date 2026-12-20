@@ -5,7 +5,7 @@ import { request } from '@campus/api-client'
 import { PublicFrame } from './ApplyPage'
 import './apply.css'
 
-// A new student chooses a password once, from the link in the admission confirmation.
+// A new student or parent chooses a password once, from the link in the admission confirmation.
 export function ActivatePage({ school }: { school: string }) {
   const [token, setToken] = useState('')
   const [login, setLogin] = useState('')
@@ -17,7 +17,7 @@ export function ActivatePage({ school }: { school: string }) {
     if (!t) setError('Open the activation link from the admission confirmation.')
   }, [])
   return (
-    <PublicFrame title="Activate the student sign-in">
+    <PublicFrame title="Activate your sign-in">
       {login ? (
         <section className="panel apply-done" aria-live="polite">
           <p>
@@ -66,8 +66,8 @@ export function ActivatePage({ school }: { school: string }) {
                   name="password"
                   type="password"
                   required
-                  minLength={10}
-                  maxLength={200}
+                  minLength={12}
+                  maxLength={128}
                   autoComplete="new-password"
                 />
               </label>
@@ -77,8 +77,8 @@ export function ActivatePage({ school }: { school: string }) {
                   name="again"
                   type="password"
                   required
-                  minLength={10}
-                  maxLength={200}
+                  minLength={12}
+                  maxLength={128}
                   autoComplete="new-password"
                 />
               </label>
