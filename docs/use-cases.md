@@ -519,13 +519,18 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 **Who:** Any signed-in member. **Where:** **Switch schools** → **Sign out**.
 **Example:** Test Employee signs out. After a reload the sign-in form shows again.
 
+### ACC-04 See core ERP pages first and only the pages your role allows
+**Who:** Administrator, accountant and teacher. **Where:** the ERP sidebar.
+**Example:** The administrator's ERP sidebar lists **Core ERP** (Accounting, Purchasing, Stock, Assets) first, then **School** (Students, Attendance, Timetable, Exams, Certificates, Fees, Fee billing, Transport, Hostel, Notices, Notifications, Family messages). Test Accountant (Accounts User) sees all of Core ERP but under School only Fees, Fee billing, Transport and Hostel. Test Teacher (Education User) sees no Core ERP heading, only the school day pages, and opening `/erp/accounting` shows an access message.
+**Checks:** headings appear only when the person may open a page under them, and the order stays the same for every role.
+
 ## Not covered by browser tests yet
 
 | Capability | Why | Where it is tested instead |
 | --- | --- | --- |
 | Promote a student or repeat a class | The API supports it but no screen opens the annual history dialog yet | `tests/progression-checks.mjs` |
 | Close a financial year | Needs an earlier financial year with postings, which the fresh demo does not have | `tests/finance-checks.mjs` |
-| CRM Viewer, Contractor and restricted ERP, HR and accounts roles | Role filtering is checked at the API | `tests/app-roles.test.mjs`, `tests/journey.test.mjs` and the module checks |
+| CRM Viewer, Contractor and restricted HR roles | Role filtering is checked at the API (ACC-04 covers the ERP sidebar for accounts and teaching roles) | `tests/app-roles.test.mjs`, `tests/journey.test.mjs` and the module checks |
 | Live Gmail, WhatsApp, Twilio and Exotel connectors | The demo sends nothing outside the machine | `tests/crm-checks.mjs` with simulated providers |
 | The Join button appearing 15 minutes before an online lecture, and the lecture now on for students | Depends on the time of day | `tests/learning-browser.mjs` sets the page clock to check both |
 | Live Razorpay payments and refunds | The demo uses the sandbox gateway only | `tests/online-fee-checks.mjs` |

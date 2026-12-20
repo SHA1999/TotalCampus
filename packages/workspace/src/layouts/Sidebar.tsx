@@ -39,52 +39,54 @@ import {
   Users,
   Wallet,
   X,
+  type LucideIcon,
 } from 'lucide-react'
 import { type App, type Workspace } from '@campus/contracts'
 import { short, Tooltip } from '@campus/ui'
 import { day } from '../lib/format'
-import { pages, crmPages, sections, allowed, Page, todayOrLate } from './navigation'
+import { navGroups, sections, allowed, Page, todayOrLate } from './navigation'
 import { Logo } from './Logo'
 
-const crmIcons = [
-  MessagesSquare,
-  ContactRound,
-  Handshake,
-  ListChecks,
-  PhoneCall,
-  ChartColumn,
-  Settings,
-]
-const icons = [
-  Inbox,
-  CalendarCheck,
-  FileText,
-  Users,
-  ClipboardCheck,
-  CalendarDays,
-  GraduationCap,
-  Bus,
-  BedDouble,
-  Megaphone,
-  BellRing,
-  MessageCircle,
-  Award,
-  Wallet,
-  ReceiptText,
-  Landmark,
-  Truck,
-  Package,
-  Armchair,
-  Presentation,
-  NotebookPen,
-  Library,
-  BookOpen,
-  Users,
-  ClipboardCheck,
-  CalendarDays,
-  Wallet,
-  ContactRound,
-]
+const icons: Record<
+  Exclude<Page, 'Apps' | App | 'Team access' | 'Audit log' | 'Security'>,
+  LucideIcon
+> = {
+  Leads: Inbox,
+  'Follow-ups': CalendarCheck,
+  Applications: FileText,
+  Inbox: MessagesSquare,
+  Contacts: ContactRound,
+  Deals: Handshake,
+  Tasks: ListChecks,
+  Calls: PhoneCall,
+  Reports: ChartColumn,
+  'CRM settings': Settings,
+  Accounting: Landmark,
+  Purchasing: Truck,
+  Stock: Package,
+  Assets: Armchair,
+  Students: Users,
+  Attendance: ClipboardCheck,
+  Timetable: CalendarDays,
+  Exams: GraduationCap,
+  Certificates: Award,
+  Fees: Wallet,
+  'Fee billing': ReceiptText,
+  Transport: Bus,
+  Hostel: BedDouble,
+  Notices: Megaphone,
+  Notifications: BellRing,
+  'Family messages': MessageCircle,
+  'My classes': Presentation,
+  Classwork: NotebookPen,
+  Courses: Library,
+  Learning: BookOpen,
+  Staff: Users,
+  'Staff attendance': ClipboardCheck,
+  'Staff leave': CalendarDays,
+  Payroll: Wallet,
+  'My HR': ContactRound,
+}
 export function Sidebar({
   app,
   data,
@@ -161,49 +163,39 @@ export function Sidebar({
             )
           })}
         {section !== 'Apps' &&
-          ([...pages.slice(0, 3), ...crmPages, ...pages.slice(3)] as Page[]).map((p) => {
-            if ((app && !sections[app].includes(p)) || !allowed(p, pms)) return null
-            const loading = pending === p
-            const navigation = {
-              'aria-current': section === p ? ('page' as const) : undefined,
-              'aria-busy': loading || undefined,
-              'aria-disabled': loading || undefined,
-              onClick: () => {
-                if (!loading) open(p)
-              },
-            }
-            const ci = crmPages.findIndex((c) => p === c)
-            if (ci >= 0) {
-              const Icon = crmIcons[ci]
-              const todo = data.crm.tasks.filter((t) => !t.done && t.due <= day()).length
-              return (
-                <div key={p}>
-                  {!ci && <small className="group">CRM</small>}
-                  <button {...navigation}>
-                    {loading ? <LoaderCircle className="spin" size={17} /> : <Icon size={17} />}
-                    {p}
-                    {p === 'Tasks' && todo > 0 && <span className="pill">{todo}</span>}
-                  </button>
-                </div>
-              )
-            }
-            const i = pages.findIndex((x) => x === p)
-
-            const Icon = icons[i]
+          navGroups.map(({ label, pages }) => {
+            const shown = pages.filter(
+              (p) => (!app || sections[app].includes(p)) && allowed(p, pms),
+            ) as (keyof typeof icons)[]
+            if (!shown.length) return null
+            const todo = data.crm.tasks.filter((t) => !t.done && t.due <= day()).length
             return (
-              <div key={p}>
-                {(i === 0 || p === 'Students') && (
-                  <small className="group">{!i ? 'Pipeline' : 'School'}</small>
-                )}
-                <button {...navigation}>
-                  {loading ? <LoaderCircle className="spin" size={18} /> : <Icon size={18} />}
-                  {p}
-                  {i === 1 && waiting.length > 0 && (
-                    <Tooltip label="Due or overdue">
-                      <span className="pill">{waiting.length}</span>
-                    </Tooltip>
-                  )}
-                </button>
+              <div key={label ?? pages[0]}>
+                {label && <small className="group">{label}</small>}
+                {shown.map((p) => {
+                  const loading = pending === p
+                  const Icon = icons[p]
+                  return (
+                    <button
+                      key={p}
+                      aria-current={section === p ? 'page' : undefined}
+                      aria-busy={loading || undefined}
+                      aria-disabled={loading || undefined}
+                      onClick={() => {
+                        if (!loading) open(p)
+                      }}
+                    >
+                      {loading ? <LoaderCircle className="spin" size={17} /> : <Icon size={17} />}
+                      {p}
+                      {p === 'Tasks' && todo > 0 && <span className="pill">{todo}</span>}
+                      {p === 'Follow-ups' && waiting.length > 0 && (
+                        <Tooltip label="Due or overdue">
+                          <span className="pill">{waiting.length}</span>
+                        </Tooltip>
+                      )}
+                    </button>
+                  )
+                })}
               </div>
             )
           })}

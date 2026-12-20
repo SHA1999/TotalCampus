@@ -90,30 +90,47 @@ export const paths = {
 export const todayOrLate = (e: Enquiry) =>
   e.stage !== 'Admitted' && e.followUp && e.followUp <= day()
 
+// Core ERP pages come before school pages, the way ERPNext puts accounts,
+// buying and stock ahead of its Education module.
+export const erpGroups = [
+  { label: 'Core ERP', pages: ['Accounting', 'Purchasing', 'Stock', 'Assets'] },
+  {
+    label: 'School',
+    pages: [
+      'Students',
+      'Attendance',
+      'Timetable',
+      'Exams',
+      'Certificates',
+      'Fees',
+      'Fee billing',
+      'Transport',
+      'Hostel',
+      'Notices',
+      'Notifications',
+      'Family messages',
+    ],
+  },
+] as const satisfies readonly { label: string; pages: readonly Page[] }[]
+
 export const sections: Record<App, Page[]> = {
   CRM: ['Leads', 'Follow-ups', 'Applications', ...crmPages],
-  ERP: [
-    'Students',
-    'Attendance',
-    'Timetable',
-    'Exams',
-    'Transport',
-    'Hostel',
-    'Notices',
-    'Notifications',
-    'Family messages',
-    'Certificates',
-    'Fees',
-    'Fee billing',
-    'Accounting',
-    'Purchasing',
-    'Stock',
-    'Assets',
-  ],
+  ERP: erpGroups.flatMap((g) => g.pages),
   LMS: ['My classes', 'Classwork', 'Courses', 'Learning'],
   HRMS: ['Staff', 'Staff attendance', 'Staff leave', 'Payroll', 'My HR'],
   Portal: [],
 }
+
+// The sidebar's headed groups, in order. A heading shows only when the
+// signed-in person may open at least one page under it.
+export const navGroups: { label?: string; pages: readonly Page[] }[] = [
+  { label: 'Pipeline', pages: ['Leads', 'Follow-ups', 'Applications'] },
+  { label: 'CRM', pages: crmPages },
+  ...erpGroups,
+  { pages: sections.LMS },
+  { pages: sections.HRMS },
+]
+
 export function owner(page: Page): App | undefined {
   if (page === 'Apps') return
   if (page === 'Team access' || page === 'Audit log' || page === 'Security') return 'CRM'

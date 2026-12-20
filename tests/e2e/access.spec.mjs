@@ -46,4 +46,80 @@ export default function accessUseCases(useCase) {
     await page.reload()
     await button('Sign in').waitFor()
   })
+
+  useCase(
+    'ACC-04',
+    'See core ERP pages first and only the pages your role allows',
+    async ({ openTab }) => {
+      const { page, dialog, press, closed } = await openTab()
+      const links = (tab) => tab.locator('aside nav .group, aside nav button').allTextContents()
+      const school = [
+        'Students',
+        'Attendance',
+        'Timetable',
+        'Exams',
+        'Certificates',
+        'Fees',
+        'Fee billing',
+        'Transport',
+        'Hostel',
+        'Notices',
+        'Notifications',
+        'Family messages',
+      ]
+      const core = ['Core ERP', 'Accounting', 'Purchasing', 'Stock', 'Assets']
+      await press('Open ERP')
+      await page.getByRole('heading', { name: 'ERP', exact: true }).waitFor()
+      assert.deepEqual(await links(page), ['ERP', ...core, 'School', ...school])
+      for (const [name, login, role] of [
+        ['Test Accountant', 'testaccounts', 'Accounts User'],
+        ['Test Teacher', 'testteacher', 'Education User'],
+      ]) {
+        await page.goto(origin)
+        await press('Team access')
+        await press('New member')
+        await dialog.getByLabel('Full name').fill(name)
+        await dialog.getByLabel('Username').fill(login)
+        await dialog.getByLabel('Password').fill(password)
+        await dialog.getByRole('checkbox', { name: 'CRM User', exact: true }).click()
+        await dialog.getByRole('checkbox', { name: role, exact: true }).click()
+        await press('Save team member')
+        await closed()
+        await page.getByText(name, { exact: true }).waitFor()
+      }
+      const signedIn = async (login) => {
+        const tab = await openTab()
+        await tab.signIn(login)
+        await tab.press('Open ERP')
+        await tab.page.getByRole('heading', { name: 'ERP', exact: true }).waitFor()
+        return tab.page
+      }
+      // Accounts staff keep the ledgers and collect fees, but see no student records.
+      const accountant = await signedIn('testaccounts')
+      assert.deepEqual(await links(accountant), [
+        'ERP',
+        ...core,
+        'School',
+        'Fees',
+        'Fee billing',
+        'Transport',
+        'Hostel',
+      ])
+      // Teachers see the school day, with no core ERP heading at all.
+      const teacher = await signedIn('testteacher')
+      assert.deepEqual(await links(teacher), [
+        'ERP',
+        'School',
+        'Students',
+        'Attendance',
+        'Timetable',
+        'Exams',
+        'Transport',
+        'Hostel',
+        'Family messages',
+      ])
+      await teacher.goto(origin + '/erp/accounting')
+      await teacher.getByText(/don’t have access/).waitFor()
+    },
+  )
 }
