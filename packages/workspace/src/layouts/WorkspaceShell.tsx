@@ -11,6 +11,7 @@ import {
   School as SchoolIcon,
   Check,
   ArrowRight,
+  LoaderCircle,
   Settings,
 } from 'lucide-react'
 import { type App, type School, type Workspace } from '@campus/contracts'
@@ -22,6 +23,7 @@ import { Page, paths, allowed, owner, settingsPages, isSetting } from './navigat
 import { WorkspaceContext } from './workspace'
 import { Logo } from './Logo'
 import { Sidebar } from './Sidebar'
+import { usePreload } from './usePreload'
 import dynamic from 'next/dynamic'
 import { LoadingPanel } from './Loading'
 
@@ -54,6 +56,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   const [requireLogin, setRequireLogin] = useState(false)
   const [sso, setSso] = useState(false),
     [account, setAccount] = useState(false),
+    [signingOut, setSigningOut] = useState(false),
     [ended, setEnded] = useState(false)
   const [inboxLead, setInboxLead] = useState<string>()
   const [schoolMenu, setSchoolMenu] = useState(false),
@@ -64,7 +67,10 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   const sequence = useRef(0)
   const [navigating, startNavigation] = useTransition()
   const [destination, setDestination] = useState<Page>()
-  const pending = navigating ? destination : undefined
+  // Another app loads as a new document. Until it answers, the browser keeps showing this page.
+  const [leaving, setLeaving] = useState<Page>()
+  const pending = leaving ?? (navigating ? destination : undefined)
+  usePreload(app, section, data?.permissions)
   function open(page: Page, lead?: string) {
     setInboxLead(lead)
     setDrawer(false)
@@ -72,7 +78,8 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
       if (!pending && window.location.search) router.push(paths[page])
       return
     }
-    if (owner(page) !== app) {
+    if (leaving || owner(page) !== app) {
+      setLeaving(page)
       window.location.assign(paths[page])
       return
     }
@@ -156,7 +163,11 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
       })
       .catch(() => setError('The demo API is unavailable.'))
     const onkey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDrawer(false)
+      if (e.key === 'Escape') {
+        setDrawer(false)
+        // Escape also stops the browser from opening another app.
+        setLeaving(undefined)
+      }
       if (
         (e.metaKey || e.ctrlKey) &&
         e.key === 'k' &&
@@ -215,10 +226,13 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   }
   async function signOut() {
     if (sso) {
+      // Stays on until the signed-out page replaces this one.
+      setSigningOut(true)
       try {
         const { everywhere } = await request<{ everywhere: boolean }>('auth/oidc/logout', '', {})
         window.location.assign('/signed-out' + (everywhere ? '' : '?reason=partial'))
       } catch (err) {
+        setSigningOut(false)
         setAccount(false)
         setError((err as Error).message)
       }
@@ -409,7 +423,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
         </div>
       </main>
       {account && (
-        <Dialog title="Your account" close={() => setAccount(false)}>
+        <Dialog title="Your account" close={() => !signingOut && setAccount(false)}>
           <div className="switcher">
             <p>
               <strong>{data.operator}</strong> · {data.crm.login}@{data.school}
@@ -419,7 +433,14 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
             {security(() => setAccount(false))}
           </div>
           <footer>
-            <Button onClick={() => void signOut()}>Sign out</Button>
+            <Button
+              disabled={signingOut}
+              aria-busy={signingOut || undefined}
+              onClick={() => void signOut()}
+            >
+              {signingOut && <LoaderCircle className="spin" size={16} aria-hidden />}
+              {signingOut ? 'Signing out…' : 'Sign out'}
+            </Button>
           </footer>
         </Dialog>
       )}

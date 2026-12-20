@@ -17,7 +17,7 @@
   padding: 24px;
   border-radius: 15px;
   background:
-    url('./campus.svg') right bottom / min(40%, 364px) auto no-repeat,
+    var(--campus) right bottom / min(40%, 364px) auto no-repeat,
     linear-gradient(105deg, var(--shade), light-dark(#e7f4f3, #203c46));
 }
 

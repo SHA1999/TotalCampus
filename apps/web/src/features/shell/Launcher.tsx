@@ -1,9 +1,11 @@
 'use client'
+import type { CSSProperties } from 'react'
 import { ArrowUpRight, ScrollText, ShieldCheck, UserCog } from 'lucide-react'
 
 import { allowed, sections } from '@campus/workspace/layouts/navigation'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 
+import campus from '@campus/workspace/layouts/campus.svg'
 import { catalog } from '@campus/workspace/catalog'
 import { SchoolNews } from '@campus/workspace/features/notices/SchoolNews'
 import './launcher.css'
@@ -21,7 +23,7 @@ export function Launcher() {
   const shown = tools.filter((tool) => allowed(tool.page, data.permissions))
   return (
     <div className="launcher">
-      <header className="heading">
+      <header className="heading" style={{ '--campus': `url("${campus.src}")` } as CSSProperties}>
         <div>
           <h1>My apps</h1>
           <p>

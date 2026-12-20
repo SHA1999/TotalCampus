@@ -1,8 +1,10 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { CircleCheck, LoaderCircle, LogIn, TriangleAlert } from 'lucide-react'
 import { Button, ThemeSelector } from '@campus/ui'
 import { signInUrl } from '@campus/api-client'
 import { Logo } from './layouts/Logo'
+import campus from './layouts/campus.svg'
 import './features/auth/auth.css'
 
 const messages: Record<string, { title: string; text: string }> = {
@@ -27,24 +29,56 @@ const messages: Record<string, { title: string; text: string }> = {
     text: 'The sign-in server did not confirm it. On a shared computer, close every browser window too.',
   },
 }
-const signedOut = { title: 'You are signed out', text: 'Sign in again to continue.' }
+const signedOut = {
+  title: 'You are signed out',
+  text: 'Your session is closed. Sign in again whenever you are ready.',
+}
 
 // Shown after signing out, or when Keycloak accepted someone this school cannot let in.
-export function SignedOut() {
-  const [reason, setReason] = useState<string>()
-  useEffect(() => setReason(new URLSearchParams(window.location.search).get('reason') ?? ''), [])
-  if (reason === undefined) return null
-  const { title, text } = messages[reason] ?? signedOut
+// The server renders the whole message, so the page is never blank while scripts load.
+export function SignedOut({ reason }: { reason?: string | string[] }) {
+  const [opening, setOpening] = useState(false)
+  // Coming back from the sign-in page can restore this one as it was left.
+  useEffect(() => {
+    const restore = () => setOpening(false)
+    window.addEventListener('pageshow', restore)
+    return () => window.removeEventListener('pageshow', restore)
+  }, [])
+  const known = typeof reason === 'string' && Object.hasOwn(messages, reason)
+  const { title, text } = known ? messages[reason] : signedOut
+  const problem = known && reason !== 'partial'
+  const Icon = known ? TriangleAlert : CircleCheck
   return (
-    <div className="loading">
-      <Logo />
-      <ThemeSelector />
-      <section className="panel sign signed-out">
+    <div className="farewell">
+      <header>
+        <Logo />
+        <ThemeSelector />
+      </header>
+      <section className="panel farewell-card">
+        <img src={campus.src} alt="" />
+        <span className={'farewell-mark' + (known ? ' attention' : '')}>
+          <Icon size={28} aria-hidden />
+        </span>
         <h1>{title}</h1>
-        <p role={reason && reason !== 'partial' ? 'alert' : 'status'}>{text}</p>
+        <p role={problem ? 'alert' : 'status'}>{text}</p>
         <Button asChild>
-          <a href={signInUrl('/', { switchAccount: reason === 'no-access' })}>Sign in</a>
+          <a
+            href={signInUrl('/', { switchAccount: reason === 'no-access' })}
+            aria-busy={opening || undefined}
+            onClick={(event) => {
+              // A new tab leaves this page as it is.
+              if (!event.ctrlKey && !event.metaKey && !event.shiftKey) setOpening(true)
+            }}
+          >
+            {opening ? (
+              <LoaderCircle className="spin" size={16} aria-hidden />
+            ) : (
+              <LogIn size={16} aria-hidden />
+            )}
+            {opening ? 'Opening sign-in…' : 'Sign in'}
+          </a>
         </Button>
+        {!known && <small>On a shared computer, close this window too.</small>}
       </section>
     </div>
   )

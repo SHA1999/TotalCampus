@@ -36,16 +36,89 @@ form > .tabs {
   color: var(--sub);
   margin-bottom: 2px;
 }
-.signed-out {
+.farewell {
   display: grid;
-  justify-items: start;
-  gap: 12px;
-  padding: 24px;
-  max-width: 420px;
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+  background: linear-gradient(
+    160deg,
+    light-dark(#eaf1f8, #162334),
+    light-dark(#e7f4f3, #18312f) 55%,
+    light-dark(#f5f8fb, #162334)
+  );
 }
-.signed-out h1 {
-  font-size: 20px;
+.farewell > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px clamp(16px, 4vw, 40px);
+}
+.farewell-card {
+  place-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(440px, calc(100% - 32px));
+  margin: 16px 0 12vh;
+  padding: 0 32px 30px;
+  overflow: hidden;
+  border-radius: 18px;
+  text-align: center;
+  box-shadow: 0 18px 50px light-dark(#243c541f, #0006);
+}
+.farewell-card > img {
+  width: calc(100% + 64px);
+  padding-top: 22px;
+  background: linear-gradient(105deg, light-dark(#eaf1f8, #2c4158), light-dark(#e7f4f3, #203c46));
+}
+.farewell-mark {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin-top: -41px;
+  border: 5px solid var(--surface);
+  border-radius: 50%;
+  color: var(--success);
+  background: var(--success-bg);
+}
+.farewell-mark.attention {
+  color: var(--warning);
+  background: var(--warning-bg);
+}
+.farewell-card h1 {
+  font-size: 23px;
+}
+.farewell-card p {
+  color: var(--secondary-ink);
+  font-size: 14px;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+.farewell-card a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+}
+.farewell-card a[aria-busy] {
+  pointer-events: none;
+  opacity: 0.8;
+}
+.farewell-card small {
+  color: var(--sub);
 }
 a[data-slot='button'] {
   text-decoration: none;
+}
+.farewell-card p[role='alert'] {
+  width: 100%;
+  margin: 0;
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-color: transparent;
 }

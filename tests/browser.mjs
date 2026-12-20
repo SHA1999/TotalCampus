@@ -190,6 +190,18 @@ try {
     await page.evaluate(() => document.fonts.ready)
     await page.screenshot({ path: '.local/' + name + '.png', fullPage: true })
   }
+  // The server sends the whole message, also for a reason, and ignores one it does not know.
+  for (const [query, title] of [
+    ['', 'You are signed out'],
+    ['?reason=no-access', 'No school access'],
+    ['?reason=constructor', 'You are signed out'],
+  ]) {
+    await page.goto(origin + '/signed-out' + query)
+    await page.getByRole('heading', { name: title, exact: true }).waitFor()
+    await page.getByRole('link', { name: 'Sign in', exact: true }).waitFor()
+  }
+  await page.goto(origin + '/signed-out')
+  await snap('signed-out')
   await page.goto(origin)
   await button('Open CRM').waitFor()
   await checkBrand(page)
@@ -197,11 +209,48 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await button('Dark theme').click()
   await snap('shell-mobile')
-  await button('Open HRMS').click()
+  // Opening an app must answer the click at once, even while that app's server is slow.
+  const slowApp = (url) => url.origin === origin && url.pathname === '/hrms'
+  const appGate = Promise.withResolvers()
+  await page.route(slowApp, async (route) => {
+    await appGate.promise
+    await route.fallback()
+  })
+  // Playwright cannot read a page that is being left, so the page writes down what it showed.
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      const status = document.querySelector('main [role=status]')?.textContent
+      const card = document.querySelector('[aria-label="Open CRM"]')
+      if (status) sessionStorage.setItem('tc-test-leaving', status + (card?.checkVisibility() ? ' with cards' : ''))
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+  const held = page.waitForRequest((r) => slowApp(new URL(r.url())))
+  try {
+    await button('Open HRMS').click({ noWaitAfter: true })
+    await held
+    await delay(500)
+  } finally {
+    appGate.resolve()
+  }
   await button('Open Staff').waitFor()
+  await page.unroute(slowApp)
+  assert.equal(
+    await page.evaluate(() => sessionStorage.getItem('tc-test-leaving')),
+    'Loading HRMS…',
+  )
   assert.deepEqual(await page.locator('aside nav button').allTextContents(), sidebars.get('hrms'))
   await button('Light theme').click()
   await page.setViewportSize({ width: 1440, height: 1000 })
+  // Menu pages load ahead of the click, so hold this one before CRM opens.
+  const reports = new URL('/crm/reports', origin)
+  const slowRoute = (url) => url.origin === reports.origin && url.pathname === reports.pathname
+  const gate = Promise.withResolvers()
+  const early = Promise.withResolvers()
+  await page.route(slowRoute, async (route) => {
+    early.resolve()
+    await gate.promise
+    await route.fallback()
+  })
   for (const app of ['ERP', 'LMS', 'CRM']) {
     await button('Apps').click()
     await button('Open ' + app).press('Enter')
@@ -213,14 +262,8 @@ try {
   }
   await button('Open Leads').click()
   await page.getByText('Aarav Sharma').waitFor()
-  // Hold the first route response until a second destination has been chosen.
-  const reports = new URL('/crm/reports', origin)
-  const slowRoute = (url) => url.origin === reports.origin && url.pathname === reports.pathname
-  const gate = Promise.withResolvers()
-  await page.route(slowRoute, async (route) => {
-    await gate.promise
-    await route.fallback()
-  })
+  // Nobody has opened Reports yet. Its response stays held until a second destination is chosen.
+  await early.promise
   try {
     await button('Reports').press('Enter')
     await page.getByRole('status').filter({ hasText: 'Loading Reports…' }).waitFor()

@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "scripts": {
     "build": "next build --webpack",
-    "dev": "next dev --webpack --hostname 127.0.0.1 --port 3005",
+    "dev": "next dev --turbopack --hostname 127.0.0.1 --port 3005",
     "start": "next start --hostname 127.0.0.1 --port 3005"
   },
   "dependencies": {

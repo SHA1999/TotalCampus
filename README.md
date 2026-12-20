@@ -23,7 +23,7 @@ Sign in as `staff-maple@maple` or `staff-cedar@cedar`. The generated passwords a
 
 One `pnpm dev` starts Keycloak (8180), MinIO (9000, with its console on 9001), the shell (3000), CRM (3001), ERP (3002), LMS (3003), HRMS (3004), Portal (3005), API (4010) and worker. Each web server binds to loopback. Use the shell to switch apps under one origin. Each product port also opens directly.
 
-Open [127.0.0.1:3000](http://127.0.0.1:3000) when the web app and API are ready. Next.js reloads web changes. For TypeScript server or shared package edits run `pnpm watch:server` in a second terminal, or restart `pnpm dev` to rebuild. For a build without watchers run `pnpm build` then `pnpm start`. Both use Keycloak unless `TC_AUTH=local` is set.
+Open [127.0.0.1:3000](http://127.0.0.1:3000) when the web app and API are ready. Next.js reloads web changes. The first visit to each page is slow in this mode, because Next.js builds the page then. For TypeScript server or shared package edits run `pnpm watch:server` in a second terminal, or restart `pnpm dev` to rebuild. For a build without watchers run `pnpm build` then `pnpm start`. Both use Keycloak unless `TC_AUTH=local` is set.
 
 Stop the app with Ctrl+C and run `pnpm db:stop`, `pnpm auth:stop` and `pnpm storage:stop` to stop PostgreSQL, Keycloak and MinIO. Uploaded files stay in a Docker volume. The demo database persists in `.local/demo`. Setup applies migrations and seeds an empty database once. For a second, fresh demo, set `TC_HOME` to a new absolute directory outside source control and `TC_DB_PORT` to a free port before first startup. Use the same environment when stopping it.
 

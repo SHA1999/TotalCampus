@@ -51,6 +51,12 @@ My apps opens at `/`. App homes are `/crm`, `/erp`, `/lms`, `/hrms` and `/portal
 
 Navigation within a product uses the Next.js router. Switching products performs a full page navigation at the shell origin. Each route selects a feature screen. Hooks own filters, mutations and form state. Changing sessions remounts the feature tree so drafts cannot move between schools. URLs identify screens. Selected contacts, open forms and filters remain temporary. The domain filters the workspace using [app permissions](app-access.md). Search within that response runs in memory. Sessions are revalidated through the API on reload and when a hidden tab is shown again.
 
+### Loading speed
+
+Opening another app shows its loading state at once, because the browser keeps the old page on screen until the other server answers. `layouts/usePreload.ts` gets pages ready before a click. In a production build it prefetches every page in the visible menu. In development Next.js ignores prefetch, so My apps requests each app home and the signed-out page once, one after the other.
+
+`pnpm dev` uses Turbopack and builds a page the first time someone opens it. That first visit takes seconds, and later visits reuse the result, also after a restart. `pnpm build` still uses webpack. To judge the speed people will see, run `pnpm build` and `pnpm start`, not `pnpm dev`.
+
 ## Shared design
 
 The [shadcn/ui Button](https://github.com/shadcn-ui/ui/blob/main/apps/v4/registry/new-york-v4/ui/button.tsx) is adapted in source under the [upstream MIT licence](../packages/ui/LICENSE-shadcn.md). Its two variants use the existing CSS and class-variance-authority. Radix Slot implements optional `asChild` composition. For example, an anchor can receive the button styles and remain a single focusable link.

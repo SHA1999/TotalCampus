@@ -94,8 +94,27 @@ export async function browserChecks(t, stack, users) {
       await other.goto(appOrigin('hrms') + '/hrms')
       await account(other).waitFor()
       await page.goto(shell)
-      await signOut(page)
+      // Hold the answer, so the button has to show that signing out has started.
+      const ending = Promise.withResolvers()
+      const logout = '**/api/auth/oidc/logout'
+      await page.route(logout, async (route) => {
+        await ending.promise
+        await route.fallback()
+      })
+      await account(page).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click()
+      const progress = page.getByRole('button', { name: 'Signing out…' })
+      await progress.waitFor()
+      assert.ok(await progress.isDisabled(), 'signing out cannot be pressed twice')
+      await page.keyboard.press('Escape')
+      assert.ok(await progress.isVisible(), 'the progress stays until the page changes')
+      await shot(page, 'signing-out')
+      ending.resolve()
+      await page.waitForURL(/\/signed-out$/)
+      await page.unroute(logout)
       await shot(page, 'signed-out')
+      const served = await (await context.request.get(shell + '/signed-out')).text()
+      assert.match(served, /You are signed out/, 'the message needs no scripts')
       for (const url of [shell + '/', ...Object.keys(homes).map((a) => appOrigin(a) + homes[a])]) {
         await page.goto(url)
         assert.ok(page.url().startsWith(keycloak), url + ' needs a new sign-in')

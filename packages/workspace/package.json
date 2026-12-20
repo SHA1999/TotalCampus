@@ -21,6 +21,7 @@
   },
   "exports": {
     "./*.css": "./src/*.css",
+    "./*.svg": "./src/*.svg",
     "./*": "./src/*.tsx",
     "./guard": "./src/guard.ts",
     "./layouts/navigation": "./src/layouts/navigation.ts",
