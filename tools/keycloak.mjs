@@ -151,7 +151,7 @@ async function sync() {
   try {
     const { rows } = await client.query(
       `SELECT school_id,user_id,display_name,active,coalesce(profiles,ARRAY[access_role]) AS profiles
-       FROM campus.memberships ORDER BY school_id,user_id`,
+       FROM campus.memberships WHERE user_id<>'automation' ORDER BY school_id,user_id`,
     )
     const work = async (m) => {
       const username = m.user_id + '@' + m.school_id

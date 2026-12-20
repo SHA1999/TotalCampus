@@ -1,0 +1,703 @@
+// The onboarding workflow's actions. Each runs as the school's automation member inside one transaction
+// with its job, and checks what is already done so that a retry is safe.
+import { randomUUID } from 'node:crypto'
+import type { FamilyApplication, FeeQuote } from '@campus/contracts'
+import { sql, type Tx } from '@campus/database'
+import { Problem } from '../base'
+import { chargeStudents, instalmentShare } from '../billing'
+import { concessions, digest, lockLedger, post, receivable, schoolToday } from '../ledger'
+import { feeAdvances, paymentGateway } from '../onlineFees'
+import { placeStudent } from '../academics'
+import { registerActions, registerWorkflow, type JobContext } from '../workflow'
+import { runChecks, recordChecks } from './checks'
+import { admissionNumber, caseOf, leadEvent, pad, rupees, settingsOf, type CaseRow } from './common'
+import { onboardingDefinition } from './definition'
+import { identityMode, keycloakUsername } from '../identity'
+import { activationToken } from './links'
+
+const days = (n: number) => new Date(Date.now() + n * 86_400_000)
+const pretty = (d: Date | string) =>
+  new Date(d).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  })
+const firstName = (name: string) => name.split(' ')[0]
+async function schoolName(tx: Tx) {
+  const [s] = (await tx.execute(sql`SELECT name FROM campus.schools`)).rows
+  return String(s?.name ?? 'the school')
+}
+
+type Purpose =
+  | 'Invitation'
+  | 'Reminder'
+  | 'Corrections'
+  | 'Payment'
+  | 'Payment failed'
+  | 'Confirmation'
+  | 'Cancelled'
+// Messages never carry the birth date, identity number or document contents. Links are rendered when sent.
+async function compose(tx: Tx, c: CaseRow, purpose: Purpose, extra: Record<string, string> = {}) {
+  const school = await schoolName(tx)
+  const child = c.student
+  const greet = `Dear ${c.guardian},`
+  const ref = `Reference ${c.reference}.`
+  switch (purpose) {
+    case 'Invitation':
+      return {
+        subject: `Complete ${firstName(child)}'s admission to ${school}`,
+        body: `${greet} ${child}'s place in Class ${c.grade} at ${school} is confirmed. Please complete the admission form and upload the documents at {link} . The link works until ${pretty(c.link_expires)}. ${ref}`,
+      }
+    case 'Reminder':
+      return {
+        subject: `Reminder: ${firstName(child)}'s admission form`,
+        body: `${greet} the admission form for ${child} is not finished yet. You can continue where you left off at {link} . ${ref}`,
+      }
+    case 'Corrections':
+      return {
+        subject: `Please update ${firstName(child)}'s documents`,
+        body: `${greet} some details for ${child} need attention: ${extra.items || 'see the form'}. Please update them at {link} . ${ref}`,
+      }
+    case 'Payment':
+      return {
+        subject: `Admission fee for ${firstName(child)}`,
+        body: `${greet} ${child}'s documents are verified. Please pay the admission fee of ${extra.amount} by ${extra.due} at {link} . ${ref}`,
+      }
+    case 'Payment failed':
+      return {
+        subject: `Payment not completed for ${firstName(child)}`,
+        body: `${greet} the payment for ${child} did not go through. Nothing was charged by the school. You can try again at {link} . ${ref}`,
+      }
+    case 'Confirmation':
+      return {
+        subject: `${firstName(child)} is admitted to ${school}`,
+        body: `${greet} ${child} is admitted to Class ${c.grade} at ${school}. Student ID ${extra.studentNumber}, admission number ${extra.admissionNo}.${extra.receipt ? ' Receipt ' + extra.receipt + '.' : ''} ${extra.parents} ${child} can set a password at {activation:${extra.login}} . ${ref}`,
+      }
+    case 'Cancelled':
+      return {
+        subject: `${firstName(child)}'s admission was not completed`,
+        body: `${greet} the admission for ${child} at ${school} was not completed${extra.reason ? ': ' + extra.reason : ''}. Please contact the school office. ${ref}`,
+      }
+  }
+}
+export async function queueMessage(
+  tx: Tx,
+  c: CaseRow,
+  purpose: Purpose,
+  key: string,
+  extra: Record<string, string> = {},
+) {
+  const { subject, body } = await compose(tx, c, purpose, extra)
+  const channels: [string, string][] = [['SMS', c.phone]]
+  if (c.email) channels.unshift(['Email', c.email])
+  let queued = 0
+  for (const [channel, destination] of channels) {
+    const added =
+      await tx.execute(sql`INSERT INTO campus.onboarding_messages(school_id,onboarding_id,key,purpose,channel,destination,subject,body)
+      VALUES(campus.school_ctx(),${c.id},${key},${purpose},${channel},${destination},${subject.slice(0, 160)},${body.slice(0, 2000)})
+      ON CONFLICT DO NOTHING`)
+    queued += added.rowCount ?? 0
+  }
+  return queued
+}
+
+const academicYear = (value: unknown) => {
+  const m = /(20\d\d)/.exec(String(value ?? ''))
+  return m ? Number(m[1]) : undefined
+}
+
+// Invited: create the case from the lead, issue the link and queue the invitation.
+async function open(ctx: JobContext) {
+  const { tx, instance } = ctx
+  const id = instance.subjectId
+  const s = await settingsOf(tx)
+  const existing = await tx.execute(sql`SELECT reference FROM campus.onboardings WHERE id=${id}`)
+  if (!existing.rowCount) {
+    const [lead] = (
+      await tx.execute(sql`SELECT e.student,e.guardian,e.phone,e.grade,e.profile,e.stage,coalesce(k.email,'') AS email
+        FROM campus.enquiries e LEFT JOIN campus.contacts k ON (k.school_id,k.lead)=(e.school_id,e.id)
+        WHERE e.id=${id} FOR UPDATE OF e`)
+    ).rows
+    if (!lead) throw new Problem(409, 'The lead no longer exists.')
+    if (lead.stage === 'Admitted') throw new Problem(409, 'This lead is already admitted.')
+    if (!/^[6-9]\d{9}$/.test(String(lead.phone)))
+      throw new Problem(
+        409,
+        'The lead has no 10 digit mobile number. Add one to the lead, then retry.',
+      )
+    const [app] = (
+      await tx.execute(sql`SELECT year,birth_date::text,relationship,email,address,previous_school,previous_admission,status
+        FROM campus.applications WHERE id=${id}`)
+    ).rows
+    const [window] = (await tx.execute(sql`SELECT year FROM campus.admission_settings`)).rows
+    const profile = (lead.profile ?? {}) as Record<string, string>
+    const year =
+      (app?.year as number | undefined) ??
+      academicYear(profile.academicYear) ??
+      (window?.year as number | undefined) ??
+      Number(await schoolToday(tx).then((d) => d.slice(0, 4)))
+    const [n] = (
+      await tx.execute(
+        sql`SELECT campus.next_number('reference',${s.referencePrefix},${year}) AS n`,
+      )
+    ).rows
+    const reference = `${s.referencePrefix}-${year}-${pad(Number(n.n), 6)}`
+    const email = String(app?.email || lead.email || '')
+    const previous = String(app?.previous_school || profile.previousSchool || '')
+    const prefill: Partial<FamilyApplication> = {
+      student: {
+        name: String(lead.student),
+        birthDate: String(app?.birth_date || profile.birthDate || ''),
+        gender: undefined as never,
+        identityNumber: '',
+      },
+      guardians: [
+        {
+          name: String(lead.guardian),
+          relationship: String(app?.relationship || profile.relationship || 'Parent'),
+          phone: String(lead.phone),
+          email,
+          occupation: '',
+        },
+      ],
+      address: String(app?.address || profile.address || ''),
+      previousSchool: { name: previous, lastGrade: '', board: '' },
+      admissionType: app?.previous_admission ? 'Returning' : previous ? 'Transfer' : 'New',
+      medical: '',
+    }
+    await tx.execute(sql`INSERT INTO campus.onboardings(school_id,id,reference,lead_id,application_id,year,grade,admission_type,
+        student,guardian,phone,email,prefill,link_expires,state)
+      VALUES(campus.school_ctx(),${id},${reference},${id},${app ? id : null},${year},${lead.grade},${prefill.admissionType},
+        ${lead.student},${lead.guardian},${lead.phone},${email},${JSON.stringify(prefill)}::jsonb,
+        ${days(s.linkDays).toISOString()}::timestamptz,${instance.state})`)
+    await leadEvent(tx, id, 'Onboarding started · ' + reference)
+  }
+  const c = await caseOf(tx, id)
+  await ctx.setFacts({ alwaysReview: s.alwaysReview, reference: c.reference })
+  await queueMessage(tx, c, 'Invitation', 'invite:1')
+  for (const [i, d] of s.reminderDays.entries())
+    await ctx.schedule(
+      'onboarding.remind',
+      { n: i + 1 },
+      { key: 'remind:' + (i + 1), at: days(d), anyState: true },
+    )
+  return `Case ${c.reference} created and the link sent`
+}
+
+async function message(ctx: JobContext) {
+  const c = await caseOf(ctx.tx, ctx.instance.subjectId)
+  const purpose = String(ctx.args.purpose) as Purpose
+  let extra: Record<string, string> = {}
+  if (purpose === 'Corrections') {
+    const { rows } = await ctx.tx
+      .execute(sql`SELECT r.name,d.reason FROM campus.onboarding_documents d
+      JOIN campus.document_requirements r ON (r.school_id,r.id)=(d.school_id,d.requirement_id)
+      WHERE d.onboarding_id=${c.id} AND d.status IN ('Rejected','Correction requested') ORDER BY r.position`)
+    const note = String(ctx.instance.facts.correctionNote ?? '')
+    extra = {
+      items: [...rows.map((r) => `${r.name} (${r.reason})`), ...(note ? [note] : [])].join('; '),
+    }
+  }
+  if (purpose === 'Cancelled') extra = { reason: String(ctx.instance.facts.endReason ?? '') }
+  const n = await queueMessage(ctx.tx, c, purpose, `${purpose}:${ctx.instance.entry}`, extra)
+  if (n) await ctx.note('Message', `${purpose} message queued`, { purpose })
+}
+
+// Reminders keep going while the family still owes the form; they stop once it moves on.
+async function remind(ctx: JobContext) {
+  const c = await caseOf(ctx.tx, ctx.instance.subjectId)
+  if (!['Invited', 'Collecting', 'Corrections'].includes(c.state)) return
+  if (new Date(c.link_expires) <= new Date())
+    return 'Reminder not sent: the link has expired. Resend the link.'
+  if (await queueMessage(ctx.tx, c, 'Reminder', 'remind:' + String(ctx.args.n)))
+    return 'Reminder ' + String(ctx.args.n) + ' queued'
+}
+
+// The admission fee comes from an active fee plan for the class and year whose name says Admission.
+export async function quoteFee(tx: Tx, c: CaseRow) {
+  const [plan] = (
+    await tx.execute(sql`SELECT id,name FROM campus.fee_plans WHERE active AND year=${c.year} AND grade=${c.grade}
+      AND name ILIKE '%admission%' ORDER BY lower(name) LIMIT 1`)
+  ).rows
+  let quote: Omit<FeeQuote, 'lines'> & {
+    planId?: string
+    lines: { name: string; amount: number; account?: string }[]
+  }
+  if (!plan) quote = { plan: null, lines: [], instalment: null, total: 0 }
+  else {
+    const { rows: items } = await tx.execute(
+      sql`SELECT name,account,amount FROM campus.fee_plan_items WHERE plan_id=${plan.id} ORDER BY line`,
+    )
+    const { rows: parts } = await tx.execute(
+      sql`SELECT label,share FROM campus.fee_instalments WHERE plan_id=${plan.id} ORDER BY line`,
+    )
+    const shares = parts.map((p) => Number(p.share))
+    const lines = items
+      .map((i) => ({
+        name: String(i.name),
+        account: String(i.account),
+        amount: parts.length ? instalmentShare(Number(i.amount), shares, 0) : Number(i.amount),
+      }))
+      .filter((l) => l.amount > 0)
+    quote = {
+      plan: String(plan.name),
+      planId: String(plan.id),
+      lines,
+      instalment: parts.length ? String(parts[0].label) : null,
+      total: lines.reduce((sum, l) => sum + l.amount, 0),
+    }
+  }
+  const net = Math.max(0, quote.total - Number(c.concession))
+  await tx.execute(sql`UPDATE campus.onboardings SET fee_quote=${JSON.stringify(quote)}::jsonb,fee_net=${net},updated=now()
+    WHERE id=${c.id}`)
+  return { quote, net }
+}
+async function quote(ctx: JobContext) {
+  const c = await caseOf(ctx.tx, ctx.instance.subjectId, true)
+  const { quote: q, net } = await quoteFee(ctx.tx, c)
+  await ctx.setFacts({ feeNet: net })
+  if (!q.plan) return `No admission fee plan for Class ${c.grade}, ${c.year}. No payment is needed.`
+  return `Admission fee ${rupees(net)}${c.concession ? ' after a concession of ' + rupees(Number(c.concession)) : ''}`
+}
+
+async function verify(ctx: JobContext) {
+  const { school } = ctx
+  const c = await caseOf(ctx.tx, ctx.instance.subjectId, true)
+  if (!c.submitted) throw new Problem(409, 'The family has not submitted the form.')
+  const run = await runChecks(ctx.tx, c, school)
+  const { exceptions, manual } = await recordChecks(ctx.tx, c, run)
+  for (const r of exceptions)
+    await ctx.note('Check', `${r.kind}: ${r.detail}`, { result: r.result })
+  const s = await settingsOf(ctx.tx)
+  await ctx.setFacts({ alwaysReview: s.alwaysReview })
+  const passed = !exceptions.length && !manual
+  await ctx.raise(
+    passed ? 'verification.passed' : 'verification.exceptions',
+    { exceptions: exceptions.length, manual },
+    `verified:${c.id}:${c.round}`,
+  )
+  return passed
+    ? 'All automated checks passed'
+    : `${exceptions.length} check exception${exceptions.length === 1 ? '' : 's'} and ${manual} document${manual === 1 ? '' : 's'} for staff`
+}
+
+// A payment order for the whole fee, held as an advance. One open order per case.
+export async function requestPayment(ctx: JobContext, replace = false) {
+  const { tx } = ctx
+  const c = await caseOf(tx, ctx.instance.subjectId, true)
+  const net = Number(c.fee_net ?? 0)
+  if (net <= 0) {
+    await ctx.raise('payment.captured', { amount: 0 }, 'paid:none:' + c.id)
+    return 'Nothing to pay'
+  }
+  const s = await settingsOf(tx)
+  const [open] = (
+    await tx.execute(sql`SELECT id,amount::float8,expires FROM campus.payment_orders
+      WHERE onboarding_id=${c.id} AND status='Created'`)
+  ).rows
+  if (
+    open &&
+    (replace || Number(open.amount) !== net || new Date(String(open.expires)) <= new Date())
+  )
+    await tx.execute(
+      sql`UPDATE campus.payment_orders SET status='Failed',note='Order expired' WHERE id=${open.id}`,
+    )
+  else if (open) return 'Payment order already open'
+  const gateway = paymentGateway()
+  const id = randomUUID()
+  const order = await gateway.createOrder(net, id.replaceAll('-', '').slice(0, 40))
+  const expires = days(s.paymentDays)
+  await tx.execute(sql`INSERT INTO campus.payment_orders(school_id,id,gateway,gateway_order,amount,allocations,created_by,
+      request_id,payload_hash,onboarding_id,expires)
+    VALUES(campus.school_ctx(),${id},${gateway.name},${order.id},${net},'[]'::jsonb,campus.user_ctx(),${randomUUID()},
+      ${digest('onboarding payment', c.id, net)},${c.id},${expires.toISOString()}::timestamptz)`)
+  await tx.execute(
+    sql`UPDATE campus.onboardings SET payment_order_id=${id},updated=now() WHERE id=${c.id}`,
+  )
+  await queueMessage(tx, c, 'Payment', 'pay:' + id, { amount: rupees(net), due: pretty(expires) })
+  for (const [i, d] of s.reminderDays.entries())
+    if (d < s.paymentDays)
+      await ctx.schedule(
+        'onboarding.payReminder',
+        { order: id, n: i + 1 },
+        { key: `payremind:${id}:${i + 1}`, at: days(d) },
+      )
+  await ctx.schedule('onboarding.expireOrder', { order: id }, { key: 'expire:' + id, at: expires })
+  return `Payment link for ${rupees(net)} sent, valid until ${pretty(expires)}`
+}
+async function payReminder(ctx: JobContext) {
+  const c = await caseOf(ctx.tx, ctx.instance.subjectId)
+  const [o] = (
+    await ctx.tx.execute(
+      sql`SELECT amount::float8,expires FROM campus.payment_orders WHERE id=${String(ctx.args.order)} AND status='Created'`,
+    )
+  ).rows
+  if (!o) return
+  await queueMessage(ctx.tx, c, 'Payment', `payremind:${ctx.args.order}:${ctx.args.n}`, {
+    amount: rupees(Number(o.amount)),
+    due: pretty(String(o.expires)),
+  })
+  return 'Payment reminder queued'
+}
+async function expireOrder(ctx: JobContext) {
+  const [o] = (
+    await ctx.tx.execute(
+      sql`SELECT status FROM campus.payment_orders WHERE id=${String(ctx.args.order)} FOR UPDATE`,
+    )
+  ).rows
+  if (o?.status !== 'Created') return
+  return 'Payment order expired. ' + (await requestPayment(ctx, true))
+}
+
+// The official student: enrolment, Student ID, guardians, section, the admission bill and the advance applied.
+async function createStudent(ctx: JobContext) {
+  const { tx } = ctx
+  const c = await caseOf(tx, ctx.instance.subjectId, true)
+  if (c.student_id) {
+    await ctx.raise('student.created', { student: c.student_id }, 'student:' + c.id)
+    return 'Student already created'
+  }
+  if (!c.submitted) throw new Problem(409, 'The family has not submitted the form.')
+  const data = c.submitted as unknown as FamilyApplication
+  const s = await settingsOf(tx)
+  const [lead] = (
+    await tx.execute(
+      sql`SELECT stage,profile FROM campus.enquiries WHERE id=${c.lead_id} FOR UPDATE`,
+    )
+  ).rows
+  if (!lead) throw new Problem(409, 'The lead no longer exists.')
+  const [earlier] = (
+    await tx.execute(sql`SELECT x.id FROM campus.enrolments x WHERE x.enquiry_id=${c.lead_id}`)
+  ).rows
+  if (earlier)
+    throw new Problem(409, 'This lead was admitted by hand. Link the student and move the case on.')
+  const main = data.guardians.find((g) => g.phone === c.phone) ?? data.guardians[0]
+  const profile = {
+    ...((lead.profile ?? {}) as Record<string, unknown>),
+    birthDate: data.student.birthDate,
+    relationship: main.relationship,
+    address: data.address,
+    previousSchool: data.previousSchool.name,
+  }
+  // The CRM admission step: the enrolment's triggers create the student, guardian and annual enrolment.
+  await tx.execute(sql`UPDATE campus.enquiries SET stage='Admitted',student=${data.student.name},guardian=${main.name},
+    phone=${main.phone},grade=${c.grade},follow_up=NULL,lost_reason='',profile=${JSON.stringify(profile)}::jsonb,
+    version=version+1,updated=now() WHERE id=${c.lead_id}`)
+  if (main.email)
+    await tx.execute(sql`UPDATE campus.contacts SET email=${main.email} WHERE lead=${c.lead_id}`)
+  const [enrolment] = (
+    await tx.execute(sql`INSERT INTO campus.enrolments(school_id,enquiry_id,grade) VALUES(campus.school_ctx(),${c.lead_id},${c.grade})
+      RETURNING id,admission_no`)
+  ).rows
+  const [student] = (
+    await tx.execute(sql`SELECT s.id,a.id AS annual FROM campus.students s
+      JOIN campus.annual_enrolments a ON (a.school_id,a.student_id)=(s.school_id,s.id)
+      WHERE s.origin_enrolment_id=${enrolment.id}`)
+  ).rows
+  const [n] = (
+    await tx.execute(sql`SELECT campus.next_number('student',${s.idPrefix},${c.year}) AS n`)
+  ).rows
+  const studentNumber = `${s.idPrefix}-${c.year}-${pad(Number(n.n), s.idDigits)}`
+  await tx.execute(
+    sql`UPDATE campus.students SET student_number=${studentNumber},version=version+1 WHERE id=${student.id}`,
+  )
+  // The guardian proved the mobile number with a code and the documents were checked.
+  await tx.execute(
+    sql`UPDATE campus.student_guardians SET status='Verified',version=version+1 WHERE student_id=${student.id}`,
+  )
+  for (const g of data.guardians.filter((x) => x !== main)) {
+    const gid = randomUUID()
+    await tx.execute(
+      sql`INSERT INTO campus.guardians(school_id,id,name,phone,email) VALUES(campus.school_ctx(),${gid},${g.name},${g.phone},${g.email})`,
+    )
+    await tx.execute(sql`INSERT INTO campus.student_guardians(school_id,student_id,guardian_id,relationship,status)
+      VALUES(campus.school_ctx(),${student.id},${gid},${g.relationship},'Verified')`)
+  }
+  // A brother or sister's parent sign-in also sees the new child.
+  const [sibling] = (
+    await tx.execute(sql`SELECT p.login,p.guardian_id,l.relationship FROM campus.portal_logins p
+      JOIN campus.guardians g ON (g.school_id,g.id)=(p.school_id,p.guardian_id)
+      JOIN campus.student_guardians l ON (l.school_id,l.guardian_id)=(p.school_id,p.guardian_id) AND l.status='Verified'
+      WHERE g.phone=${main.phone} LIMIT 1`)
+  ).rows
+  if (sibling) {
+    await tx.execute(sql`INSERT INTO campus.student_guardians(school_id,student_id,guardian_id,relationship,status)
+      VALUES(campus.school_ctx(),${student.id},${sibling.guardian_id},${main.relationship},'Verified') ON CONFLICT DO NOTHING`)
+    await ctx.setFacts({ parentLogin: String(sibling.login) })
+  }
+  // A section with room in the admission year, if there is one.
+  const [section] = (
+    await tx.execute(sql`SELECT s.id,coalesce(max(p.roll),0)+1 AS roll FROM campus.sections s
+      LEFT JOIN campus.placements p ON (p.school_id,p.section_id)=(s.school_id,s.id)
+      WHERE s.year=${c.year} AND s.grade=${c.grade}
+      GROUP BY s.id,s.capacity,s.name HAVING count(p.*)<s.capacity ORDER BY count(p.*),s.name LIMIT 1`)
+  ).rows
+  let placed = ''
+  if (section)
+    try {
+      await tx.transaction(async (sp) => {
+        await placeStudent(sp, String(student.annual), {
+          sectionId: String(section.id),
+          roll: Number(section.roll),
+          version: 0,
+        })
+      })
+      placed = ' and placed in a section'
+    } catch (err) {
+      await ctx.note(
+        'Action',
+        'Could not place the student in a section: ' +
+          (err instanceof Problem ? err.message : 'try by hand'),
+      )
+    }
+  else
+    await ctx.note(
+      'Action',
+      `No section for Class ${c.grade} in ${c.year} has room. Place the student by hand.`,
+    )
+  if (c.application_id)
+    await tx.execute(sql`UPDATE campus.applications SET status='Admitted',enquiry_id=${c.lead_id},version=version+1,updated=now()
+      WHERE id=${c.application_id} AND status<>'Admitted'`)
+  const receipt = await billAdmission(tx, c, String(student.id), String(student.annual))
+  await tx.execute(sql`UPDATE campus.onboardings SET student_id=${student.id},student_number=${studentNumber},
+    admission_no=${enrolment.admission_no},version=version+1,updated=now() WHERE id=${c.id}`)
+  await leadEvent(tx, c.lead_id, 'Admitted through onboarding · ' + studentNumber)
+  await ctx.setFacts({ studentNumber, receipt })
+  await ctx.raise(
+    'student.created',
+    { student: String(student.id), studentNumber },
+    'student:' + c.id,
+  )
+  return `Student ${studentNumber} created${placed}`
+}
+
+// Bills the quoted admission fee and pays it from the advance taken online.
+async function billAdmission(tx: Tx, c: CaseRow, studentId: string, annual: string) {
+  const q = c.fee_quote
+  if (!q?.planId || !q.total) return ''
+  await lockLedger(tx)
+  const posted = await schoolToday(tx)
+  await chargeStudents(tx, {
+    requestId: c.id,
+    hash: digest('onboarding bill', c.id),
+    label: q.instalment ?? 'Admission',
+    posted,
+    due: posted,
+    memo: (q.plan ?? 'Admission') + ' · ' + c.reference,
+    planId: q.planId,
+    pupils: [
+      {
+        id: annual,
+        studentId,
+        items: q.lines.map((l) => ({ name: l.name, account: String(l.account), amount: l.amount })),
+      },
+    ],
+  })
+  const [bill] = (
+    await tx.execute(sql`SELECT b.id,v.voucher FROM campus.fee_bills b
+      JOIN LATERAL (SELECT e.series||'/'||e.year||'/'||lpad(e.number::text,4,'0') AS voucher FROM campus.journal_entries e
+        WHERE (e.school_id,e.id)=(b.school_id,b.entry_id)) v ON true
+      WHERE b.enrolment_id=${annual} AND b.plan_id=${q.planId} AND b.cancel_entry IS NULL ORDER BY b.issued DESC LIMIT 1`)
+  ).rows
+  if (Number(c.concession)) {
+    const amount = Math.min(Number(c.concession), q.total)
+    const entry = await post(tx, {
+      kind: 'Concession',
+      posted,
+      memo: `${bill.voucher} · ${c.concession_reason}`.slice(0, 300),
+      lines: [
+        { account: concessions, debit: amount },
+        { account: receivable, credit: amount, student: studentId },
+      ],
+    })
+    await tx.execute(sql`INSERT INTO campus.fee_payments(school_id,id,bill_id,kind,method,reference,posted,amount,entry_id)
+      VALUES(campus.school_ctx(),${randomUUID()},${bill.id},'Concession',NULL,'',${posted},${amount},${entry})`)
+  }
+  const [paid] = (
+    await tx.execute(sql`SELECT o.gateway_payment,r.id AS receipt,r.advance::float8,r.advance_applied::float8,
+        r.advance_refunded::float8,e.series||'/'||e.year||'/'||lpad(e.number::text,4,'0') AS voucher
+      FROM campus.payment_orders o JOIN campus.fee_receipts r ON (r.school_id,r.id)=(o.school_id,o.receipt_id)
+      JOIN campus.journal_entries e ON (e.school_id,e.id)=(r.school_id,r.entry_id)
+      WHERE o.onboarding_id=${c.id} AND o.status='Paid' ORDER BY o.paid DESC LIMIT 1 FOR UPDATE OF r`)
+  ).rows
+  if (!paid) return ''
+  const [due] = (
+    await tx.execute(
+      sql`SELECT outstanding::float8 FROM campus.fee_balances WHERE bill_id=${bill.id}`,
+    )
+  ).rows
+  const amount = Math.min(
+    Number(paid.advance) - Number(paid.advance_applied) - Number(paid.advance_refunded),
+    Number(due.outstanding),
+  )
+  if (amount > 0) {
+    const entry = await post(tx, {
+      kind: 'Fee payment',
+      posted,
+      memo: `Advance applied · ${bill.voucher} · ${paid.gateway_payment}`.slice(0, 300),
+      lines: [
+        { account: feeAdvances, debit: amount },
+        { account: receivable, credit: amount, student: studentId },
+      ],
+    })
+    await tx.execute(sql`INSERT INTO campus.fee_payments(school_id,id,bill_id,kind,method,reference,posted,amount,entry_id,receipt_id)
+      VALUES(campus.school_ctx(),${randomUUID()},${bill.id},'Payment','Online',${String(paid.gateway_payment)},${posted},${amount},
+        ${entry},${paid.receipt})`)
+    await tx.execute(
+      sql`UPDATE campus.fee_receipts SET advance_applied=advance_applied+${amount} WHERE id=${paid.receipt}`,
+    )
+  }
+  return String(paid.voucher)
+}
+
+// Activation: portal sign-ins, the digital ID card and the confirmation.
+async function activate(ctx: JobContext) {
+  const { tx, school } = ctx
+  const c = await caseOf(tx, ctx.instance.subjectId, true)
+  if (!c.student_id || !c.student_number)
+    throw new Problem(409, 'The student has not been created.')
+  const data = c.submitted as unknown as FamilyApplication
+  const main = data.guardians.find((g) => g.phone === c.phone) ?? data.guardians[0]
+  const [guardian] = (
+    await tx.execute(sql`SELECT g.id FROM campus.student_guardians l JOIN campus.guardians g ON (g.school_id,g.id)=(l.school_id,l.guardian_id)
+      WHERE l.student_id=${c.student_id} AND g.phone=${main.phone} AND l.status='Verified'
+      ORDER BY EXISTS(SELECT FROM campus.portal_logins p WHERE (p.school_id,p.guardian_id)=(g.school_id,g.id)) DESC LIMIT 1`)
+  ).rows
+  const used = async (login: string, profile: string) => {
+    const [m] = (
+      await tx.execute(sql`SELECT profiles FROM campus.app_directory() WHERE login=${login}`)
+    ).rows
+    if (m && !(m.profiles as string[] | null)?.every((p) => p === profile))
+      throw new Problem(409, `The sign-in ${login} is already used by someone else.`)
+    return !!m
+  }
+  const keycloak = identityMode() === 'keycloak'
+  const created = Math.floor(Date.now() / 1000)
+  // The family chooses the password of a new sign-in from a one-time link.
+  const invite = (login: string) =>
+    tx.execute(sql`INSERT INTO campus.account_activations(school_id,login,token_hash,onboarding_id,expires,created)
+    VALUES(campus.school_ctx(),${login},${activationToken(school, login, created).hash},${c.id},
+      now()+interval '14 days',to_timestamp(${created})) ON CONFLICT DO NOTHING`)
+  let newParent = false
+  let parentLogin = String(ctx.instance.facts.parentLogin ?? '')
+  if (!parentLogin && guardian) {
+    const [linked] = (
+      await tx.execute(sql`SELECT login FROM campus.portal_logins WHERE guardian_id=${guardian.id}`)
+    ).rows
+    parentLogin = linked ? String(linked.login) : 'parent-' + c.reference.toLowerCase()
+    if (!linked) {
+      if (!(await used(parentLogin, 'Parent'))) {
+        await tx.execute(
+          sql`SELECT campus.save_staff(${parentLogin},${main.name},ARRAY['Parent'],true,NULL)`,
+        )
+        newParent = true
+      }
+      await tx.execute(sql`INSERT INTO campus.portal_logins(school_id,login,guardian_id,actor)
+        VALUES(campus.school_ctx(),${parentLogin},${guardian.id},campus.user_ctx()) ON CONFLICT DO NOTHING`)
+    }
+  }
+  const studentLogin = c.student_number.toLowerCase()
+  if (!(await used(studentLogin, 'Student')))
+    await tx.execute(
+      sql`SELECT campus.save_staff(${studentLogin},${data.student.name},ARRAY['Student'],true,NULL)`,
+    )
+  await tx.execute(sql`INSERT INTO campus.portal_logins(school_id,login,student_id,actor)
+    VALUES(campus.school_ctx(),${studentLogin},${c.student_id},campus.user_ctx()) ON CONFLICT DO NOTHING`)
+  await invite(studentLogin)
+  // Keycloak has no sign-in by mobile code, so a new parent also chooses a password.
+  if (keycloak && newParent) await invite(parentLogin)
+  const today = await schoolToday(tx)
+  const idCard = {
+    school: await schoolName(tx),
+    name: data.student.name,
+    studentNumber: c.student_number,
+    admissionNo: admissionNumber(Number(c.admission_no)),
+    grade: 'Class ' + c.grade,
+    year: c.year,
+    guardianPhone: '••••••' + main.phone.slice(-4),
+    issued: today,
+  }
+  await tx.execute(sql`UPDATE campus.onboardings SET id_card=${JSON.stringify(idCard)}::jsonb,version=version+1,updated=now()
+    WHERE id=${c.id}`)
+  await queueMessage(tx, c, 'Confirmation', 'confirmation', {
+    studentNumber: c.student_number,
+    admissionNo: idCard.admissionNo,
+    receipt: String(ctx.instance.facts.receipt ?? ''),
+    parents: !keycloak
+      ? `Parents sign in to the portal with mobile ${idCard.guardianPhone} and a one-time code.`
+      : newParent
+        ? `Parents can set a password at {activation:${parentLogin}} .`
+        : parentLogin
+          ? `Parents sign in to the portal as ${keycloakUsername(school, parentLogin)}.`
+          : '',
+    login: studentLogin,
+  })
+  await ctx.raise(
+    'accounts.activated',
+    { parent: parentLogin, student: studentLogin },
+    'activated:' + c.id,
+  )
+  return `Portal sign-ins ready (${parentLogin}, ${studentLogin}) and the ID card issued`
+}
+
+async function close(ctx: JobContext) {
+  const { tx } = ctx
+  const c = await caseOf(tx, ctx.instance.subjectId, true).catch(() => undefined)
+  if (!c) return
+  const state = ctx.instance.state
+  if (state === 'Completed') {
+    await tx.execute(
+      sql`UPDATE campus.onboardings SET completed=coalesce(completed,now()),updated=now() WHERE id=${c.id}`,
+    )
+    await leadEvent(tx, c.lead_id, 'Onboarding completed · ' + c.student_number)
+    return
+  }
+  await tx.execute(sql`UPDATE campus.payment_orders SET status='Failed',note='Order expired'
+    WHERE onboarding_id=${c.id} AND status='Created'`)
+  const reason = String(ctx.instance.facts.endReason ?? state)
+  await tx.execute(
+    sql`UPDATE campus.onboardings SET ended=${reason.slice(0, 200)},updated=now() WHERE id=${c.id}`,
+  )
+  await leadEvent(tx, c.lead_id, `Onboarding ${state.toLowerCase()} · ${reason}`)
+}
+
+// An overdue case alerts the counsellor who owns the lead.
+async function escalate(ctx: JobContext) {
+  const [owner] = (
+    await ctx.tx
+      .execute(sql`SELECT k.owner,e.school_id FROM campus.contacts k JOIN campus.enquiries e ON (e.school_id,e.id)=(k.school_id,k.lead)
+      WHERE k.lead=${ctx.instance.subjectId}`)
+  ).rows
+  if (!owner) return
+  const c = await caseOf(ctx.tx, ctx.instance.subjectId)
+  await ctx.tx
+    .execute(sql`SELECT campus.alert_staff(campus.school_ctx(),${owner.owner},'Escalated',${c.lead_id}::uuid,
+    ${`Onboarding ${c.reference} is overdue at ${ctx.definition.states[ctx.instance.state]?.label ?? ctx.instance.state}`})`)
+  return 'Lead owner alerted'
+}
+
+export function registerOnboarding() {
+  registerWorkflow(onboardingDefinition, {
+    onState: async (tx, instance, to) => {
+      await tx.execute(
+        sql`UPDATE campus.onboardings SET state=${to},version=version+1,updated=now() WHERE id=${instance.subjectId}`,
+      )
+    },
+  })
+  registerActions({
+    'onboarding.open': open,
+    'onboarding.message': message,
+    'onboarding.remind': remind,
+    'onboarding.quote': quote,
+    'onboarding.verify': verify,
+    'onboarding.requestPayment': (ctx) => requestPayment(ctx),
+    'onboarding.payReminder': payReminder,
+    'onboarding.expireOrder': expireOrder,
+    'onboarding.createStudent': createStudent,
+    'onboarding.activate': activate,
+    'onboarding.close': close,
+    'onboarding.escalate': escalate,
+    'onboarding.note': async (ctx) => String(ctx.args.text ?? ''),
+  })
+}

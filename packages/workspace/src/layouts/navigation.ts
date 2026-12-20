@@ -5,6 +5,7 @@ export const pages = [
   'Leads',
   'Follow-ups',
   'Applications',
+  'Onboarding',
   'Students',
   'Attendance',
   'Timetable',
@@ -57,6 +58,7 @@ export const paths = {
   Leads: '/admissions',
   'Follow-ups': '/admissions/follow-ups',
   Applications: '/admissions/applications',
+  Onboarding: '/admissions/onboarding',
   Students: '/erp/students',
   Attendance: '/erp/attendance',
   Timetable: '/erp/timetable',
@@ -117,7 +119,7 @@ export const erpGroups = [
 ] as const satisfies readonly { label: string; pages: readonly Page[] }[]
 
 export const sections: Record<App, Page[]> = {
-  CRM: ['Leads', 'Follow-ups', 'Applications', ...crmPages],
+  CRM: ['Leads', 'Follow-ups', 'Applications', 'Onboarding', ...crmPages],
   ERP: erpGroups.flatMap((g) => g.pages),
   LMS: ['My classes', 'Classwork', 'Courses', 'Learning'],
   HRMS: ['Staff', 'Staff attendance', 'Staff leave', 'Payroll', 'My HR'],
@@ -127,7 +129,7 @@ export const sections: Record<App, Page[]> = {
 // The sidebar's headed groups, in order. A heading shows only when the
 // signed-in person may open at least one page under it.
 export const navGroups: { label?: string; pages: readonly Page[] }[] = [
-  { label: 'Pipeline', pages: ['Leads', 'Follow-ups', 'Applications'] },
+  { label: 'Pipeline', pages: ['Leads', 'Follow-ups', 'Applications', 'Onboarding'] },
   { label: 'CRM', pages: crmPages },
   ...erpGroups,
   { pages: sections.LMS },

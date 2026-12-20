@@ -1,6 +1,8 @@
 import { connection } from '@campus/database'
 import { processEvents } from '@campus/domain'
 const db = connection('worker')
+// Workflow jobs act as each school's automation member through the API role, so row security applies.
+const api = connection('api')
 let stopping = false
 process.once('SIGINT', () => {
   stopping = true
@@ -12,7 +14,7 @@ async function main() {
   console.log('Processing local activity events')
   while (!stopping) {
     try {
-      await processEvents(db)
+      await processEvents(db, api)
     } catch (e) {
       console.error(
         'Activity processing failed. Retrying.',
@@ -22,5 +24,6 @@ async function main() {
     await new Promise((resolve) => setTimeout(resolve, 1000))
   }
   await db.$client.end()
+  await api.$client.end()
 }
 void main()

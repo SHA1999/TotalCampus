@@ -1,0 +1,491 @@
+'use client'
+import { useCallback, useEffect, useState } from 'react'
+import { Copy, FileText } from 'lucide-react'
+import {
+  grades,
+  onboardingStateLabels,
+  onboardingStates,
+  type CaseDocument,
+  type DocumentDecision,
+  type OnboardingAction,
+  type OnboardingCase,
+} from '@campus/contracts'
+import { Button, Dialog, Form, Select } from '@campus/ui'
+import { request } from '@campus/api-client'
+import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { LoadingPanel } from '@campus/workspace/layouts/Loading'
+import { money, pretty } from '@campus/workspace/lib/format'
+import { toPaise, rupeeInput } from '@campus/workspace/features/forms/shared'
+import { StateBadge } from './StateBadge'
+import { IdCardView } from './IdCardView'
+
+type Step = OnboardingAction['action']
+const labels: Record<Step, string> = {
+  approve: 'Approve and ask for the fee',
+  corrections: 'Send back for corrections',
+  resolve: 'Mark a check as reviewed',
+  concession: 'Set a concession',
+  share: 'Copy the family’s link',
+  resend: 'Send a new link',
+  activation: 'Copy the student’s activation link',
+  retry: 'Retry the failed step',
+  cancel: 'Cancel this admission',
+  reject: 'Reject this admission',
+  pause: 'Pause the automation',
+  resume: 'Resume the automation',
+  move: 'Move to another stage',
+}
+const when = (at: string) =>
+  new Date(at).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Kolkata',
+  })
+
+export function CaseDialog({
+  id,
+  close,
+  changed,
+}: {
+  id: string
+  close: () => void
+  changed: (message: string) => void
+}) {
+  const { token } = useWorkspace()
+  const [c, setCase] = useState<OnboardingCase>()
+  const [step, setStep] = useState<Step>()
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [link, setLink] = useState('')
+  const load = useCallback(async () => {
+    try {
+      const detail = await request<OnboardingCase>('onboarding/' + id, token)
+      setCase(detail)
+      setStep((s) =>
+        s && detail.actions.includes(s) ? s : (detail.actions[0] as Step | undefined),
+      )
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }, [id, token])
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const decide = async (doc: CaseDocument, decision: DocumentDecision['decision']) => {
+    if (saving) return
+    let reason = ''
+    if (decision !== 'Verified') {
+      reason = window.prompt('What should the family fix? They will see this.')?.trim() ?? ''
+      if (!reason) return
+    }
+    setSaving(true)
+    setError('')
+    try {
+      await request(`onboarding/${id}/documents/${doc.id}`, token, {
+        decision,
+        reason,
+        version: doc.version,
+      })
+      changed(`${doc.requirement}: ${decision.toLowerCase()}`)
+      await load()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+  const view = async (doc: CaseDocument) => {
+    setError('')
+    const response = await fetch(`/api/onboarding/${id}/documents/${doc.id}/file`, {
+      headers: token ? { Authorization: 'Bearer ' + token } : {},
+      cache: 'no-store',
+    })
+    if (!response.ok) {
+      const info = await response.json().catch(() => null)
+      setError(info?.message ?? 'This file could not be opened.')
+      return
+    }
+    const url = URL.createObjectURL(await response.blob())
+    window.open(url, '_blank', 'noopener')
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  }
+
+  const current = c?.documents.filter((d) => d.status !== 'Superseded') ?? []
+  const openChecks = c?.checks.filter((x) => x.result !== 'Pass' && !x.resolvedBy) ?? []
+  const canDecide =
+    !!c && ['Verifying', 'Review', 'Corrections'].includes(c.state) && c.actions.length > 0
+  return (
+    <Dialog title={c ? c.student : 'Onboarding'} close={() => !saving && close()}>
+      {!c ? (
+        error ? (
+          <div role="alert">{error}</div>
+        ) : (
+          <LoadingPanel label="onboarding case" />
+        )
+      ) : (
+        <div className="onboarding-case">
+          <div className="application-summary">
+            <StateBadge row={c} />
+            <span>
+              {c.reference} · {grades[c.grade - 1]}, {c.year} · {c.admissionType} admission ·
+              started {pretty(c.created, true)}
+            </span>
+          </div>
+          {c.error && (
+            <div role="alert" className="onboarding-error">
+              The automation stopped: {c.error}
+            </div>
+          )}
+          <dl className="application-facts">
+            <dt>Guardian</dt>
+            <dd>
+              {c.guardian}, {c.phone}
+              {c.email && `, ${c.email}`}
+            </dd>
+            {c.studentNumber && (
+              <>
+                <dt>Student ID</dt>
+                <dd>
+                  <b>{c.studentNumber}</b> · admission {c.admissionNo}
+                </dd>
+              </>
+            )}
+            {c.submitted && (
+              <>
+                <dt>Date of birth</dt>
+                <dd>
+                  {pretty(c.submitted.student.birthDate, true)} · {c.submitted.student.gender}
+                </dd>
+                <dt>Identity number</dt>
+                <dd>{c.identityLast4 ? '••••' + c.identityLast4 : 'Not given'}</dd>
+                <dt>Address</dt>
+                <dd>{c.submitted.address}</dd>
+                {c.submitted.guardians[1] && (
+                  <>
+                    <dt>Second guardian</dt>
+                    <dd>
+                      {c.submitted.guardians[1].name} ({c.submitted.guardians[1].relationship}),{' '}
+                      {c.submitted.guardians[1].phone}
+                    </dd>
+                  </>
+                )}
+                {c.submitted.previousSchool.name && (
+                  <>
+                    <dt>Previous school</dt>
+                    <dd>
+                      {c.submitted.previousSchool.name}
+                      {c.submitted.previousSchool.lastGrade &&
+                        `, ${c.submitted.previousSchool.lastGrade}`}
+                    </dd>
+                  </>
+                )}
+                {c.submitted.medical && (
+                  <>
+                    <dt>Medical notes</dt>
+                    <dd>{c.submitted.medical}</dd>
+                  </>
+                )}
+                <dt>Consent</dt>
+                <dd>
+                  {c.consented
+                    ? `Given by ${c.consentBy} on ${pretty(c.consented, true)}`
+                    : 'Not given yet'}
+                </dd>
+              </>
+            )}
+            <dt>Fee</dt>
+            <dd>
+              {c.feeQuote
+                ? c.feeQuote.plan
+                  ? `${money(c.feeQuote.total)} (${c.feeQuote.plan}${c.feeQuote.instalment ? ', ' + c.feeQuote.instalment : ''})`
+                  : 'No admission fee plan for this class'
+                : 'Worked out after the checks'}
+              {c.concession > 0 && ` · concession ${money(c.concession)}: ${c.concessionReason}`}
+              {c.feeNet !== null && c.feeQuote?.plan && ` · to pay ${money(c.feeNet)}`}
+            </dd>
+            {c.ended && (
+              <>
+                <dt>Ended</dt>
+                <dd>{c.ended}</dd>
+              </>
+            )}
+          </dl>
+
+          {c.requirements.length > 0 && (
+            <section aria-label="Documents" className="onboarding-section">
+              <strong>Documents</strong>
+              {c.requirements.map((r) => {
+                const doc = current.find((d) => d.requirementId === r.id)
+                return (
+                  <div key={r.id} className="onboarding-doc">
+                    <span>
+                      {r.name}
+                      {r.mandatory ? '' : ' (optional)'}
+                      <small>
+                        {doc
+                          ? `${doc.name} · ${doc.status}${doc.expiresOn ? ' · expires ' + pretty(doc.expiresOn, true) : ''}${doc.reason ? ' · ' + doc.reason : ''}`
+                          : 'Not uploaded'}
+                      </small>
+                      {doc?.checks
+                        .filter((x) => x.result !== 'Pass')
+                        .map((x, i) => (
+                          <small key={i} className="error-text">
+                            {x.kind}: {x.detail}
+                          </small>
+                        ))}
+                    </span>
+                    {doc && !doc.purged && (
+                      <span className="onboarding-doc-actions">
+                        <Button variant="secondary" onClick={() => void view(doc)}>
+                          <FileText size={15} /> View
+                        </Button>
+                        {canDecide && doc.status === 'Submitted' && (
+                          <>
+                            <Button disabled={saving} onClick={() => void decide(doc, 'Verified')}>
+                              Verify
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              disabled={saving}
+                              onClick={() => void decide(doc, 'Correction requested')}
+                            >
+                              Ask to fix
+                            </Button>
+                          </>
+                        )}
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
+            </section>
+          )}
+
+          {c.checks.length > 0 && (
+            <section aria-label="Checks" className="onboarding-section">
+              <strong>Checks, round {c.round}</strong>
+              {c.checks
+                .filter((x) => x.round === c.round)
+                .map((x) => (
+                  <p key={x.id}>
+                    <span
+                      className={
+                        'badge ' + (x.result === 'Pass' ? 's4' : x.result === 'Fail' ? 's3' : 's2')
+                      }
+                    >
+                      {x.result}
+                    </span>{' '}
+                    {x.kind}: {x.detail}
+                    {x.resolvedBy && (
+                      <small>
+                        Reviewed by {x.resolvedBy}: {x.resolution}
+                      </small>
+                    )}
+                  </p>
+                ))}
+            </section>
+          )}
+
+          {c.idCard && <IdCardView card={c.idCard} />}
+
+          {c.actions.length > 0 && step && (
+            <Form
+              className="application-step"
+              onSubmit={async (event) => {
+                event.preventDefault()
+                if (saving) return
+                const form = new FormData(event.currentTarget)
+                const text = (name: string) => String(form.get(name) ?? '').trim()
+                const version = c.version
+                const body: OnboardingAction =
+                  step === 'corrections'
+                    ? { action: step, version, note: text('note') }
+                    : step === 'cancel' || step === 'reject'
+                      ? { action: step, version, reason: text('reason') }
+                      : step === 'concession'
+                        ? {
+                            action: step,
+                            version,
+                            amount: toPaise(text('amount')),
+                            reason: text('reason'),
+                          }
+                        : step === 'resolve'
+                          ? { action: step, version, check: text('check'), note: text('note') }
+                          : step === 'move'
+                            ? {
+                                action: step,
+                                version,
+                                to: text('to') as OnboardingCase['state'],
+                                reason: text('reason'),
+                              }
+                            : step === 'approve'
+                              ? { action: step, version, note: text('note') || undefined }
+                              : { action: step, version }
+                setSaving(true)
+                setError('')
+                setLink('')
+                try {
+                  const result = await request<{ link?: string }>('onboarding/' + id, token, body)
+                  if (result.link) {
+                    setLink(result.link)
+                    await navigator.clipboard?.writeText(result.link).catch(() => undefined)
+                  }
+                  changed(result.link ? 'Link copied' : 'Case updated')
+                  await load()
+                } catch (err) {
+                  setError((err as Error).message)
+                } finally {
+                  setSaving(false)
+                }
+              }}
+            >
+              <fieldset disabled={saving}>
+                <div className="grid finance-grid">
+                  <label className="full">
+                    Next step
+                    <Select
+                      label="Next step"
+                      value={step}
+                      options={c.actions.map((s) => ({ value: s, label: labels[s as Step] }))}
+                      onChange={(value) => {
+                        setStep(value as Step)
+                        setError('')
+                      }}
+                    />
+                  </label>
+                  {(step === 'corrections' || step === 'approve') && (
+                    <label className="full">
+                      {step === 'corrections'
+                        ? 'Message to the family'
+                        : 'Note, kept in the history'}
+                      <textarea name="note" rows={2} maxLength={300} />
+                    </label>
+                  )}
+                  {(step === 'cancel' || step === 'reject' || step === 'move') && (
+                    <label className="full">
+                      Reason, kept in the history
+                      <input name="reason" required minLength={3} maxLength={200} />
+                    </label>
+                  )}
+                  {step === 'move' && (
+                    <label className="full">
+                      Stage
+                      <Select
+                        name="to"
+                        label="Stage"
+                        options={onboardingStates
+                          .filter((s) => s !== c.state)
+                          .map((s) => ({ value: s, label: onboardingStateLabels[s] }))}
+                      />
+                    </label>
+                  )}
+                  {step === 'concession' && (
+                    <>
+                      <label>
+                        Concession in rupees
+                        <input
+                          name="amount"
+                          required
+                          {...rupeeInput}
+                          defaultValue={c.concession ? String(c.concession / 100) : ''}
+                        />
+                      </label>
+                      <label>
+                        Reason
+                        <input name="reason" maxLength={200} defaultValue={c.concessionReason} />
+                      </label>
+                    </>
+                  )}
+                  {step === 'resolve' &&
+                    (openChecks.length ? (
+                      <>
+                        <label className="full">
+                          Check
+                          <Select
+                            name="check"
+                            label="Check"
+                            options={openChecks.map((x) => ({
+                              value: x.id,
+                              label: `${x.kind}: ${x.detail}`,
+                            }))}
+                          />
+                        </label>
+                        <label className="full">
+                          What you checked
+                          <input name="note" required minLength={3} maxLength={300} />
+                        </label>
+                      </>
+                    ) : (
+                      <p className="full finance-copy">All checks are reviewed.</p>
+                    ))}
+                  {step === 'approve' && (
+                    <p className="full finance-copy">
+                      Every required document must be verified first. The family then gets the
+                      payment link; with no fee the student is created at once.
+                    </p>
+                  )}
+                  {step === 'resend' && (
+                    <p className="full finance-copy">
+                      Sends a new link by email and SMS. The old link stops working.
+                    </p>
+                  )}
+                </div>
+              </fieldset>
+              {link && (
+                <p className="onboarding-link">
+                  <Copy size={14} aria-hidden /> <span>{link}</span>
+                </p>
+              )}
+              {error && <div role="alert">{error}</div>}
+              <footer>
+                <Button type="button" variant="secondary" disabled={saving} onClick={close}>
+                  Done
+                </Button>
+                <Button
+                  variant={step === 'cancel' || step === 'reject' ? 'destructive' : 'default'}
+                  disabled={saving || (step === 'resolve' && !openChecks.length)}
+                >
+                  {saving ? 'Saving…' : labels[step]}
+                </Button>
+              </footer>
+            </Form>
+          )}
+          {error && !c.actions.length && <div role="alert">{error}</div>}
+
+          {(c.payments.length > 0 || c.messages.length > 0) && (
+            <section aria-label="Payments and messages" className="onboarding-section">
+              <strong>Payments and messages</strong>
+              {c.payments.map((p) => (
+                <p key={p.id}>
+                  Payment {money(p.amount)} · {p.status}
+                  {p.note && ` · ${p.note}`} · {when(p.created)}
+                </p>
+              ))}
+              {c.messages.map((x) => (
+                <p key={x.id}>
+                  {x.purpose} by {x.channel} · {x.status}
+                  {x.detail && ` · ${x.detail}`} · {when(x.created)}
+                </p>
+              ))}
+            </section>
+          )}
+          <div className="history">
+            <strong>Timeline</strong>
+            {[...c.timeline].reverse().map((h) => (
+              <p key={h.id}>
+                {h.summary}
+                {h.toState &&
+                  h.toState !== h.state &&
+                  ` → ${onboardingStateLabels[h.toState as OnboardingCase['state']] ?? h.toState}`}{' '}
+                · {h.actorName ?? (h.actor ? h.actor : 'Family or automation')} · {when(h.at)}
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+    </Dialog>
+  )
+}

@@ -377,6 +377,73 @@ export async function apiChecks(t, stack) {
     assert.equal((await call('workspace', access_token)).status, 403)
   })
 
+  await t.test('A new student and parent choose a password once, from their own link', async () => {
+    const { connection, scoped, sql } = await import('../../packages/database/dist/index.js')
+    const { activationToken } = await import('../../packages/domain/dist/onboarding/links.js')
+    const db = connection('api')
+    const links = []
+    try {
+      for (const [login, role] of [
+        ['mgs-2027-000777', 'Student'],
+        ['parent-adm-2027-000777', 'Parent'],
+      ]) {
+        const created = Math.floor(Date.now() / 1000)
+        const { token, hash } = activationToken('maple', login, created)
+        // What the activation step of the onboarding workflow writes.
+        await scoped(db, { school: 'maple', user: 'automation' }, async (tx) => {
+          await tx.execute(
+            sql`SELECT campus.save_staff(${login},'Anaya Example',ARRAY[${role}]::text[],true,NULL)`,
+          )
+          await tx.execute(sql`INSERT INTO campus.account_activations(school_id,login,token_hash,expires,created)
+            VALUES ('maple',${login},${hash},now()+interval '1 day',to_timestamp(${created}))`)
+        })
+        links.push({ login, role, token })
+      }
+    } finally {
+      await db.$client.end()
+    }
+    const activate = async (school, body) => {
+      const response = await fetch(stack.api + '/public/activate/' + school, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      return { status: response.status, data: await response.json() }
+    }
+    for (const { login, role, token } of links) {
+      const username = login + '@maple'
+      assert.equal(await find(username), undefined)
+      assert.equal((await activate('cedar', { token, password })).status, 410)
+      assert.equal((await activate('maple', { token, password: 'short' })).status, 400)
+      // Keycloak refuses a password equal to the username, and the link stays usable.
+      assert.equal((await activate('maple', { token, password: username })).status, 422)
+      const done = await activate('maple', { token, password })
+      assert.equal(done.status, 200, JSON.stringify(done.data))
+      assert.equal(done.data.login, username)
+      assert.equal(
+        (await activate('maple', { token, password: 'Another-' + password })).status,
+        410,
+      )
+      await signsIn(username)
+      const roles = await stack.admin('GET', held((await find(username)).id))
+      assert.deepEqual(
+        roles.map((r) => r.name),
+        [role],
+      )
+    }
+  })
+
+  await t.test('Nobody can sign in as the automation member', async () => {
+    assert.equal(await find('automation@maple'), undefined)
+    assert.equal(accounts['automation@maple'], undefined)
+    const saved = await admin.call(
+      'crm',
+      staff('automation', 'Automation', ['Admin'], { password }),
+    )
+    assert.ok(saved.status >= 400, JSON.stringify(saved.data))
+    assert.equal(await find('automation@maple'), undefined)
+  })
+
   await t.test('The school database holds no readable token or password', async () => {
     const read = (name) => readFileSync(stack.home + '/' + name, 'utf8').trim()
     const client = new pg.Client({

@@ -1,0 +1,402 @@
+import { z } from 'zod'
+import type { HistoryEntry, InstanceStatus, WorkflowTask } from './workflow'
+
+const id = z.uuid().toLowerCase()
+const version = z.number().int().nonnegative()
+const name = z.string().trim().min(2).max(80)
+const mobile = z
+  .string()
+  .trim()
+  .regex(/^[6-9]\d{9}$/, 'Enter a 10 digit mobile number.')
+const email = z.union([z.literal(''), z.email('Enter a valid email address.').max(120)])
+const day = z.iso.date()
+
+export const onboardingStates = [
+  'Invited',
+  'Collecting',
+  'Verifying',
+  'Review',
+  'Corrections',
+  'AwaitingPayment',
+  'CreatingStudent',
+  'Activating',
+  'Completed',
+  'Cancelled',
+  'Rejected',
+] as const
+export type OnboardingState = (typeof onboardingStates)[number]
+export const onboardingStateLabels: Record<OnboardingState, string> = {
+  Invited: 'Link sent',
+  Collecting: 'Filling in',
+  Verifying: 'Checking',
+  Review: 'Needs review',
+  Corrections: 'Corrections asked',
+  AwaitingPayment: 'Awaiting payment',
+  CreatingStudent: 'Creating student',
+  Activating: 'Activating',
+  Completed: 'Admitted',
+  Cancelled: 'Cancelled',
+  Rejected: 'Rejected',
+}
+export const admissionTypes = ['New', 'Transfer', 'Returning'] as const
+export type AdmissionType = (typeof admissionTypes)[number]
+export const documentFormats = ['pdf', 'jpg', 'png'] as const
+export const verificationModes = ['Auto', 'Manual', 'Provider'] as const
+export const documentStatuses = [
+  'Submitted',
+  'Verified',
+  'Rejected',
+  'Correction requested',
+  'Superseded',
+] as const
+export type DocumentStatus = (typeof documentStatuses)[number]
+export const checkKinds = [
+  'Completeness',
+  'Format',
+  'Expiry',
+  'Consistency',
+  'Duplicate student',
+  'Provider',
+] as const
+export type CheckKind = (typeof checkKinds)[number]
+
+// Settings. Student IDs look like SCH-2027-000001.
+export const onboardingSettingsCommand = z.strictObject({
+  idPrefix: z
+    .string()
+    .trim()
+    .regex(/^[A-Z][A-Z0-9]{1,7}$/, 'Use 2 to 8 capital letters or digits, starting with a letter.'),
+  idDigits: z.number().int().min(4).max(9),
+  referencePrefix: z
+    .string()
+    .trim()
+    .regex(/^[A-Z][A-Z0-9]{1,7}$/, 'Use 2 to 8 capital letters or digits, starting with a letter.'),
+  linkDays: z.number().int().min(1).max(60),
+  reminderDays: z.array(z.number().int().min(1).max(60)).max(5),
+  paymentDays: z.number().int().min(1).max(30),
+  identityCode: z.boolean(),
+  alwaysReview: z.boolean(),
+  concessionLimit: z.number().int().min(0).max(100_000_000),
+  retentionDays: z.number().int().min(30).max(3650),
+  documentRetentionDays: z.number().int().min(30).max(3650),
+  consentText: z.string().trim().min(20).max(2000),
+  version,
+})
+export type OnboardingSettingsCommand = z.input<typeof onboardingSettingsCommand>
+export type OnboardingSettings = Omit<OnboardingSettingsCommand, 'version'> & {
+  version: number
+  consentVersion: number
+  nextStudentId: string
+}
+
+export const requirementCommand = z
+  .strictObject({
+    id,
+    name,
+    description: z.string().trim().max(300),
+    mandatory: z.boolean(),
+    formats: z.array(z.enum(documentFormats)).min(1),
+    maxMegabytes: z.number().min(0.01).max(5),
+    needsExpiry: z.boolean(),
+    verification: z.enum(verificationModes),
+    year: z.number().int().min(2000).max(2100).nullable(),
+    grades: z.array(z.number().int().min(1).max(12)).max(12),
+    admissionType: z.enum(admissionTypes).nullable(),
+    position: z.number().int().min(1).max(99),
+    active: z.boolean(),
+    version,
+  })
+  .transform((r) => ({
+    ...r,
+    formats: [...new Set(r.formats)],
+    grades: [...new Set(r.grades)].sort((a, b) => a - b),
+  }))
+export type RequirementCommand = z.input<typeof requirementCommand>
+export type DocumentRequirement = Omit<RequirementCommand, 'maxMegabytes'> & { maxBytes: number }
+
+// What the family fills in. A draft may be incomplete; submission checks the full shape.
+const guardian = z.strictObject({
+  name,
+  relationship: z.string().trim().min(1).max(40),
+  phone: mobile,
+  email,
+  occupation: z.string().trim().max(80),
+})
+export const familyApplication = z.strictObject({
+  student: z.strictObject({
+    name,
+    birthDate: day,
+    gender: z.enum(['Female', 'Male', 'Other', 'Prefer not to say']),
+    identityNumber: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^(?:[0-9A-Z]{8,16})?$/, 'Use 8 to 16 letters or digits for the identity number.'),
+  }),
+  guardians: z.array(guardian).min(1).max(2),
+  address: z.string().trim().min(5, 'Enter the home address.').max(300),
+  previousSchool: z.strictObject({
+    name: z.string().trim().max(120),
+    lastGrade: z.string().trim().max(20),
+    board: z.string().trim().max(40),
+  }),
+  admissionType: z.enum(admissionTypes),
+  medical: z.string().trim().max(300),
+})
+export type FamilyApplication = z.infer<typeof familyApplication>
+export const draftCommand = z.strictObject({
+  draft: z
+    .record(z.string(), z.unknown())
+    .refine((d) => JSON.stringify(d).length <= 16000, 'The form is too long.'),
+  version,
+})
+export const familySubmitCommand = z.strictObject({ consent: z.literal(true), version })
+export const linkOpen = z.strictObject({ token: z.string().min(20).max(300) })
+export const linkVerify = z.strictObject({
+  token: z.string().min(20).max(300),
+  code: z.string().regex(/^\d{6}$/, 'Enter the 6 digit code.'),
+})
+export const uploadQuery = z.strictObject({
+  requirement: id,
+  name: z.string().trim().min(1).max(160),
+  expires: z.union([z.literal(''), day]).optional(),
+})
+export const activationCommand = z.strictObject({
+  token: z.string().min(20).max(200),
+  password: z.string().min(12, 'Use at least 12 characters.').max(128),
+})
+
+// Staff steps on a case.
+export const onboardingAction = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('approve'),
+    version,
+    note: z.string().trim().max(300).optional(),
+  }),
+  z.strictObject({ action: z.literal('corrections'), version, note: z.string().trim().max(300) }),
+  z.strictObject({
+    action: z.literal('reject'),
+    version,
+    reason: z.string().trim().min(3).max(200),
+  }),
+  z.strictObject({
+    action: z.literal('cancel'),
+    version,
+    reason: z.string().trim().min(3).max(200),
+  }),
+  z.strictObject({
+    action: z.literal('concession'),
+    version,
+    amount: z.number().int().min(0).max(100_000_000),
+    reason: z.string().trim().max(200),
+  }),
+  z.strictObject({
+    action: z.literal('resolve'),
+    version,
+    check: id,
+    note: z.string().trim().min(3).max(300),
+  }),
+  z.strictObject({ action: z.literal('resend'), version }),
+  z.strictObject({ action: z.literal('share'), version }),
+  z.strictObject({ action: z.literal('activation'), version }),
+  z.strictObject({ action: z.literal('retry'), version }),
+  z.strictObject({ action: z.literal('pause'), version }),
+  z.strictObject({ action: z.literal('resume'), version }),
+  z.strictObject({
+    action: z.literal('move'),
+    version,
+    to: z.enum(onboardingStates),
+    reason: z.string().trim().min(3).max(200),
+  }),
+])
+export type OnboardingAction = z.input<typeof onboardingAction>
+export const documentDecision = z.strictObject({
+  decision: z.enum(['Verified', 'Rejected', 'Correction requested']),
+  reason: z.string().trim().max(300),
+  version,
+})
+export type DocumentDecision = z.input<typeof documentDecision>
+export const startOnboarding = z.strictObject({ lead: id })
+
+export type OnboardingRow = {
+  id: string
+  reference: string
+  student: string
+  guardian: string
+  grade: number
+  year: number
+  state: OnboardingState
+  status: InstanceStatus
+  error: string
+  escalated: boolean
+  slaDue: string | null
+  openTasks: number
+  studentNumber: string | null
+  feeNet: number | null
+  created: string
+  updated: string
+}
+export type OnboardingMetrics = {
+  converted: number
+  pendingDocuments: number
+  pendingVerification: number
+  exceptions: number
+  pendingPayment: number
+  admitted: number
+  failed: number
+  studentsCreated: number
+  needsPerson: number
+  averageHours: number | null
+  wonDeals: number
+  conversionRate: number | null
+  completionRate: number | null
+}
+export type OnboardingDashboard = {
+  metrics: OnboardingMetrics
+  rows: OnboardingRow[]
+  canWrite: boolean
+  canManage: boolean
+  canConfigure: boolean
+  wonWithoutCase: { lead: string; student: string; grade: number; error: string }[]
+}
+export type CaseDocument = {
+  id: string
+  requirementId: string
+  requirement: string
+  name: string
+  kind: string
+  bytes: number
+  expiresOn: string | null
+  round: number
+  status: DocumentStatus
+  reason: string
+  checks: { kind: CheckKind; result: 'Pass' | 'Fail' | 'Review'; detail: string }[]
+  reviewer: string | null
+  uploaded: string
+  purged: boolean
+  version: number
+}
+export type CaseCheck = {
+  id: string
+  round: number
+  kind: CheckKind
+  documentId: string | null
+  result: 'Pass' | 'Fail' | 'Review'
+  detail: string
+  resolvedBy: string | null
+  resolution: string
+  created: string
+}
+export type CaseMessage = {
+  id: string
+  purpose: string
+  channel: string
+  destination: string
+  subject: string
+  status: string
+  detail: string
+  created: string
+}
+export type CasePayment = {
+  id: string
+  gateway: string
+  amount: number
+  status: string
+  note: string
+  created: string
+  paid: string | null
+  expires: string | null
+}
+export type FeeQuote = {
+  plan: string | null
+  lines: { name: string; amount: number }[]
+  instalment: string | null
+  total: number
+}
+export type OnboardingCase = OnboardingRow & {
+  leadId: string
+  applicationId: string | null
+  admissionType: AdmissionType
+  phone: string
+  email: string
+  submitted: FamilyApplication | null
+  draft: Record<string, unknown>
+  round: number
+  identityLast4: string | null
+  consented: string | null
+  consentBy: string | null
+  linkExpires: string
+  opened: string | null
+  feeQuote: FeeQuote | null
+  concession: number
+  concessionReason: string
+  admissionNo: string | null
+  idCard: IdCard | null
+  ended: string
+  version: number
+  requirements: DocumentRequirement[]
+  documents: CaseDocument[]
+  checks: CaseCheck[]
+  messages: CaseMessage[]
+  payments: CasePayment[]
+  tasks: WorkflowTask[]
+  timeline: HistoryEntry[]
+  actions: string[]
+}
+export type IdCard = {
+  school: string
+  name: string
+  studentNumber: string
+  admissionNo: string
+  grade: string
+  year: number
+  guardianPhone: string
+  issued: string
+}
+
+// What the family sees.
+export type FamilyCase = {
+  school: string
+  reference: string
+  state: OnboardingState
+  student: string
+  grade: number
+  year: number
+  editable: boolean
+  prefill: Partial<FamilyApplication>
+  draft: Record<string, unknown>
+  submitted: boolean
+  version: number
+  consentText: string
+  requirements: (DocumentRequirement & {
+    document: {
+      id: string
+      name: string
+      status: DocumentStatus
+      reason: string
+      expiresOn: string | null
+    } | null
+  })[]
+  fee: { quote: FeeQuote | null; concession: number; net: number | null; paid: boolean }
+  payment: {
+    orderId: string
+    gateway: string
+    keyId: string
+    gatewayOrder: string
+    amount: number
+  } | null
+  result: {
+    studentNumber: string
+    admissionNo: string
+    idCard: IdCard | null
+    parentSignIn: string
+  } | null
+  message: string
+}
+export type LinkOpened = {
+  school: string
+  maskedPhone: string
+  needsCode: boolean
+  session?: string
+  preview?: string
+}

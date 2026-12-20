@@ -1,0 +1,785 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+
+const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
+const at = (days) =>
+  new Date(Date.parse(today + 'T00:00:00Z') + days * 86_400_000).toISOString().slice(0, 10)
+const pdf = (text) => Buffer.from('%PDF-1.4\n' + text + '\n%%EOF\n')
+const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
+
+// Automated admission and KYC onboarding: from a won deal to an active student. See docs/admission-onboarding.md.
+export async function onboardingTests({
+  t,
+  call,
+  a,
+  b,
+  url,
+  worker,
+  api,
+  processEvents,
+  scoped,
+  sql,
+}) {
+  const ok = async (promise) => {
+    const result = await promise
+    assert.ok([200, 201].includes(result.status), JSON.stringify(result.data))
+    return result.data
+  }
+  const fails = async (status, promise, message) => {
+    const result = await promise
+    assert.equal(result.status, status, JSON.stringify(result.data))
+    if (message) assert.match(result.data.message, message)
+    return result.data
+  }
+  const signIn = async (login, role) => {
+    const password = randomUUID()
+    await ok(
+      call('crm', a, {
+        action: 'staff',
+        login,
+        name: login + ' name',
+        active: true,
+        password,
+        role,
+      }),
+    )
+    return (await ok(call('login', null, { school: 'maple', login, password }))).token
+  }
+  // Runs the worker until nothing more happens, as the background worker would.
+  const settle = async (rounds = 12) => {
+    for (let i = 0; i < rounds; i++) await processEvents(worker, api)
+  }
+  const family = (session) => async (path, body, method) => {
+    const res = await fetch(url + '/public/onboarding/maple/' + path, {
+      method: method ?? (body === undefined ? 'GET' : 'POST'),
+      headers: {
+        'x-onboarding-session': session ?? '',
+        ...(Buffer.isBuffer(body)
+          ? { 'Content-Type': 'application/octet-stream' }
+          : body !== undefined
+            ? { 'Content-Type': 'application/json' }
+            : {}),
+      },
+      body: Buffer.isBuffer(body) ? body : body !== undefined ? JSON.stringify(body) : undefined,
+    })
+    return { status: res.status, data: await res.json() }
+  }
+  const upload = (as, requirement, name, bytes, expires = '') =>
+    as(
+      'documents?requirement=' +
+        requirement +
+        '&name=' +
+        encodeURIComponent(name) +
+        (expires ? '&expires=' + expires : ''),
+      bytes,
+    )
+  const year = Number(today.slice(0, 4)) + 1
+  const viewer = await signIn('onboardviewer', 'Viewer')
+  const counsellor = await signIn('onboardcounsellor', 'Counsellor')
+  const requirement = (fields) => ({
+    id: randomUUID(),
+    description: '',
+    mandatory: true,
+    formats: ['pdf', 'jpg', 'png'],
+    maxMegabytes: 2,
+    needsExpiry: false,
+    verification: 'Auto',
+    year: null,
+    grades: [],
+    admissionType: null,
+    position: 1,
+    active: true,
+    version: 0,
+    ...fields,
+  })
+  const birth = requirement({ name: 'Birth certificate', position: 1 })
+  const address = requirement({
+    name: 'Address proof',
+    needsExpiry: true,
+    verification: 'Manual',
+    position: 2,
+  })
+  const identity = requirement({ name: 'Identity card', verification: 'Provider', position: 3 })
+  const transfer = requirement({
+    name: 'Transfer certificate',
+    admissionType: 'Transfer',
+    grades: [6, 7],
+    position: 4,
+  })
+  const lead = (fields = {}) => ({
+    id: randomUUID(),
+    student: 'Anaya Kulkarni',
+    guardian: 'Meera Kulkarni',
+    source: 'Referral',
+    phone: '9822200011',
+    email: 'meera.kulkarni@example.test',
+    grade: 3,
+    followUp: null,
+    note: '',
+    profile: {
+      birthDate: '2019-06-02',
+      previousSchool: '',
+      academicYear: String(year) + '-' + String((year + 1) % 100),
+      relationship: 'Mother',
+      alternatePhone: '',
+      city: 'Pune',
+      address: '4 Hill View, Pune',
+      temperature: 'Hot',
+      campaign: '',
+      interests: '',
+    },
+    ...fields,
+  })
+  const win = (id) =>
+    ok(
+      call('crm', a, {
+        action: 'deal',
+        lead: id,
+        stage: 'Won',
+        title: 'Admission',
+        amount: 0,
+        due: at(10),
+        probability: 100,
+        reason: '',
+      }),
+    )
+  const caseOf = (id, token = a) => ok(call('onboarding/' + id, token))
+  const act = (id, body, token = a) => call('onboarding/' + id, token, body)
+  const draft = {
+    student: {
+      name: 'Anaya Kulkarni',
+      birthDate: '2019-06-02',
+      gender: 'Female',
+      identityNumber: 'ID4455667788',
+    },
+    guardians: [
+      {
+        name: 'Meera Kulkarni',
+        relationship: 'Mother',
+        phone: '9822200011',
+        email: 'meera.kulkarni@example.test',
+        occupation: 'Architect',
+      },
+      {
+        name: 'Rohan Kulkarni',
+        relationship: 'Father',
+        phone: '9822200012',
+        email: '',
+        occupation: '',
+      },
+    ],
+    address: '4 Hill View, Pune',
+    previousSchool: { name: 'Little Oaks', lastGrade: 'Class 2', board: 'CBSE' },
+    admissionType: 'New',
+    medical: '',
+  }
+  const opened = async (id) => {
+    const { link } = await ok(act(id, { action: 'share', version: (await caseOf(id)).version }))
+    const token = new URL(link).searchParams.get('t')
+    const first = await ok(family()('open', { token }))
+    assert.equal(first.needsCode, true)
+    assert.match(first.maskedPhone, /^••••••\d{4}$/)
+    const code = first.preview.slice(0, 6)
+    return { token, code }
+  }
+  let anaya, session, as
+
+  await t.test(
+    'Staff set the Student ID format, document rules and the admission fee',
+    async () => {
+      await fails(403, call('onboarding-settings', viewer, {}))
+      const { settings } = await ok(call('onboarding-settings', a))
+      assert.equal(settings.nextStudentId, 'SCH-' + year + '-000001')
+      const changed = {
+        ...settings,
+        idPrefix: 'MGS',
+        reminderDays: [2, 4],
+        concessionLimit: 50_000,
+      }
+      delete changed.consentVersion
+      delete changed.nextStudentId
+      await fails(
+        400,
+        call('onboarding-settings', a, { ...changed, idPrefix: 'mgs' }),
+        /capital letters/,
+      )
+      await fails(403, call('onboarding-settings', counsellor, changed))
+      await ok(call('onboarding-settings', a, changed))
+      await fails(409, call('onboarding-settings', a, changed), /changed/)
+      assert.equal(
+        (await ok(call('onboarding-settings', a))).settings.nextStudentId,
+        'MGS-' + year + '-000001',
+      )
+      for (const r of [birth, address, identity, transfer])
+        await ok(call('onboarding-settings/requirements', a, r))
+      await fails(
+        409,
+        call('onboarding-settings/requirements', a, { ...birth, id: randomUUID() }),
+        /already exists/,
+      )
+      // The other school's settings are untouched.
+      assert.equal((await ok(call('onboarding-settings', b))).settings.idPrefix, 'SCH')
+      assert.equal((await ok(call('onboarding-settings', b))).requirements.length, 0)
+      await ok(
+        call('erp/fee-plans', a, {
+          id: randomUUID(),
+          year,
+          grade: 3,
+          name: 'Admission ' + year,
+          items: [
+            { name: 'Admission fee', account: '4000', amount: 150_000 },
+            { name: 'Caution deposit', account: '4090', amount: 50_000 },
+          ],
+        }),
+      )
+    },
+  )
+
+  await t.test(
+    'A won deal starts onboarding once, with a reference and a secure link',
+    async () => {
+      anaya = lead()
+      await ok(call('enquiries', a, anaya))
+      await win(anaya.id)
+      // Saving the deal as Won again raises nothing new.
+      const deal = (await ok(call('workspace', a))).crm.deals.find((d) => d.lead === anaya.id)
+      await ok(
+        call('crm', a, {
+          action: 'deal',
+          lead: anaya.id,
+          id: deal.id,
+          revision: deal.revision,
+          stage: 'Won',
+          title: 'Admission',
+          amount: 0,
+          due: at(11),
+          probability: 100,
+          reason: '',
+        }),
+      )
+      await settle()
+      const c = await caseOf(anaya.id)
+      assert.equal(c.state, 'Invited')
+      assert.match(c.reference, new RegExp('^ADM-' + year + '-0000\\d\\d$'))
+      assert.deepEqual(
+        c.requirements.map((r) => r.name),
+        ['Birth certificate', 'Address proof', 'Identity card'],
+      )
+      // Email and SMS invitations; without connectors they are skipped, never left half sent.
+      assert.deepEqual(
+        c.messages.map((m) => [m.purpose, m.channel, m.status]),
+        [
+          ['Invitation', 'Email', 'Skipped'],
+          ['Invitation', 'SMS', 'Skipped'],
+        ],
+      )
+      assert.ok(c.timeline.some((h) => /lead\.won/.test(h.summary)))
+      const dashboard = await ok(call('onboarding', a))
+      assert.equal(dashboard.rows.filter((r) => r.id === anaya.id).length, 1)
+      assert.ok(dashboard.metrics.pendingDocuments >= 1)
+      // Viewers see the case but not the documents or the family's contact details.
+      const seen = await caseOf(anaya.id, viewer)
+      assert.deepEqual([seen.documents, seen.email, seen.actions], [[], '', []])
+      await fails(403, act(anaya.id, { action: 'share', version: c.version }, viewer))
+      await fails(404, call('onboarding/' + anaya.id, b))
+    },
+  )
+
+  await t.test('The family proves the mobile number before seeing anything', async () => {
+    await fails(410, family()('open', { token: 'x'.repeat(30) }), /no longer works/)
+    const { token, code } = await opened(anaya.id)
+    // A link signed for one school does not open in another.
+    const other = await fetch(url + '/public/onboarding/cedar/open', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    })
+    assert.equal(other.status, 410)
+    const wrong = code === '000000' ? '111111' : '000000'
+    await fails(400, family()('verify', { token, code: wrong }), /not right/)
+    await fails(401, family('nonsense')('case'))
+    ;({ session } = await ok(family()('verify', { token, code })))
+    as = family(session)
+    // Opening the link again on another device sends a fresh code; the used one does not hold it back.
+    assert.ok((await ok(family()('open', { token }))).preview)
+    const view = await ok(as('case'))
+    assert.equal(view.student, 'Anaya Kulkarni')
+    assert.equal(view.prefill.student.birthDate, '2019-06-02')
+    assert.equal(view.prefill.guardians[0].phone, '9822200011')
+    assert.equal(view.editable, true)
+    await settle()
+    assert.equal((await caseOf(anaya.id)).state, 'Collecting')
+  })
+
+  await t.test(
+    'Drafts save and resume; uploads are typed from their bytes and kept encrypted',
+    async () => {
+      let view = await ok(as('case'))
+      const saved = await ok(
+        as('draft', {
+          draft: { ...draft, student: { ...draft.student, gender: undefined } },
+          version: view.version,
+        }),
+      )
+      await fails(409, as('draft', { draft, version: view.version }), /changed/)
+      await ok(as('draft', { draft, version: saved.version }))
+      view = await ok(as('case'))
+      assert.equal(view.draft.guardians[1].name, 'Rohan Kulkarni')
+      const birthReq = view.requirements.find((r) => r.name === 'Birth certificate').id
+      const addressReq = view.requirements.find((r) => r.name === 'Address proof').id
+      const idReq = view.requirements.find((r) => r.name === 'Identity card').id
+      await fails(
+        400,
+        upload(as, birthReq, 'birth.pdf', Buffer.from('MZ not a pdf')),
+        /contents must match/,
+      )
+      await fails(400, upload(as, birthReq, 'birth.exe', pdf('x')), /contents must match/)
+      await fails(400, upload(as, addressReq, 'bill.pdf', pdf('bill')), /expires/)
+      await fails(400, upload(as, transfer.id, 'tc.pdf', pdf('tc')), /not needed/)
+      await ok(upload(as, birthReq, 'birth.pdf', pdf('birth certificate of Anaya')))
+      await ok(upload(as, idReq, 'id.png', png))
+      await fails(
+        400,
+        as('submit', { consent: true, version: (await ok(as('case'))).version }),
+        /Upload: Address proof/,
+      )
+      await ok(upload(as, addressReq, 'bill.pdf', pdf('electricity bill'), at(10)))
+      view = await ok(as('case'))
+      assert.ok(view.requirements.every((r) => r.document?.status === 'Submitted'))
+      await fails(400, as('submit', { consent: false, version: view.version }))
+      await ok(as('submit', { consent: true, version: view.version }))
+      await fails(
+        409,
+        as('submit', { consent: true, version: (await ok(as('case'))).version }),
+        /already been sent/,
+      )
+      // The stored bytes are sealed, not the file itself.
+      const stored = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+        tx.execute(
+          sql`SELECT payload FROM campus.onboarding_documents WHERE onboarding_id=${anaya.id} AND name='birth.pdf'`,
+        ),
+      )
+      assert.ok(!stored.rows[0].payload.includes(Buffer.from('birth certificate of Anaya')))
+    },
+  )
+
+  await t.test('Checks route exceptions to staff, who decide each document', async () => {
+    await settle()
+    let c = await caseOf(anaya.id)
+    assert.equal(c.state, 'Review')
+    assert.equal(c.identityLast4, '7788')
+    const kinds = (result) => c.checks.filter((x) => x.result === result).map((x) => x.kind)
+    assert.ok(kinds('Review').includes('Expiry'), JSON.stringify(c.checks))
+    assert.ok(kinds('Pass').includes('Provider'))
+    assert.ok(kinds('Pass').includes('Consistency'))
+    const docs = Object.fromEntries(
+      c.documents.filter((d) => d.status !== 'Superseded').map((d) => [d.requirement, d]),
+    )
+    assert.equal(docs['Birth certificate'].status, 'Verified')
+    assert.equal(docs['Identity card'].status, 'Verified')
+    assert.equal(docs['Address proof'].status, 'Submitted')
+    assert.ok(c.tasks.some((x) => x.kind === 'Approval' && x.status === 'Open'))
+    // Staff can open the file; the view is audited.
+    const file = await fetch(
+      url + '/onboarding/' + anaya.id + '/documents/' + docs['Birth certificate'].id + '/file',
+      {
+        headers: { Authorization: 'Bearer ' + a },
+      },
+    )
+    assert.equal(file.status, 200)
+    assert.match(Buffer.from(await file.arrayBuffer()).toString(), /birth certificate of Anaya/)
+    const denied = await fetch(
+      url + '/onboarding/' + anaya.id + '/documents/' + docs['Birth certificate'].id + '/file',
+      {
+        headers: { Authorization: 'Bearer ' + viewer },
+      },
+    )
+    assert.equal(denied.status, 403)
+    await fails(409, act(anaya.id, { action: 'approve', version: c.version }), /Address proof/)
+    await fails(
+      400,
+      call('onboarding/' + anaya.id + '/documents/' + docs['Address proof'].id, counsellor, {
+        decision: 'Correction requested',
+        reason: '',
+        version: docs['Address proof'].version,
+      }),
+      /reason/,
+    )
+    await ok(
+      call('onboarding/' + anaya.id + '/documents/' + docs['Address proof'].id, counsellor, {
+        decision: 'Correction requested',
+        reason: 'Expires too soon. Upload a recent bill.',
+        version: docs['Address proof'].version,
+      }),
+    )
+    c = await caseOf(anaya.id)
+    await ok(act(anaya.id, { action: 'corrections', version: c.version, note: '' }, counsellor))
+    await settle()
+    c = await caseOf(anaya.id)
+    assert.equal(c.state, 'Corrections')
+    assert.ok(c.messages.some((m) => m.purpose === 'Corrections'))
+    const view = await ok(as('case'))
+    const asked = view.requirements.find((r) => r.name === 'Address proof')
+    assert.equal(asked.document.status, 'Correction requested')
+    assert.match(asked.document.reason, /recent bill/)
+    await ok(upload(as, asked.id, 'new-bill.pdf', pdf('newer bill'), at(200)))
+    await ok(as('submit', { consent: true, version: (await ok(as('case'))).version }))
+    await settle()
+    c = await caseOf(anaya.id)
+    assert.equal(c.state, 'Review')
+    assert.equal(c.round, 2)
+    const fresh = c.documents.find((d) => d.name === 'new-bill.pdf')
+    await ok(
+      call('onboarding/' + anaya.id + '/documents/' + fresh.id, a, {
+        decision: 'Verified',
+        reason: '',
+        version: fresh.version,
+      }),
+    )
+    c = await caseOf(anaya.id)
+    // A counsellor may grant up to the limit; more needs a manager.
+    await fails(
+      403,
+      act(
+        anaya.id,
+        { action: 'concession', version: c.version, amount: 60_000, reason: 'Sibling' },
+        counsellor,
+      ),
+      /Manager/,
+    )
+    await ok(
+      act(
+        anaya.id,
+        { action: 'concession', version: c.version, amount: 20_000, reason: 'Staff child' },
+        counsellor,
+      ),
+    )
+    c = await caseOf(anaya.id)
+    await ok(act(anaya.id, { action: 'approve', version: c.version }, counsellor))
+    await settle()
+    c = await caseOf(anaya.id)
+    assert.equal(c.state, 'AwaitingPayment')
+    assert.equal(c.feeNet, 180_000)
+    assert.deepEqual(
+      c.payments.map((p) => [p.amount, p.status]),
+      [[180_000, 'Created']],
+    )
+  })
+
+  await t.test('Only a verified gateway event moves the case on, once', async () => {
+    const view = await ok(as('case'))
+    assert.equal(view.payment.amount, 180_000)
+    // A declined test payment keeps the case waiting and tells the family.
+    await ok(as('sandbox-pay', { outcome: 'failure' }))
+    await settle()
+    let c = await caseOf(anaya.id)
+    assert.equal(c.state, 'AwaitingPayment')
+    assert.ok(c.messages.some((m) => m.purpose === 'Payment failed'))
+    // The next attempt gets a new order, prepared by the worker.
+    const again = await ok(as('pay', {}))
+    assert.notEqual(again.orderId, view.payment.orderId)
+    const paid = await ok(as('sandbox-pay', { outcome: 'success' }))
+    assert.equal(paid.outcome, 'Recorded with an advance')
+    // Only the worker runs in this mode here. tests/keycloak covers the links themselves.
+    process.env.TC_AUTH = 'keycloak'
+    try {
+      await settle()
+    } finally {
+      process.env.TC_AUTH = 'local'
+    }
+    // Keycloak has no sign-in by mobile code, so a new parent also gets a link to choose a password.
+    const { rows: invited } = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+      tx.execute(sql`SELECT login FROM campus.account_activations ORDER BY login`),
+    )
+    assert.equal(invited.length, 2)
+    const { rows: told } = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+      tx.execute(sql`SELECT body FROM campus.onboarding_messages WHERE purpose='Confirmation'`),
+    )
+    assert.ok(told.length)
+    for (const { login } of invited)
+      assert.ok(
+        told.every((m) => m.body.includes('{activation:' + login + '}')),
+        login,
+      )
+    c = await caseOf(anaya.id)
+    assert.equal(c.state, 'Completed', JSON.stringify(c.timeline.slice(-5)))
+    assert.match(c.studentNumber, new RegExp('^MGS-' + year + '-000001$'))
+    assert.match(c.admissionNo, /^TC-\d{4}$/)
+    assert.equal(c.idCard.studentNumber, c.studentNumber)
+    assert.ok(c.messages.some((m) => m.purpose === 'Confirmation'))
+    // The lead is admitted, and the student has one bill paid from the advance after the concession.
+    const workspace = await ok(call('workspace', a))
+    assert.equal(workspace.enquiries.find((e) => e.id === anaya.id).stage, 'Admitted')
+    const student = workspace.students.find((s) => s.admissionNo === c.admissionNo)
+    assert.deepEqual(
+      [student.student, student.grade, student.amount, student.paid],
+      ['Anaya Kulkarni', 3, 200_000, true],
+    )
+    const balances = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+      tx.execute(sql`SELECT b.amount::float8,b.paid::float8,b.conceded::float8,b.outstanding::float8,s.student_number
+        FROM campus.fee_balances b JOIN campus.students s ON (s.school_id,s.id)=(b.school_id,b.student_id)
+        WHERE s.student_number=${c.studentNumber}`),
+    )
+    assert.deepEqual(balances.rows, [
+      {
+        amount: 200_000,
+        paid: 180_000,
+        conceded: 20_000,
+        outstanding: 0,
+        student_number: c.studentNumber,
+      },
+    ])
+    // Guardians are linked and verified; the second parent is on file too.
+    const links = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+      tx.execute(sql`SELECT g.name,l.status FROM campus.student_guardians l JOIN campus.guardians g ON (g.school_id,g.id)=(l.school_id,l.guardian_id)
+        JOIN campus.students s ON (s.school_id,s.id)=(l.school_id,l.student_id) WHERE s.student_number=${c.studentNumber} ORDER BY g.name`),
+    )
+    assert.deepEqual(links.rows, [
+      { name: 'Meera Kulkarni', status: 'Verified' },
+      { name: 'Rohan Kulkarni', status: 'Verified' },
+    ])
+    // A replayed gateway event, a repeated Won and a retried student step change nothing.
+    await win(anaya.id).catch(() => {})
+    await settle()
+    const count = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+      tx.execute(sql`SELECT (SELECT count(*)::int FROM campus.onboardings WHERE lead_id=${anaya.id}) AS cases,
+        (SELECT count(*)::int FROM campus.enrolments WHERE enquiry_id=${anaya.id}) AS enrolments,
+        (SELECT count(*)::int FROM campus.students WHERE student_number LIKE 'MGS-%') AS numbered`),
+    )
+    assert.deepEqual(count.rows[0], { cases: 1, enrolments: 1, numbered: 1 })
+    const done = await ok(as('case'))
+    assert.equal(done.result.studentNumber, c.studentNumber)
+    assert.equal(done.editable, false)
+    const metrics = (await ok(call('onboarding', a))).metrics
+    assert.ok(metrics.admitted >= 1 && metrics.studentsCreated >= 1)
+    assert.ok(metrics.averageHours !== null)
+  })
+
+  await t.test(
+    'The Student ID never changes and the student activates a sign-in once',
+    async () => {
+      const c = await caseOf(anaya.id)
+      await assert.rejects(
+        scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+          tx.execute(
+            sql`UPDATE campus.students SET student_number='MGS-2099-000009' WHERE student_number=${c.studentNumber}`,
+          ),
+        ),
+      )
+      // Twenty numbers taken at once are all different and have no gaps.
+      const taken = await Promise.all(
+        Array.from({ length: 20 }, () =>
+          scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+            tx.execute(sql`SELECT campus.next_number('student','TST',2030)::int AS n`),
+          ).then((r) => r.rows[0].n),
+        ),
+      )
+      assert.deepEqual(
+        taken.sort((x, y) => x - y),
+        Array.from({ length: 20 }, (_, i) => i + 1),
+      )
+      const { link } = await ok(act(anaya.id, { action: 'activation', version: c.version }))
+      const token = new URL(link).searchParams.get('t')
+      await fails(
+        400,
+        call('public/activate/maple', null, { token, password: 'short' }),
+        /12 characters/,
+      )
+      const password = 'Anaya-' + randomUUID()
+      const done = await ok(call('public/activate/maple', null, { token, password }))
+      assert.equal(done.login, c.studentNumber.toLowerCase())
+      await fails(410, call('public/activate/maple', null, { token, password }), /no longer works/)
+      const session = await ok(
+        call('login', null, { school: 'maple', login: done.login, password }),
+      )
+      assert.ok(session.token)
+      const family = await ok(call('portal', session.token))
+      assert.ok(JSON.stringify(family).includes('Anaya Kulkarni'))
+      // Refunding the admission payment reopens the bill; the applied advance is not refunded twice.
+      const paid = c.payments.find((p) => p.status === 'Paid')
+      const refund = { requestId: randomUUID(), scope: 'Advance', reason: 'Family withdrew' }
+      await fails(
+        409,
+        call('erp/payment-orders/' + paid.id + '/refund', a, refund),
+        /no advance left/,
+      )
+      await ok(call('erp/payment-orders/' + paid.id + '/refund', a, { ...refund, scope: 'Full' }))
+      await settle()
+      const after = await caseOf(anaya.id)
+      assert.equal(after.payments.find((p) => p.id === paid.id).status, 'Refunded')
+      assert.ok(after.timeline.some((h) => h.summary === 'payment.refunded after the case ended'))
+      const [bill] = (
+        await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+          tx.execute(sql`SELECT b.outstanding::float8 FROM campus.fee_balances b JOIN campus.students s
+          ON (s.school_id,s.id)=(b.school_id,b.student_id) WHERE s.student_number=${c.studentNumber}`),
+        )
+      ).rows
+      assert.equal(bill.outstanding, 180_000)
+    },
+  )
+
+  await t.test('Failed steps wait for a person, then resume; duplicates are flagged', async () => {
+    // A lead without a mobile number cannot get a secure link.
+    const noPhone = lead({
+      student: 'Kabir Shah',
+      guardian: 'Ritu Shah',
+      phone: '',
+      email: 'ritu.shah@example.test',
+    })
+    await ok(call('enquiries', a, noPhone))
+    await win(noPhone.id)
+    await settle()
+    let dashboard = await ok(call('onboarding', a))
+    const failed = dashboard.wonWithoutCase.find((r) => r.lead === noPhone.id)
+    assert.match(failed.error, /mobile number/)
+    assert.ok(dashboard.metrics.failed >= 1)
+    const [instance] = (
+      await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+        tx.execute(sql`SELECT i.state,i.status,j.attempts FROM campus.workflow_instances i
+          JOIN campus.workflow_jobs j ON j.instance_id=i.id WHERE subject_id=${noPhone.id} AND j.action='onboarding.open'`),
+      )
+    ).rows
+    assert.deepEqual(instance, { state: 'Invited', status: 'Failed', attempts: 1 })
+    // Staff fix the lead and start again, which retries the failed step.
+    const e = (await ok(call('workspace', a))).enquiries.find((x) => x.id === noPhone.id)
+    const { id: unused, ...fields } = noPhone
+    await ok(
+      call(
+        'enquiries/' + noPhone.id,
+        a,
+        {
+          ...fields,
+          phone: '9822200031',
+          version: e.version,
+          contactRevision: e.contactRevision,
+          stage: e.stage,
+        },
+        'PATCH',
+      ),
+    )
+    await ok(call('onboarding/start', a, { lead: noPhone.id }))
+    await settle()
+    const fixed = await caseOf(noPhone.id)
+    assert.deepEqual([fixed.state, fixed.status, fixed.phone], ['Invited', 'Waiting', '9822200031'])
+    assert.ok(fixed.timeline.some((h) => h.summary === 'Retried the failed step'))
+    dashboard = await ok(call('onboarding', a))
+    assert.equal(dashboard.wonWithoutCase.filter((r) => r.lead === noPhone.id).length, 0)
+    // A second child with the same name and birth date is flagged for a manager.
+    const twin = lead({ guardian: 'Meera Kulkarni', phone: '9822200011' })
+    await ok(call('enquiries', a, twin))
+    await win(twin.id)
+    await settle()
+    const { token, code } = await opened(twin.id)
+    const { session: s2 } = await ok(family()('verify', { token, code }))
+    const as2 = family(s2)
+    const view = await ok(as2('case'))
+    await ok(
+      as2('draft', {
+        draft: { ...draft, student: { ...draft.student, identityNumber: 'ID99880000' } },
+        version: view.version,
+      }),
+    )
+    for (const r of view.requirements)
+      await ok(
+        upload(
+          as2,
+          r.id,
+          r.name.toLowerCase().replaceAll(' ', '-') + '.pdf',
+          pdf(r.name + ' twin'),
+          r.needsExpiry ? at(300) : '',
+        ),
+      )
+    await ok(as2('submit', { consent: true, version: (await ok(as2('case'))).version }))
+    await settle()
+    const flagged = await caseOf(twin.id)
+    assert.equal(flagged.state, 'Review')
+    const dup = flagged.checks.find((x) => x.kind === 'Duplicate student')
+    assert.equal(dup.result, 'Review')
+    assert.match(dup.detail, /MGS-/)
+    assert.equal(flagged.checks.find((x) => x.kind === 'Provider').result, 'Fail')
+    await fails(
+      403,
+      act(
+        twin.id,
+        { action: 'resolve', version: flagged.version, check: dup.id, note: 'Twin sister' },
+        counsellor,
+      ),
+      /Manager/,
+    )
+    await ok(
+      act(twin.id, {
+        action: 'reject',
+        version: flagged.version,
+        reason: 'Duplicate of an admitted student',
+      }),
+    )
+    await settle()
+    const rejected = await caseOf(twin.id)
+    assert.equal(rejected.state, 'Rejected')
+    assert.ok(rejected.messages.some((m) => m.purpose === 'Cancelled'))
+    await fails(410, family()('open', { token }), /no longer works/)
+  })
+
+  await t.test('Overdue cases escalate once and managers can pause, move and resume', async () => {
+    const late = lead({
+      student: 'Ishaan Rao',
+      guardian: 'Neha Rao',
+      phone: '9822200041',
+      email: '',
+    })
+    await ok(call('enquiries', a, late))
+    await win(late.id)
+    await settle()
+    await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+      tx.execute(
+        sql`UPDATE campus.workflow_instances SET sla_due=now()-interval '1 hour' WHERE subject_id=${late.id}`,
+      ),
+    )
+    const { checkSla } = await import('../packages/domain/dist/index.js')
+    await scoped(api, { school: 'maple', user: 'automation' }, (tx) => checkSla(tx))
+    await scoped(api, { school: 'maple', user: 'automation' }, (tx) => checkSla(tx))
+    let c = await caseOf(late.id)
+    assert.equal(c.escalated, true)
+    assert.equal(c.tasks.filter((x) => x.kind === 'Escalation').length, 1)
+    await settle(2)
+    assert.equal(c.messages.length, 1)
+    await fails(403, act(late.id, { action: 'pause', version: c.version }, counsellor))
+    await ok(act(late.id, { action: 'pause', version: c.version }))
+    c = await caseOf(late.id)
+    assert.equal(c.status, 'Paused')
+    await ok(act(late.id, { action: 'resume', version: c.version }))
+    c = await caseOf(late.id)
+    await fails(
+      403,
+      act(
+        late.id,
+        { action: 'move', version: c.version, to: 'Collecting', reason: 'Paper form' },
+        counsellor,
+      ),
+    )
+    await ok(
+      act(late.id, {
+        action: 'move',
+        version: c.version,
+        to: 'Collecting',
+        reason: 'Family is filling a paper form',
+      }),
+    )
+    c = await caseOf(late.id)
+    assert.deepEqual([c.state, c.status, c.escalated], ['Collecting', 'Waiting', false])
+    assert.ok(
+      c.timeline.some((h) => h.summary === 'Moved by staff: Family is filling a paper form'),
+    )
+    await ok(
+      act(
+        late.id,
+        { action: 'cancel', version: c.version, reason: 'Family moved to another city' },
+        counsellor,
+      ),
+    )
+    await settle()
+    c = await caseOf(late.id)
+    assert.equal(c.state, 'Cancelled')
+    assert.equal(c.ended, 'Family moved to another city')
+  })
+}

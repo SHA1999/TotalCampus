@@ -3,16 +3,19 @@ import { dispatch } from './delivery'
 import { deliverNotifications } from './notifications'
 import { escalateOverdue } from './followUp'
 import { runSequences } from './growth'
+import { runAutomation } from './onboarding'
 
 // Uploads that nothing uses are cleared once an hour.
 const cleaned = new Map<string, number>()
 // Missed first responses and due sequence steps are checked once a minute.
 const escalated = new Map<string, number>()
 
-export async function processEvents(db: DB) {
+// With the API connection, workflows also run, acting as each school's automation member.
+export async function processEvents(db: DB, api?: DB) {
   const schools = (await db.execute(sql`SELECT id FROM campus.schools ORDER BY id`)).rows
   for (const { id } of schools) {
     await dispatch(db, String(id))
+    if (api) await runAutomation(api, String(id))
     await deliverNotifications(db, String(id))
     if (Date.now() - (escalated.get(String(id)) ?? 0) > 60000) {
       await escalateOverdue(db, String(id))

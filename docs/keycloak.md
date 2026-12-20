@@ -162,9 +162,15 @@ One Keycloak instance is enough for a school. For high availability, run two or 
 
 `auth:sync` links every existing membership and keeps its roles and active state. Old password hashes cannot move, because the built-in sign-in uses scrypt, which Keycloak does not read. In development everyone gets a generated password. In production an administrator sets a first password for each person in Team access. Open sessions of the old kind end.
 
+## Admission onboarding
+
+The [onboarding workflow](admission-onboarding.md) creates student and parent memberships without a password. The one-time link in the admission confirmation creates the Keycloak account, sets its roles and stores the password the family chose. The link is used up only after Keycloak accepts the password. The worker needs the same `TC_AUTH` value as the API, because the confirmation text differs.
+
+Workflows act as each school's `automation` member, which is an administrator. It never gets a Keycloak account: `auth:sync` skips it, Team access refuses it and migration 041 forbids the link in the database.
+
 ## Not covered
 
-- Parent sign-in with a mobile code and password reset by SMS belong to the built-in sign-in. In Keycloak mode parents use a username and password, and an administrator resets forgotten ones.
+- Parent sign-in with a mobile code and password reset by SMS belong to the built-in sign-in. In Keycloak mode parents use a username and password, and an administrator resets forgotten ones. A parent created by admission onboarding chooses the first password from a one-time link.
 - Recovery codes for two-step sign-in. An administrator turns two-step sign-in off for someone who lost their phone.
 - Google Workspace or Microsoft Entra sign-in. Keycloak supports both as identity providers, but none is configured.
 - `tools/database.mjs` manages a local PostgreSQL only. Hosting the school database and the app servers in production is not packaged yet.

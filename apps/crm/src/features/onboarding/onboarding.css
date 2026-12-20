@@ -1,0 +1,151 @@
+.onboarding-metrics {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.onboarding-metrics .metric {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.onboarding-metrics .metric small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.onboarding td small,
+.onboarding-waiting small {
+  display: block;
+}
+.onboarding .error-text,
+.onboarding-case .error-text {
+  color: var(--danger, #b42318);
+}
+.onboarding-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.onboarding-waiting {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+}
+.onboarding-waiting p,
+.onboarding-doc {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 13px;
+}
+.onboarding-doc small {
+  display: block;
+  color: var(--sub);
+}
+.onboarding-doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.onboarding-case {
+  display: grid;
+  gap: 4px;
+}
+.onboarding-error {
+  margin: 8px 24px 0;
+}
+.onboarding-section {
+  display: grid;
+  gap: 8px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--edge);
+  font-size: 13px;
+}
+.onboarding-section p {
+  margin: 0;
+}
+.onboarding-section p small {
+  display: block;
+  color: var(--sub);
+}
+.onboarding-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.onboarding-checks legend {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.onboarding-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+}
+.onboarding-link {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0 24px 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.id-card {
+  margin: 12px 24px;
+  max-width: 340px;
+  padding: 16px;
+  border-radius: 14px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--brand), #1f2a44);
+  display: grid;
+  gap: 8px;
+}
+.id-card header {
+  display: grid;
+}
+.id-card header small,
+.id-card figcaption {
+  opacity: 0.8;
+  font-size: 11px;
+}
+.id-card strong {
+  font-size: 18px;
+}
+.id-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 0;
+  font-size: 12.5px;
+}
+.id-card dt {
+  opacity: 0.8;
+}
+.id-card dd {
+  margin: 0;
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  .onboarding-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .onboarding-waiting p,
+  .onboarding-doc {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media print {
+  .id-card {
+    print-color-adjust: exact;
+  }
+}

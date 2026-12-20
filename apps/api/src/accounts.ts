@@ -1,10 +1,12 @@
 import { HttpException } from '@nestjs/common'
 import {
   audit,
+  automation,
   auditTrail,
   endKeycloakSessions,
   endOtherSessions,
   endSession,
+  finishActivation,
   importedEvents,
   importEvents,
   KeycloakRefused,
@@ -20,7 +22,8 @@ import {
   subjectOf,
   tokenState,
 } from '@campus/domain'
-import { actor, db, run } from './session'
+import type { Tx } from '@campus/database'
+import { actor, db, run, runAs } from './session'
 import { forget, provider } from './gate'
 
 // Account work that changes both TotalCampus and Keycloak. The database goes first: it checks the
@@ -43,33 +46,74 @@ const unlinked = () =>
   new HttpException('This person has no sign-in account yet. Save them in Team access.', 404)
 const twoStepTypes = ['otp', 'recovery-authn-codes']
 
+type Within = <T>(work: (tx: Tx) => Promise<T>) => Promise<T>
+// The Keycloak account of one member, in line with the membership. Its subject is recorded last.
+async function provision(
+  school: string,
+  login: string,
+  within: Within,
+  before: (id: string, profiles: string[]) => Promise<void>,
+  after: (tx: Tx) => Promise<void>,
+) {
+  const { admin, settings } = provider()
+  const member = await within((tx) => memberAccess(tx, login))
+  // The automation member is an administrator that nobody may sign in as.
+  if (!member || login === automation(school).user)
+    throw new HttpException('Record not found for this school.', 404)
+  const id = await admin.save({
+    username: keycloakUsername(school, login),
+    name: member.name,
+    active: member.active,
+  })
+  await admin.setRoles(id, member.profiles)
+  await before(id, member.profiles)
+  await within(async (tx) => {
+    await linkIdentity(tx, login, settings.issuer, id)
+    await after(tx)
+  })
+  return id
+}
+
 export async function saveMember(auth: string, login: string, password: string) {
   const { admin, settings } = provider()
-  const { school } = actor(auth)
-  const member = await run(auth, (tx) => memberAccess(tx, login))
-  if (!member) throw new HttpException('Record not found for this school.', 404)
   await inKeycloak(async () => {
-    const id = await admin.save({
-      username: keycloakUsername(school, login),
-      name: member.name,
-      active: member.active,
-    })
-    await admin.setRoles(id, member.profiles)
-    // Someone else chose this password, so its owner replaces it at the next sign-in.
-    if (password) await admin.setPassword(id, password, true)
-    if (
-      process.env.TC_REQUIRE_ADMIN_TWO_STEP === '1' &&
-      member.profiles.includes('Admin') &&
-      !(await admin.credentials(id)).some((c) => c.type === 'otp')
+    const id = await provision(
+      actor(auth).school,
+      login,
+      (work) => run(auth, work),
+      async (id, profiles) => {
+        // Someone else chose this password, so its owner replaces it at the next sign-in.
+        if (password) await admin.setPassword(id, password, true)
+        if (
+          process.env.TC_REQUIRE_ADMIN_TWO_STEP === '1' &&
+          profiles.includes('Admin') &&
+          !(await admin.credentials(id)).some((c) => c.type === 'otp')
+        )
+          await admin.requireAction(id, 'CONFIGURE_TOTP')
+      },
+      async (tx) => {
+        if (password) await audit(tx, 'Account', 'Password set by administrator', {}, login)
+      },
     )
-      await admin.requireAction(id, 'CONFIGURE_TOTP')
-    await run(auth, async (tx) => {
-      await linkIdentity(tx, login, settings.issuer, id)
-      if (password) await audit(tx, 'Account', 'Password set by administrator', {}, login)
-    })
     await admin.signOut(id)
     await endKeycloakSessions(db, settings.issuer, id)
   }, 'Saved in TotalCampus, but this person cannot sign in until you save again. ')
+}
+
+// A new student or parent chooses their own password from a one-time link. The caller has checked
+// the link. It is used up only once Keycloak has accepted the password.
+export async function activateMember(school: string, login: string, password: string) {
+  const { admin } = provider()
+  await inKeycloak(() =>
+    provision(
+      school,
+      login,
+      (work) => runAs(() => automation(school), work),
+      (id) => admin.setPassword(id, password, false),
+      (tx) => finishActivation(tx, login),
+    ),
+  )
+  return { login: keycloakUsername(school, login) }
 }
 
 export async function keycloakOverview(auth: string) {

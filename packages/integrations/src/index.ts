@@ -47,3 +47,4 @@ export {
   type KeycloakCredential,
   type KeycloakEvent,
 } from './keycloakAdmin'
+export * from './kyc'
