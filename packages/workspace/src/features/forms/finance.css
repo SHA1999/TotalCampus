@@ -371,3 +371,26 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.import-body {
+  display: grid;
+  gap: 12px;
+  padding: 18px 24px;
+  font-size: 13px;
+}
+.import-body pre {
+  overflow-x: auto;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--muted);
+  font-size: 12px;
+}
+.import-file {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.import-errors {
+  max-height: 260px;
+  overflow: auto;
+}

@@ -9,6 +9,7 @@ import { serviceJourney } from './service-browser.mjs'
 import { portalJourney } from './portal-browser.mjs'
 import { learningJourney } from './learning-browser.mjs'
 import { securityJourney } from './security-browser.mjs'
+import { admissionJourney } from './admission-browser.mjs'
 import { chromium } from 'playwright'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -511,6 +512,7 @@ try {
     for (const section of [
       'Leads',
       'Follow-ups',
+      'Applications',
       'Inbox',
       'Contacts',
       'Deals',
@@ -527,6 +529,7 @@ try {
       'Notices',
       'Notifications',
       'Family messages',
+      'Certificates',
       'Fees',
       'Fee billing',
       'Accounting',
@@ -567,7 +570,8 @@ try {
       )
     }
   }
-  // The sample class adds students, so it runs after the checks that count them.
+  // These add students, so they run after the checks that count them.
+  await admissionJourney({ page, button, snap, dialog, choose, switchProduct, openTab })
   await learningJourney({ api: apiOrigin, openTab })
   await button('Apps').click()
   await button('Team access').click()

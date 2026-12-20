@@ -77,6 +77,7 @@ The [pinned inventory](reference-inventory.md) records Education 322c01dc and ER
 | Staff and payroll | Tested in demo | Staff records, attendance, leave, salaries, payslips and their accounting entries. See the [staff guide](staff.md). Covered by [staff checks](../tests/staff-checks.mjs). |
 | Purchasing, stock and assets | Tested in demo | Suppliers, orders, bills, payments, stock and an asset register with depreciation. See the [supplies guide](supplies.md). Covered by [supply checks](../tests/supply-checks.mjs). |
 | Transport, hostel and notices | Tested in demo | Routes, rooms, places, their fee bills and staff notices. See the [services guide](services.md). Covered by [service checks](../tests/service-checks.mjs). |
+| Online admissions and certificates | Tested in demo | Public application form, interview slots, waitlist, offers, family answers and handoff to admission; students who leave, bonafide and transfer certificates, ID cards and CSV imports. See the [admissions guide](admissions.md). Covered by [admission checks](../tests/admission-checks.mjs). |
 | Guardian access | Tested in demo | Parent and student sign-ins follow verified links. See the [portal guide](portal.md). Covered by [portal checks](../tests/portal-checks.mjs). |
 | Notifications and family messages | Tested in demo | Alerts on absence, leave decisions, fees due, receipts, results, notices and staff replies, with per-school templates, a delivery log and parent opt-outs. Parents and staff write to each other about one child. See the [notifications guide](notifications.md). Covered by [notification checks](../tests/notification-checks.mjs). |
 | Later modules | Deferred | Automation and GST integration each need a separate business workflow and approval. |
@@ -85,7 +86,7 @@ Keep each iteration independently testable. Update this registry when a workflow
 
 ## Next migration plan
 
-1. Add an explicit returning-student lookup using the permanent ID and an administrator review step. Keep ambiguous matches separate until resolved.
+1. Applications now show possible earlier records for review (migration 022). Next: readmit a returning student under the same permanent student ID with a new enrolment.
 2. Guardian accounts, password and mobile-code sign-in are in place for the demo. Turn the demo selector off, configure a live SMS sender and serve over HTTPS before real families use it.
 3. Add academic periods and bind each annual enrolment to a period. Resolve pending records before enforcing the new constraint. Preserve existing placement events, invoice IDs and course progress. A returning student reuses the student key and receives a new enrolment.
 4. Move the existing nominal invoice behind a school billing policy. Use one billable source key per enrolment, charge and installment. Replaying a source event must return the same invoice. Reconcile the before-and-after school totals before enabling the policy.

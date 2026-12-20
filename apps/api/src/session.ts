@@ -62,8 +62,13 @@ export function readChallenge(value: string) {
 export function failure(err: unknown): never {
   if (err instanceof HttpException) throw err
   if (err instanceof Problem) throw new HttpException(err.message, err.status)
-  if (err instanceof Error && err.name === 'ZodError')
-    throw new HttpException('Check the submitted fields.', 400)
+  if (err instanceof Error && err.name === 'ZodError') {
+    // Show the first field message written for people, such as a mobile number hint.
+    const issue = (err as unknown as { issues?: { message?: string }[] }).issues?.find((i) =>
+      /^[A-Z].*\.$/.test(i.message ?? ''),
+    )
+    throw new HttpException(issue?.message ?? 'Check the submitted fields.', 400)
+  }
   if ((err as { cause?: { code?: string } }).cause?.code === '23505')
     throw new HttpException('That entry already exists.', 409)
   console.error('Database operation failed', err instanceof Error ? err.name : 'Unknown error')
@@ -96,6 +101,16 @@ export async function attempt<T>(
 ) {
   try {
     return await asStaff(db, session(), fn)
+  } catch (err) {
+    failure(err)
+  }
+}
+// Steps a family takes without signing in. The school comes from the URL and no user is set.
+export async function runPublic<T>(school: string, fn: (tx: Tx, school: string) => Promise<T>) {
+  if (!sessionChoice.safeParse({ school }).success)
+    throw new HttpException('Record not found for this school.', 404)
+  try {
+    return await db.transaction((tx) => fn(tx, school))
   } catch (err) {
     failure(err)
   }

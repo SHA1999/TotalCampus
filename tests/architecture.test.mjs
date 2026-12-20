@@ -42,6 +42,7 @@ test('The shell owns only the launcher and proxies each product to a distinct se
   const source = readFileSync('packages/workspace/src/layouts/navigation.ts', 'utf8')
   const expected = [...source.matchAll(/: ['"](\/[^'"]*)['"]/g)].map((m) => m[1]).sort()
   const pages = ['/']
+  const publicPages = []
   const routes = await shellConfig.rewrites()
   const ports = new Set([3000])
   assert.equal(globSync('apps/web/src/app/**/page.tsx').length, 1)
@@ -66,10 +67,17 @@ test('The shell owns only the launcher and proxies each product to a distinct se
       const route = relative(root, dirname(file)).replaceAll('\\', '/')
       if (!route) continue
       assert.ok(paths.includes(route.split('/')[0]))
+      // Families open the application pages without a session, so they are not in the sidebar.
+      if (route.startsWith('apply/')) {
+        assert.equal(app, 'portal')
+        publicPages.push('/' + route)
+        continue
+      }
       pages.push('/' + route)
     }
   }
   assert.deepEqual(pages.sort(), expected)
+  assert.deepEqual(publicPages.sort(), ['/apply/[school]', '/apply/[school]/status'])
 })
 test('Default dev starts shell, every product, API and worker', () => {
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))

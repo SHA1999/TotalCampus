@@ -9,6 +9,7 @@ export * from './services'
 export * from './portal'
 export * from './learning'
 export * from './security'
+export * from './admissions'
 import { contactEmail, contactPhone, type CRM } from './crm'
 import { z } from 'zod'
 export const stages = ['New', 'Contacted', 'Visit scheduled', 'Applied', 'Admitted'] as const

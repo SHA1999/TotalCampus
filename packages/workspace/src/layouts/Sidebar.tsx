@@ -28,7 +28,9 @@ import {
   Presentation,
   NotebookPen,
   Armchair,
+  Award,
   BedDouble,
+  FileText,
   Bus,
   Megaphone,
   BellRing,
@@ -56,6 +58,7 @@ const crmIcons = [
 const icons = [
   Inbox,
   CalendarCheck,
+  FileText,
   Users,
   ClipboardCheck,
   CalendarDays,
@@ -65,6 +68,7 @@ const icons = [
   Megaphone,
   BellRing,
   MessageCircle,
+  Award,
   Wallet,
   ReceiptText,
   Landmark,
@@ -157,7 +161,7 @@ export function Sidebar({
             )
           })}
         {section !== 'Apps' &&
-          ([...pages.slice(0, 2), ...crmPages, ...pages.slice(2)] as Page[]).map((p) => {
+          ([...pages.slice(0, 3), ...crmPages, ...pages.slice(3)] as Page[]).map((p) => {
             if ((app && !sections[app].includes(p)) || !allowed(p, pms)) return null
             const loading = pending === p
             const navigation = {
@@ -188,7 +192,7 @@ export function Sidebar({
             const Icon = icons[i]
             return (
               <div key={p}>
-                {(i === 0 || i === 2) && (
+                {(i === 0 || p === 'Students') && (
                   <small className="group">{!i ? 'Pipeline' : 'School'}</small>
                 )}
                 <button {...navigation}>

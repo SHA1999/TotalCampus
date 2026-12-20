@@ -13,6 +13,7 @@ import { learningTests } from './learning-checks.mjs'
 import { securityTests } from './security-checks.mjs'
 import { onlineFeeTests } from './online-fee-checks.mjs'
 import { notificationTests } from './notification-checks.mjs'
+import { admissionTests } from './admission-checks.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -367,4 +368,5 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await securityTests({ t, call, read, a, b, db: api.db, scoped, sql, totp })
   await onlineFeeTests({ t, call, read, a, b, url })
   await notificationTests({ t, call, read, a, b, worker, processEvents })
+  await admissionTests({ t, call, read, a, b })
 })
