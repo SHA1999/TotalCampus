@@ -459,7 +459,8 @@ export async function apiChecks(t, stack) {
         'SELECT refresh_token FROM campus.oidc_sessions WHERE refresh_token IS NOT NULL',
       )
       assert.ok(open.rowCount)
-      assert.ok(open.rows.every((r) => !r.refresh_token.includes('eyJ')))
+      // A readable token has dots between its parts. A sealed one never has, whatever its random text.
+      assert.ok(open.rows.every((r) => /^[\w-]+$/.test(r.refresh_token)))
       const ended = await client.query(
         `SELECT FROM campus.oidc_sessions o JOIN campus.sessions s ON s.id=o.session_id
          WHERE s.ended IS NOT NULL AND o.refresh_token IS NOT NULL`,

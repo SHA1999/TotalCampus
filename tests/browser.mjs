@@ -70,10 +70,16 @@ try {
   const localRequests = (origin) => async (route) => {
     const url = route.request().url()
     if (isolated && url.startsWith(origin + '/api/')) {
-      const response = await route.fetch({
-        url: apiOrigin + url.slice((origin + '/api').length),
-        maxRedirects: 0,
-      })
+      const response = await route
+        .fetch({
+          url: apiOrigin + url.slice((origin + '/api').length),
+          maxRedirects: 0,
+        })
+        .catch((err) => {
+          // A tab may close while a request it no longer needs is still running.
+          if (!/Request context disposed|has been closed/.test(err.message)) throw err
+        })
+      if (!response) return
       return route.fulfill({ response })
     }
     if (isolated && url.startsWith(origin + '/')) {
