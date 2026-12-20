@@ -29,7 +29,7 @@ import {
 
 // Fixed lookups by primary key keep this predictable right after a bulk import,
 // before PostgreSQL has gathered statistics on the new rows.
-const billRows = (today: string) => sql`
+export const billRows = (today: string) => sql`
   SELECT b.bill_id AS id,e.voucher,s.name AS student,
     'TC-'||lpad(x.admission_no::text,greatest(4,length(x.admission_no::text)),'0') AS "admissionNo",
     a.grade,b.label,b.issued::text,b.due::text,b.amount::float8,b.paid::float8,b.conceded::float8,b.outstanding::float8,
@@ -51,7 +51,10 @@ export async function billing(tx: Tx, input: unknown): Promise<Billing> {
       (SELECT sum(i.amount)::float8 FROM campus.fee_plan_items i WHERE (i.school_id,i.plan_id)=(p.school_id,p.id)) AS total,
       (SELECT count(*)::int FROM campus.annual_enrolments a WHERE a.active AND (a.school_id,a.year,a.grade)=(p.school_id,p.year,p.grade)) AS students,
       (SELECT jsonb_agg(jsonb_build_object('name',i.name,'account',i.account,'amount',i.amount) ORDER BY i.line)
-        FROM campus.fee_plan_items i WHERE (i.school_id,i.plan_id)=(p.school_id,p.id)) AS items
+        FROM campus.fee_plan_items i WHERE (i.school_id,i.plan_id)=(p.school_id,p.id)) AS items,
+      (SELECT coalesce(jsonb_agg(jsonb_build_object('line',x.line,'label',x.label,'due',x.due,'share',x.share) ORDER BY x.line),'[]')
+        FROM campus.fee_instalments x WHERE (x.school_id,x.plan_id)=(p.school_id,p.id)) AS instalments,
+      p.late_fee AS "lateFee",p.late_after AS "lateAfter"
       FROM campus.fee_plans p ORDER BY p.active DESC,p.year DESC,p.grade,p.name`)
   const { rows: accounts } = await tx.execute(
     sql`SELECT code,name FROM campus.accounts WHERE active AND type='Income' ORDER BY code`,
@@ -104,7 +107,8 @@ export async function billDetail(tx: Tx, key: string): Promise<BillDetail> {
     sql`SELECT name,amount::float8 FROM campus.fee_bill_items WHERE bill_id=${id} ORDER BY line`,
   )
   const { rows: payments } =
-    await tx.execute(sql`SELECT p.id,e.voucher,p.kind,p.method,p.reference,p.posted::text,p.amount::float8,
+    await tx.execute(sql`SELECT p.id,e.voucher,CASE WHEN p.receipt_id IS NOT NULL THEN e.voucher END AS receipt,
+      p.kind,p.method,p.reference,p.posted::text,p.amount::float8,
       p.reversal_entry IS NOT NULL AS reversed FROM campus.fee_payments p
       JOIN campus.journal_entries e ON (e.school_id,e.id)=(p.school_id,p.entry_id)
       WHERE p.bill_id=${id} ORDER BY p.posted,e.created,e.number`)
@@ -121,19 +125,39 @@ export async function addFeePlan(tx: Tx, input: unknown) {
   const income = new Set(rows.map((row) => row.code))
   if (c.items.some((item) => !income.has(item.account)))
     throw invalid('Choose an active income account for every fee.')
+  if (new Set(c.instalments.map((x) => x.label.toLowerCase())).size !== c.instalments.length)
+    throw invalid('Give each instalment a different name.')
+  if (c.instalments.some((x, i) => i && x.due < c.instalments[i - 1].due))
+    throw invalid('List the instalments in order of their due dates.')
+  if (c.lateFee === null && c.lateAfter) throw invalid('Enter the late fee amount.')
   const added =
-    await tx.execute(sql`INSERT INTO campus.fee_plans(school_id,id,year,grade,name,actor)
-    VALUES(campus.school_ctx(),${c.id},${c.year},${c.grade},${c.name},campus.user_ctx()) ON CONFLICT DO NOTHING RETURNING id`)
+    await tx.execute(sql`INSERT INTO campus.fee_plans(school_id,id,year,grade,name,actor,late_fee,late_after)
+    VALUES(campus.school_ctx(),${c.id},${c.year},${c.grade},${c.name},campus.user_ctx(),${c.lateFee},${c.lateAfter})
+    ON CONFLICT DO NOTHING RETURNING id`)
   if (!added.rowCount) {
     const [old] = (
-      await tx.execute(sql`SELECT p.year,p.grade,p.name,(SELECT jsonb_agg(jsonb_build_array(i.name,i.account,i.amount) ORDER BY i.line)
-        FROM campus.fee_plan_items i WHERE (i.school_id,i.plan_id)=(p.school_id,p.id)) AS items
+      await tx.execute(sql`SELECT p.year,p.grade,p.name,p.late_fee,p.late_after,
+        (SELECT jsonb_agg(jsonb_build_array(i.name,i.account,i.amount) ORDER BY i.line)
+        FROM campus.fee_plan_items i WHERE (i.school_id,i.plan_id)=(p.school_id,p.id)) AS items,
+        (SELECT coalesce(jsonb_agg(jsonb_build_array(x.label,x.due::text,x.share) ORDER BY x.line),'[]')
+        FROM campus.fee_instalments x WHERE (x.school_id,x.plan_id)=(p.school_id,p.id)) AS instalments
         FROM campus.fee_plans p WHERE p.id=${c.id}`)
     ).rows
     if (!old)
       throw new Problem(409, 'This class already has a fee plan with that name for this year.')
     const items = c.items.map((item) => [item.name, item.account, item.amount])
-    if (digest(old.year, old.grade, old.name, old.items) !== digest(c.year, c.grade, c.name, items))
+    const instalments = c.instalments.map((x) => [x.label, x.due, x.share])
+    if (
+      digest(
+        old.year,
+        old.grade,
+        old.name,
+        old.items,
+        old.instalments,
+        old.late_fee,
+        old.late_after,
+      ) !== digest(c.year, c.grade, c.name, items, instalments, c.lateFee, c.lateAfter)
+    )
       throw new Problem(409, 'This request ID is already in use.')
     return { id: c.id }
   }
@@ -141,6 +165,12 @@ export async function addFeePlan(tx: Tx, input: unknown) {
   await tx.execute(sql`INSERT INTO campus.fee_plan_items(school_id,plan_id,line,name,account,amount)
     SELECT campus.school_ctx(),${c.id}::uuid,x.line,x.name,x.account,x.amount
     FROM jsonb_to_recordset(${items}::jsonb) x(line smallint,name text,account text,amount int)`)
+  if (c.instalments.length) {
+    const parts = JSON.stringify(c.instalments.map((x, i) => ({ ...x, line: i + 1 })))
+    await tx.execute(sql`INSERT INTO campus.fee_instalments(school_id,plan_id,line,label,due,share)
+      SELECT campus.school_ctx(),${c.id}::uuid,x.line,x.label,x.due,x.share
+      FROM jsonb_to_recordset(${parts}::jsonb) x(line smallint,label text,due date,share int)`)
+  }
   return { id: c.id }
 }
 
@@ -184,7 +214,7 @@ export async function chargeStudents(
     memo: string
     planId?: string
     service?: string
-    pupils: { id: string; studentId: string; items: Charge[] }[]
+    pupils: { id: string; studentId: string; items: Charge[]; lateFor?: string }[]
   },
 ) {
   if (c.due < c.posted) throw invalid('The due date cannot be before the bill date.')
@@ -198,6 +228,7 @@ export async function chargeStudents(
     entry: randomUUID(),
     amount: pupil.items.reduce((sum, item) => sum + item.amount, 0),
     items: pupil.items.map((item, line) => ({ ...item, line: line + 1 })),
+    late: pupil.lateFor ?? null,
   }))
   const total = rows.reduce((sum, row) => sum + row.amount, 0)
   const schedule = randomUUID()
@@ -207,7 +238,7 @@ export async function chargeStudents(
     VALUES(campus.school_ctx(),${schedule},${planId},${service},${c.label},${c.posted},${c.due},${rows.length},${total},
       campus.user_ctx(),${c.requestId},${c.hash})`)
   const batch = sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
-    x(number int,student uuid,enrolment uuid,bill uuid,entry uuid,amount bigint,items jsonb)`
+    x(number int,student uuid,enrolment uuid,bill uuid,entry uuid,amount bigint,items jsonb,late uuid)`
   const charges = sql`${batch} CROSS JOIN LATERAL jsonb_to_recordset(x.items) y(line smallint,name text,account text,amount bigint)`
   await tx.execute(sql`INSERT INTO campus.journal_entries(school_id,id,series,number,year,posted,kind,memo,actor)
     SELECT campus.school_ctx(),x.entry,${n.series},x.number,${n.year}::int,${c.posted}::date,'Fee bill',
@@ -215,9 +246,9 @@ export async function chargeStudents(
   await tx.execute(sql`INSERT INTO campus.journal_lines(school_id,entry_id,line,account,student_id,debit,credit)
     SELECT campus.school_ctx(),x.entry,1,${receivable},x.student,x.amount,0::bigint FROM ${batch}
     UNION ALL SELECT campus.school_ctx(),x.entry,y.line+1,y.account,NULL::uuid,0::bigint,y.amount FROM ${charges}`)
-  await tx.execute(sql`INSERT INTO campus.fee_bills(school_id,id,student_id,enrolment_id,plan_id,service,schedule_id,label,issued,due,amount,entry_id)
+  await tx.execute(sql`INSERT INTO campus.fee_bills(school_id,id,student_id,enrolment_id,plan_id,service,schedule_id,label,issued,due,amount,entry_id,late_for)
     SELECT campus.school_ctx(),x.bill,x.student,x.enrolment,${planId}::uuid,${service}::text,${schedule}::uuid,${c.label},
-      ${c.posted}::date,${c.due}::date,x.amount,x.entry FROM ${batch}`)
+      ${c.posted}::date,${c.due}::date,x.amount,x.entry,x.late FROM ${batch}`)
   await tx.execute(sql`INSERT INTO campus.fee_bill_items(school_id,bill_id,line,name,account,amount)
     SELECT campus.school_ctx(),x.bill,y.line,y.name,y.account,y.amount FROM ${charges}`)
   return { students: rows.length }
@@ -229,10 +260,19 @@ export async function issuePlan(tx: Tx, key: string, input: unknown) {
   const planId = validId.parse(key).toLowerCase()
   const c = issueBills.parse(input)
   const hash = digest('issue', planId, c)
-  if (c.due < c.posted) throw invalid('The due date cannot be before the bill date.')
   await lockLedger(tx)
   const earlier = await earlierIssue(tx, c.requestId, hash)
   if (earlier) return earlier
+  const { rows: parts } = await tx.execute(
+    sql`SELECT line,label,due::text,share FROM campus.fee_instalments WHERE plan_id=${planId} ORDER BY line`,
+  )
+  const part = c.instalment ? parts.find((x) => Number(x.line) === c.instalment) : undefined
+  if (c.instalment && !part) throw invalid('Choose one of this plan’s instalments.')
+  if (part) {
+    c.label = String(part.label)
+    c.due = String(part.due)
+  }
+  if (c.due < c.posted) throw invalid('The due date cannot be before the bill date.')
   await checkPostingDate(tx, c.posted)
   const [plan] = (
     await tx.execute(sql`SELECT year,grade,name,active FROM campus.fee_plans WHERE id=${planId}`)
@@ -254,11 +294,20 @@ export async function issuePlan(tx: Tx, key: string, input: unknown) {
   if (!due.length)
     throw new Problem(409, `Every student already has a ${c.label} bill for this plan.`)
 
-  const charges = items.map((item) => ({
-    name: String(item.name),
-    account: String(item.account),
-    amount: Number(item.amount),
-  }))
+  const charges = items
+    .map((item) => ({
+      name: String(item.name),
+      account: String(item.account),
+      amount: part
+        ? instalmentShare(
+            Number(item.amount),
+            parts.map((x) => Number(x.share)),
+            c.instalment! - 1,
+          )
+        : Number(item.amount),
+    }))
+    .filter((item) => item.amount > 0)
+  if (!charges.length) throw invalid('This instalment is too small to bill.')
   return chargeStudents(tx, {
     ...c,
     hash,
@@ -270,6 +319,14 @@ export async function issuePlan(tx: Tx, key: string, input: unknown) {
       items: charges,
     })),
   })
+}
+
+// Each instalment takes the difference of rounded running totals, so the instalments
+// of a charge always add up to the charge itself.
+export function instalmentShare(amount: number, shares: number[], index: number) {
+  const upTo = (n: number) =>
+    Math.round((amount * shares.slice(0, n).reduce((sum, x) => sum + x, 0)) / 10_000)
+  return upTo(index + 1) - upTo(index)
 }
 
 export async function settle(tx: Tx, key: string, input: unknown) {
@@ -320,12 +377,28 @@ export async function reversePayment(tx: Tx, key: string, input: unknown) {
   await lockLedger(tx)
   if (await replayed(tx, request)) return { id }
   const [payment] = (
-    await tx.execute(sql`SELECT entry_id,reversal_entry FROM campus.fee_payments WHERE id=${id}`)
+    await tx.execute(sql`SELECT p.entry_id,p.reversal_entry,p.receipt_id,r.advance::float8,
+      EXISTS(SELECT FROM campus.payment_orders o WHERE (o.school_id,o.receipt_id)=(p.school_id,p.receipt_id)) AS online
+      FROM campus.fee_payments p LEFT JOIN campus.fee_receipts r ON (r.school_id,r.id)=(p.school_id,p.receipt_id)
+      WHERE p.id=${id}`)
   ).rows
   if (!payment) throw missing()
   if (payment.reversal_entry) throw new Problem(409, 'This payment is already reversed.')
+  if (payment.online)
+    throw new Problem(409, 'This was paid online. Refund it from Online payments instead.')
+  if (Number(payment.advance))
+    throw new Problem(409, 'Refund the advance on this receipt before reversing it.')
   const entry = await reverse(tx, String(payment.entry_id), c.reason, request)
-  await tx.execute(sql`UPDATE campus.fee_payments SET reversal_entry=${entry} WHERE id=${id}`)
+  // A receipt is one entry, so reversing it reverses every bill it settled.
+  if (payment.receipt_id) {
+    await tx.execute(
+      sql`UPDATE campus.fee_payments SET reversal_entry=${entry} WHERE receipt_id=${payment.receipt_id}`,
+    )
+    await tx.execute(
+      sql`UPDATE campus.fee_receipts SET reversal_entry=${entry} WHERE id=${payment.receipt_id}`,
+    )
+  } else
+    await tx.execute(sql`UPDATE campus.fee_payments SET reversal_entry=${entry} WHERE id=${id}`)
   return { id }
 }
 

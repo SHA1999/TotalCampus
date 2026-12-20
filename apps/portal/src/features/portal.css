@@ -72,3 +72,54 @@
     padding: 14px;
   }
 }
+.portal-bill-title label.check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.portal-paid {
+  margin: 0;
+  padding: 12px 21px;
+  border-top: 1px solid var(--edge);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 560;
+}
+.portal-orders {
+  padding: 16px 21px;
+  border-top: 1px solid var(--edge);
+  display: grid;
+  gap: 10px;
+}
+.portal-orders h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.portal-orders > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 13px;
+}
+.portal-orders > div > span:last-child {
+  text-align: right;
+}
+.portal-orders small {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+}
+.portal-sandbox {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 18px 24px 24px;
+}
+.portal-sandbox p {
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+.portal-sandbox strong {
+  font-size: 26px;
+}

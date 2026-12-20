@@ -62,7 +62,11 @@ export function BillDialog({
       <ReasonDialog
         title={'Reverse ' + view.kind.toLowerCase()}
         action={'Reverse ' + view.kind.toLowerCase()}
-        copy={`${exactMoney(view.amount)} from ${view.voucher} goes back onto the student's balance. The original stays in the journal.`}
+        copy={
+          view.receipt
+            ? `${view.receipt} settled several bills in one receipt. Reversing it puts every one of them back onto the balance. The original stays in the journal.`
+            : `${exactMoney(view.amount)} from ${view.voucher} goes back onto the student's balance. The original stays in the journal.`
+        }
         path={`erp/payments/${view.id}/reverse`}
         close={back}
         done={() => done(view.kind + ' reversed')}

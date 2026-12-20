@@ -11,6 +11,7 @@ import { serviceTests } from './service-checks.mjs'
 import { portalTests } from './portal-checks.mjs'
 import { learningTests } from './learning-checks.mjs'
 import { securityTests } from './security-checks.mjs'
+import { onlineFeeTests } from './online-fee-checks.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -363,4 +364,5 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     )
   await learningTests({ t, call, read, a, b, db: api.db, scoped, sql, url, clean })
   await securityTests({ t, call, read, a, b, db: api.db, scoped, sql, totp })
+  await onlineFeeTests({ t, call, read, a, b, url })
 })

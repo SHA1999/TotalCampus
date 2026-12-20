@@ -85,7 +85,15 @@ export function openTicket(ticket: string) {
 }
 export const run = <T>(header: string, fn: (tx: Tx) => Promise<T>) =>
   attempt(() => actor(header), fn)
-export async function attempt<T>(session: () => Session, fn: (tx: Tx) => Promise<T>) {
+// Runs as a given member. Webhooks and verified payments use the school's owner account.
+export const runAs = <T>(
+  who: () => { school: string; user: string; revision?: number },
+  fn: (tx: Tx) => Promise<T>,
+) => attempt(who, fn)
+export async function attempt<T>(
+  session: () => { school: string; user: string; revision?: number; session?: string },
+  fn: (tx: Tx) => Promise<T>,
+) {
   try {
     return await asStaff(db, session(), fn)
   } catch (err) {

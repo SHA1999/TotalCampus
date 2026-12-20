@@ -32,6 +32,7 @@ const series = {
   Stock: 'ST',
   Asset: 'FA',
   Depreciation: 'DP',
+  Refund: 'RF',
 } as const
 export type Line = { account: string; debit?: number; credit?: number; student?: string }
 type Request = { id: string; hash: string }
