@@ -1,10 +1,11 @@
 import { ChevronRight } from 'lucide-react'
-import { Avatar } from '@campus/ui'
+import { Avatar, Checkbox } from '@campus/ui'
 import { pretty, money } from '../../lib/format'
 import { StageBadge, Source, DateText } from '../admissions/EnquiryDetails'
 import type { RecordsModel } from './useRecords'
 
-export function RecordTable({ model }: { model: RecordsModel }) {
+export type Selection = { ids: Set<string>; toggle: (ids: string[], on: boolean) => void }
+export function RecordTable({ model, selection }: { model: RecordsModel; selection?: Selection }) {
   const {
     permissions,
     section,
@@ -19,6 +20,8 @@ export function RecordTable({ model }: { model: RecordsModel }) {
     count,
     people,
   } = model
+  const sel = roster ? undefined : selection
+  const page = list.slice(start, start + count)
   return (
     <div className="table-wrap">
       <table className={roster ? 'roster' : undefined}>
@@ -34,8 +37,22 @@ export function RecordTable({ model }: { model: RecordsModel }) {
                   '',
                 ]
               : ['Student', 'Class', 'Guardian', 'Source', 'Stage', 'Follow-up', '']
-            ).map((c) => (
-              <th key={c}>{c}</th>
+            ).map((c, i) => (
+              <th key={c} className={i === 0 && sel ? 'with-select' : undefined}>
+                {i === 0 && sel && (
+                  <Checkbox
+                    aria-label="Select all leads on this page"
+                    checked={page.length > 0 && page.every((e) => sel.ids.has(e.id))}
+                    onCheckedChange={(on) =>
+                      sel.toggle(
+                        page.map((e) => e.id),
+                        on === true,
+                      )
+                    }
+                  />
+                )}
+                {c}
+              </th>
             ))}
           </tr>
         </thead>
@@ -102,9 +119,17 @@ export function RecordTable({ model }: { model: RecordsModel }) {
                   </td>
                 </tr>
               ))
-            : list.slice(start, start + count).map((e) => (
+            : page.map((e) => (
                 <tr key={e.id} onClick={() => setEditing(e)}>
-                  <td>
+                  <td className={sel ? 'with-select' : undefined}>
+                    {sel && (
+                      <Checkbox
+                        aria-label={'Select ' + e.student}
+                        checked={sel.ids.has(e.id)}
+                        onClick={(ev) => ev.stopPropagation()}
+                        onCheckedChange={(on) => sel.toggle([e.id], on === true)}
+                      />
+                    )}
                     <button className="person">
                       <Avatar name={e.student} />
                       {e.student}

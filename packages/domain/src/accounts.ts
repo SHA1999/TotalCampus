@@ -47,6 +47,8 @@ export function saveAccount(school: string, provider: Provider, c: Account) {
     (!/^\d+$/.test(c.phoneId) || !/^v\d+\.\d+$/.test(c.version) || !/^\w{2,10}$/.test(c.language))
   )
     throw invalid('Check the phone ID, Graph version and language.')
+  if (provider === 'Outlook' && !/^[\w.-]{1,100}$/.test(c.tenant))
+    throw invalid('Check the directory (tenant) ID.')
   if (provider === 'Twilio' || provider === 'Exotel') {
     if (
       !/^https:\/\/[a-z0-9.-]+(?::\d+)?\/api\/hooks\/(maple|cedar)\/(Twilio|Exotel)$/i.test(
@@ -76,3 +78,7 @@ export function saveAccount(school: string, provider: Provider, c: Account) {
   writeFileSync(temp, Buffer.concat([iv, cipher.getAuthTag(), body]), { mode: 0o600, flag: 'wx' })
   renameSync(temp, path)
 }
+
+// Email goes through Outlook only when it is configured for live use and Gmail is not.
+export const mailProvider = (school: string): 'Gmail' | 'Outlook' =>
+  account(school, 'Outlook') && !account(school, 'Gmail') ? 'Outlook' : 'Gmail'

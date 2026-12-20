@@ -1,0 +1,129 @@
+import { useState } from 'react'
+import { Button, useConfirmation } from '@campus/ui'
+import { request } from '@campus/api-client'
+import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { grades } from '@campus/contracts'
+import type { CRMModel } from './useCRM'
+
+// Where new leads come from without staff typing them in: the public form, ad webhooks and unknown numbers.
+export function CaptureTab({ model }: { model: CRMModel }) {
+  const { crm, admin, edit, data } = model
+  const { token, refresh } = useWorkspace()
+  const { ask, confirmation } = useConfirmation()
+  const [key, setKey] = useState('')
+  const [error, setError] = useState('')
+  const origin = typeof window === 'undefined' ? '' : window.location.origin
+  const form = origin + '/apply/' + data.school + '/enquire'
+  const hook = (path: string) => origin + '/api/hooks/' + data.school + '/' + path
+  const embed = `<iframe src="${form}?utm_source=website" title="Admission enquiry" style="width:100%;min-height:720px;border:0"></iframe>`
+  const c = crm.capture
+  const newKey = async () => {
+    if (
+      c.keySet &&
+      !(await ask({
+        title: 'Replace the webhook key?',
+        description:
+          'Google Ads, Zapier and any other site using the old key stop sending leads until you paste the new key there.',
+        action: 'Replace key',
+        destructive: true,
+      }))
+    )
+      return
+    setError('')
+    try {
+      const r = await request<{ key: string }>('crm', token, { action: 'captureKey' })
+      setKey(r.key)
+      await refresh()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+  return (
+    <>
+      <section className="panel stack capture">
+        <div className="entry">
+          <div className="cell">
+            <b>Public enquiry form</b>
+            <small>
+              {c.open
+                ? 'Open for ' +
+                  (c.grades.length === 12
+                    ? 'all classes'
+                    : c.grades.map((g) => grades[g - 1]).join(', '))
+                : 'Closed. Families who open the link see a closed message.'}
+            </small>
+          </div>
+          <span className={'badge ' + (c.open ? 's4' : 's3')}>{c.open ? 'Open' : 'Closed'}</span>
+          {admin && edit({ kind: 'capture' }, 'Change')}
+        </div>
+        <label>
+          Link to share or put behind ads
+          <input readOnly value={form} onFocus={(e) => e.currentTarget.select()} />
+        </label>
+        <label>
+          Code to place the form on the school website
+          <textarea readOnly rows={3} value={embed} onFocus={(e) => e.currentTarget.select()} />
+        </label>
+        <small className="muted">
+          Add utm_source, utm_medium and utm_campaign to the link and each lead records them, so
+          reports can show which ad brought the family in.
+        </small>
+      </section>
+      <section className="panel stack capture">
+        <div className="entry">
+          <div className="cell">
+            <b>Ad lead webhooks</b>
+            <small>
+              {c.keySet
+                ? 'A key is set. It was shown once when it was made.'
+                : 'Make a key before connecting Google Ads or another site.'}
+            </small>
+          </div>
+          {admin && (
+            <Button variant="secondary" onClick={newKey}>
+              {c.keySet ? 'Replace key' : 'Make key'}
+            </Button>
+          )}
+        </div>
+        {key && (
+          <div className="capture-key" role="status">
+            <label>
+              New key. Copy it now, it is not shown again.
+              <input readOnly value={key} onFocus={(e) => e.currentTarget.select()} />
+            </label>
+          </div>
+        )}
+        {error && <div role="alert">{error}</div>}
+        <dl className="capture-hooks">
+          <dt>Google Ads lead forms</dt>
+          <dd>
+            <code>{hook('google-ads')}</code>
+            <small>Paste this URL and the key into the lead form’s webhook settings.</small>
+          </dd>
+          <dt>Facebook and Instagram lead ads</dt>
+          <dd>
+            <code>{hook('Facebook')}</code>
+            <small>
+              Uses the WhatsApp connector’s Meta app. Subscribe the school’s page to the leadgen
+              field and give the token the leads_retrieval permission.
+            </small>
+          </dd>
+          <dt>Other sites, Zapier or Make</dt>
+          <dd>
+            <code>{hook('leads')}</code>
+            <small>
+              Send JSON with name, phone, email, class, student_name and source, and the key in an
+              x-lead-key header.
+            </small>
+          </dd>
+        </dl>
+      </section>
+      <p className="crm-hint">
+        Calls and WhatsApp messages from numbers the CRM has not seen become new leads by
+        themselves, so a missed call is never lost. A family that already has an open lead is not
+        added twice: its counsellor gets an alert instead.
+      </p>
+      {confirmation}
+    </>
+  )
+}

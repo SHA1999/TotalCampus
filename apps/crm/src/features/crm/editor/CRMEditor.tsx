@@ -7,6 +7,8 @@ import { ContactFields } from './ContactFields'
 import { PipelineFields } from './PipelineFields'
 import { AutomationFields } from './AutomationFields'
 import { PreferenceFields } from './PreferenceFields'
+import { BulkFields } from './BulkFields'
+import { GrowthFields } from './GrowthFields'
 
 const titles = {
   contact: 'contact',
@@ -14,6 +16,17 @@ const titles = {
   deal: 'deal',
   task: 'task',
   rule: 'assignment rule',
+  stageTask: 'stage automation',
+  away: 'away dates',
+  reassign: 'owner',
+  hours: 'response hours',
+  merge: 'merge',
+  capture: 'enquiry form',
+  bulkStage: 'stage',
+  broadcast: 'and send',
+  campaign: 'campaign',
+  sequence: 'sequence',
+  visit: 'visit',
   field: 'custom field',
   template: 'template',
   staff: 'team member',
@@ -35,7 +48,25 @@ export function CRMEditor({
   const { key } = modal
   return (
     <Dialog
-      title={(key ? 'Edit ' : 'New ') + titles[kind]}
+      title={
+        kind === 'reassign'
+          ? 'Change owner'
+          : kind === 'away'
+            ? 'Mark as away'
+            : kind === 'merge'
+              ? 'Merge duplicate leads'
+              : kind === 'hours'
+                ? 'Response hours'
+                : kind === 'capture'
+                  ? 'Enquiry form'
+                  : kind === 'bulkStage'
+                    ? 'Change stage'
+                    : kind === 'broadcast'
+                      ? 'Send a message'
+                      : kind === 'visit' && !key
+                        ? 'Book a visit'
+                        : (key ? 'Edit ' : 'New ') + titles[kind]
+      }
       close={() => {
         if (!busy) close()
       }}
@@ -47,13 +78,19 @@ export function CRMEditor({
           <PipelineFields model={model} />
           <AutomationFields model={model} />
           <PreferenceFields model={model} />
+          <BulkFields model={model} />
+          <GrowthFields model={model} />
         </div>
         {error && <div role="alert">{error}</div>}
         <footer>
           <Button variant="secondary" type="button" onClick={close} disabled={busy}>
             Cancel
           </Button>
-          <Button disabled={busy}>Save {titles[kind]}</Button>
+          <Button disabled={busy}>
+            {kind === 'broadcast'
+              ? 'Send to ' + (modal.leads?.length ?? 0) + ' leads'
+              : 'Save ' + titles[kind]}
+          </Button>
         </footer>
       </Form>
     </Dialog>

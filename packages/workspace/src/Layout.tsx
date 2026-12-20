@@ -8,6 +8,9 @@ import './apps.css'
 export const metadata = {
   title: 'TotalCampus · School workspace',
   description: 'Admissions, students, fees and learning in one school workspace.',
+  // Served by the shell app, so every product can be installed as one app.
+  manifest: '/manifest.webmanifest',
+  appleWebApp: { capable: true, title: 'TotalCampus', statusBarStyle: 'default' },
 }
 export default function Layout({ children, app }: { children: ReactNode; app?: App }) {
   return (

@@ -13,21 +13,88 @@ import { CRMEditor } from './editor/CRMEditor'
 import { useCRM } from './useCRM'
 import { price } from './format'
 import { StageBadge } from '@campus/workspace/features/admissions/EnquiryDetails'
+import { leadScore } from './score'
+import { stamp } from './format'
 
 export function LeadWorkspace({ section }: { section: 'Leads' | 'Follow-ups' }) {
   const params = useSearchParams()
   const lead = params.get('lead')
-  if (!lead)
-    return (
+  if (!lead) return <LeadList section={section} />
+  return <LeadRecord key={lead} lead={lead} section={section} />
+}
+
+// The lead table, with stage, owner and message actions for ticked leads.
+function LeadList({ section }: { section: 'Leads' | 'Follow-ups' }) {
+  const { data, modal, setModal, send, notice, write } = useCRM('Inbox')
+  const [clear, setClear] = useState<() => void>()
+  const manager =
+    data.permissions.crmAdmin ||
+    data.crm.team.some((t) => t.login === data.crm.login && t.profiles?.includes('CRM Manager'))
+  return (
+    <>
       <RecordsPage
         section={section}
         onOpen={(id) => {
           window.history.pushState(null, '', '?lead=' + id)
           window.scrollTo(0, 0)
         }}
+        bulk={
+          write
+            ? (leads, done) => (
+                <>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setClear(() => done)
+                      setModal({ kind: 'bulkStage', leads })
+                    }}
+                  >
+                    Change stage
+                  </Button>
+                  {manager && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setClear(() => done)
+                        setModal({ kind: 'reassign', leads })
+                      }}
+                    >
+                      Change owner
+                    </Button>
+                  )}
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setClear(() => done)
+                      setModal({ kind: 'broadcast', leads })
+                    }}
+                  >
+                    Send message
+                  </Button>
+                </>
+              )
+            : undefined
+        }
       />
-    )
-  return <LeadRecord key={lead} lead={lead} section={section} />
+      {modal && (
+        <CRMEditor
+          data={data}
+          modal={modal}
+          close={() => setModal(undefined)}
+          send={async (cmd, msg) => {
+            const ok = await send(cmd, msg)
+            if (ok) clear?.()
+            return ok
+          }}
+        />
+      )}
+      {notice && (
+        <div className="toast" role="status">
+          {notice}
+        </div>
+      )}
+    </>
+  )
 }
 
 function LeadRecord({ lead, section }: { lead: string; section: string }) {
@@ -47,6 +114,8 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
     call,
     inbound,
     write,
+    action,
+    failure,
   } = useCRM('Inbox')
   const e = data.enquiries.find((x) => x.id === lead),
     person = crm.contacts.find((x) => x.lead === lead)
@@ -68,9 +137,16 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
   const admitted = e.stage === 'Admitted'
   const pending = !admitted && deals.some((d) => d.stage === 'Won')
   const profile = e.profile
+  const history = crm.assignments.filter((x) => x.lead === lead)
+  const visits = crm.visits.filter((x) => x.lead === lead)
+  const runs = crm.runs.filter((x) => x.lead === lead)
+  const score = leadScore(e, data)
+  const manager =
+    data.permissions.crmAdmin ||
+    crm.team.some((t) => t.login === crm.login && t.profiles?.includes('CRM Manager'))
   const fields = [
+    ['Lost because', e.stage === 'Lost' ? e.lostReason : ''],
     ['Class', 'Class ' + e.grade],
-    ['Owner', owner(person.owner)],
     ['Source', e.source],
     ['Follow-up', e.followUp && pretty(e.followUp, true)],
     ['Temperature', profile?.temperature],
@@ -83,6 +159,16 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
     ['City', profile?.city],
     ['Address', profile?.address],
     ['Campaign', profile?.campaign],
+    ['Came from', [e.utmSource, e.utmMedium].filter(Boolean).join(' · ')],
+    [
+      'Referred by',
+      e.referredBy
+        ? e.referredBy +
+          (e.referralReward && e.referralReward !== 'None'
+            ? ' · reward ' + e.referralReward.toLowerCase()
+            : '')
+        : '',
+    ],
     ['WhatsApp', person.opted ? 'Opted in' : 'No opt-in'],
     ['Recording', person.consent ? 'Allowed' : 'No consent'],
   ]
@@ -109,6 +195,7 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
           )}
         </div>
       </header>
+      {failure && <div role="alert">{failure}</div>}
       {pending && (
         <p className="crm-hint">
           Awaiting admission. Review the details and select Admitted under Stage to confirm.
@@ -150,6 +237,101 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
                   ),
               )}
             </dl>
+          </section>
+          {score && (
+            <section className="panel">
+              <h3>
+                Lead score · {score.score} ({score.label})
+              </h3>
+              {score.reasons.map(([why, points]) => (
+                <small key={why} className="assignment-line">
+                  {points > 0 ? '+' : ''}
+                  {points} · {why}
+                </small>
+              ))}
+            </section>
+          )}
+          <section className="panel">
+            <h3>Visits</h3>
+            {!visits.length && <small>No visits booked</small>}
+            {visits.map((v) => (
+              <div key={v.id} className="flex">
+                <span>
+                  {v.kind} · {stamp(v.starts)} · {owner(v.host)}
+                </span>
+                <span
+                  className={
+                    'badge ' +
+                    (v.status === 'Attended' ? 's4' : v.status === 'Scheduled' ? 's1' : 's3')
+                  }
+                >
+                  {v.status}
+                </span>
+                {!admitted && edit({ kind: 'visit', key: v.id }, 'Update')}
+              </div>
+            ))}
+            {!admitted && e.stage !== 'Lost' && edit({ kind: 'visit', lead }, 'Book visit')}
+          </section>
+          {runs.length > 0 && (
+            <section className="panel">
+              <h3>Sequences</h3>
+              {runs.map((r) => {
+                const s = crm.sequences.find((x) => x.id === r.sequence)
+                return (
+                  <small key={r.id} className="assignment-line">
+                    {s?.name ?? 'Removed sequence'} ·{' '}
+                    {r.status === 'Active'
+                      ? 'step ' +
+                        (r.step + 1) +
+                        ' of ' +
+                        (s?.steps.length ?? '?') +
+                        ' on ' +
+                        stamp(r.due)
+                      : r.status.toLowerCase() + (r.reason ? ' · ' + r.reason : '')}
+                  </small>
+                )
+              })}
+              {write && runs.some((r) => r.status === 'Active') && (
+                <button
+                  className="text-action"
+                  onClick={() => action({ action: 'stopSequence', lead }, 'Sequence stopped')}
+                >
+                  Stop sequence
+                </button>
+              )}
+            </section>
+          )}
+          {e.referralReward === 'Due' && manager && (
+            <section className="panel">
+              <h3>Referral reward</h3>
+              <small>Owed to {e.referredBy} now that the family has joined.</small>
+              <button
+                className="text-action"
+                onClick={() => action({ action: 'referralPaid', lead }, 'Reward recorded')}
+              >
+                Mark reward given
+              </button>
+            </section>
+          )}
+          <section className="panel">
+            <h3>Owner</h3>
+            <div className="flex">
+              <b>{owner(person.owner)}</b>
+              {!admitted && edit({ kind: 'reassign', lead }, 'Change owner')}
+            </div>
+            {history.slice(0, 5).map((h) => (
+              <small key={h.id} className="assignment-line">
+                {pretty(h.created.slice(0, 10), true)} · {owner(h.owner)} ·{' '}
+                {h.reason === 'Rule'
+                  ? 'rule “' + h.rule + '”'
+                  : h.reason === 'Family'
+                    ? 'same family'
+                    : h.reason === 'Default'
+                      ? 'no rule matched'
+                      : h.reason.toLowerCase()}
+                {h.note ? ' · ' + h.note : ''}
+              </small>
+            ))}
           </section>
           <section className="panel">
             <h3>Tasks</h3>

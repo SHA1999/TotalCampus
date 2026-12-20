@@ -8,226 +8,327 @@ All names, numbers and amounts are fictional. The examples follow one family thr
 
 ## Who uses TotalCampus
 
-| Person | Role in the app | Main apps |
-| --- | --- | --- |
-| School administrator | Admin | Everything at their school, plus Team access |
-| Admissions counsellor | CRM User, Manager or Admin | CRM |
-| Office and records staff | ERP Admin | ERP students, sections and fees |
-| Accountant | Accounts Manager or Accounts User | ERP fees, accounting, purchasing, stock and assets |
-| Teacher | Education User | ERP timetable, attendance and marks, and LMS |
-| HR officer | HR Manager, HR User or Leave Approver | HRMS |
-| Any staff member | Employee | HRMS → My HR |
-| Parent | Parent | Portal and LMS, for children with a verified link |
-| Student | Student or LMS Student | Portal and LMS, their own record |
-| Applying family | No sign-in | The public application form and status page |
+| Person                   | Role in the app                       | Main apps                                          |
+| ------------------------ | ------------------------------------- | -------------------------------------------------- |
+| School administrator     | Admin                                 | Everything at their school, plus Team access       |
+| Admissions counsellor    | CRM User, Manager or Admin            | CRM                                                |
+| Office and records staff | ERP Admin                             | ERP students, sections and fees                    |
+| Accountant               | Accounts Manager or Accounts User     | ERP fees, accounting, purchasing, stock and assets |
+| Teacher                  | Education User                        | ERP timetable, attendance and marks, and LMS       |
+| HR officer               | HR Manager, HR User or Leave Approver | HRMS                                               |
+| Any staff member         | Employee                              | HRMS → My HR                                       |
+| Parent                   | Parent                                | Portal and LMS, for children with a verified link  |
+| Student                  | Student or LMS Student                | Portal and LMS, their own record                   |
+| Applying family          | No sign-in                            | The public application form and status page        |
 
 See [App access and school roles](app-access.md) for the full permission table.
 
 ## Platform
 
 ### PLT-01 Open an app from My apps and move between apps
+
 **Who:** Any staff member. **Where:** My apps at `/`, then the **Apps** button in the header.
 **Example:** The administrator opens TotalCampus and sees cards for CRM, ERP, LMS and HRMS. They open ERP, then use **Apps → HRMS** to check staff, then go back to CRM, and open LMS with the keyboard.
 **Checks:** each app opens at its own address and the launcher works by mouse and keyboard.
 
 ### PLT-02 Open a page by its address and use reload and back
+
 **Who:** Any staff member. **Where:** any page, for example `/crm/tasks`.
 **Example:** A counsellor bookmarks the CRM tasks page. Opening the bookmark goes straight to **Tasks**. Reloading keeps them there, and after opening **Leads**, the browser's back button returns to **Tasks**.
 
 ### PLT-03 Choose a dark or light theme that survives a reload
+
 **Who:** Anyone. **Where:** the sun and moon buttons in the header.
 **Example:** A teacher working late chooses **Dark theme** on the Leads page. After a reload the page is still dark. They switch back to **Light theme**.
 
 ### PLT-04 Use every app on a phone without sideways scrolling
+
 **Who:** Anyone on a phone. **Where:** **Open navigation** (the menu button) on a narrow screen.
 **Example:** On a 390-pixel-wide phone, the administrator uses the menu to visit Leads, Follow-ups, Contacts and Tasks in CRM, Students, Fees, Attendance and Timetable in ERP, Learning in LMS, and Staff and Payroll in HRMS. No page scrolls sideways.
 
 ### PLT-05 Jump to search with Ctrl+K
+
 **Who:** Any staff member. **Where:** any list with a search box.
 **Example:** On Leads, a counsellor presses Ctrl+K and starts typing a name straight away.
 
 ### PLT-06 Switch schools and see only that school’s records
+
 **Who:** A person who works at more than one school, or the demo administrator. **Where:** **Switch schools** in the school menu.
 **Example:** At Maple Grove, Leads shows 26 enquiries including Aarav Sharma. After switching to Cedar Heights School the count changes and searching for Aarav Sharma finds nothing. Switching back shows Maple Grove's records again.
 
 ## CRM: admissions and family communication
 
 ### CRM-01 Capture a new admission enquiry
+
 **Who:** Admissions counsellor. **Where:** CRM → **Leads** → **New lead**.
 **Example:** Lina Fernandes asks about Class 5 for her son Tejas, who attends Lakeside Primary. The counsellor enters Tejas Fernandes, Lina Fernandes, lina.f@example.org, the previous school and Class 5, and picks 7 May 2030 from the calendar as the follow-up date. Tejas appears in Leads as **New**.
 **Checks:** an impossible date such as 31/02/2030 is refused with a message.
 
 ### CRM-02 Find enquiries with search, filters, pages and the board
+
 **Who:** Admissions counsellor. **Where:** CRM → **Leads**.
 **Example:** The counsellor pages through enquiries eight at a time, filters by **Admitted** to see only admitted families, filters by **Class 5**, searches for "Fernandes" to find one row, and switches to **Board view** to see Tejas in the New lane.
 
 ### CRM-03 Follow up an enquiry with a note and a new stage
+
 **Who:** Admissions counsellor. **Where:** CRM → **Follow-ups** → the student → **Note** and **Edit lead**.
 **Example:** After phoning Lina, the counsellor saves the note "Called, visit on Saturday", updates her email to lina.fernandes@example.org, adds her phone number and moves the stage to **Contacted**. Leads now shows Tejas as Contacted.
 
 ### CRM-04 Admit an enquiry as a student
+
 **Who:** Admissions counsellor or administrator. **Where:** the lead → **Edit lead** → Stage **Admitted** → **Confirm admission**.
 **Example:** The family accepts the place. The counsellor admits Tejas. In one step the school gets a student record, a ₹2,500 admission bill and a Class 5 course in LMS, and the enquiry is locked.
 
-### CRM-05 Add a custom contact field and an assignment rule
-**Who:** CRM Admin. **Where:** CRM → **CRM settings** → **Fields** and **Rules**.
-**Example:** The admissions head adds a contact field "Sibling in school" and a rule that gives new website enquiries to Maya Roy with the task "Arrange visit".
+### CRM-05 Add a custom contact field, an assignment rule and a stage automation
+
+**Who:** CRM Admin. **Where:** CRM → **CRM settings** → **Fields**, **Rules** and **Automation**.
+**Example:** The admissions head adds a contact field "Sibling in school", a load-balanced rule "Walk-in rota" that shares walk-in enquiries across the counsellors in its pool (here Maya Roy), checks it with **Test with a lead**, and adds an automation that creates the task "Arrange visit" when a lead is new.
 
 ### CRM-06 Keep an organisation and a contact up to date
+
 **Who:** Admissions counsellor. **Where:** CRM → **Contacts** → **Organisations** and **People**.
 **Example:** The counsellor creates the organisation "Alumni network", then edits Aarav Sharma's guardian: adds guardian@example.org, answers the custom field, links the organisation, and records that the guardian opted in to WhatsApp and agreed to call recording.
 
 ### CRM-07 Email a guardian from a template
+
 **Who:** Admissions counsellor. **Where:** CRM → **Contacts** → **Message** the guardian.
 **Example:** The counsellor picks the **Visit invitation** template for Ravi Sharma and sends it. The thread shows "Hello Ravi Sharma, when would you like to visit our campus with Aarav Sharma?". Sending is simulated in the demo.
 
 ### CRM-08 Hold a WhatsApp conversation with a guardian
+
 **Who:** Admissions counsellor. **Where:** the guardian's conversation → **WhatsApp**.
 **Example:** Ravi asks "Could we come in this Saturday?" (simulated as incoming). The counsellor replies "Yes, the campus tour is at 10 am." Both messages appear as chat bubbles.
 
 ### CRM-09 Add notes and files to a conversation in the inbox
+
 **Who:** Admissions counsellor. **Where:** CRM → **Inbox**.
 **Example:** The counsellor starts the note "Meet at reception.", looks at Activity, comes back to find the draft kept, and saves it. They attach visit.txt, then press Delete file and cancel at the confirmation, so the file stays.
 
 ### CRM-10 Make, record and answer demo calls
+
 **Who:** Admissions counsellor. **Where:** the conversation → **Call**, and CRM → **Calls**.
 **Example:** With the guardian's consent the counsellor records a demo call, ends it and plays back demo-tone.wav. Then a simulated incoming call is answered and ended. Both appear in **Calls**.
 
 ### CRM-11 Plan, complete and reopen a task
+
 **Who:** Admissions counsellor. **Where:** CRM → **Tasks** → **New task**.
 **Example:** The counsellor adds "Call about transport" for a lead, marks it completed, finds it under **Completed**, reopens it, and sees it back under **Open**.
 
 ### CRM-12 Turn an enquiry into a deal and admit it when won
+
 **Who:** Admissions counsellor. **Where:** the lead → **Convert to deal**, then CRM → **Deals**.
 **Example:** Aarav Sharma's family is considering Class 4. The counsellor creates the deal "Class 4 enrolment" worth ₹45,000. When the family agrees, the deal is set to **Won**. Leads offers **Review leads**, the profile shows "Awaiting admission", and **Review admission** admits Aarav. Deals then shows Admitted.
 
 ### CRM-13 Review admissions reports and export them
+
 **Who:** CRM Admin. **Where:** CRM → **Reports** → **Export CSV**.
 **Example:** The admissions head sees ₹45,000 in won deals and downloads `<school>-admissions.csv` with student, guardian, source, stage, owner, response time, deal value and open tasks for each enquiry, including Tejas Fernandes.
+
+### CRM-14 Share new enquiries across counsellors and cover someone who is away
+
+**Who:** CRM Admin or CRM Manager. **Where:** CRM → **CRM settings** → **Rules** → **Team availability**.
+**Example:** Maya Roy is away today. The admissions head marks her away, sees that a walk-in enquiry would now go to the school administrator, names Ananya Rao as the rule's backup owner, then marks Maya available again when she is back.
+
+### CRM-15 Close a lead as lost and give it a new owner
+
+**Who:** Admissions counsellor. **Where:** the lead → **Change owner** and **Edit lead**.
+**Example:** A walk-in enquiry for Kavya Iyer goes to Maya Roy by the "Walk-in rota" rule. The family asks to deal with the office, so the counsellor moves it to Ananya Rao with that reason, which shows in the owner history. Later the family moves away, so the counsellor closes the lead as **Lost** with the reason "Moved to another city".
+
+### CRM-16 Merge a lead that was entered twice
+
+**Who:** Admissions counsellor. **Where:** CRM → **Contacts** → **Duplicates** → **Merge**.
+**Example:** Ishaan Menon's mother calls twice and two counsellors each add a lead. The lead form warns about the possible duplicate. The counsellor opens Duplicates, keeps the first lead and merges the second into it, so the calls, tasks and files sit on one lead and the copy closes as lost.
+
+### CRM-17 Count response deadlines in office hours and check alerts
+
+**Who:** CRM Admin. **Where:** CRM → **CRM settings** → **Rules** → **Response hours**, and the **Alerts** button.
+**Example:** The office is open Monday to Saturday, 9:00 to 17:00. The admissions head turns on office hours, so a Saturday evening enquiry is due on Monday morning, not at midnight. They open Alerts to see leads assigned to them and families who replied, then turn office hours off again.
+
+### CRM-18 Take enquiries from the school website and ads
+
+**Who:** CRM Admin, then a family. **Where:** CRM → **CRM settings** → **Lead capture**, then `/apply/<school>/enquire`.
+**Example:** The admissions head opens the enquiry form and makes a webhook key for Google Ads. Rhea Das's father clicks a Facebook ad for the open day and fills in the short form. A new lead for Rhea appears with source Website, campaign "Open day" and "facebook" under Came from, already owned by a counsellor.
+
+### CRM-19 Move or reassign many leads at once
+
+**Who:** CRM Admin or CRM Manager. **Where:** CRM → **Leads** → tick leads → **Change stage**, **Change owner** or **Send message**.
+**Example:** After the open day the admissions head ticks two leads, moves them to Contacted in one step, then gives both to Ananya Rao.
+
+### CRM-20 Compare campaigns by cost per admission
+
+**Who:** CRM Admin or CRM Manager. **Where:** CRM → **CRM settings** → **Campaigns**, then **Reports**.
+**Example:** The school spent ₹25,000 on Facebook ads for its open day. The admissions head adds the "Open day" campaign with that spend. Rhea Das's lead, which came from the ad, counts towards it, and Reports shows the campaign's leads, admissions and cost per lead.
+
+### CRM-21 Book a campus visit and follow up automatically
+
+**Who:** CRM Admin, then an admissions counsellor. **Where:** CRM → **CRM settings** → **Automation** → **New sequence**, then the lead → **Book visit**.
+**Example:** The admissions head sets up a "Visit follow-up" sequence that sends a WhatsApp thank-you on the day of the visit. A counsellor books a campus tour for Zara Khan with Maya Roy. The lead moves to Visit scheduled and the sequence starts. The family calls to say they will join, so the counsellor stops the sequence, then records the visit as Attended, which raises Zara's lead score.
+
+### CRM-22 Pay a referral reward when a referred family joins
+
+**Who:** Admissions counsellor, then CRM Admin. **Where:** the lead form → **Referred by**, then the lead → **Mark reward given**.
+**Example:** Asha Nair, a Class 5 parent, refers Kabir Sen. When Kabir is admitted the reward becomes due and the admissions head records it as given.
+
+### CRM-23 Save a filtered view of leads
+
+**Who:** Admissions counsellor. **Where:** CRM → **Leads** → filters → **Save view**.
+**Example:** Each morning a counsellor checks new Website leads. They filter Leads by source Website, show 25 rows a page and save the view as "Website leads". The next day they pick it from **Saved views** instead of setting the filters again, and delete it when the open day is over.
+
+### CRM-24 Install TotalCampus as an app
+
+**Who:** Any staff member or family. **Where:** the browser's **Install app** or **Add to Home Screen**.
+**Example:** The admissions head installs TotalCampus on her phone. It opens in its own window with the TotalCampus icon, starting at the workspace.
 
 ## ERP: students and guardians
 
 ### STU-01 Correct a student’s name and date of birth
+
 **Who:** ERP Admin or administrator. **Where:** ERP → **Students** → the student's name → **Edit student details**.
 **Example:** The birth certificate shows Tejas's full name. The office corrects it to Tejas A Fernandes and enters 04/02/2015 as his birth date. The change is kept after a reload. Fees, placements and progress stay with the same student.
 
 ### STU-02 Verify a guardian and add another one
+
 **Who:** ERP Admin. **Where:** the student record → **Verify guardian** and **Add guardian**.
 **Example:** After checking Lina's identity, the office verifies her. They add Tejas's aunt, Demo Aunt, mobile 9000000002, as a second guardian, whose link starts as **Pending**.
 
 ### STU-03 Link a sibling to a guardian already on file
+
 **Who:** ERP Admin. **Where:** another student's record → **Link existing guardian**.
 **Example:** The aunt is also the mother of Anaya Gupta. The office copies her guardian ID from Tejas's record and links her to Anaya as Mother. Her card shows "Linked to 2 students". Verifying and then revoking the link for Anaya does not affect Tejas, and the revoked link can be restored.
 
 ### STU-04 Create a class section with a seat limit
+
 **Who:** ERP Admin. **Where:** ERP → **Students** → **Create section**.
 **Example:** The office creates section A of Class 5 for 2026 with two seats.
 **Checks:** a name with symbols such as "A?" is refused.
 
 ### STU-05 Place a student in a section with a roll number
+
 **Who:** ERP Admin. **Where:** the student's row → **Assign placement** or **Edit placement**.
 **Example:** Tejas is placed in Class 5 · A with roll number 7, which is corrected to 8. He no longer appears under **Pending placement**, and **View students in Class 5 · A** lists him alone.
 
 ### STU-06 Record a payment for the admission fee
+
 **Who:** ERP Admin or Accounts Manager. **Where:** ERP → **Fees** → **Record payment**.
 **Example:** Lina pays the ₹2,500 admission fee at the counter. The office records it and Tejas's row shows **Paid**. The payment is simulated.
 
 ## ERP: fees and accounting
 
 ### FIN-01 Set up a fee plan for a class
+
 **Who:** Accounts Manager. **Where:** ERP → **Fee billing** → **New fee plan**.
 **Example:** The accountant creates "Day scholar" for Class 5 in 2026 with Tuition ₹12,000 and Bus ₹3,000.50 credited to Transport fees. The total shows ₹15,000.50.
 **Checks:** an amount in words such as "twelve" is refused.
 
 ### FIN-02 Issue term bills to every student in the plan
+
 **Who:** Accounts Manager. **Where:** **Issue bills for** the plan.
 **Example:** The accountant issues "Term 1" bills to the one placed Class 5 student, Tejas. Trying "term 1" again is refused because those students already have that bill.
 
 ### FIN-03 Take a part payment and print the receipt
+
 **Who:** Accounts Manager. **Where:** the bill → **Record payment** → **Print receipt**.
 **Example:** Lina pays ₹5,000 by UPI with reference DEMO-1. The bill shows **Part paid** with ₹10,000.50 still due, and the printed receipt shows ₹5,000.
 **Checks:** ₹20,000, more than the balance, is refused.
 
 ### FIN-04 Give a concession on a bill
+
 **Who:** Accounts Manager. **Where:** the bill → **Give concession**.
 **Example:** The accountant waives ₹0.50 with the reason "Rounding". The bill lists "Concession · ₹0.50".
 
 ### FIN-05 Reverse a payment entered by mistake
+
 **Who:** Accounts Manager. **Where:** the bill → **Reverse** next to the receipt.
 **Example:** The ₹5,000 receipt was entered twice by mistake. The accountant reverses it with the reason "Entered twice". The receipt shows **Reversed** and the bill is back to ₹15,000 outstanding.
 
 ### FIN-06 Post and reverse a balanced journal entry
+
 **Who:** Accounts Manager. **Where:** ERP → **Accounting** → **New journal entry**.
 **Example:** The accountant records the electricity bill: debit 5020 Rent and utilities ₹1,500, credit 1010 Bank account ₹1,500. Later they reverse it with the reason "Wrong month".
 **Checks:** a ₹1,400 credit against a ₹1,500 debit is refused until both sides match.
 
 ### FIN-07 Read the trial balance, income statement and balance sheet
+
 **Who:** Accounts Manager or Accounts User. **Where:** **Accounting** → **Trial balance**, **Income and expenditure**, **Balance sheet**.
 **Example:** The bursar checks that 1200 Fees receivable appears in the trial balance, sees the surplus for the year, and confirms that total assets equal liabilities and funds.
 
 ### FIN-08 Add an account to the chart of accounts
+
 **Who:** Accounts Manager. **Where:** **Accounting** → **Accounts** → **New account**.
 **Example:** The accountant adds 5100 Sports for sports day costs. Cedar Heights School keeps its own chart and does not see it.
 
 ### FIN-09 Collect one payment across a student’s open bills
+
 **Who:** Accounts Manager or front office. **Where:** ERP → **Fee billing** → **Collect payment**.
 **Example:** Lina pays ₹1,000 at the counter. The cashier finds Tejas by surname, ticks his Term 1 bill, enters ₹1,000 and records one receipt. The bill drops to ₹14,000.
 
 ### FIN-10 Apply late fees and check the day’s collection
+
 **Who:** Accounts Manager. **Where:** **Fee billing** → **Apply late fees** and **Collections**.
 **Example:** The accountant runs late fees. No bill is overdue yet, so none is added. **Collections** shows the day's receipts, including Tejas's ₹1,000, and no online payments so far.
 
 ## ERP: the school day
 
 ### SD-01 Add the subjects and rooms the school uses
+
 **Who:** Administrator or ERP Admin. **Where:** ERP → **Timetable** → **Subjects** and **Rooms**.
 **Example:** The timetable coordinator adds Mathematics and the room Science lab.
 **Checks:** adding "mathematics" again is refused as already a subject.
 
 ### SD-02 Build the weekly timetable and view a teacher’s week
+
 **Who:** Timetable coordinator. **Where:** **Timetable** → **Week**.
 **Example:** Monday period 1 for Class 5 · A becomes Mathematics with Ananya Rao in the Science lab. Choosing **Teacher · Ananya Rao** shows her week with that lesson.
 
 ### SD-03 Set the school day, working days and holidays
+
 **Who:** Timetable coordinator. **Where:** **Timetable** → **School day**.
 **Example:** The coordinator makes every day a working day for the demo and moves period 2 to start at 09:45, so it runs 09:45–10:20. They add Founders day on 1 January 2030 and then remove it.
 **Checks:** period 2 starting at 09:30, before period 1 ends, is refused.
 
 ### SD-04 Give a section its class teacher
+
 **Who:** Administrator. **Where:** **Timetable** → **Class teachers**.
 **Example:** Ananya Rao becomes class teacher of Class 5 · A, which lets her take its register and decide its leave.
 
 ### SD-05 Record and approve a student’s leave
+
 **Who:** Class teacher or administrator. **Where:** ERP → **Attendance** → **Leave** → **Record leave**.
 **Example:** Lina tells the class teacher Tejas will miss school for a family function. The teacher records the leave and approves it.
 **Checks:** saving without a student keeps the form open.
 
 ### SD-06 Take the daily attendance register
+
 **Who:** Class teacher. **Where:** **Attendance** → **Register** → **Take attendance for Class 5 · A**.
 **Example:** Tejas is already marked **Leave** because his leave was approved. He arrives at lunch, so the teacher changes him to **Half day** with the arrow keys and saves. The day shows "1 of 1 section marked".
 **Checks:** leaving with unsaved marks asks for confirmation.
 
 ### SD-07 Check each student’s attendance percentage
+
 **Who:** Class teacher or administrator. **Where:** **Attendance** → **Summary**.
 **Example:** After one half day, Tejas shows 50%.
 
 ## ERP: exams and report cards
 
 ### EX-01 Create an exam and add a paper
+
 **Who:** Exams coordinator. **Where:** ERP → **Exams** → **New exam** → **Add paper**.
 **Example:** The coordinator creates "Half yearly" for Class 5 and adds a Mathematics paper out of 80 with a pass mark of 27.
 **Checks:** a pass mark of 90, above the maximum, is refused.
 
 ### EX-02 Enter marks for a section
+
 **Who:** Class or subject teacher. **Where:** the exam → **Marks for Mathematics, section A**.
 **Example:** Results cannot be published yet because one mark is missing. The teacher enters 64.5 for Tejas and saves, and the paper shows "A · 1 of 1".
 **Checks:** 81, above the maximum of 80, is refused, and leaving with unsaved marks asks first.
 
 ### EX-03 Publish results and print a report card
+
 **Who:** Exams coordinator. **Where:** the exam → **Results** → **Publish**.
 **Example:** The coordinator publishes Half yearly. Report cards show Tejas at 80.6%, and his printed report card shows 64.5. Marks for that paper are then locked.
 
 ### EX-04 Review the grade scale
+
 **Who:** Exams coordinator. **Where:** **Exams** → **Grades**.
 **Example:** The coordinator checks the scale from A1 downwards and tries to make the lowest grade start at 5%.
 **Checks:** the scale must start at 0%, so the change is refused.
@@ -235,88 +336,107 @@ See [App access and school roles](app-access.md) for the full permission table.
 ## HRMS: staff and payroll
 
 ### HR-01 Add a staff member and link their sign-in
+
 **Who:** HR Manager. **Where:** HRMS → **Staff** → **New staff member**.
 **Example:** Before a record exists, My HR says the sign-in is not linked. HR adds Ananya Rao, staff number T-1, Principal in the Office department, joined 01/04/2020, and links her sign-in.
 **Checks:** a staff number like "T 1" is refused with the hint "such as T-014".
 
 ### HR-02 Ask for leave as an employee
+
 **Who:** Any employee with a linked sign-in. **Where:** HRMS → **My HR** → **Request leave**.
 **Example:** Ananya has 12 of 12 casual leave days. She asks for a half day for a dentist visit, leaving 11.5 days.
 
 ### HR-03 Approve staff leave and manage leave types
+
 **Who:** HR Manager or Leave Approver. **Where:** HRMS → **Staff leave**.
 **Example:** HR approves Ananya's 0.5-day request. **Balances** shows 11.5 of 12. Under **Types**, HR changes Sick leave to 8 days a year.
 
 ### HR-04 Mark daily staff attendance
+
 **Who:** HR User. **Where:** HRMS → **Staff attendance**.
 **Example:** Ananya's approved half day is shown already. HR uses **Mark the rest present**, sets her to Half day and saves.
 **Checks:** saving stays disabled until everyone is marked.
 
 ### HR-05 Set a staff member’s monthly salary
+
 **Who:** HR Manager. **Where:** HRMS → **Payroll** → **Salaries**.
 **Example:** Payroll first warns that Ananya has no salary and cannot be finalised. HR sets a basic of ₹50,000 and a Provident fund deduction of ₹1,800.50, so her net pay is ₹48,199.50.
 
 ### HR-06 Run the month’s payroll and print payslips
+
 **Who:** HR Manager. **Where:** **Payroll** → **Payslips** → **Finalise payroll**.
 **Example:** Her half day was paid leave, so Ananya is paid in full. HR finalises the month, prints her payslip showing "Net pay ₹48,199.50", and Ananya sees the same amount under My HR → Payslips.
 
 ### HR-07 Post payroll to the accounts and pay it
+
 **Who:** Accounts Manager. **Where:** ERP → **Accounting** → **Payroll**.
 **Example:** The accountant posts the month's payroll, records the salary payment, and later reverses the payment with the reason "Wrong date", which makes the payroll payable again.
 
 ### HR-08 Import staff records from a spreadsheet
+
 **Who:** HR Manager. **Where:** HRMS → **Staff** → **Import staff**.
 **Example:** HR uploads a CSV with code, name, designation, department and joining date. A row with the code "T 9" is flagged and nothing is saved. After fixing it to T-014, the preview shows 1 of 1 rows ready and Farah Qureshi, Teacher, is added.
 
 ## ERP: purchasing, stock and assets
 
 ### SUP-01 Add a stock item with a reorder level
+
 **Who:** Accounts Manager. **Where:** ERP → **Stock** → **New item**.
 **Example:** The store keeper adds A4 paper, code PAP-A4, counted in reams, with a warning at 5. With none in stock it shows "Low, reorder at 5".
 **Checks:** a code with a space, "PAP A4", is refused.
 
 ### SUP-02 Order stock and an asset from a supplier
+
 **Who:** Accounts Manager. **Where:** ERP → **Purchasing** → **New supplier** and **New order**.
 **Example:** The bursar adds Scholar Supplies and orders 10 reams of A4 paper at ₹300 and a projector at ₹24,000.50, ₹27,000.50 in total. The order shows "A4 paper: 0 of 10 reams".
 
 ### SUP-03 Enter the supplier’s bill for what arrived and close the order
+
 **Who:** Accounts Manager. **Where:** the order → **Enter bill**, then **Close**.
 **Example:** Six reams and the projector arrive with bill INV-77, plus a ₹200 delivery charge to Other expenses. The order shows **Part received**. The rest will not come, so the bursar closes the order.
 **Checks:** a bill without the supplier's bill number is refused.
 
 ### SUP-04 Pay part of a supplier bill
+
 **Who:** Accounts Manager. **Where:** **Purchasing** → **Bills** → **Open bill INV-77** → **Record payment**.
 **Example:** The bursar pays ₹10,000. The bill shows **Part paid** with ₹16,000.50 still owed.
 **Checks:** ₹30,000, more than the school owes, is refused.
 
 ### SUP-05 Issue, count and correct stock
+
 **Who:** Store keeper (Accounts Manager). **Where:** ERP → **Stock**.
 **Example:** Two reams go to Class 5, leaving stock worth ₹1,200. A shelf count finds 3 reams, so the value drops to ₹900. The history shows the count was a mistake, so it is undone with the reason "Counted twice" and the value returns to ₹1,200.
 
 ### SUP-06 Keep the asset register and post depreciation
+
 **Who:** Accounts Manager. **Where:** ERP → **Assets**.
 **Example:** The projector from INV-77 is already in the register. The bursar adds the school bus, bought 01/04/2024 for ₹12,00,000 with a useful life of 10 years, and posts this year's depreciation. The projector has no useful life and is skipped. Later the projector is scrapped. Accounting shows the bill and the balance sheet shows accumulated depreciation.
 
 ## ERP: transport, hostel and notices
 
 ### SVC-01 Set up a bus route with stops
+
 **Who:** Transport officer (administrator). **Where:** ERP → **Transport** → **New route**.
 **Example:** The officer creates North route on vehicle TS 00 AB 1234 with 1 seat and a ₹1,500 fee per bill, with stops Lake View (07:30 pickup, 15:45 drop) and Old Market (07:40, 15:35).
 **Checks:** a second stop named "Lake view" is refused because stop names must differ.
 
 ### SVC-02 Give a student a bus place and bill the riders
+
 **Who:** Transport officer. **Where:** **Transport** → **Add student**, **Routes** → **Issue bills**.
 **Example:** A student is given a seat from Old Market, so the route shows 1 of 1 seats used. The officer issues "Bus, April" bills, which appear in Fee billing.
 
 ### SVC-03 Give a student a hostel bed and end the place
+
 **Who:** Hostel warden (administrator). **Where:** ERP → **Hostel**.
 **Example:** The warden adds room 101 in Block A with 2 beds, gives a student a bed, and later ends the place. The stay is kept under **Past**.
 
 ### SVC-04 Publish a notice to everyone
+
 **Who:** Administrator. **Where:** ERP → **Notices** → **New notice**.
 **Example:** The office posts "Sports day" with "Wear house colours. Gates open at 8." for Everyone. It shows on the ERP home and, in POR-02, in the parent portal.
 
 ### SVC-05 Pin school news to the My apps home page
+
 **Who:** Administrator. **Where:** ERP → **Notices** → **New notice**, then **My apps** at `/`.
 **Example:** The office posts "Annual day" as an **Event**, ticks **Pin to the top of My apps as a banner** and saves. On My apps, below the app cards, School news shows Annual day as the banner and Sports day as a card. **Manage notices** goes back to Notices.
 **Checks:** My apps has no sidebar; the app cards and school settings shortcuts are the navigation.
@@ -324,65 +444,79 @@ See [App access and school roles](app-access.md) for the full permission table.
 ## Portal: parents and students
 
 ### POR-01 Give a parent and a student their portal sign-ins
+
 **Who:** Administrator. **Where:** **Team access** → **New member**, then the student record → **Link sign-in** and **Link student sign-in**.
 **Example:** The office creates Portal Parent (portalparent) with the Parent role and Portal Student (portalstudent) with the Student role. Before linking, the parent sees "No student is linked to your sign-in yet." After the office links both to Tejas, whose guardian is verified, the parent sees "Tejas A Fernandes · Class 5 A".
 
 ### POR-02 See a child’s overview and school notices as a parent
+
 **Who:** Parent. **Where:** Portal → **Overview**.
 **Example:** Lina signs in and sees Tejas's class and the Sports day notice.
 
 ### POR-03 Ask for and cancel a child’s leave as a parent
+
 **Who:** Parent. **Where:** Portal → **Attendance** → **Request leave**.
 **Example:** Lina asks for 10 to 11 March 2027 for a family wedding. The request shows **Pending**. Plans change, so she cancels it.
 **Checks:** a last day before the first day is refused.
 
 ### POR-04 Check timetable, exam results and fees as a parent
+
 **Who:** Parent. **Where:** Portal → **Timetable**, **Exams**, **Fees**.
 **Example:** Lina sees Mathematics on Monday, the Half yearly result and the Term 1 bill. On her phone the page fits the screen and still says whose record it is.
 
 ### POR-05 Read their own record as a student
+
 **Who:** Student. **Where:** Portal.
 **Example:** Tejas signs in and sees his own class and the leave request his mother made. He cannot request leave himself.
 
 ### POR-06 Pay a bill online as a parent
+
 **Who:** Parent. **Where:** Portal → **Fees** → **Pay … online**.
 **Example:** Lina pays Tejas's Term 1 balance online. In the demo the payment goes through a sandbox and no money moves. A first attempt set to fail says nothing was charged. The second attempt succeeds and the bill shows **Paid online**. Tejas sees the payment in his portal but has no pay button.
 
 ## Portal: messages and alerts
 
 ### MSG-01 Write to the school office and get a reply
+
 **Who:** Parent, and office staff. **Where:** Portal → **Messages** → **New message**, and ERP → **Family messages**.
 **Example:** Lina asks "Has the morning pickup time changed?" under the subject Bus pickup. The office opens the conversation in ERP and replies "No, it is still 7:40.", which Lina reads in the portal.
 
 ### MSG-02 Choose which alerts families get and check delivery
+
 **Who:** Administrator. **Where:** ERP → **Notifications** → **Templates** and **Delivery log**.
 **Example:** The office turns on the Leave decision email with the text "Leave for {student}: {status}.". Because no email connector is saved yet, a note says those emails will be logged as skipped. The delivery log shows the in-app alert "New message about Tejas A Fernandes".
 
 ### MSG-03 Read, mute and clear alerts as a parent
+
 **Who:** Parent. **Where:** Portal → **Alerts**.
 **Example:** Lina sees the new-message alert, turns off in-app alerts for notices (SMS stays unavailable until the school sets it up), and marks everything read. The page fits her phone.
 
 ## Portal: ending access
 
 ### POR-07 Remove a family member’s access
+
 **Who:** Administrator. **Where:** the student record → **Unlink sign-in**.
 **Example:** The office unlinks the parent sign-in. On her next page load, the parent sees "No student is linked to your sign-in yet."
 
 ## Sign-in security and the audit log
 
 ### SEC-01 Review the audit log
+
 **Who:** School administrator. **Where:** My apps → **Audit log**.
 **Example:** The administrator checks who changed Portal Parent's account, filters by **Sign-in** and the username portalparent to see only that person's sign-ins, and reads the log on a phone.
 
 ### SEC-02 End a member’s session from another device
+
 **Who:** School administrator. **Where:** **Audit log** → **Sessions**.
 **Example:** A parent reports a lost phone. The administrator ends one of Portal Parent's sessions, which signs that device out on its next request.
 
 ### SEC-03 Turn on two-step sign-in and sign in with a code
+
 **Who:** Any member with a password. **Where:** My apps → **Security** → **Turn on**.
 **Example:** The administrator confirms their password (a wrong one is refused), scans the setup key into an authenticator app, enters its code and saves the eight recovery codes. Signing in on another tab now asks for a fresh code after the password. They then turn two-step sign-in off again.
 
 ### SEC-04 Sign in as a parent with a code sent to a mobile
+
 **Who:** Parent. **Where:** **Security** → **Add mobile**, then sign-in → **Parent mobile**.
 **Example:** Lina adds +91 98123 45678 as her recovery mobile (a 5-digit number is refused). After signing out she chooses Parent mobile, asks for a code, and signs in with the six-digit code. The demo shows the text message on screen instead of sending it.
 
@@ -391,135 +525,171 @@ See [App access and school roles](app-access.md) for the full permission table.
 LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teacher Leela Menon, students including Tanvi Rao and Rehan Gill, and Tanvi's parent Suresh Rao.
 
 ### LMS-01 Try the sample lesson for a newly admitted student
+
 **Who:** Administrator or Moderator. **Where:** LMS → **Learning**.
 **Example:** Tejas's row shows the Class 5 Foundations course from his admission. The administrator opens the lesson, answers 8 (wrong, with a message) and then 7. The lesson shows **Completed**.
 
 ### LMS-02 See today’s lectures and work to mark as a teacher
+
 **Who:** Teacher. **Where:** LMS home.
 **Example:** Leela signs in and sees the lecture that is on now, her two classes, and one answer waiting to be marked.
 
 ### LMS-03 Plan next week’s lecture and share its recording as a teacher
+
 **Who:** Teacher. **Where:** LMS → the class → **Lectures** → **Next week**.
 **Example:** In Science for Class 7 LMS, Leela sees this week's note "Bring a torch and a ruler.", moves to next week and links the first lecture to the lesson Shadows. The topic fills in as Shadows, she adds the recording link https://video.example.com/1, and the lecture shows **Watch the recording**.
 
 ### LMS-04 Organise units and lessons as a teacher
+
 **Who:** Teacher or Course Creator. **Where:** the class → **Lessons**.
 **Example:** Leela adds the unit Sound and the lesson Echoes, visible to students, linking https://example.com/echo. She attaches a picture, Echo.png, which students can open in the lesson. A PDF whose contents are not really a PDF is refused before upload. She moves Sound up. Deleting Sound is refused while it still has lessons.
 **Checks:** a unit needs a title, a lesson needs text, a link or a file, and a link must start with https://.
 
 ### LMS-05 Follow each student’s progress as a teacher
+
 **Who:** Teacher. **Where:** the class → **Students**.
 **Example:** Leela sees that Tanvi Rao has finished 1 of 4 lessons.
 
 ### LMS-06 Set a quiz as a teacher
+
 **Who:** Teacher. **Where:** the class → **Classwork** → **New classwork**.
 **Example:** Leela creates the quiz "Sound quiz" with the question "An echo is" and the options Reflected sound and A bright light, and a 5-minute time limit. She saves the question to the question bank for later quizzes.
 **Checks:** two identical options are refused.
 
 ### LMS-07 Mark an assignment and give feedback as a teacher
+
 **Who:** Teacher or Batch Evaluator. **Where:** LMS → **Classwork** → **To mark**.
 **Example:** Leela opens "Draw a shadow experiment", marks Rehan Gill 8.5 of 10 with the feedback "Clear and careful.". Work with answers cannot be deleted.
 **Checks:** 11 out of 10 is refused.
 
 ### LMS-08 Read lessons and track progress as a student
+
 **Who:** Student. **Where:** LMS home → the subject.
 **Example:** Tanvi sees "Light check" in Work to do. Opening Science takes her to her first unfinished lesson, Shadows, where she opens the Shadows worksheet.pdf file. She marks it done (2 of 4), changes her mind (1 of 4), goes back to How light travels, and reads this week's lecture note.
 
 ### LMS-09 Take a quiz as a student
+
 **Who:** Student. **Where:** the subject → **Classwork** → the quiz.
 **Example:** Tanvi answers Straight lines using the arrow keys. Handing in with one question blank asks first, so she cancels, answers A book and hands in, scoring 5 of 5. The correct answers stay hidden until the due date.
 
 ### LMS-10 Hand in and change an assignment as a student
+
 **Who:** Student. **Where:** the subject → **Classwork** → the assignment.
 **Example:** Tanvi hands in "My first try" with her notes file Notes.txt attached, then uses **Change answer** to hand in "A bigger shadow near the torch." before it is marked.
 **Checks:** an empty answer is refused.
 
 ### LMS-11 Follow a child’s classwork as a parent
+
 **Who:** Parent. **Where:** LMS home and **My classes**.
 **Example:** Suresh Rao sees "Fractions worksheet" and that Tanvi has not handed it in, without a Hand in button. In Science they see which lessons are not finished, without a Mark as done button.
 
 ### LMS-12 Switch between teaching and family views
+
 **Who:** A teacher who is also a parent. **Where:** LMS home → **Teaching** and **Family**.
 **Example:** Nila Das has the Education User and Parent roles. With no classes or linked children yet, both views say so, and she can switch between them.
 
 ### LMS-13 Set the online class link as a teacher
+
 **Who:** Teacher. **Where:** the class → **Online class**.
 **Example:** Leela saves https://meet.example.com/science as the meeting link for Science. Students get a **Join** button shortly before each lecture. A link without https:// is refused.
 
 ### LMS-14 Answer a question in the class discussion as a teacher
+
 **Who:** Teacher. **Where:** the class → **Discussion**.
 **Example:** Rehan asked "Why is my shadow longer at 5 pm?". Leela replies "The sun is lower then." using only the keyboard to send it.
 
 ### LMS-15 Keep a question bank as a teacher
+
 **Who:** Teacher. **Where:** the class → **Question bank**.
 **Example:** Leela tags the saved question "An echo is" with the topic Sound so she can find it for the next quiz.
 
 ### LMS-16 Create a self-paced course and its final test
+
 **Who:** Teacher or Course Creator. **Where:** LMS → **Courses**.
 **Example:** Leela starts the course Chess club with the unit Openings. Publishing it is refused until it has a published lesson. In the ready-made Study skills course for Classes 6 to 12 she raises the final test pass mark to 100%.
 
 ### LMS-17 Ask a question in the class discussion as a student
+
 **Who:** Student. **Where:** the subject → **Discussion**.
 **Example:** Tanvi reads Leela's reply to Rehan, asks "Can I use a lamp?", then removes her own post. She cannot remove Rehan's.
 
 ### LMS-18 Take a timed quiz as a student
+
 **Who:** Student. **Where:** LMS → **Classwork** → **To do**.
 **Example:** Tanvi opens "Fractions in ten minutes". The questions stay hidden until she presses **Start**. She answers 3/4, reloads the page and finds the answer and the timer kept. When the ten minutes run out the quiz hands itself in and shows 2 of 4 marks.
 
 ### LMS-19 Finish a course and print the certificate as a student
+
 **Who:** Student. **Where:** LMS → **Courses** → Study skills.
 **Example:** The final test opens only after Tanvi finishes both lessons. Her first try scores 50%, below the 100% pass mark, and leaving a question blank is refused. On her second try she passes, sees **Course completed** and prints her certificate of completion.
 
 ### LMS-20 Read class announcements as a parent
+
 **Who:** Parent. **Where:** LMS → **My classes** → the subject → **Announcements**.
 **Example:** Suresh Rao reads that the class should bring some thick card for the next lecture. Parents do not see the students' discussion or the Join link.
 
 ## Online admissions and certificates
 
 ### ADM-01 Open online applications with a fee and interview slots
+
 **Who:** Admissions head (CRM Manager or Admin). **Where:** CRM → **Applications** → **Admission settings** and **Interview slots**.
 **Example:** The school opens Class 3 with a ₹500 application fee. Saving without ticking the public form box keeps applications closed. After ticking it, the desk says it is open for Class 3. The office adds an interview slot in Room 4 three days ahead for two families.
 
 ### ADM-02 Apply online as a family without signing in
+
 **Who:** A family that is new to the school. **Where:** the public page `/apply/maple`.
 **Example:** Nina Kapur applies for her daughter Rhea, born 12/04/2018, and notes that she will bring the original birth certificate and one copy. A 5-digit mobile number is refused, so she enters 9811100077. She receives a reference like APP-2026-1 and an eight-letter access code. The page has no staff menus and fits a phone.
 
+### ADM-07 Follow up an online application as an owned lead
+
+**Who:** Admissions counsellor. **Where:** CRM → **Leads**.
+**Example:** Rhea Kapur's online application appears in Leads straight away at the **Applied** stage, with an owner chosen by the assignment rules and a note naming the application reference.
+
 ### ADM-03 Review an application and offer a place
+
 **Who:** Admissions counsellor. **Where:** CRM → **Applications** → the application.
 **Example:** The counsellor books Rhea's interview. Offering a place is refused until the ₹500 fee is recorded, so they record receipt RCPT-1001 and then offer a place open for five days. Rhea moves to **Offers**.
 
 ### ADM-04 Check the application and accept the place as a family
+
 **Who:** The applying family. **Where:** the status link from the confirmation page.
 **Example:** Nina opens the status page, which already holds her reference, types her access code in lower case, sees the offer and accepts it.
 
 ### ADM-05 Admit an applicant who accepted
+
 **Who:** Admissions counsellor. **Where:** **Applications** → **Offers** → the application → **Admit as a student**.
 **Example:** The application shows that the family accepted. The counsellor admits Rhea, which creates her student record like any other admission.
 
 ### ADM-06 Import students from a spreadsheet
+
 **Who:** Admissions head. **Where:** CRM → **Applications** → **Import students**.
 **Example:** The school moves its existing Class 5 list across. A row with a 5-digit phone number is flagged and nothing is saved. After the fix the preview shows 1 of 1 rows ready, and importing admits Asha Pillai through the usual admission step, with her admission charge.
 
 ### CERT-01 Issue a certificate and ID cards
+
 **Who:** ERP Admin. **Where:** ERP → **Certificates**.
 **Example:** Rhea's family needs proof of enrolment for a bank. The office issues a bonafide certificate for "Bank account", numbered like BC/2026/0001. Recording that Rhea left is refused because she has no section yet. The **ID cards** tab lists her card ready to print.
 
 ## Team access and sign-in
 
 ### ACC-01 Add a team member with app roles
+
 **Who:** Administrator. **Where:** My apps → **Team access** → **New member**.
 **Example:** The administrator creates Test Employee (testemployee) with only the Employee role.
 **Checks:** saving with no role is refused with "Choose at least one app role."
 
 ### ACC-02 Sign in with a username and see only permitted apps
+
 **Who:** Any member. **Where:** **Switch schools** → **Sign in with a username**.
 **Example:** Test Employee signs in and sees only HRMS, and inside it only My HR, not Staff. Opening `/crm/tasks` directly shows an access message, also after a reload.
 
 ### ACC-03 Sign out
+
 **Who:** Any signed-in member. **Where:** **Switch schools** → **Sign out**.
 **Example:** Test Employee signs out. After a reload the sign-in form shows again.
 
 ### ACC-04 See core ERP pages first and only the pages your role allows
+
 **Who:** Administrator, accountant and teacher. **Where:** the ERP sidebar.
 **Example:** The administrator's ERP sidebar lists **Core ERP** (Accounting, Purchasing, Stock, Assets) first, then **School** (Students, Attendance, Timetable, Exams, Certificates, Fees, Fee billing, Transport, Hostel, Notices, Notifications, Family messages). Test Accountant (Accounts User) sees all of Core ERP but under School only Fees, Fee billing, Transport and Hostel. Test Teacher (Education User) sees no Core ERP heading, only the school day pages, and opening `/erp/accounting` shows an access message.
 **Checks:** headings appear only when the person may open a page under them, and the order stays the same for every role.
@@ -531,11 +701,11 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 
 ## Not covered by browser tests yet
 
-| Capability | Why | Where it is tested instead |
-| --- | --- | --- |
-| Promote a student or repeat a class | The API supports it but no screen opens the annual history dialog yet | `tests/progression-checks.mjs` |
-| Close a financial year | Needs an earlier financial year with postings, which the fresh demo does not have | `tests/finance-checks.mjs` |
-| CRM Viewer, Contractor and restricted HR roles | Role filtering is checked at the API (ACC-04 covers the ERP sidebar for accounts and teaching roles) | `tests/app-roles.test.mjs`, `tests/journey.test.mjs` and the module checks |
-| Live Gmail, WhatsApp, Twilio and Exotel connectors | The demo sends nothing outside the machine | `tests/crm-checks.mjs` with simulated providers |
-| The Join button appearing 15 minutes before an online lecture, and the lecture now on for students | Depends on the time of day | `tests/learning-browser.mjs` sets the page clock to check both |
-| Live Razorpay payments and refunds | The demo uses the sandbox gateway only | `tests/online-fee-checks.mjs` |
+| Capability                                                                                         | Why                                                                                                  | Where it is tested instead                                                 |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Promote a student or repeat a class                                                                | The API supports it but no screen opens the annual history dialog yet                                | `tests/progression-checks.mjs`                                             |
+| Close a financial year                                                                             | Needs an earlier financial year with postings, which the fresh demo does not have                    | `tests/finance-checks.mjs`                                                 |
+| CRM Viewer, Contractor and restricted HR roles                                                     | Role filtering is checked at the API (ACC-04 covers the ERP sidebar for accounts and teaching roles) | `tests/app-roles.test.mjs`, `tests/journey.test.mjs` and the module checks |
+| Live Gmail, WhatsApp, Twilio and Exotel connectors                                                 | The demo sends nothing outside the machine                                                           | `tests/crm-checks.mjs` with simulated providers                            |
+| The Join button appearing 15 minutes before an online lecture, and the lecture now on for students | Depends on the time of day                                                                           | `tests/learning-browser.mjs` sets the page clock to check both             |
+| Live Razorpay payments and refunds                                                                 | The demo uses the sandbox gateway only                                                               | `tests/online-fee-checks.mjs`                                              |

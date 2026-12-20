@@ -14,6 +14,7 @@ import {
 import { Button, Checkbox, Dialog, Select, Form, DatePicker } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { day, pretty } from '../../lib/format'
+import { useWorkspace } from '../../layouts/workspace'
 
 export function Editor({
   readonly,
@@ -36,6 +37,8 @@ export function Editor({
   const [saving, setSaving] = useState(false),
     [error, setError] = useState('')
   const [history, setHistory] = useState<{ summary: string; created: string }[]>([])
+  const [duplicate, setDuplicate] = useState('')
+  const { data } = useWorkspace()
   const locked = readonly || entry?.stage === 'Admitted'
   useEffect(() => {
     if (entry)
@@ -72,6 +75,22 @@ export function Editor({
             setError('Enter a valid 10-digit Indian mobile number.')
             return
           }
+          if (!entry && !duplicate) {
+            const mobile = contactPhone.parse(field('phone'))
+            const email = field('email').toLowerCase()
+            const twin = data.enquiries.find(
+              (e) =>
+                e.stage !== 'Lost' &&
+                e.student.toLowerCase() === field('student').toLowerCase() &&
+                ((mobile && e.phone === mobile) || (email && e.email?.toLowerCase() === email)),
+            )
+            if (twin) {
+              setDuplicate(
+                `${twin.student} is already a lead (${twin.stage}, added ${twin.created.slice(0, 10)}). Select Add lead again to add a second lead anyway.`,
+              )
+              return
+            }
+          }
           const details = {
             email: field('email'),
             student: field('student'),
@@ -81,6 +100,7 @@ export function Editor({
             source: field('source') as Draft['source'],
             followUp: field('followUp') || null,
             note: field('note'),
+            referredBy: field('referredBy'),
             profile: {
               birthDate: field('birthDate'),
               previousSchool: field('previousSchool'),
@@ -106,6 +126,7 @@ export function Editor({
                   contactRevision: entry.contactRevision,
                   version: entry.version,
                   stage,
+                  lostReason: stage === 'Lost' ? field('lostReason') : '',
                 } satisfies Edit,
                 'PATCH',
               )
@@ -267,8 +288,27 @@ export function Editor({
               />
             </label>
             <label>
-              Campaign or referral
-              <input name="campaign" maxLength={120} defaultValue={entry?.profile?.campaign} />
+              Campaign
+              <input
+                name="campaign"
+                maxLength={120}
+                list="campaign-names"
+                defaultValue={entry?.profile?.campaign}
+              />
+              <datalist id="campaign-names">
+                {data.crm.campaigns.map((c) => (
+                  <option key={c.id} value={c.name} />
+                ))}
+              </datalist>
+            </label>
+            <label>
+              Referred by (optional)
+              <input
+                name="referredBy"
+                maxLength={120}
+                placeholder="Parent, student or staff name"
+                defaultValue={entry?.referredBy}
+              />
             </label>
             <label>
               Source
@@ -279,7 +319,7 @@ export function Editor({
               name="followUp"
               today={day()}
               defaultValue={entry?.followUp}
-              disabled={!!locked || saving || stage === 'Admitted'}
+              disabled={!!locked || saving || stage === 'Admitted' || stage === 'Lost'}
             />
             {entry && (
               <label className="full">
@@ -289,6 +329,18 @@ export function Editor({
                   value={stage}
                   onChange={(v) => setStage(v as Stage)}
                   options={stages}
+                />
+              </label>
+            )}
+            {entry && stage === 'Lost' && (
+              <label className="full">
+                Why was this lead lost?
+                <input
+                  name="lostReason"
+                  required
+                  maxLength={200}
+                  placeholder="For example, chose another school"
+                  defaultValue={entry.lostReason}
                 />
               </label>
             )}
@@ -322,6 +374,11 @@ export function Editor({
               </p>
             ))}
           </section>
+        )}
+        {duplicate && (
+          <div role="alert" className="notice">
+            Possible duplicate. {duplicate}
+          </div>
         )}
         {error && <div role="alert">{error}</div>}
         <footer>

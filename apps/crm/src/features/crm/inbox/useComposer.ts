@@ -2,6 +2,7 @@ import { useConfirmation } from '@campus/ui'
 import { useState, type FormEvent } from 'react'
 import { channels } from '@campus/contracts'
 import { Props } from './types'
+import { mailProvider } from '../format'
 export function useComposer({
   data,
   lead,
@@ -29,7 +30,7 @@ export function useComposer({
   const note = channel === 'Note',
     call = channel === 'Call',
     email = channel === 'Email'
-  const connector = note ? 'Internal' : call ? provider : email ? 'Gmail' : 'WhatsApp'
+  const connector = note ? 'Internal' : call ? provider : email ? mailProvider(crm) : 'WhatsApp'
   const enabled = crm.connections.find((p) => p.provider === connector)
   const live = crm.staffOnly && !note
   function swap(ch: typeof channel) {

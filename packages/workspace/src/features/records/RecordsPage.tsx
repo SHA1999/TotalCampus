@@ -2,7 +2,7 @@
 import { Plus, Search } from 'lucide-react'
 import { Button, Pagination } from '@campus/ui'
 import { pages } from '../../layouts/navigation'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useRecords, type RecordsModel } from './useRecords'
 import { RecordSummary } from './RecordSummary'
 import { RecordToolbar } from './RecordToolbar'
@@ -26,12 +26,30 @@ export function RecordsPage({
   section,
   onOpen,
   dialogs,
+  bulk,
 }: {
   onOpen?: (id: string) => void
+  // Actions for leads ticked in the table. Without it the table has no checkboxes.
+  bulk?: (ids: string[], clear: () => void) => ReactNode
   section: (typeof pages)[number]
   dialogs?: (model: RecordsModel) => ReactNode
 }) {
   const records = useRecords(section)
+  const [ids, setIds] = useState<Set<string>>(new Set())
+  const selection = bulk
+    ? {
+        ids,
+        toggle(list: string[], on: boolean) {
+          setIds((old) => {
+            const next = new Set(old)
+            for (const id of list)
+              if (on) next.add(id)
+              else next.delete(id)
+            return next
+          })
+        },
+      }
+    : undefined
   const model: RecordsModel = {
     ...records,
     setEditing(value) {
@@ -87,6 +105,15 @@ export function RecordsPage({
       )}
       <section className="panel">
         <RecordToolbar model={model} />
+        {bulk && ids.size > 0 && (
+          <div className="bulk-bar" role="region" aria-label="Selected leads">
+            <b>{ids.size} selected</b>
+            {bulk([...ids], () => setIds(new Set()))}
+            <button className="text-action" onClick={() => setIds(new Set())}>
+              Clear selection
+            </button>
+          </div>
+        )}
         {total === 0 ? (
           <div className="empty">
             <Search />
@@ -100,7 +127,7 @@ export function RecordsPage({
           <EnquiryBoard model={model} />
         ) : (
           <>
-            <RecordTable model={model} />
+            <RecordTable model={model} selection={selection} />
             <Pagination {...{ start, count, page, last, total, setPage }} />
           </>
         )}

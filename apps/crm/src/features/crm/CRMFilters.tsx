@@ -9,7 +9,7 @@ export function CRMFilters({ model }: { model: CRMModel }) {
       {sub !== 'Reports' && (
         <div className="flex crm-bar">
           {sub === 'Contacts' && (
-            <Tabs values={['People', 'Organisations']} value={tab} select={setTab} />
+            <Tabs values={['People', 'Organisations', 'Duplicates']} value={tab} select={setTab} />
           )}
           {sub === 'Tasks' && (
             <Tabs
@@ -31,6 +31,9 @@ export function CRMFilters({ model }: { model: CRMModel }) {
                 'Connectors',
                 'Templates',
                 'Rules',
+                'Automation',
+                'Lead capture',
+                'Campaigns',
                 'Fields',
                 ...(data.permissions.schoolAdmin ? ['Team'] : []),
               ]}

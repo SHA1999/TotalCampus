@@ -1,0 +1,63 @@
+import { randomUUID } from 'node:crypto'
+import { type Interaction } from '@campus/contracts'
+import { type Account, fetchFixed } from './http'
+
+// Microsoft 365 mail through Microsoft Graph, with a delegated refresh token for the school mailbox.
+async function microsoft(c: Account) {
+  if (!/^[\w.-]{1,100}$/.test(c.tenant)) throw Error('Invalid tenant')
+  const r = await fetchFixed(
+    'https://login.microsoftonline.com/' + c.tenant + '/oauth2/v2.0/token',
+    {
+      method: 'POST',
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: c.clientId,
+        client_secret: c.clientSecret,
+        refresh_token: c.refreshToken,
+        scope: 'offline_access Mail.Send Mail.Read',
+      }),
+    },
+  )
+  const { access_token } = await r.json()
+  if (!access_token) throw Error('Missing token')
+  return { Authorization: 'Bearer ' + access_token }
+}
+const graph = 'https://graph.microsoft.com/v1.0/me'
+export async function sendOutlook(item: Interaction, c: Account) {
+  await fetchFixed(graph + '/sendMail', {
+    method: 'POST',
+    headers: { ...(await microsoft(c)), 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message: {
+        subject: item.subject,
+        body: { contentType: 'Text', content: item.body },
+        toRecipients: [{ emailAddress: { address: item.destination } }],
+      },
+      saveToSentItems: true,
+    }),
+  })
+  // Graph accepts the mail without returning an id, so the receipt is our own.
+  return 'outlook-' + randomUUID()
+}
+export async function pullOutlook(c: Account) {
+  const since = new Date(Date.now() - 7 * 86400000).toISOString()
+  const r = await fetchFixed(
+    graph +
+      '/mailFolders/inbox/messages?$top=20&$select=id,from,subject,body,bodyPreview&$filter=' +
+      encodeURIComponent('receivedDateTime ge ' + since),
+    { headers: { ...(await microsoft(c)), Prefer: 'outlook.body-content-type="text"' } },
+  )
+  const list = ((await r.json()).value ?? []) as {
+    id: string
+    from?: { emailAddress?: { address?: string } }
+    subject?: string
+    body?: { content?: string }
+    bodyPreview?: string
+  }[]
+  return list.map((m) => ({
+    id: String(m.id),
+    from: String(m.from?.emailAddress?.address ?? '').toLowerCase(),
+    subject: String(m.subject ?? '').slice(0, 200),
+    body: String(m.body?.content || m.bodyPreview || '').slice(0, 4000),
+  }))
+}

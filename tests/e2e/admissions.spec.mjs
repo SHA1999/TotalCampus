@@ -74,6 +74,21 @@ export default function admissionUseCases(useCase) {
     assert.match(receipt.code, /^[A-Z2-9]{8}$/)
   })
 
+  useCase('ADM-07', 'Follow up an online application as an owned lead', async ({ openTab }) => {
+    const tab = await openTab()
+    await tab.app('CRM')
+    await tab.open('Leads')
+    await tab.page.getByLabel('Search', { exact: true }).fill(applicant)
+    await tab.row(applicant).getByText('Applied').waitFor()
+    await tab.row(applicant).click()
+    await tab.page
+      .getByText(/Online application APP-/)
+      .first()
+      .waitFor()
+    await tab.page.getByRole('heading', { name: 'Owner', exact: true }).waitFor()
+    await tab.page.getByText(/Ananya Rao · no rule matched/).waitFor()
+  })
+
   useCase('ADM-03', 'Review an application and offer a place', async ({ openTab }) => {
     const { page, dialog, press, choose, alert, closed } = await desk(openTab)
     await application(page).click()

@@ -9,6 +9,11 @@ import { managePipeline } from './managePipeline'
 import { saveAccount } from './accounts'
 import { manageSettings } from './manageSettings'
 import { communicate } from './communicate'
+import { manageRules, setAway, reassign } from './assignment'
+import { mergeLeads, readAlerts, saveHours } from './followUp'
+import { saveCapture, newCaptureKey } from './capture'
+import { bulkStage, broadcast } from './bulk'
+import { manageCampaign, manageSequence, saveVisit, referralPaid, manageView } from './growth'
 
 const hash = promisify(scrypt)
 export async function loginCheck(tx: Tx, password: string) {
@@ -38,6 +43,11 @@ export async function command(tx: Tx, input: unknown) {
     'template',
     'preference',
     'removeRule',
+    'stageTask',
+    'removeStageTask',
+    'hours',
+    'capture',
+    'captureKey',
     'removeTemplate',
     'deleteFile',
   ]
@@ -51,11 +61,13 @@ export async function command(tx: Tx, input: unknown) {
   )
     throw denied()
   if ('owner' in c) await checkAgent(tx, c.owner, c.action === 'task')
+  if (c.action === 'visit') await checkAgent(tx, c.host, false)
   if (
     'lead' in c &&
     !(await tx.execute(sql`SELECT 1 FROM campus.contacts WHERE lead=${c.lead}`)).rowCount
   )
     throw missing()
+  const manager = me.permissions.crmAdmin || me.permissions.profiles.includes('CRM Manager')
   switch (c.action) {
     case 'staff': {
       if (!me.permissions.schoolAdmin) throw denied()
@@ -86,6 +98,45 @@ export async function command(tx: Tx, input: unknown) {
       return managePipeline(tx, c)
     case 'rule':
     case 'removeRule':
+    case 'stageTask':
+    case 'removeStageTask':
+      return manageRules(tx, c)
+    case 'away':
+      return setAway(tx, c, { login: me.login, manager })
+    case 'reassign':
+      return reassign(tx, c)
+    case 'merge':
+      return mergeLeads(tx, c)
+    case 'readAlerts':
+      return readAlerts(tx, c)
+    case 'hours':
+      return saveHours(tx, c)
+    case 'capture':
+      return saveCapture(tx, c)
+    case 'captureKey':
+      return newCaptureKey(tx)
+    case 'campaign':
+    case 'removeCampaign':
+    case 'sequence':
+    case 'removeSequence':
+      if (!manager) throw denied()
+      return c.action === 'campaign' || c.action === 'removeCampaign'
+        ? manageCampaign(tx, c)
+        : manageSequence(tx, c)
+    case 'stopSequence':
+      return manageSequence(tx, c)
+    case 'visit':
+      return saveVisit(tx, c)
+    case 'view':
+    case 'removeView':
+      return manageView(tx, c)
+    case 'referralPaid':
+      if (!manager) throw denied()
+      return referralPaid(tx, c)
+    case 'bulkStage':
+      return bulkStage(tx, c)
+    case 'broadcast':
+      return broadcast(tx, c, school)
     case 'template':
     case 'removeTemplate':
     case 'preference': {

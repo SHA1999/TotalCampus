@@ -23,13 +23,15 @@ import {
   incomingVoice,
   handleMeta,
   pullGmail,
+  pullOutlook,
   receive,
   type Account,
   asStaff,
+  facebookLeads,
 } from '@campus/domain'
 import { db, actor, run } from './session'
 
-function config(school: string, provider: 'Gmail' | 'WhatsApp' | 'Exotel' | 'Twilio') {
+function config(school: string, provider: 'Gmail' | 'Outlook' | 'WhatsApp' | 'Exotel' | 'Twilio') {
   if (!sessionChoice.safeParse({ school }).success) throw new HttpException('Unknown school', 404)
   const c = account(school, provider)
   if (!c) throw new HttpException('No live connector configured', 404)
@@ -52,20 +54,27 @@ async function hook<T>(school: string, provider: string, fn: (tx: Tx) => Promise
 @Controller()
 export class IntegrationsController {
   @Post('gmail/sync') sync(@Headers('authorization') auth: string) {
+    return this.pull(auth, 'Gmail')
+  }
+  @Post('outlook/sync') syncOutlook(@Headers('authorization') auth: string) {
+    return this.pull(auth, 'Outlook')
+  }
+  private pull(auth: string, provider: 'Gmail' | 'Outlook') {
     return run(auth, async (tx) => {
       const { school } = actor(auth)
       if (
         !(await member(tx)).permissions.crmAdmin ||
         (
           await tx.execute(
-            sql`SELECT FROM campus.preferences WHERE provider='Gmail' AND NOT enabled`,
+            sql`SELECT FROM campus.preferences WHERE provider=${provider} AND NOT enabled`,
           )
         ).rowCount
       )
         throw new HttpException('Access denied', 403)
-      const mail = await pullGmail(config(school, 'Gmail'))
+      const c = config(school, provider)
+      const mail = provider === 'Gmail' ? await pullGmail(c) : await pullOutlook(c)
       let imported = 0
-      for (const message of mail) if (await receive(tx, 'Gmail', message)) imported++
+      for (const message of mail) if (await receive(tx, provider, message)) imported++
       return { imported, checked: mail.length }
     })
   }
@@ -85,6 +94,24 @@ export class IntegrationsController {
     if (!req.rawBody || !verifyMeta(c, req.rawBody, signature || ''))
       throw new HttpException('Invalid signature', 403)
     return hook(school, 'WhatsApp', (tx) => handleMeta(tx, c, body))
+  }
+  // Facebook lead ads use the same Meta app as WhatsApp: its verify token, app secret and token.
+  @Get('hooks/:school/Facebook') facebookChallenge(
+    @Param('school') school: string,
+    @Query() q: Account,
+  ) {
+    return this.challenge(school, q)
+  }
+  @HttpCode(200) @Post('hooks/:school/Facebook') facebook(
+    @Param('school') school: string,
+    @Headers('x-hub-signature-256') signature: string,
+    @Req() req: { rawBody: Buffer },
+    @Body() body: unknown,
+  ) {
+    const c = config(school, 'WhatsApp')
+    if (!req.rawBody || !verifyMeta(c, req.rawBody, signature || ''))
+      throw new HttpException('Invalid signature', 403)
+    return hook(school, 'WhatsApp', (tx) => facebookLeads(tx, school, c, body))
   }
   @Post('hooks/:school/Twilio/incoming')
   @HttpCode(200)

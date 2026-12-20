@@ -1,5 +1,15 @@
 import { stages, type Enquiry, sources, type Stage } from '@campus/contracts'
-import { CalendarClock, Globe2, MapPin, Megaphone, Phone, UsersRound } from 'lucide-react'
+import {
+  CalendarClock,
+  Globe2,
+  MapPin,
+  Megaphone,
+  MessageCircle,
+  MousePointerClick,
+  Phone,
+  Search,
+  UsersRound,
+} from 'lucide-react'
 import { day, pretty } from '../../lib/format'
 
 export function StageBadge({ stage }: { stage: Stage }) {
@@ -11,7 +21,10 @@ export function StageBadge({ stage }: { stage: Stage }) {
   )
 }
 export function Source({ source }: { source: Enquiry['source'] }) {
-  const Icon = [Globe2, UsersRound, MapPin, Phone, Megaphone][sources.indexOf(source)]
+  const Icon =
+    [Globe2, UsersRound, MapPin, Phone, Megaphone, MousePointerClick, Search, MessageCircle][
+      sources.indexOf(source)
+    ] ?? Globe2
   return (
     <span className="source">
       <Icon size={15} />

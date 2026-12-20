@@ -1,4 +1,15 @@
-import { type Workspace, type Command, dealStages, roles } from '@campus/contracts'
+import {
+  type Workspace,
+  type Command,
+  dealStages,
+  roles,
+  assignmentMethods,
+  escalations,
+  type Stage,
+  sequenceChannels,
+  visitKinds,
+  visitStatuses,
+} from '@campus/contracts'
 import { Modal } from './types'
 
 export function toCommand(
@@ -11,7 +22,8 @@ export function toCommand(
   const person = crm.contacts.find((x) => x.id === key)
   const deal = crm.deals.find((x) => x.id === key)
   const task = crm.tasks.find((x) => x.id === key)
-  const rule = crm.rules.find((x) => x.source === key)
+  const rule = crm.rules.find((x) => x.id === key)
+  const stageTask = crm.stageTasks.find((x) => x.id === key)
   const pref = crm.connections.find((x) => x.provider === key)
   const lead = deal?.lead || task?.lead || modal.lead
   const v = (k: string) => String(f.get(k) || '').trim()
@@ -82,11 +94,140 @@ export function toCommand(
     case 'rule':
       cmd = {
         action: kind,
-        source: rule?.source || v('source'),
-        owner,
+        id: rule?.id ?? crypto.randomUUID(),
+        version: rule?.version ?? 0,
+        name,
+        priority: Number(v('priority')),
+        active: f.has('active'),
+        sources: f.getAll('sources').map(String),
+        gradeFrom: Number(v('gradeFrom')),
+        gradeTo: Number(v('gradeTo')),
+        campaign: v('campaign'),
+        days: f.getAll('days').map(Number),
+        hourFrom: Number(v('hourFrom')),
+        hourTo: Number(v('hourTo')),
+        method: v('method') as (typeof assignmentMethods)[number],
+        pool: f.getAll('pool').map(String),
+        cap: v('cap') ? Number(v('cap')) : null,
         hours: Number(v('hours')),
-        task: v('task'),
-        trigger_stage: v('trigger_stage'),
+        fallback: v('fallback') && v('fallback') !== 'none' ? v('fallback') : null,
+        escalation: v('escalation') as (typeof escalations)[number],
+      }
+      break
+    case 'hours':
+      cmd = {
+        action: kind,
+        version: crm.hours.version,
+        businessHours: f.has('businessHours'),
+        days: f.getAll('days').map(Number),
+        opens: Number(v('opens')),
+        closes: Number(v('closes')),
+      }
+      break
+    case 'campaign': {
+      const c = crm.campaigns.find((x) => x.id === key)
+      cmd = {
+        action: kind,
+        id: c?.id ?? crypto.randomUUID(),
+        version: c?.version ?? 0,
+        name,
+        source: v('source'),
+        starts: v('starts'),
+        ends: v('ends') || null,
+        spend: Number(v('spend')),
+        active: f.has('active'),
+      }
+      break
+    }
+    case 'sequence': {
+      const s = crm.sequences.find((x) => x.id === key)
+      cmd = {
+        action: kind,
+        id: s?.id ?? crypto.randomUUID(),
+        version: s?.version ?? 0,
+        name,
+        stage: v('stage') as 'New',
+        sources: f.getAll('sources').map(String),
+        steps: f.getAll('step').map((k) => ({
+          days: Number(v('days-' + k)),
+          channel: v('channel-' + k) as (typeof sequenceChannels)[number],
+          subject: v('subject-' + k),
+          body: v('body-' + k),
+        })),
+        active: f.has('active'),
+      }
+      break
+    }
+    case 'visit': {
+      const x = crm.visits.find((y) => y.id === key)
+      cmd = {
+        action: kind,
+        id: x?.id ?? crypto.randomUUID(),
+        version: x?.version ?? 0,
+        lead: x?.lead ?? modal.lead!,
+        kind: v('kind') as (typeof visitKinds)[number],
+        starts: v('date') + 'T' + v('time') + ':00+05:30',
+        host: v('host'),
+        status: (v('status') || 'Scheduled') as (typeof visitStatuses)[number],
+        note: v('note'),
+      }
+      break
+    }
+    case 'capture':
+      cmd = {
+        action: kind,
+        version: crm.capture.version,
+        open: f.has('open'),
+        grades: f.getAll('grades').map(Number),
+        intro: v('intro'),
+      }
+      break
+    case 'bulkStage':
+      cmd = {
+        action: kind,
+        leads: modal.leads ?? [],
+        stage: v('stage') as Exclude<Stage, 'Admitted'>,
+        lostReason: v('lostReason'),
+      }
+      break
+    case 'broadcast':
+      cmd = {
+        action: kind,
+        leads: modal.leads ?? [],
+        channel: v('channel') as 'Email' | 'WhatsApp',
+        subject: v('subject'),
+        body: v('body'),
+        live: f.has('live'),
+      }
+      break
+    case 'merge': {
+      const [one, two] = (key ?? '').split('|')
+      const keep = v('keep')
+      cmd = { action: kind, keep, remove: keep === one ? two : one }
+      break
+    }
+    case 'stageTask':
+      cmd = {
+        action: kind,
+        id: stageTask?.id ?? crypto.randomUUID(),
+        version: stageTask?.version ?? 0,
+        stage: v('stage'),
+        title,
+        sources: f.getAll('sources').map(String),
+        priority: v('priority') as 'High' | 'Normal' | 'Low',
+        dueDays: Number(v('dueDays')),
+        active: f.has('active'),
+      }
+      break
+    case 'away':
+      cmd = { action: kind, login: key!, until: due || v('until') }
+      break
+    case 'reassign':
+      cmd = {
+        action: kind,
+        leads: modal.leads ?? [modal.lead!],
+        owner,
+        note: v('note'),
       }
       break
     case 'template':

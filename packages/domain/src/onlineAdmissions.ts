@@ -13,6 +13,7 @@ import {
   type ApplicationDetail,
   type ApplicationProgress,
   type SubmittedApplication,
+  type Source,
 } from '@campus/contracts'
 import { create, edit } from './admissions'
 import { denied, invalid, member, missing, Problem } from './base'
@@ -386,8 +387,26 @@ export async function admitFamily(tx: Tx, f: Admission) {
     note: f.note,
     profile,
   }
-  await create(tx, { ...lead, id: f.id })
-  await edit(tx, f.id, { ...lead, stage: 'Admitted', version: 1 })
+  // An online application already has its lead, with the same id, which counsellors may have updated.
+  const [existing] = (
+    await tx.execute(sql`SELECT e.version,e.source,e.profile,e.note,c.email,c.revision
+      FROM campus.enquiries e JOIN campus.contacts c ON (c.school_id,c.lead)=(e.school_id,e.id) WHERE e.id=${f.id}`)
+  ).rows
+  if (existing)
+    await edit(tx, f.id, {
+      ...lead,
+      source: existing.source as Source,
+      email: f.email || String(existing.email),
+      note: String(existing.note),
+      profile: { ...profile, ...(existing.profile as object) } as typeof profile,
+      contactRevision: Number(existing.revision),
+      stage: 'Admitted',
+      version: Number(existing.version),
+    })
+  else {
+    await create(tx, { ...lead, id: f.id })
+    await edit(tx, f.id, { ...lead, stage: 'Admitted', version: 1 })
+  }
   const [student] = (
     await tx.execute(sql`SELECT s.id FROM campus.enrolments x
       JOIN campus.students s ON (s.school_id,s.origin_enrolment_id)=(x.school_id,x.id) WHERE x.enquiry_id=${f.id}`)

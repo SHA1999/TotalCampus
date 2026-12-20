@@ -119,3 +119,11 @@
     margin-bottom: 6px;
   }
 }
+/* Hidden from people. Bots that fill it are turned away. */
+.apply-trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}

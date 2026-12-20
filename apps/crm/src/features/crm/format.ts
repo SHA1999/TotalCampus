@@ -31,3 +31,9 @@ export function availableLeads(data: Workspace) {
   const converted = new Set(data.crm.deals.map((d) => d.lead))
   return data.enquiries.filter((e) => e.stage !== 'Admitted' && !converted.has(e.id))
 }
+
+// Email goes through Outlook only when it is live and Gmail is not.
+export function mailProvider(crm: Workspace['crm']): 'Gmail' | 'Outlook' {
+  const live = (p: string) => crm.connections.some((c) => c.provider === p && c.live && c.enabled)
+  return live('Outlook') && !live('Gmail') ? 'Outlook' : 'Gmail'
+}

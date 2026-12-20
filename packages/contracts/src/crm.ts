@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { assignmentMethods, stages } from './leads'
+import type { CaptureSettings } from './capture'
+export const escalations = ['None', 'Alert managers', 'Reassign'] as const
 export const contactPhone = z
   .string()
   .trim()
@@ -32,7 +35,9 @@ export const roles = [
   'Parent',
   'Student',
 ] as const
-export const providers = ['Gmail', 'WhatsApp', 'Twilio', 'Exotel'] as const
+export const providers = ['Gmail', 'WhatsApp', 'Twilio', 'Exotel', 'Outlook'] as const
+// The connectors that send and receive email.
+export const mailProviders = ['Gmail', 'Outlook'] as const
 export const connectorFields = {
   Gmail: {
     clientId: 'OAuth client ID',
@@ -64,7 +69,16 @@ export const connectorFields = {
     agent: 'Agent phone',
     callback: 'HTTPS callback URL',
   },
+  Outlook: {
+    tenant: 'Directory (tenant) ID',
+    clientId: 'Application (client) ID',
+    clientSecret: 'Client secret',
+    refreshToken: 'Refresh token',
+  },
 }
+export const sequenceChannels = ['Email', 'WhatsApp', 'Task'] as const
+export const visitKinds = ['Campus tour', 'Counselling', 'Entrance test'] as const
+export const visitStatuses = ['Scheduled', 'Attended', 'No show', 'Cancelled'] as const
 export const dealStages = ['Qualified', 'Proposal', 'Negotiation', 'Won', 'Lost'] as const
 export const channels = ['Email', 'WhatsApp', 'Call', 'Note'] as const
 export const access = z.enum(roles)
@@ -162,13 +176,151 @@ export const crmCommand = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     action: z.literal('rule'),
-    source: title,
-    owner: login,
+    id,
+    version: z.number().int().nonnegative(),
+    name: title.max(80),
+    priority: z.number().int().min(1).max(999),
+    active: z.boolean(),
+    // Empty lists match every lead.
+    sources: z.array(title).max(10),
+    gradeFrom: z.number().int().min(1).max(12),
+    gradeTo: z.number().int().min(1).max(12),
+    campaign: optional.max(80),
+    days: z.array(z.number().int().min(1).max(7)).max(7),
+    hourFrom: z.number().int().min(0).max(23),
+    hourTo: z.number().int().min(1).max(24),
+    method: z.enum(assignmentMethods),
+    pool: z.array(login).min(1).max(50),
+    cap: z.number().int().min(1).max(10000).nullable(),
     hours: z.number().int().min(1).max(720),
-    task: optional,
-    trigger_stage: title,
+    fallback: login.nullable(),
+    // What happens once when the first response is missed.
+    escalation: z.enum(escalations),
   }),
-  z.strictObject({ action: z.literal('removeRule'), source: title }),
+  z.strictObject({ action: z.literal('removeRule'), id }),
+  // Office hours for first-response deadlines.
+  z.strictObject({
+    action: z.literal('hours'),
+    version: z.number().int().nonnegative(),
+    businessHours: z.boolean(),
+    days: z.array(z.number().int().min(1).max(7)).min(1).max(7),
+    opens: z.number().int().min(0).max(23),
+    closes: z.number().int().min(1).max(24),
+  }),
+  // Folds a duplicate lead into the one to keep. The duplicate closes as lost.
+  z.strictObject({ action: z.literal('merge'), keep: id, remove: id }),
+  // Marks the listed alerts read, or all of them when the list is empty.
+  z.strictObject({ action: z.literal('readAlerts'), ids: z.array(id).max(200) }),
+  z.strictObject({
+    action: z.literal('stageTask'),
+    id,
+    version: z.number().int().nonnegative(),
+    stage: title,
+    title,
+    sources: z.array(title).max(10),
+    priority: z.enum(['High', 'Normal', 'Low']),
+    dueDays: z.number().int().min(0).max(60),
+    active: z.boolean(),
+  }),
+  z.strictObject({ action: z.literal('removeStageTask'), id }),
+  // Away members receive no new leads until the day after this date. Null clears it.
+  z.strictObject({ action: z.literal('away'), login, until: due.nullable() }),
+  z.strictObject({
+    action: z.literal('reassign'),
+    leads: z.array(id).min(1).max(200),
+    owner: login,
+    note: optional,
+  }),
+  // The public enquiry form.
+  z.strictObject({
+    action: z.literal('capture'),
+    version: z.number().int().nonnegative(),
+    open: z.boolean(),
+    grades: z.array(z.number().int().min(1).max(12)).min(1).max(12),
+    intro: z.string().trim().max(500),
+  }),
+  // Makes a new key for lead webhooks. The old key stops working.
+  z.strictObject({ action: z.literal('captureKey') }),
+  z.strictObject({
+    action: z.literal('bulkStage'),
+    leads: z.array(id).min(1).max(200),
+    stage: z.enum(stages).exclude(['Admitted']),
+    lostReason: optional,
+  }),
+  // Sends one message to each selected lead. Leads that cannot receive it are listed, not failed.
+  z.strictObject({
+    action: z.literal('broadcast'),
+    leads: z.array(id).min(1).max(200),
+    channel: z.enum(['Email', 'WhatsApp']),
+    subject: optional,
+    body: memo.min(1),
+    live: z.boolean(),
+  }),
+  // A marketing campaign and what it cost, in rupees.
+  z.strictObject({
+    action: z.literal('campaign'),
+    id,
+    version: z.number().int().nonnegative(),
+    name: title.max(80),
+    source: title.max(40),
+    starts: due,
+    ends: due.nullable(),
+    spend: z.number().int().min(0).max(1000000000),
+    active: z.boolean(),
+  }),
+  z.strictObject({ action: z.literal('removeCampaign'), id }),
+  // Messages and tasks sent on a schedule once a lead reaches a stage. Days count from that moment.
+  z.strictObject({
+    action: z.literal('sequence'),
+    id,
+    version: z.number().int().nonnegative(),
+    name: title.max(80),
+    stage: z.enum(['New', 'Contacted', 'Visit scheduled', 'Applied']),
+    sources: z.array(title).max(10),
+    steps: z
+      .array(
+        z.strictObject({
+          days: z.number().int().min(0).max(90),
+          channel: z.enum(sequenceChannels),
+          subject: optional,
+          body: memo,
+        }),
+      )
+      .min(1)
+      .max(8),
+    active: z.boolean(),
+  }),
+  z.strictObject({ action: z.literal('removeSequence'), id }),
+  z.strictObject({ action: z.literal('stopSequence'), lead: id }),
+  z.strictObject({
+    action: z.literal('visit'),
+    id,
+    version: z.number().int().nonnegative(),
+    lead: id,
+    kind: z.enum(visitKinds),
+    starts: z.iso.datetime({ offset: true }),
+    host: login,
+    status: z.enum(visitStatuses),
+    note: optional,
+  }),
+  // Records that the referral reward for an admitted lead was given.
+  z.strictObject({ action: z.literal('referralPaid'), lead: id }),
+  // A person's own named set of lead list filters.
+  z.strictObject({
+    action: z.literal('view'),
+    id,
+    page: z.enum(['Leads', 'Follow-ups']),
+    name: title.max(60),
+    filters: z.strictObject({
+      q: optional,
+      stage: title.max(40),
+      grade: title.max(40),
+      source: title.max(40),
+      owner: title.max(60),
+      rows: z.number().int().min(8).max(100),
+    }),
+  }),
+  z.strictObject({ action: z.literal('removeView'), id }),
   z.strictObject({ action: z.literal('removeTemplate'), id }),
   z.strictObject({
     action: z.literal('preference'),
@@ -284,7 +436,19 @@ export type CRM = {
   deals: (Row<'deal'> & { revision: number })[]
   tasks: (Row<'task'> & { done: boolean })[]
   templates: Row<'template'>[]
-  rules: Omit<Row<'rule'>, 'id'>[]
+  rules: AssignmentRule[]
+  stageTasks: StageTask[]
+  availability: Availability[]
+  assignments: Assignment[]
+  alerts: StaffAlert[]
+  duplicates: Duplicate[]
+  hours: ResponseHours
+  capture: CaptureSettings
+  campaigns: Campaign[]
+  sequences: Sequence[]
+  runs: SequenceRun[]
+  visits: Visit[]
+  views: SavedView[]
   connections: (Omit<Row<'preference'>, 'id' | 'account'> & {
     live: boolean
     configured: boolean
@@ -293,3 +457,47 @@ export type CRM = {
   log: Interaction[]
   media: Media[]
 }
+export type AssignmentRule = Omit<Extract<Command, { action: 'rule' }>, 'action'> & {
+  lastAssigned: string | null
+}
+export type Campaign = Omit<Extract<Command, { action: 'campaign' }>, 'action'>
+export type Sequence = Omit<Extract<Command, { action: 'sequence' }>, 'action'>
+export type SequenceRun = {
+  id: string
+  sequence: string
+  lead: string
+  step: number
+  due: string
+  status: 'Active' | 'Done' | 'Stopped'
+  reason: string
+}
+export type SavedView = Omit<Extract<Command, { action: 'view' }>, 'action'>
+export type Visit = Omit<Extract<Command, { action: 'visit' }>, 'action'>
+export type StageTask = Omit<Extract<Command, { action: 'stageTask' }>, 'action'>
+export type Availability = {
+  login: string
+  awayUntil: string | null
+  openLeads: number
+  onLeave: boolean
+}
+export type Assignment = {
+  id: string
+  lead: string
+  owner: string
+  previous: string | null
+  rule: string | null
+  reason: string
+  note: string
+  actor: string | null
+  created: string
+}
+export type StaffAlert = {
+  id: string
+  kind: 'Assigned' | 'Reply' | 'Task' | 'Overdue' | 'Escalated' | 'Visit' | 'Repeat' | 'Referral'
+  lead: string | null
+  body: string
+  created: string
+  read: boolean
+}
+export type Duplicate = { lead: string; match: string; reason: string }
+export type ResponseHours = Omit<Extract<Command, { action: 'hours' }>, 'action'>

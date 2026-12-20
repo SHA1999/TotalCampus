@@ -77,7 +77,11 @@ test('The shell owns only the launcher and proxies each product to a distinct se
     }
   }
   assert.deepEqual(pages.sort(), expected)
-  assert.deepEqual(publicPages.sort(), ['/apply/[school]', '/apply/[school]/status'])
+  assert.deepEqual(publicPages.sort(), [
+    '/apply/[school]',
+    '/apply/[school]/enquire',
+    '/apply/[school]/status',
+  ])
 })
 test('Default dev starts shell, every product, API and worker', () => {
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))

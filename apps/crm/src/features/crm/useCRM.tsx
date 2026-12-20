@@ -33,15 +33,15 @@ export function useCRM(page: (typeof crmPages)[number], team = false) {
   const [filter, setFilter] = useState('All owners')
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
-  const send = async (cmd: Command, msg?: string) => {
+  const send = async (cmd: Command, msg?: string | ((result: unknown) => string)) => {
     if (pending.current) throw Error('A change is being saved. Try again in a moment.')
     pending.current = true
     setBusy(true)
     setFailure('')
     try {
-      await request('crm', token, cmd)
+      const result = await request('crm', token, cmd)
       await refresh()
-      if (msg) setNotice(msg)
+      if (msg) setNotice(typeof msg === 'function' ? msg(result) : msg)
       return true
     } finally {
       pending.current = false
@@ -95,7 +95,16 @@ export function useCRM(page: (typeof crmPages)[number], team = false) {
     <button
       className="text-action danger"
       onClick={async () => {
-        const item = cmd.action === 'removeTemplate' ? 'template' : 'assignment rule'
+        const item =
+          cmd.action === 'removeTemplate'
+            ? 'template'
+            : cmd.action === 'removeStageTask'
+              ? 'stage automation'
+              : cmd.action === 'removeCampaign'
+                ? 'campaign'
+                : cmd.action === 'removeSequence'
+                  ? 'sequence'
+                  : 'assignment rule'
         if (
           await ask({
             title: 'Remove ' + item + '?',
@@ -110,9 +119,17 @@ export function useCRM(page: (typeof crmPages)[number], team = false) {
       Remove
     </button>
   )
+  // Long lists show 50 rows at a time.
+  const [shown, setShown] = useState(50)
+  useEffect(() => setShown(50), [tab, query])
   const group = (rows: ReactNode[], empty = 'No matching records') => (
     <section className="panel stack">
-      {rows.length ? rows : <div className="blank">{empty}</div>}
+      {rows.length ? rows.slice(0, shown) : <div className="blank">{empty}</div>}
+      {rows.length > shown && (
+        <button className="text-action more" onClick={() => setShown((n) => n + 50)}>
+          Show {Math.min(50, rows.length - shown)} more of {rows.length - shown}
+        </button>
+      )}
     </section>
   )
   const inbound = crm.log.find(

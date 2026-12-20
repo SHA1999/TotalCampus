@@ -181,15 +181,46 @@ export async function crmTests({
   await t.test('assignment, stage automation, SLA and stale role revocation', async () => {
     const rule = {
       action: 'rule',
-      source: 'Referral',
-      owner: 'admissions',
+      id: randomUUID(),
+      version: 0,
+      name: 'Referrals',
+      priority: 10,
+      active: true,
+      sources: ['Referral'],
+      gradeFrom: 1,
+      gradeTo: 12,
+      campaign: '',
+      days: [],
+      hourFrom: 0,
+      hourTo: 24,
+      method: 'Fixed',
+      pool: ['admissions'],
+      cap: null,
       hours: 5,
-      task: 'Check documents',
-      trigger_stage: 'New',
+      fallback: null,
+      escalation: 'None',
+    }
+    const automation = {
+      action: 'stageTask',
+      id: randomUUID(),
+      version: 0,
+      stage: 'New',
+      title: 'Check documents',
+      sources: ['Referral'],
+      priority: 'Normal',
+      dueDays: 0,
+      active: true,
     }
     assert.equal((await crm(a, rule)).status, 201)
+    assert.equal((await crm(a, rule)).status, 409)
+    assert.equal((await crm(a, automation)).status, 201)
+    assert.equal((await crm(a, { ...rule, id: randomUUID(), pool: ['observer'] })).status, 400)
+    assert.equal((await crm(b, { ...rule, version: 1 })).status, 409)
     const newId = randomUUID()
-    assert.equal((await call('enquiries', a, { ...form, id: newId })).status, 201)
+    assert.equal(
+      (await call('enquiries', a, { ...form, id: newId, phone: '9000000777' })).status,
+      201,
+    )
     const snapshot = await read(a)
     const contact = snapshot.crm.contacts.find((c) => c.lead === newId)
     assert.equal(contact.owner, 'admissions')
@@ -199,6 +230,9 @@ export async function crmTests({
       18000000,
     )
     assert.equal(snapshot.crm.tasks.filter((t) => t.lead === newId).length, 1)
+    const log = snapshot.crm.assignments.find((x) => x.lead === newId)
+    assert.equal(log.reason, 'Rule')
+    assert.equal(log.rule, 'Referrals')
     const staff = {
       action: 'staff',
       login: 'reader',
@@ -312,7 +346,14 @@ export async function crmTests({
           assert.equal((await configure(provider, account)).status, 201)
         }
         const saved = (await read(auth)).crm.connections
-        assert.ok(saved.every((p) => p.live && p.configured && !p.account))
+        const set = ['Gmail', 'WhatsApp', 'Twilio', 'Exotel']
+        assert.ok(
+          saved
+            .filter((p) => set.includes(p.provider))
+            .every((p) => p.live && p.configured && !p.account),
+        )
+        // Outlook was not set up, so it stays off.
+        assert.ok(saved.some((p) => p.provider === 'Outlook' && !p.live && !p.configured))
         assert.ok(!readFileSync(temp + '/maple.providers').includes('refreshToken'))
         for (const [provider, channel] of [
           ['Gmail', 'Email'],

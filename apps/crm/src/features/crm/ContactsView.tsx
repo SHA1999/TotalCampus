@@ -4,7 +4,40 @@ import { deadline, contains } from './format'
 import type { CRMModel } from './useCRM'
 
 export function ContactsView({ model }: { model: CRMModel }) {
-  const { crm, write, query, tab, name, owner, go, who, edit, group } = model
+  const { crm, data, write, query, tab, name, owner, go, who, edit, group } = model
+  if (tab === 'Duplicates')
+    return group(
+      crm.duplicates
+        .filter((d) => contains(name(d.lead) + ' ' + name(d.match), query))
+        .map((d) => {
+          const one = data.enquiries.find((e) => e.id === d.lead),
+            two = data.enquiries.find((e) => e.id === d.match)
+          return (
+            <div className="entry" key={d.lead + d.match}>
+              <div className="cell">
+                <b>{one?.student}</b>
+                <small>{d.reason}</small>
+              </div>
+              {[one, two].map(
+                (e) =>
+                  e && (
+                    <div className="cell" key={e.id}>
+                      <a className="text-action" href={'/admissions?lead=' + e.id}>
+                        {e.stage} · Class {e.grade}
+                      </a>
+                      <small>
+                        {owner(crm.contacts.find((c) => c.lead === e.id)?.owner ?? '')} · added{' '}
+                        {e.created.slice(0, 10)}
+                      </small>
+                    </div>
+                  ),
+              )}
+              {edit({ kind: 'merge', key: d.lead + '|' + d.match }, 'Merge')}
+            </div>
+          )
+        }),
+      'No possible duplicates. Leads with the same student name and the same mobile number or email show here.',
+    )
   return tab === 'People'
     ? group(
         crm.contacts

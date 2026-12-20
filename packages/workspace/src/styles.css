@@ -532,6 +532,10 @@ kbd {
   color: var(--success);
   background: var(--success-bg);
 }
+.s5 {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
 .empty,
 .loading {
   display: grid;
@@ -1120,4 +1124,30 @@ footer {
 .settings-tabs button[aria-current] {
   color: var(--ink);
   border-bottom-color: var(--brand);
+}
+/* Lead tables with bulk selection. */
+td.with-select,
+th.with-select {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--edge);
+  background: var(--muted);
+}
+.saved-views,
+.saved-views .view-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.saved-views input {
+  width: 150px;
 }

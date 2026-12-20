@@ -630,3 +630,99 @@ label.check {
   padding: 7px 10px;
   min-height: 34px;
 }
+.rule-entry .cell small + small {
+  margin-top: 2px;
+}
+.rule-test .flex {
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0;
+}
+.rule-test input {
+  min-width: 180px;
+}
+.assignment-line {
+  display: block;
+  margin-top: 6px;
+  color: var(--sub);
+}
+.alerts {
+  position: relative;
+}
+.alerts-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  width: min(380px, 90vw);
+  max-height: 420px;
+  overflow: auto;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+}
+.alert-item {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.alert-item.unread {
+  background: var(--shade);
+}
+.alert-item small {
+  color: var(--sub);
+}
+.capture label {
+  display: grid;
+  gap: 6px;
+  font-weight: 560;
+}
+.capture input[readonly],
+.capture textarea[readonly] {
+  width: 100%;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12.5px;
+}
+.capture-hooks {
+  display: grid;
+  gap: 6px 16px;
+  margin: 0;
+}
+.capture-hooks dt {
+  font-weight: 600;
+}
+.capture-hooks dd {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 8px;
+  min-width: 0;
+}
+.capture-hooks code {
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+}
+.capture-key {
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.section-title {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.sequence-step {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.sequence-step .full {
+  grid-column: 1 / -1;
+}
+.wide-report {
+  grid-column: 1 / -1;
+}

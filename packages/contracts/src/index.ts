@@ -10,10 +10,11 @@ export * from './portal'
 export * from './learning'
 export * from './security'
 export * from './admissions'
+export * from './leads'
+export * from './capture'
 import { contactEmail, contactPhone, type CRM } from './crm'
+import { stages, sources } from './leads'
 import { z } from 'zod'
-export const stages = ['New', 'Contacted', 'Visit scheduled', 'Applied', 'Admitted'] as const
-export const sources = ['Website', 'Referral', 'Walk-in', 'Phone', 'Social media'] as const
 export const grades = Array.from({ length: 12 }, (_, i) => 'Class ' + (i + 1))
 export const temperatures = ['Unrated', 'Cold', 'Warm', 'Hot'] as const
 const info = z.string().trim().max(120)
@@ -40,6 +41,8 @@ export const enquiry = z.strictObject({
   source: z.enum(sources),
   followUp: z.iso.date().nullable(),
   note: z.string().trim().max(500),
+  // A parent, student or staff member who referred the family.
+  referredBy: z.string().trim().max(120).optional(),
 })
 export const createEnquiry = enquiry.extend({
   id: z.uuid(),
@@ -57,14 +60,23 @@ export const createEnquiry = enquiry.extend({
 export const changeEnquiry = enquiry.extend({
   contactRevision: z.number().int().positive().optional(),
   stage: z.enum(stages),
+  // Required when the stage is Lost. Cleared when the lead is reopened.
+  lostReason: z.string().trim().max(200).optional(),
   version: z.number().int().positive(),
 })
 export const sessionChoice = z.strictObject({ school: z.enum(['maple', 'cedar']) })
 export type School = z.infer<typeof sessionChoice>['school']
 export type Draft = z.input<typeof createEnquiry>
 export type Edit = z.infer<typeof changeEnquiry>
-export type Stage = (typeof stages)[number]
-export type Enquiry = Edit & { id: string; created: string; updated: string }
+export type Enquiry = Edit & {
+  id: string
+  created: string
+  updated: string
+  // Set when an ad or a tracked link brought the lead in.
+  utmSource?: string
+  utmMedium?: string
+  referralReward?: 'None' | 'Due' | 'Paid'
+}
 export const createSection = z.strictObject({
   id: z.uuid(),
   year: z.number().int().min(2000).max(2100),

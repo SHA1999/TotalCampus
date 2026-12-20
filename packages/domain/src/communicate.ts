@@ -26,7 +26,7 @@ export async function communicate(
             : note
               ? ['Internal']
               : c.channel === 'Email'
-                ? ['Gmail']
+                ? ['Gmail', 'Outlook']
                 : ['WhatsApp']
         ).includes(c.provider)
       )

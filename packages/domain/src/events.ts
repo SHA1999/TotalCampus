@@ -1,15 +1,24 @@
 import { scoped, sql, type DB } from '@campus/database'
 import { dispatch } from './delivery'
 import { deliverNotifications } from './notifications'
+import { escalateOverdue } from './followUp'
+import { runSequences } from './growth'
 
 // Uploads that nothing uses are cleared once an hour.
 const cleaned = new Map<string, number>()
+// Missed first responses and due sequence steps are checked once a minute.
+const escalated = new Map<string, number>()
 
 export async function processEvents(db: DB) {
   const schools = (await db.execute(sql`SELECT id FROM campus.schools ORDER BY id`)).rows
   for (const { id } of schools) {
     await dispatch(db, String(id))
     await deliverNotifications(db, String(id))
+    if (Date.now() - (escalated.get(String(id)) ?? 0) > 60000) {
+      await escalateOverdue(db, String(id))
+      await runSequences(db, String(id))
+      escalated.set(String(id), Date.now())
+    }
     await scoped(db, { school: String(id), user: 'worker' }, async (tx) => {
       await tx.execute(sql`DELETE FROM campus.media WHERE expires<=now()`)
       if (Date.now() - (cleaned.get(String(id)) ?? 0) > 3600000) {

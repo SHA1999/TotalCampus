@@ -4,6 +4,7 @@ import { sendGmail } from './gmail'
 import { sendWhatsApp } from './whatsapp'
 import { sendTwilio } from './twilio'
 import { sendExotel } from './exotel'
+import { sendOutlook } from './outlook'
 
 export async function deliver(item: Interaction, c: Account) {
   switch (item.provider) {
@@ -15,14 +16,18 @@ export async function deliver(item: Interaction, c: Account) {
       return sendTwilio(item, c)
     case 'Exotel':
       return sendExotel(item, c)
+    case 'Outlook':
+      return sendOutlook(item, c)
     default:
       throw Error('Unknown provider')
   }
 }
 export type { Account } from './http'
 export { pullGmail } from './gmail'
+export { pullOutlook, sendOutlook } from './outlook'
 export { recording } from './recording'
 export { equal, verifyMeta, verifyCall } from './verification'
 export { sendCode, sandboxOutbox, type CodeMessage, type CodeDelivery } from './codes'
 export { razorpay, sandbox, sandboxCheckout, signSandbox, type Gateway } from './razorpay'
 export { sendNotification, sendTwilioSms, notificationProviders, type Outgoing } from './notify'
+export { facebookLead } from './leads'

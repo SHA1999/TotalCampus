@@ -5,6 +5,7 @@ import { deliver, recording, type Account } from '@campus/integrations'
 import { markResponse } from './communicate'
 import { missing, event } from './base'
 import { formatOf, saveFile } from './media'
+import { unknownNumber } from './capture'
 
 export async function dispatch(db: DB, school: string) {
   const actor = { school, user: 'worker' }
@@ -28,15 +29,22 @@ export async function dispatch(db: DB, school: string) {
     tx.execute(sql`SELECT campus.finish_delivery(${item.id},${receipt})`),
   )
 }
+const currentSchool = async (tx: Tx) =>
+  String((await tx.execute(sql`SELECT campus.school_ctx() AS s`)).rows[0].s)
 export type Incoming = { id: string; from: string; subject: string; body: string }
-export async function receive(tx: Tx, provider: 'Gmail' | 'WhatsApp', msg: Incoming) {
+export async function receive(tx: Tx, provider: 'Gmail' | 'Outlook' | 'WhatsApp', msg: Incoming) {
   if (!msg.id || !msg.from) return false
-  const email = provider === 'Gmail'
+  const email = provider !== 'WhatsApp'
   const address = email ? msg.from.toLowerCase() : msg.from.replace(/^\+?91(?=\d{10}$)/, '')
   const matches = (
     await tx.execute(sql`SELECT lead FROM campus.contacts WHERE lead IS NOT NULL AND
   ${email ? sql`lower(email)` : sql`phone`}=${address} LIMIT 2`)
   ).rows
+  // A WhatsApp message from a number the CRM has never seen starts a new lead.
+  if (!matches.length && !email) {
+    const created = await unknownNumber(tx, await currentSchool(tx), address, 'WhatsApp')
+    if (created) matches.push({ lead: created })
+  }
   // Never guess which pupil an ambiguous message belongs to.
   if (matches.length !== 1) return false
   const lead = String(matches[0].lead)
@@ -121,6 +129,11 @@ export async function incomingVoice(tx: Tx, c: Account, body: Account) {
     )
   ).rows
   let action = ''
+  // A caller the CRM has never seen becomes a new lead, so a missed call is never lost.
+  if (!contacts.length) {
+    const created = await unknownNumber(tx, await currentSchool(tx), phone, 'Phone')
+    if (created) contacts.push({ lead: created })
+  }
   if (contacts.length === 1) {
     const lead = String(contacts[0].lead)
     const result =

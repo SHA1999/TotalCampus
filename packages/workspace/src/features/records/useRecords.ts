@@ -10,7 +10,10 @@ export function useRecords(section: (typeof pages)[number]) {
     [grade, setGrade] = useState('All classes'),
     [q, setQ] = useState(''),
     [page, setPage] = useState(0),
-    [board, setBoard] = useState(false)
+    [board, setBoard] = useState(false),
+    [source, setSource] = useState('All sources'),
+    [owner, setOwner] = useState('All owners'),
+    [rows, setRows] = useState(8)
   const [editing, setEditing] = useState<Enquiry | 'new' | null>(null),
     [paying, setPaying] = useState<Enrollment | null>(null)
   const [lesson, setLesson] = useState<Enrollment | null>(null)
@@ -26,6 +29,8 @@ export function useRecords(section: (typeof pages)[number]) {
     setQueued(false)
     setStage('All stages')
     setGrade('All classes')
+    setSource('All sources')
+    setOwner('All owners')
     setQ('')
     setPage(0)
   }
@@ -43,7 +48,8 @@ export function useRecords(section: (typeof pages)[number]) {
   }
   const { enquiries, students } = data
   const write = data.permissions.crmWrite
-  const count = 8
+  const count = rows
+  const owners = new Map(data.crm.contacts.map((c) => [c.lead, c.owner]))
   const waiting = enquiries.filter((e) => todayOrLate(e))
   const extra = students.filter((s) => !s.paid)
   const won = new Set(data.crm.deals.filter((d) => d.stage === 'Won').map((d) => d.lead))
@@ -51,7 +57,9 @@ export function useRecords(section: (typeof pages)[number]) {
   const [queued, setQueued] = useState(false)
   const filters = (e: Enquiry) =>
     (grade === 'All classes' || grade === 'Class ' + e.grade) &&
-    (stage === 'All stages' || e.stage === stage)
+    (stage === 'All stages' || e.stage === stage) &&
+    (source === 'All sources' || e.source === source) &&
+    (owner === 'All owners' || owners.get(e.id) === owner)
   const match = (str: string) => str.toLowerCase().includes(q.trim().toLowerCase())
   const list = enquiries.filter(
     (e) =>
@@ -75,8 +83,29 @@ export function useRecords(section: (typeof pages)[number]) {
     start = Math.min(page, last) * count
   const entry = (s: Enrollment) => enquiries.find((e) => e.id === s.enquiryId)!
 
+  // The filters a saved view stores, and how to bring them back.
+  const current = { q, stage, grade, source, owner, rows }
+  function apply(f: typeof current) {
+    setQueued(false)
+    setQ(f.q)
+    setStage(f.stage)
+    setGrade(f.grade)
+    setSource(f.source)
+    setOwner(f.owner)
+    setRows(f.rows)
+    setPage(0)
+  }
   return {
     ready,
+    current,
+    apply,
+    source,
+    setSource,
+    owner,
+    setOwner,
+    rows,
+    setRows,
+    data,
     queued,
     setQueued,
     permissions: data.permissions,

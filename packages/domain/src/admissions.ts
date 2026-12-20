@@ -18,8 +18,8 @@ export async function create(tx: Tx, input: Draft) {
   if (!e.phone && (e.contact?.opted || e.contact?.consent))
     throw invalid('Add a phone number before recording phone consent.')
   const result = await tx.execute(sql`INSERT INTO campus.enquiries
- (school_id,id,student,guardian,grade,source,phone,follow_up,note,profile)
- VALUES(campus.school_ctx(),${e.id},${e.student},${e.guardian},${e.grade},${e.source},${e.phone},${e.followUp},${e.note},${JSON.stringify(e.profile ?? {})}::jsonb)
+ (school_id,id,student,guardian,grade,source,phone,follow_up,note,profile,referred_by)
+ VALUES(campus.school_ctx(),${e.id},${e.student},${e.guardian},${e.grade},${e.source},${e.phone},${e.followUp},${e.note},${JSON.stringify(e.profile ?? {})}::jsonb,${e.referredBy ?? ''})
  ON CONFLICT(school_id,id) DO NOTHING RETURNING id`)
   if (result.rowCount) {
     if (email || e.contact)
@@ -60,9 +60,21 @@ export async function edit(tx: Tx, key: string, input: Edit) {
       throw new Problem(409, 'Contact changed. Refresh the lead before updating its email.')
     await tx.execute(sql`UPDATE campus.contacts SET email=${e.email} WHERE lead=${id}`)
   }
-  const admitting = e.stage === 'Admitted'
+  const admitting = e.stage === 'Admitted',
+    lost = e.stage === 'Lost'
+  const reason = lost ? (e.lostReason ?? '') : ''
+  if (lost && !reason) throw invalid('Enter why the lead was lost.')
+  if (admitting) {
+    // A family that applied online is admitted from Applications, after accepting the offer.
+    const [application] = (
+      await tx.execute(sql`SELECT status FROM campus.applications WHERE id=${id}`)
+    ).rows
+    if (application && application.status !== 'Accepted')
+      throw new Problem(409, 'Admit this family from Applications once they accept the offer.')
+  }
   await tx.execute(sql`UPDATE campus.enquiries SET profile=coalesce(${e.profile ? JSON.stringify(e.profile) : null}::jsonb,profile),student=${e.student},guardian=${e.guardian},phone=${e.phone},grade=${e.grade},
- source=${e.source},follow_up=${admitting ? null : e.followUp},note=${e.note},stage=${e.stage},version=version+1,updated=now()
+ source=${e.source},follow_up=${admitting || lost ? null : e.followUp},note=${e.note},stage=${e.stage},lost_reason=${reason},
+ referred_by=coalesce(${e.referredBy ?? null},referred_by),version=version+1,updated=now()
  WHERE id=${id}`)
   if (admitting) {
     // Demo policy: admission grants the class course and raises one INR 2,500 invoice.
@@ -74,7 +86,13 @@ export async function edit(tx: Tx, key: string, input: Edit) {
       sql`INSERT INTO campus.invoices VALUES(campus.school_ctx(),${student.id},250000)`,
     )
   }
-  await event(tx, id, old.stage === e.stage ? 'Enquiry updated' : 'Stage changed to ' + e.stage)
+  await event(
+    tx,
+    id,
+    old.stage === e.stage
+      ? 'Enquiry updated'
+      : 'Stage changed to ' + e.stage + (lost ? ' · ' + reason : ''),
+  )
   return { id }
 }
 export async function timeline(tx: Tx, key: string) {

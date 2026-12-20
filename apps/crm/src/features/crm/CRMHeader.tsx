@@ -1,11 +1,11 @@
 import { availableLeads } from './format'
-import { sources } from '@campus/contracts'
 import { Download } from 'lucide-react'
 import { Button } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { csv } from './csv'
 import { crmPages } from '@campus/workspace/layouts/navigation'
 import type { CRMModel } from './useCRM'
+import { AlertsButton } from './AlertsButton'
 
 export function CRMHeader({ model }: { model: CRMModel }) {
   const {
@@ -49,8 +49,10 @@ export function CRMHeader({ model }: { model: CRMModel }) {
           <h1>{sub}</h1>
           <p>{descriptions[crmPages.indexOf(sub)]}</p>
         </div>
+        <AlertsButton model={model} />
         {write &&
           sub === 'Contacts' &&
+          tab !== 'Duplicates' &&
           (tab === 'People' ? add('contact', 'New contact') : add('org', 'New organisation'))}
         {write && sub === 'Tasks' && add('task', 'New task')}
         {write &&
@@ -68,28 +70,35 @@ export function CRMHeader({ model }: { model: CRMModel }) {
         )}
         {sub === 'Inbox' &&
           admin &&
-          crm.connections.some((c) => c.provider === 'Gmail' && c.live && c.enabled) && (
-            <Button
-              variant="secondary"
-              onClick={async () => {
-                try {
-                  const r = await request<{ imported: number; checked: number }>(
-                    'gmail/sync',
-                    token,
-                    {},
-                  )
-                  await refresh()
-                  setNotice('Imported ' + r.imported + ' of ' + r.checked + ' messages')
-                } catch (e) {
-                  setFailure((e as Error).message)
-                }
-              }}
-            >
-              Sync Gmail
-            </Button>
-          )}
+          crm.connections
+            .filter(
+              (c) => (c.provider === 'Gmail' || c.provider === 'Outlook') && c.live && c.enabled,
+            )
+            .map((c) => (
+              <Button
+                key={c.provider}
+                variant="secondary"
+                onClick={async () => {
+                  try {
+                    const r = await request<{ imported: number; checked: number }>(
+                      c.provider.toLowerCase() + '/sync',
+                      token,
+                      {},
+                    )
+                    await refresh()
+                    setNotice('Imported ' + r.imported + ' of ' + r.checked + ' messages')
+                  } catch (e) {
+                    setFailure((e as Error).message)
+                  }
+                }}
+              >
+                Sync {c.provider}
+              </Button>
+            ))}
         {extra && tab === 'Templates' && add('template', 'New template')}
-        {extra && tab === 'Rules' && crm.rules.length < sources.length && add('rule', 'New rule')}
+        {extra && tab === 'Rules' && add('rule', 'New rule')}
+        {extra && tab === 'Automation' && add('stageTask', 'New automation')}
+        {extra && tab === 'Campaigns' && add('campaign', 'New campaign')}
         {extra && tab === 'Fields' && add('field', 'New field')}
         {data.permissions.schoolAdmin && extra && tab === 'Team' && add('staff', 'New member')}
       </header>

@@ -19,7 +19,7 @@ import { run, runPublic } from './session'
 
 // Public pages have no sign-in, so each address gets a small budget of attempts.
 const budgets = new Map<string, { count: number; until: number }>()
-function spend(
+export function spend(
   req: { ip?: string; headers?: Record<string, unknown> },
   kind: string,
   limit: number,
@@ -36,7 +36,7 @@ function spend(
   entry.count++
   budgets.set(key, entry)
 }
-type Request = { ip?: string; headers?: Record<string, unknown> }
+export type Request = { ip?: string; headers?: Record<string, unknown> }
 
 @Controller()
 export class OnlineAdmissionsController {

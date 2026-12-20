@@ -1,9 +1,13 @@
 import { Phone, MessageCircle, Mail, Settings2 } from 'lucide-react'
 import { Avatar } from '@campus/ui'
 import type { CRMModel } from './useCRM'
+import { RulesTab } from './RulesTab'
+import { CaptureTab } from './CaptureTab'
 
 export function SettingsView({ model }: { model: CRMModel }) {
-  const { data, crm, admin, tab, owner, edit, remove, group } = model
+  const { data, crm, admin, tab, edit, remove, group } = model
+  const manager =
+    admin || crm.team.some((t) => t.login === crm.login && t.profiles?.includes('CRM Manager'))
   return (
     <>
       {!admin && <p className="crm-hint">Only administrators can change these settings.</p>}
@@ -11,7 +15,7 @@ export function SettingsView({ model }: { model: CRMModel }) {
         <>
           <div className="connections">
             {crm.connections.map((p, i) => {
-              const Icon = [Mail, MessageCircle, Phone, Phone][i]
+              const Icon = [Mail, MessageCircle, Phone, Phone, Mail][i] ?? Mail
               return (
                 <article key={p.provider} className="panel">
                   <div className="flex">
@@ -38,12 +42,13 @@ export function SettingsView({ model }: { model: CRMModel }) {
                         'Receive replies and send messages or approved templates.',
                         'Bridge calls and track outcomes and recordings.',
                         'Connect counsellors to guardians and keep a call log.',
+                        'Send email from a Microsoft 365 mailbox and import replies.',
                       ][i]
                     }
                   </p>
                   <div className="flex">
                     <small>
-                      {i > 1
+                      {p.provider === 'Twilio' || p.provider === 'Exotel'
                         ? p.retention + ' day recording retention'
                         : p.live
                           ? 'Account configured'
@@ -94,30 +99,101 @@ export function SettingsView({ model }: { model: CRMModel }) {
           )),
           'No custom contact fields yet.',
         )}
-      {tab === 'Rules' &&
+      {tab === 'Rules' && <RulesTab model={model} />}
+      {tab === 'Lead capture' && <CaptureTab model={model} />}
+      {tab === 'Campaigns' &&
         group(
-          crm.rules.map((r) => (
-            <div key={r.source} className="entry">
+          crm.campaigns.map((c) => {
+            const leads = data.enquiries.filter(
+              (e) => (e.profile?.campaign ?? '').trim().toLowerCase() === c.name.toLowerCase(),
+            ).length
+            return (
+              <div key={c.id} className="entry">
+                <div className="cell">
+                  <b>{c.name}</b>
+                  <small>
+                    {c.source} · from {c.starts}
+                    {c.ends ? ' to ' + c.ends : ''} · ₹{c.spend.toLocaleString('en-IN')} spent ·{' '}
+                    {leads} leads
+                  </small>
+                </div>
+                <span className={'badge ' + (c.active ? 's4' : 's3')}>
+                  {c.active ? 'Running' : 'Ended'}
+                </span>
+                {manager && (
+                  <>
+                    {edit({ kind: 'campaign', key: c.id })}
+                    {remove({ action: 'removeCampaign', id: c.id })}
+                  </>
+                )}
+              </div>
+            )
+          }),
+          'No campaigns yet. Add one to see its leads and cost per admission in Reports.',
+        )}
+      {tab === 'Automation' && (
+        <>
+          <h3 className="section-title">Nurture sequences</h3>
+          {group(
+            crm.sequences.map((q) => (
+              <div key={q.id} className="entry">
+                <div className="cell">
+                  <b>
+                    {q.stage} → {q.name}
+                  </b>
+                  <small>
+                    {q.steps
+                      .map((st) => 'day ' + st.days + ' ' + st.channel.toLowerCase())
+                      .join(', ')}{' '}
+                    · {crm.runs.filter((r) => r.sequence === q.id && r.status === 'Active').length}{' '}
+                    running
+                  </small>
+                </div>
+                <span className={'badge ' + (q.active ? 's4' : 's3')}>
+                  {q.active ? 'On' : 'Off'}
+                </span>
+                {manager && (
+                  <>
+                    {edit({ kind: 'sequence', key: q.id })}
+                    {remove({ action: 'removeSequence', id: q.id })}
+                  </>
+                )}
+              </div>
+            )),
+            'No sequences yet. A sequence sends timed messages and tasks until the family replies.',
+          )}
+          {manager && (
+            <button className="text-action" onClick={() => model.setModal({ kind: 'sequence' })}>
+              New sequence
+            </button>
+          )}
+          <h3 className="section-title">Stage tasks</h3>
+        </>
+      )}
+      {tab === 'Automation' &&
+        group(
+          crm.stageTasks.map((t) => (
+            <div key={t.id} className="entry">
               <div className="cell">
                 <b>
-                  {r.source} → {owner(r.owner)}
+                  {t.stage} → {t.title}
                 </b>
-                <small>Respond within {r.hours} hours</small>
+                <small>
+                  {t.priority} priority · due{' '}
+                  {t.dueDays ? 'after ' + t.dueDays + ' days' : 'the same day'}
+                  {t.sources.length ? ' · ' + t.sources.join(', ') : ' · all sources'}
+                </small>
               </div>
-              {r.task && (
-                <span>
-                  {r.trigger_stage} → {r.task}
-                </span>
-              )}
+              <span className={'badge ' + (t.active ? 's4' : 's3')}>{t.active ? 'On' : 'Off'}</span>
               {admin && (
                 <>
-                  {edit({ kind: 'rule', key: r.source })}
-                  {remove({ action: 'removeRule', source: r.source })}
+                  {edit({ kind: 'stageTask', key: t.id })}
+                  {remove({ action: 'removeStageTask', id: t.id })}
                 </>
               )}
             </div>
           )),
-          'New leads default to the school administrator with a 24-hour deadline.',
+          'No stage automations yet. Add one to create a task when a lead reaches a stage.',
         )}
       {tab === 'Team' &&
         group(

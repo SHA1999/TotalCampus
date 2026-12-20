@@ -20,7 +20,7 @@ export async function workspace(tx: Tx): Promise<Workspace> {
   const enquiries = !p.crmRead
     ? []
     : (
-        await tx.execute(sql`SELECT e.profile,e.id,e.student,e.guardian,e.phone,c.email,c.revision AS "contactRevision",e.grade,e.source,follow_up::text AS "followUp",e.note,e.stage,e.version,e.created,e.updated
+        await tx.execute(sql`SELECT e.profile,e.id,e.student,e.guardian,e.phone,c.email,c.revision AS "contactRevision",e.grade,e.source,follow_up::text AS "followUp",e.note,e.stage,e.lost_reason AS "lostReason",e.utm_source AS "utmSource",e.utm_medium AS "utmMedium",e.referred_by AS "referredBy",e.referral_reward AS "referralReward",e.version,e.created,e.updated
      FROM campus.enquiries e JOIN campus.contacts c ON (c.school_id,c.lead)=(e.school_id,e.id) ORDER BY e.updated DESC,e.id`)
       ).rows
   const visible = new Set(enquiries.map((e) => e.id))

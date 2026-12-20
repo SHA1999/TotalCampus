@@ -54,6 +54,9 @@ export async function manageContacts(
       await tx.execute(
         sql`UPDATE campus.contacts SET name=${c.name},phone=${c.phone},email=${c.email},org=${c.org},owner=${c.owner},opted=${c.opted},consent=${c.consent},fields=${fields}::jsonb,revision=revision+1 WHERE id=${c.id}`,
       )
+      if (old.lead && old.owner !== c.owner)
+        await tx.execute(sql`INSERT INTO campus.assignment_log(school_id,lead,owner,previous,reason,actor)
+          VALUES(campus.school_ctx(),${old.lead},${c.owner},${old.owner},'Manual',campus.user_ctx())`)
       if (old.lead)
         await event(
           tx,
