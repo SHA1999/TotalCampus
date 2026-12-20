@@ -670,6 +670,38 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 **Who:** ERP Admin. **Where:** ERP → **Certificates**.
 **Example:** Rhea's family needs proof of enrolment for a bank. The office issues a bonafide certificate for "Bank account", numbered like BC/2026/0001. Recording that Rhea left is refused because she has no section yet. The **ID cards** tab lists her card ready to print.
 
+## Admission onboarding
+
+### ONB-01 Set the Student ID format and the documents families upload
+
+**Who:** Administrator or CRM Admin. **Where:** CRM → **Onboarding** → **Onboarding settings**.
+**Example:** The school sets the Student ID prefix to MGS, so the next ID reads like MGS-2027-000001, and asks staff to review every case. It adds a birth certificate that the automatic checks verify.
+
+### ONB-02 Start onboarding when a deal is won
+
+**Who:** Admissions counsellor. **Where:** CRM → deal marked **Won**, then **Onboarding** → **With family**.
+**Example:** Kiara Menon's deal is won. A case with a reference like ADM-2027-000001 appears by itself, the invitation is queued by email and SMS, and the counsellor copies the family's secure link.
+
+### ONB-03 Fill in the admission form and upload documents as a family
+
+**Who:** The family, on a phone. **Where:** the link from the invitation, `/apply/maple/onboard`.
+**Example:** Leela Menon confirms the code sent to the mobile ending 0021; a wrong code is refused. The form is already filled from the lead. She saves and comes back, a text file renamed to .pdf is refused, the real birth certificate is accepted, and she gives consent and sends the form. The page fits a phone.
+
+### ONB-04 Review the checks and approve an admission
+
+**Who:** Admissions counsellor. **Where:** **Onboarding** → **Needs a person** → the case.
+**Example:** The birth certificate was verified automatically and the consistency check passed. The counsellor approves, which sends the payment request.
+
+### ONB-05 Pay the admission fee and receive the Student ID
+
+**Who:** The family. **Where:** the same link.
+**Example:** A declined test payment changes nothing and a new payment link is prepared. The next payment succeeds; once the gateway confirms it, the student is created and the page shows the Student ID, the admission number and a digital ID card.
+
+### ONB-06 Activate the new student's sign-in
+
+**Who:** Admissions counsellor, then the student. **Where:** **Onboarding** → **Admitted** → the case → **Copy the student’s activation link**.
+**Example:** Kiara chooses a password once. The page names her sign-in, which is her Student ID in lower case, and the link stops working after use.
+
 ## Team access and sign-in
 
 ### ACC-01 Add a team member with app roles
@@ -695,6 +727,7 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 **Checks:** headings appear only when the person may open a page under them, and the order stays the same for every role.
 
 ### ACC-05 Open school settings from any app
+
 **Who:** Administrator. **Where:** the **School settings** (gear) button in the header.
 **Example:** While working in CRM Leads, the administrator presses **School settings** and lands on **Team access**, which opens in the main shell with no CRM sidebar. The **Audit log** and **Security** tabs move between the three settings pages, and **Apps** returns to My apps.
 **Checks:** settings pages have no app sidebar, and the header shows the school settings tabs instead.

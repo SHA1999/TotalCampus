@@ -21,6 +21,7 @@ import { LearningFilesController } from './files.controller'
 import { OnlineLearningController } from './onlineLearning.controller'
 import { NotificationsController } from './notifications.controller'
 import { OnlineAdmissionsController } from './onlineAdmissions.controller'
+import { OnboardingController } from './onboarding.controller'
 import { CaptureController } from './capture.controller'
 
 @Module({
@@ -44,6 +45,7 @@ import { CaptureController } from './capture.controller'
     LearningFilesController,
     NotificationsController,
     OnlineAdmissionsController,
+    OnboardingController,
     CaptureController,
   ],
 })

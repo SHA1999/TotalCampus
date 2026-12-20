@@ -1,0 +1,569 @@
+// Admissions staff: the dashboard, one case with its timeline, decisions and settings.
+import {
+  documentDecision,
+  onboardingAction,
+  onboardingSettingsCommand,
+  requirementCommand,
+  startOnboarding,
+  id as validId,
+  type CaseCheck,
+  type CaseDocument,
+  type CaseMessage,
+  type CasePayment,
+  type OnboardingCase,
+  type OnboardingDashboard,
+  type OnboardingMetrics,
+  type OnboardingRow,
+  type OnboardingSettings,
+} from '@campus/contracts'
+import { sql, type Tx } from '@campus/database'
+import { denied, invalid, missing, Problem } from '../base'
+import { unseal } from '../cipher'
+import { conflict } from '../conflict'
+import {
+  recordHistory,
+  instanceFor,
+  isManager,
+  moveManually,
+  moveTo,
+  pauseInstance,
+  retryInstance,
+  activeDefinition,
+  workflowTasks,
+  workflowTimeline,
+  type Instance,
+} from '../workflow'
+import { queueMessage } from './actions'
+import { admissionNumber, caseOf, ended, pad, requirementsFor, rupees, settingsOf } from './common'
+import { onboardingWorkflow } from './definition'
+import { activationUrl, linkUrl } from './family'
+import { activationToken } from './links'
+
+async function role(tx: Tx) {
+  const [r] = (
+    await tx.execute(sql`SELECT campus.onboarding_reader() AS reader,campus.onboarding_staff() AS staff,
+      campus.onboarding_manager() AS manager,campus.has_role(ARRAY['Admin','CRM Admin']) AS admin,
+      campus.school_ctx() AS school`)
+  ).rows
+  return {
+    reader: !!r.reader,
+    staff: !!r.staff,
+    manager: !!r.manager,
+    admin: !!r.admin,
+    school: String(r.school),
+  }
+}
+const need = async (tx: Tx, level: 'reader' | 'staff' | 'manager' | 'admin') => {
+  const r = await role(tx)
+  if (!r[level]) throw denied()
+  return r
+}
+
+const rowColumns = sql`o.id,o.reference,o.student,o.guardian,o.grade,o.year,o.state,coalesce(i.status,'Running') AS status,
+  coalesce(i.error,'') AS error,coalesce(i.escalated,false) AS escalated,i.sla_due::text AS "slaDue",
+  (SELECT count(*)::int FROM campus.workflow_tasks t WHERE (t.school_id,t.instance_id)=(i.school_id,i.id) AND t.status='Open') AS "openTasks",
+  o.student_number AS "studentNumber",o.fee_net::float8 AS "feeNet",o.created::text,o.updated::text`
+const joined = sql`campus.onboardings o LEFT JOIN campus.workflow_instances i
+  ON (i.school_id,i.workflow,i.subject_id)=(o.school_id,${onboardingWorkflow},o.id)`
+
+export async function onboardingDashboard(tx: Tx): Promise<OnboardingDashboard> {
+  const r = await need(tx, 'reader')
+  const [m] = (
+    await tx.execute(sql`SELECT count(*)::int AS converted,
+      count(*) FILTER(WHERE o.state IN ('Invited','Collecting','Corrections'))::int AS "pendingDocuments",
+      count(*) FILTER(WHERE o.state='Verifying')::int AS "pendingVerification",
+      count(*) FILTER(WHERE o.state='Review')::int AS exceptions,
+      count(*) FILTER(WHERE o.state='AwaitingPayment')::int AS "pendingPayment",
+      count(*) FILTER(WHERE o.state='Completed')::int AS admitted,
+      count(*) FILTER(WHERE i.status='Failed')::int AS failed,
+      count(*) FILTER(WHERE o.student_id IS NOT NULL)::int AS "studentsCreated",
+      count(*) FILTER(WHERE o.state IN ('Cancelled','Rejected'))::int AS lost,
+      round((avg(extract(epoch FROM o.completed-o.created)) FILTER(WHERE o.completed IS NOT NULL)/3600)::numeric,1)::float8 AS "averageHours"
+      FROM ${joined}`)
+  ).rows as unknown as (OnboardingMetrics & { lost: number })[]
+  const [extra] = (
+    await tx.execute(sql`SELECT (SELECT count(DISTINCT lead)::int FROM campus.deals WHERE stage='Won') AS won,
+      (SELECT count(*)::int FROM campus.workflow_tasks t JOIN campus.workflow_instances i ON (i.school_id,i.id)=(t.school_id,t.instance_id)
+        WHERE i.workflow=${onboardingWorkflow} AND t.status='Open') AS tasks`)
+  ).rows
+  const rows = (
+    await tx.execute(
+      sql`SELECT ${rowColumns} FROM ${joined} ORDER BY o.updated DESC,o.id LIMIT 300`,
+    )
+  ).rows as unknown as OnboardingRow[]
+  const wonWithoutCase = r.staff
+    ? ((
+        await tx.execute(sql`SELECT DISTINCT e.id AS lead,e.student,e.grade,coalesce(i.error,'') AS error FROM campus.deals d
+          JOIN campus.enquiries e ON (e.school_id,e.id)=(d.school_id,d.lead)
+          LEFT JOIN campus.workflow_instances i ON (i.school_id,i.workflow,i.subject_id)=(e.school_id,${onboardingWorkflow},e.id)
+          WHERE d.stage='Won' AND e.stage NOT IN ('Admitted','Lost')
+            AND NOT EXISTS(SELECT FROM campus.onboardings o WHERE (o.school_id,o.lead_id)=(e.school_id,e.id))
+            AND NOT EXISTS(SELECT FROM campus.workflow_events w WHERE w.dedupe='lead.won:'||e.id AND w.processed IS NULL)
+          ORDER BY e.student LIMIT 20`)
+      ).rows as unknown as OnboardingDashboard['wonWithoutCase'])
+    : []
+  const won = Number(extra.won)
+  const { lost, ...metrics } = m
+  // A case that failed before it could be created, such as a lead with no mobile number, still counts.
+  metrics.failed += wonWithoutCase.filter((w) => w.error).length
+  return {
+    metrics: {
+      ...metrics,
+      needsPerson: Number(extra.tasks),
+      wonDeals: won,
+      conversionRate: won ? Math.round((metrics.admitted / won) * 1000) / 10 : null,
+      completionRate:
+        metrics.admitted + lost
+          ? Math.round((metrics.admitted / (metrics.admitted + lost)) * 1000) / 10
+          : null,
+    },
+    rows,
+    canWrite: r.staff,
+    canManage: r.manager,
+    canConfigure: r.admin,
+    wonWithoutCase,
+  }
+}
+
+async function instanceOf(tx: Tx, id: string, lock = true) {
+  return instanceFor(tx, onboardingWorkflow, id, lock)
+}
+
+export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCase> {
+  const r = await need(tx, 'reader')
+  const id = validId.parse(key).toLowerCase()
+  const c = await caseOf(tx, id)
+  const instance = await instanceOf(tx, id, false)
+  const [row] = (await tx.execute(sql`SELECT ${rowColumns} FROM ${joined} WHERE o.id=${id}`)).rows
+  const documents = r.staff
+    ? ((
+        await tx.execute(sql`SELECT d.id,d.requirement_id AS "requirementId",q.name AS requirement,d.name,d.kind,d.bytes,
+          d.expires_on::text AS "expiresOn",d.round,d.status,d.reason,d.checks,m.display_name AS reviewer,d.uploaded::text,
+          d.purged IS NOT NULL AS purged,d.version
+          FROM campus.onboarding_documents d JOIN campus.document_requirements q ON (q.school_id,q.id)=(d.school_id,d.requirement_id)
+          LEFT JOIN campus.memberships m ON (m.school_id,m.user_id)=(d.school_id,d.reviewer)
+          WHERE d.onboarding_id=${id} ORDER BY q.position,lower(q.name),d.uploaded DESC`)
+      ).rows as unknown as CaseDocument[])
+    : []
+  const checks = (
+    await tx.execute(sql`SELECT c.id,c.round,c.kind,c.document_id AS "documentId",c.result,c.detail,
+      m.display_name AS "resolvedBy",c.resolution,c.created::text FROM campus.onboarding_checks c
+      LEFT JOIN campus.memberships m ON (m.school_id,m.user_id)=(c.school_id,c.resolved_by)
+      WHERE c.onboarding_id=${id} ORDER BY c.round DESC,c.created,c.kind`)
+  ).rows as unknown as CaseCheck[]
+  const messages = (
+    await tx.execute(sql`SELECT id,purpose,channel,
+      CASE WHEN channel='SMS' THEN '••••••'||right(destination,4) ELSE destination END AS destination,
+      subject,status,detail,created::text FROM campus.onboarding_messages WHERE onboarding_id=${id} ORDER BY created,channel`)
+  ).rows as unknown as CaseMessage[]
+  const [finance] = (await tx.execute(sql`SELECT campus.finance_reader() AS ok`)).rows
+  const payments = finance.ok
+    ? ((
+        await tx.execute(sql`SELECT id,gateway,amount::float8,status,note,created::text,paid::text,expires::text
+          FROM campus.payment_orders WHERE onboarding_id=${id} ORDER BY created`)
+      ).rows as unknown as CasePayment[])
+    : []
+  const manager = await isManager(tx, instance)
+  const actions: string[] = []
+  const open = !ended(c.state)
+  const beforeStudent = [
+    'Invited',
+    'Collecting',
+    'Verifying',
+    'Review',
+    'Corrections',
+    'AwaitingPayment',
+  ].includes(c.state)
+  if (r.staff) {
+    if (c.state === 'Review') actions.push('approve', 'corrections', 'resolve')
+    if (beforeStudent) actions.push('cancel', 'concession')
+    if (['Invited', 'Collecting', 'Corrections', 'AwaitingPayment'].includes(c.state))
+      actions.push('resend', 'share')
+    if (instance.status === 'Failed') actions.push('retry')
+    if (c.state === 'Completed') actions.push('activation')
+  }
+  if (manager && open) {
+    if (beforeStudent) actions.push('reject')
+    actions.push(instance.status === 'Paused' ? 'resume' : 'pause', 'move')
+  }
+  return {
+    ...(row as unknown as OnboardingRow),
+    leadId: c.lead_id,
+    applicationId: c.application_id,
+    admissionType: c.admission_type as OnboardingCase['admissionType'],
+    phone: r.staff ? c.phone : '••••••' + c.phone.slice(-4),
+    email: r.staff ? c.email : '',
+    submitted: r.staff ? (c.submitted as OnboardingCase['submitted']) : null,
+    draft: {},
+    round: c.round,
+    identityLast4: c.identity_last4,
+    consented: c.consented,
+    consentBy: c.consent_by,
+    linkExpires: c.link_expires,
+    opened: c.opened,
+    feeQuote: c.fee_quote
+      ? { ...c.fee_quote, lines: c.fee_quote.lines.map(({ name, amount }) => ({ name, amount })) }
+      : null,
+    concession: Number(c.concession),
+    concessionReason: c.concession_reason,
+    admissionNo: c.admission_no ? admissionNumber(c.admission_no) : null,
+    idCard: c.id_card as OnboardingCase['idCard'],
+    ended: c.ended,
+    version: c.version,
+    requirements: await requirementsFor(tx, c),
+    documents,
+    checks,
+    messages,
+    payments,
+    tasks: await workflowTasks(tx, instance),
+    timeline: await workflowTimeline(tx, instance),
+    actions,
+  }
+}
+
+// Starts onboarding for a lead with a won deal, for example one won before onboarding existed.
+export async function startOnboardingFor(tx: Tx, input: unknown) {
+  await need(tx, 'staff')
+  const { lead } = startOnboarding.parse(input)
+  const [l] = (
+    await tx.execute(sql`SELECT e.stage,EXISTS(SELECT FROM campus.deals d WHERE d.lead=e.id AND d.stage='Won') AS won
+      FROM campus.enquiries e WHERE e.id=${lead}`)
+  ).rows
+  if (!l) throw missing()
+  if (!l.won) throw new Problem(409, 'Mark the deal as Won first.')
+  if (['Admitted', 'Lost'].includes(String(l.stage))) throw new Problem(409, 'This lead is closed.')
+  // Starting again after the first step failed, once staff have fixed the lead, retries that step.
+  const [failed] = (
+    await tx.execute(sql`SELECT id FROM campus.workflow_instances WHERE workflow=${onboardingWorkflow} AND subject_id=${lead}
+      AND status='Failed' AND NOT EXISTS(SELECT FROM campus.onboardings o WHERE o.id=${lead})`)
+  ).rows
+  if (failed) {
+    await retryInstance(tx, await instanceOf(tx, lead))
+    return { id: lead }
+  }
+  await tx.execute(sql`SELECT campus.raise_workflow_event(campus.school_ctx(),${onboardingWorkflow},'lead.won',${lead}::uuid,
+    ${JSON.stringify({ lead, manual: true })}::jsonb,${'lead.won:' + lead})`)
+  return { id: lead }
+}
+
+async function raise(
+  tx: Tx,
+  instance: Instance,
+  kind: string,
+  dedupe: string,
+  payload: Record<string, unknown> = {},
+) {
+  const [r] = (
+    await tx.execute(sql`SELECT campus.raise_workflow_event(campus.school_ctx(),${onboardingWorkflow},${kind},
+      ${instance.subjectId}::uuid,${JSON.stringify(payload)}::jsonb,${dedupe}) AS added`)
+  ).rows
+  return !!r.added
+}
+async function setFacts(tx: Tx, instance: Instance, facts: Record<string, unknown>) {
+  Object.assign(instance.facts, facts)
+  await tx.execute(
+    sql`UPDATE campus.workflow_instances SET facts=facts||${JSON.stringify(facts)}::jsonb WHERE id=${instance.id}`,
+  )
+}
+
+export async function actOnCase(tx: Tx, key: string, input: unknown) {
+  const r = await need(tx, 'staff')
+  const id = validId.parse(key).toLowerCase()
+  const a = onboardingAction.parse(input)
+  const instance = await instanceOf(tx, id)
+  const c = await caseOf(tx, id, true)
+  if (a.version !== c.version) throw conflict()
+  const manager = await isManager(tx, instance)
+  const beforeStudent = [
+    'Invited',
+    'Collecting',
+    'Verifying',
+    'Review',
+    'Corrections',
+    'AwaitingPayment',
+  ].includes(c.state)
+  const inReview = () => {
+    if (c.state !== 'Review') throw new Problem(409, 'This case is not waiting for a review.')
+  }
+  const { definition } = await activeDefinition(tx, onboardingWorkflow)
+  switch (a.action) {
+    case 'approve': {
+      inReview()
+      const requirements = (await requirementsFor(tx, c)).filter((q) => q.mandatory)
+      const { rows: docs } =
+        await tx.execute(sql`SELECT requirement_id,status FROM campus.onboarding_documents
+        WHERE onboarding_id=${id} AND status<>'Superseded'`)
+      const unverified = requirements.filter(
+        (q) => !docs.some((d) => d.requirement_id === q.id && d.status === 'Verified'),
+      )
+      if (unverified.length)
+        throw new Problem(
+          409,
+          'Verify every required document first: ' + unverified.map((q) => q.name).join(', ') + '.',
+        )
+      const { rows: open } = await tx.execute(sql`SELECT c.kind FROM campus.onboarding_checks c
+        LEFT JOIN campus.onboarding_documents d ON (d.school_id,d.id)=(c.school_id,c.document_id)
+        WHERE c.onboarding_id=${id} AND c.round=${c.round} AND c.result<>'Pass' AND c.resolved_by IS NULL
+          AND c.kind<>'Completeness' AND (d.id IS NULL OR d.status<>'Verified')`)
+      if (open.length)
+        throw new Problem(
+          409,
+          'Resolve the open checks first: ' +
+            [...new Set(open.map((x) => x.kind))].join(', ') +
+            '.',
+        )
+      await recordHistory(tx, instance, 'Decision', 'Approved' + (a.note ? ': ' + a.note : ''))
+      await raise(tx, instance, 'review.approved', `review:${id}:${c.round}`)
+      return { ok: true }
+    }
+    case 'corrections': {
+      inReview()
+      const [asked] = (
+        await tx.execute(sql`SELECT count(*)::int AS n FROM campus.onboarding_documents WHERE onboarding_id=${id}
+          AND status IN ('Rejected','Correction requested')`)
+      ).rows
+      if (!Number(asked.n) && !a.note)
+        throw invalid('Mark a document for correction or write what the family should change.')
+      await setFacts(tx, instance, { correctionNote: a.note })
+      await recordHistory(
+        tx,
+        instance,
+        'Decision',
+        'Corrections requested' + (a.note ? ': ' + a.note : ''),
+      )
+      await raise(tx, instance, 'review.corrections', `review:${id}:${c.round}`)
+      return { ok: true }
+    }
+    case 'reject':
+    case 'cancel': {
+      if (a.action === 'reject' && !manager) throw denied()
+      if (!beforeStudent)
+        throw new Problem(
+          409,
+          'This case can no longer be stopped. The student exists or the case ended.',
+        )
+      await setFacts(tx, instance, { endReason: a.reason })
+      await moveTo(tx, instance, definition, a.action === 'reject' ? 'Rejected' : 'Cancelled', {
+        summary: (a.action === 'reject' ? 'Rejected: ' : 'Cancelled: ') + a.reason,
+        kind: 'Decision',
+      })
+      return { ok: true }
+    }
+    case 'concession': {
+      if (!beforeStudent) throw new Problem(409, 'The fee is already settled for this case.')
+      const s = await settingsOf(tx)
+      if (a.amount > s.concessionLimit && !manager)
+        throw new Problem(
+          403,
+          `Concessions above ${rupees(s.concessionLimit)} need a CRM Manager or Admin.`,
+        )
+      if (a.amount && !a.reason) throw invalid('Give a reason for the concession.')
+      if (c.fee_quote && a.amount > c.fee_quote.total)
+        throw invalid('The concession is more than the fee.')
+      // The quote stays as the automation made it; staff without finance access cannot read fee plans.
+      const net = c.fee_quote ? Math.max(0, c.fee_quote.total - a.amount) : null
+      await tx.execute(sql`UPDATE campus.onboardings SET concession=${a.amount},concession_reason=${a.amount ? a.reason : ''},
+        fee_net=${net},version=version+1,updated=now() WHERE id=${id}`)
+      if (net !== null) await setFacts(tx, instance, { feeNet: net })
+      await recordHistory(
+        tx,
+        instance,
+        'Decision',
+        a.amount ? `Concession of ${rupees(a.amount)}: ${a.reason}` : 'Concession removed',
+      )
+      if (c.state === 'AwaitingPayment')
+        await tx.execute(sql`INSERT INTO campus.workflow_jobs(school_id,instance_id,key,action,args,state,entry)
+          VALUES(campus.school_ctx(),${instance.id},${'concession:' + (c.version + 1)},'onboarding.requestPayment','{}'::jsonb,
+            ${instance.state},${instance.entry}) ON CONFLICT DO NOTHING`)
+      return { ok: true }
+    }
+    case 'resolve': {
+      const [check] = (
+        await tx.execute(
+          sql`SELECT kind,result,resolved_by FROM campus.onboarding_checks WHERE id=${a.check} AND onboarding_id=${id}`,
+        )
+      ).rows
+      if (!check) throw missing()
+      if (check.result === 'Pass' || check.resolved_by)
+        throw new Problem(409, 'This check needs nothing more.')
+      if (check.kind === 'Duplicate student' && !manager)
+        throw new Problem(403, 'A CRM Manager or Admin decides possible duplicate students.')
+      await tx.execute(
+        sql`UPDATE campus.onboarding_checks SET resolved_by=campus.user_ctx(),resolution=${a.note} WHERE id=${a.check}`,
+      )
+      await recordHistory(tx, instance, 'Decision', `${check.kind} check resolved: ${a.note}`)
+      return { ok: true }
+    }
+    case 'resend': {
+      if (!['Invited', 'Collecting', 'Corrections', 'AwaitingPayment'].includes(c.state))
+        throw new Problem(409, 'The family has nothing to do on this case now.')
+      const s = await settingsOf(tx)
+      const [next] = (
+        await tx.execute(sql`UPDATE campus.onboardings SET link_version=link_version+1,
+          link_expires=now()+make_interval(days=>${s.linkDays}),code_hash=NULL,code_attempts=0,codes_sent=0,
+          version=version+1,updated=now() WHERE id=${id} RETURNING link_version`)
+      ).rows
+      await queueMessage(tx, await caseOf(tx, id), 'Invitation', 'invite:' + next.link_version)
+      await recordHistory(tx, instance, 'Manual', 'New link sent. Earlier links no longer work.')
+      return { ok: true }
+    }
+    case 'share': {
+      if (!['Invited', 'Collecting', 'Corrections', 'AwaitingPayment'].includes(c.state))
+        throw new Problem(409, 'The family has nothing to do on this case now.')
+      if (new Date(c.link_expires) <= new Date())
+        throw new Problem(409, 'The link has expired. Send a new link.')
+      await recordHistory(tx, instance, 'Manual', 'Link copied by staff to send by hand')
+      return { link: linkUrl(r.school, c) }
+    }
+    case 'activation': {
+      if (c.state !== 'Completed' || !c.student_number)
+        throw new Problem(409, 'The student has no sign-in yet.')
+      const login = c.student_number.toLowerCase()
+      const created = Math.floor(Date.now() / 1000)
+      const renewed =
+        await tx.execute(sql`UPDATE campus.account_activations SET token_hash=${activationToken(r.school, login, created).hash},
+        created=to_timestamp(${created}),expires=now()+interval '14 days' WHERE login=${login} AND used IS NULL`)
+      if (!renewed.rowCount) throw new Problem(409, 'The student has already chosen a password.')
+      await recordHistory(
+        tx,
+        instance,
+        'Manual',
+        'New activation link issued by staff. Earlier ones no longer work.',
+      )
+      return { link: activationUrl(r.school, activationToken(r.school, login, created).token) }
+    }
+    case 'retry':
+      await retryInstance(tx, instance)
+      return { ok: true }
+    case 'pause':
+    case 'resume':
+      if (!manager) throw denied()
+      await pauseInstance(tx, instance, a.action === 'pause')
+      return { ok: true }
+    case 'move':
+      if (!manager) throw denied()
+      if (['CreatingStudent', 'Activating', 'Completed'].includes(a.to) && !c.submitted)
+        throw new Problem(409, 'The family has not submitted the form.')
+      await moveManually(tx, instance, a.to, a.reason)
+      return { ok: true }
+  }
+}
+
+export async function decideDocument(tx: Tx, key: string, documentKey: string, input: unknown) {
+  await need(tx, 'staff')
+  const id = validId.parse(key).toLowerCase()
+  const doc = validId.parse(documentKey).toLowerCase()
+  const d = documentDecision.parse(input)
+  const c = await caseOf(tx, id, true)
+  if (!['Collecting', 'Corrections', 'Review', 'Verifying'].includes(c.state))
+    throw new Problem(409, 'Documents can only be decided while the case is open for review.')
+  if (d.decision !== 'Verified' && !d.reason) throw invalid('Give the family a reason.')
+  const [found] = (
+    await tx.execute(sql`SELECT d.version,d.status,q.name FROM campus.onboarding_documents d
+      JOIN campus.document_requirements q ON (q.school_id,q.id)=(d.school_id,d.requirement_id)
+      WHERE d.id=${doc} AND d.onboarding_id=${id} FOR UPDATE OF d`)
+  ).rows
+  if (!found) throw missing()
+  if (found.status === 'Superseded') throw new Problem(409, 'The family has uploaded a newer file.')
+  if (Number(found.version) !== d.version) throw conflict()
+  await tx.execute(sql`UPDATE campus.onboarding_documents SET status=${d.decision},reason=${d.decision === 'Verified' ? '' : d.reason},
+    reviewer=campus.user_ctx(),reviewed=now(),version=version+1 WHERE id=${doc}`)
+  const instance = await instanceOf(tx, id)
+  await recordHistory(
+    tx,
+    instance,
+    'Decision',
+    `${found.name}: ${d.decision.toLowerCase()}${d.reason && d.decision !== 'Verified' ? ' (' + d.reason + ')' : ''}`,
+  )
+  return { ok: true }
+}
+
+// The decrypted file for staff. Each view is written to the audit log.
+export async function documentFile(tx: Tx, key: string, documentKey: string) {
+  const r = await need(tx, 'staff')
+  const id = validId.parse(key).toLowerCase()
+  const doc = validId.parse(documentKey).toLowerCase()
+  const [d] = (
+    await tx.execute(
+      sql`SELECT name,kind,payload FROM campus.onboarding_documents WHERE id=${doc} AND onboarding_id=${id}`,
+    )
+  ).rows
+  if (!d) throw missing()
+  if (!d.payload) throw new Problem(410, 'This file was removed after the retention period.')
+  await tx.execute(sql`SELECT campus.audit_document_view(${doc}::uuid)`)
+  return {
+    name: String(d.name),
+    kind: String(d.kind),
+    bytes: unseal(`${r.school}:onboarding-document:${doc}`, d.payload as Buffer),
+  }
+}
+
+export async function onboardingSettings(
+  tx: Tx,
+): Promise<{
+  settings: OnboardingSettings
+  requirements: import('@campus/contracts').DocumentRequirement[]
+}> {
+  await need(tx, 'reader')
+  const s = await settingsOf(tx)
+  const year = Number(
+    (await tx.execute(sql`SELECT extract(year FROM now())::int + 1 AS y`)).rows[0].y,
+  )
+  const [next] = (
+    await tx.execute(sql`SELECT campus.peek_number('student',${s.idPrefix},${year}) AS n`)
+  ).rows
+  const { rows } =
+    await tx.execute(sql`SELECT id,name,description,mandatory,formats,max_bytes AS "maxBytes",
+    needs_expiry AS "needsExpiry",verification,year,grades,admission_type AS "admissionType",position,active,version
+    FROM campus.document_requirements ORDER BY active DESC,position,lower(name)`)
+  const { consentVersion, version, ...rest } = s
+  return {
+    settings: {
+      ...rest,
+      version,
+      consentVersion,
+      nextStudentId: `${s.idPrefix}-${year}-${pad(Number(next?.n ?? 1), s.idDigits)}`,
+    },
+    requirements: rows as never,
+  }
+}
+export async function saveOnboardingSettings(tx: Tx, input: unknown) {
+  await need(tx, 'admin')
+  const c = onboardingSettingsCommand.parse(input)
+  const s = await settingsOf(tx)
+  if (c.version !== s.version) throw conflict()
+  const consent = c.consentText === s.consentText ? s.consentVersion : s.consentVersion + 1
+  const values = sql`${c.idPrefix},${c.idDigits},${c.referencePrefix},${c.linkDays},${sql.param(c.reminderDays)}::int[],
+    ${c.paymentDays},${c.identityCode},${c.alwaysReview},${c.concessionLimit},${c.retentionDays},${c.documentRetentionDays},
+    ${c.consentText},${consent}`
+  const saved = c.version
+    ? await tx.execute(sql`UPDATE campus.onboarding_settings SET (id_prefix,id_digits,reference_prefix,link_days,reminder_days,
+        payment_days,identity_code,always_review,concession_limit,retention_days,document_retention_days,consent_text,
+        consent_version)=(${values}),version=version+1,actor=campus.user_ctx() WHERE version=${c.version}`)
+    : await tx.execute(sql`INSERT INTO campus.onboarding_settings(school_id,id_prefix,id_digits,reference_prefix,link_days,
+        reminder_days,payment_days,identity_code,always_review,concession_limit,retention_days,document_retention_days,
+        consent_text,consent_version,actor) VALUES(campus.school_ctx(),${values},campus.user_ctx()) ON CONFLICT DO NOTHING`)
+  if (!saved.rowCount) throw conflict()
+  return { version: c.version + 1 }
+}
+export async function saveRequirement(tx: Tx, input: unknown) {
+  await need(tx, 'admin')
+  const q = requirementCommand.parse(input)
+  const maxBytes = Math.round(q.maxMegabytes * 1_000_000)
+  if (q.active) {
+    const { rows } = await tx.execute(sql`SELECT 1 FROM campus.document_requirements
+      WHERE active AND lower(name)=lower(${q.name}) AND id<>${q.id}`)
+    if (rows.length) throw new Problem(409, `A document called ${q.name} already exists.`)
+  }
+  const values = sql`${q.name},${q.description},${q.mandatory},${sql.param(q.formats)}::text[],${maxBytes},${q.needsExpiry},
+    ${q.verification},${q.year},${sql.param(q.grades)}::int[],${q.admissionType},${q.position},${q.active}`
+  const saved = q.version
+    ? await tx.execute(sql`UPDATE campus.document_requirements SET (name,description,mandatory,formats,max_bytes,needs_expiry,
+        verification,year,grades,admission_type,position,active)=(${values}),version=version+1
+        WHERE id=${q.id} AND version=${q.version}`)
+    : await tx.execute(sql`INSERT INTO campus.document_requirements(school_id,id,name,description,mandatory,formats,max_bytes,
+        needs_expiry,verification,year,grades,admission_type,position,active)
+        VALUES(campus.school_ctx(),${q.id},${values}) ON CONFLICT DO NOTHING`)
+  if (!saved.rowCount) throw conflict()
+  return { id: q.id, version: q.version + 1 }
+}

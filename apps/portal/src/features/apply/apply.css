@@ -127,3 +127,73 @@
   height: 1px;
   overflow: hidden;
 }
+.onboard-copy {
+  padding: 16px 24px 0;
+}
+.apply .panel h2 + .grid {
+  padding-top: 12px;
+}
+.onboard-documents {
+  display: grid;
+  gap: 12px;
+  padding: 12px 24px;
+}
+.onboard-document {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+.onboard-document small {
+  display: block;
+  color: var(--sub);
+}
+.onboard-document .error-text {
+  color: var(--danger, #b42318);
+}
+.onboard-file {
+  position: relative;
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 560;
+}
+.onboard-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.onboard-file:focus-within {
+  outline: 2px solid var(--brand);
+}
+.onboard-consent {
+  display: flex !important;
+  gap: 10px;
+  align-items: flex-start;
+  font-weight: 400;
+}
+.onboard-id {
+  display: grid;
+  gap: 4px;
+  max-width: 340px;
+  margin: 0;
+  padding: 16px;
+  border-radius: 14px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--brand), #1f2a44);
+  print-color-adjust: exact;
+}
+.onboard-id strong {
+  font-size: 18px;
+}
+.onboard-id small {
+  opacity: 0.8;
+}
+@media (max-width: 600px) {
+  .onboard-document {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

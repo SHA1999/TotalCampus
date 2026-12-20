@@ -31,3 +31,4 @@ export { sendCode, sandboxOutbox, type CodeMessage, type CodeDelivery } from './
 export { razorpay, sandbox, sandboxCheckout, signSandbox, type Gateway } from './razorpay'
 export { sendNotification, sendTwilioSms, notificationProviders, type Outgoing } from './notify'
 export { facebookLead } from './leads'
+export * from './kyc'

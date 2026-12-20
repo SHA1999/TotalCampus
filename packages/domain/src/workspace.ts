@@ -31,7 +31,7 @@ export async function workspace(tx: Tx): Promise<Workspace> {
       : (
           await tx.execute(sql`SELECT a.id, x.enquiry_id AS "enquiryId", s.id AS "studentId", s.name AS student, a.grade, x.enrolled::text,
     'TC-'||lpad(x.admission_no::text,greatest(4,length(x.admission_no::text)),'0') AS "admissionNo",
-    c.title AS course, i.amount, r.outstanding::float8 AS due, l.completed_at IS NOT NULL AS "lessonComplete",
+    c.title AS course, coalesce(i.amount,o.amount,0)::float8 AS amount, coalesce(r.outstanding,o.outstanding,0)::float8 AS due, l.completed_at IS NOT NULL AS "lessonComplete",
     CASE WHEN p.enrolment_id IS NOT NULL THEN jsonb_build_object('sectionId',p.section_id,'roll',p.roll,'version',p.version) END AS placement,
     CASE WHEN ${p.roster} THEN (
       SELECT jsonb_agg(jsonb_build_object('id',h.id,'year',h.year,'grade',h.grade,'kind',h.kind,'active',h.active,
@@ -42,9 +42,12 @@ export async function workspace(tx: Tx): Promise<Workspace> {
     FROM campus.annual_enrolments a JOIN campus.students s ON (s.school_id,s.id)=(a.school_id,a.student_id)
     JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)
     JOIN campus.courses c ON (c.school_id,c.grade)=(a.school_id,a.grade)
-    JOIN campus.invoices i ON (i.school_id,i.enrolment_id)=(x.school_id,x.id)
+    LEFT JOIN campus.invoices i ON (i.school_id,i.enrolment_id)=(x.school_id,x.id)
     LEFT JOIN LATERAL (SELECT outstanding FROM campus.fee_balances b
       WHERE (b.school_id,b.admission_id)=(x.school_id,x.id) OFFSET 0) r ON true
+    -- Students admitted through online onboarding have no demo invoice; their admission bill comes from a fee plan.
+    LEFT JOIN LATERAL (SELECT sum(b.amount) AS amount,sum(b.outstanding) AS outstanding FROM campus.fee_balances b
+      WHERE i.enrolment_id IS NULL AND (b.school_id,b.student_id)=(s.school_id,s.id) AND NOT b.cancelled OFFSET 0) o ON true
     LEFT JOIN campus.lesson_completions l ON (l.school_id,l.enrolment_id)=(a.school_id,a.id)
     LEFT JOIN campus.placements p ON (p.school_id,p.enrolment_id)=(a.school_id,a.id)
     WHERE a.active ORDER BY x.admission_no DESC`)
