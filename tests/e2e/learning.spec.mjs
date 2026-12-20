@@ -61,13 +61,16 @@ export default function learningUseCases(useCase) {
     await dialog.getByRole('combobox', { name: 'Lesson', exact: true }).click()
     await page.getByRole('option', { name: 'Shadows', exact: true }).click()
     assert.equal(await dialog.getByLabel('Topic', { exact: true }).inputValue(), 'Shadows')
+    await dialog.getByLabel('Recording link (optional)').fill('https://video.example.com/1')
     await press('Save lecture')
     await closed()
     await page.getByText('Lecture saved').waitFor()
+    const recording = page.getByRole('link', { name: 'Watch the recording' })
+    assert.equal(await recording.getAttribute('href'), 'https://video.example.com/1')
   })
 
   useCase('LMS-04', 'Organise units and lessons as a teacher', async ({ openTab }) => {
-    const { page, dialog, press, closed, alert, view, openClass, heading } = await lms(
+    const { page, dialog, press, button, closed, alert, view, openClass, heading } = await lms(
       openTab,
       logins.teacher,
     )
@@ -89,6 +92,14 @@ export default function learningUseCases(useCase) {
     await press('Save lesson')
     await alert('starts with https://')
     await dialog.getByLabel('Video or page link (optional)').fill('https://example.com/echo')
+    // A file whose contents do not match its type is refused before upload.
+    await dialog.getByLabel('Choose files').setInputFiles([
+      { name: 'Echo.png', mimeType: 'image/png', buffer: await page.screenshot() },
+      { name: 'Page.pdf', mimeType: 'application/pdf', buffer: Buffer.from('<b>no</b>') },
+    ])
+    await dialog.getByText('must match the contents').waitFor()
+    assert.ok(await button('Save lesson').isDisabled())
+    await press('Remove Page.pdf')
     await press('Save lesson')
     await closed()
     await press('Move Sound up')
@@ -99,6 +110,9 @@ export default function learningUseCases(useCase) {
     await alert('Delete the lessons', page)
     await press('Read Echoes')
     await dialog.getByRole('link', { name: 'example.com/echo' }).waitFor()
+    await dialog.getByRole('button', { name: /^Echo.png/ }).press('Enter')
+    const picture = dialog.getByRole('img', { name: 'Echo.png' })
+    assert.ok(await picture.evaluate((x) => x.decode().then(() => x.naturalWidth > 0)))
     await press('Close')
   })
 
@@ -129,6 +143,15 @@ export default function learningUseCases(useCase) {
     await press('Save classwork')
     await alert('must be different')
     await question.getByLabel('Option 2', { exact: true }).fill('A bright light')
+    await dialog.getByLabel('Time limit in minutes (optional)').fill('5')
+    // Save the question for later quizzes, then add it again from the bank and take it out.
+    await press('Save question 1 to the bank')
+    await dialog.getByText('Saved to the question bank').waitFor()
+    await press('Add from bank')
+    await dialog.getByRole('checkbox', { name: /An echo is/ }).click()
+    await press('Add 1 question')
+    await dialog.getByRole('group', { name: 'Question 2' }).waitFor()
+    await press('Remove question 2')
     await press('Save classwork')
     await heading('Sound quiz')
   })
@@ -159,8 +182,11 @@ export default function learningUseCases(useCase) {
     await page.getByText('Tanvi Rao · Class 7 LMS').waitFor()
     await page.getByRole('region', { name: 'Work to do' }).getByText('Light check').waitFor()
     await openClass('Science')
-    // The first unfinished lesson opens.
+    // The first unfinished lesson opens, with its worksheet.
     await heading('Shadows')
+    const popup = page.waitForEvent('popup')
+    await page.getByRole('button', { name: /^Shadows worksheet.pdf/ }).click()
+    await (await popup).close()
     await press('Mark as done')
     await page.getByText('2 of 4 lessons finished').waitFor()
     await press('Mark as not done')
@@ -208,11 +234,18 @@ export default function learningUseCases(useCase) {
     await press('Hand in')
     await alert('Write an answer, or add a file', page)
     await page.getByRole('textbox', { name: /^Answer/ }).fill('My first try')
+    await page.getByLabel('Choose files').setInputFiles({
+      name: 'Notes.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Torch at 10 cm.'),
+    })
+    await page.getByText('1 KB').waitFor()
     await press('Hand in')
     await press('Change answer')
     await page.getByRole('textbox', { name: /^Answer/ }).fill('A bigger shadow near the torch.')
     await press('Hand in')
     await page.getByText('A bigger shadow near the torch.').waitFor()
+    await page.getByRole('button', { name: /^Notes.txt/ }).waitFor()
   })
 
   useCase('LMS-11', 'Follow a child’s classwork as a parent', async ({ openTab }) => {
@@ -247,5 +280,181 @@ export default function learningUseCases(useCase) {
     await page.getByText('No student is linked to your sign-in yet.').waitFor()
     await view('Teaching')
     await page.getByText('No classes yet.', { exact: false }).waitFor()
+  })
+
+  useCase('LMS-13', 'Set the online class link as a teacher', async ({ openTab }) => {
+    const { page, dialog, press, closed, alert, openClass, heading } = await lms(
+      openTab,
+      logins.teacher,
+    )
+    await openClass('Science')
+    await heading('Science, Class 7 LMS')
+    await press('Online class')
+    await dialog.getByLabel('Meeting link (optional)').fill('meet')
+    await press('Save settings')
+    await alert('starts with https://')
+    await dialog.getByLabel('Meeting link (optional)').fill('https://meet.example.com/science')
+    await press('Save settings')
+    await closed()
+    await page.getByText('Settings saved').waitFor()
+  })
+
+  useCase(
+    'LMS-14',
+    'Answer a question in the class discussion as a teacher',
+    async ({ openTab }) => {
+      const { page, press, view, openClass, heading } = await lms(openTab, logins.teacher)
+      await openClass('Science')
+      await heading('Science, Class 7 LMS')
+      await view('Discussion')
+      const asked = page.getByRole('article', { name: 'Post by Rehan Gill' })
+      await asked.getByText('Why is my shadow longer at 5 pm?').waitFor()
+      await press('Reply to Rehan Gill')
+      await page.getByLabel('Your reply').fill('The sun is lower then.')
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Enter')
+      await page
+        .getByRole('list', { name: '1 reply' })
+        .getByText('The sun is lower then.')
+        .waitFor()
+    },
+  )
+
+  useCase('LMS-15', 'Keep a question bank as a teacher', async ({ openTab }) => {
+    const { page, dialog, press, closed, view, openClass, heading } = await lms(
+      openTab,
+      logins.teacher,
+    )
+    await openClass('Science')
+    await heading('Science, Class 7 LMS')
+    await view('Question bank')
+    await press('Edit An echo is')
+    await dialog.getByLabel('Topic (optional)').fill('Sound')
+    await press('Save question')
+    await closed()
+    await page.locator('tr').filter({ hasText: 'An echo is' }).getByText('Sound').waitFor()
+  })
+
+  useCase('LMS-16', 'Create a self-paced course and its final test', async ({ openTab }) => {
+    const { page, dialog, press, heading, alert, view, follow, open } = await lms(
+      openTab,
+      logins.teacher,
+    )
+    await open('Courses')
+    await heading('All courses')
+    await page.getByText('Classes 6 to 12').waitFor()
+    await press('New course')
+    await dialog.getByLabel('Course title').fill('Chess club')
+    await press('Save course')
+    await heading('Chess club')
+    await press('New unit')
+    await dialog.getByLabel('Unit title').fill('Openings')
+    await press('Save unit')
+    await dialog.waitFor({ state: 'hidden' })
+    // A course needs a published lesson before students can see it.
+    await press('Edit course')
+    await dialog.getByRole('checkbox', { name: 'Show this course to students' }).click()
+    await press('Save course')
+    await alert('publish a lesson')
+    await press('Cancel')
+    await follow('← Courses')
+    await page.locator('.lms-card').filter({ hasText: 'Study skills' }).press('Enter')
+    await view('Final test')
+    await press('Edit test')
+    await dialog.getByLabel('Pass mark (%)').fill('100')
+    await press('Save test')
+    await dialog.waitFor({ state: 'hidden' })
+    await page.getByText('100% passes the test').waitFor()
+  })
+
+  useCase('LMS-17', 'Ask a question in the class discussion as a student', async ({ openTab }) => {
+    const { page, press, button, confirm, view, openClass, heading } = await lms(
+      openTab,
+      logins.student,
+    )
+    await openClass('Science')
+    await heading('Shadows')
+    await view('Discussion')
+    await page.getByRole('list', { name: '1 reply' }).getByText('The sun is lower then.').waitFor()
+    await page.getByLabel('Ask a question').fill('Can I use a lamp?')
+    await press('Post')
+    const mine = page.getByRole('article', { name: 'Post by Tanvi Rao' })
+    await mine.getByText('Can I use a lamp?').waitFor()
+    // Students can remove only their own posts.
+    assert.equal(await button('Remove the post by Rehan Gill').count(), 0)
+    await press('Remove the post by Tanvi Rao')
+    await confirm.getByRole('button', { name: 'Remove post' }).click()
+    await mine.waitFor({ state: 'detached' })
+  })
+
+  useCase('LMS-18', 'Take a timed quiz as a student', async ({ openTab }) => {
+    const { page, press, follow, heading, confirm, open } = await lms(openTab, logins.student)
+    await open('Classwork')
+    await press('To do')
+    await follow('Fractions in ten minutes')
+    // The questions stay hidden until the timer starts.
+    assert.equal(await page.getByText('What is 1/2 + 1/4?').count(), 0)
+    await press('Start')
+    await confirm.getByRole('button', { name: 'Start quiz' }).click()
+    await page.getByRole('radio', { name: '3/4' }).click()
+    await page.getByText('1 of 2 answered, saved').waitFor()
+    await page.reload()
+    await page.getByRole('timer', { name: 'Time left' }).waitFor()
+    assert.ok(await page.getByRole('radio', { name: '3/4' }).isChecked())
+    // Move the page clock past ten minutes: the quiz hands itself in.
+    await page.evaluate(() => {
+      const real = performance.now.bind(performance)
+      performance.now = () => real() + 601000
+    })
+    await page.getByText('The time ran out').waitFor()
+    await heading('2 of 4 marks')
+  })
+
+  useCase(
+    'LMS-19',
+    'Finish a course and print the certificate as a student',
+    async ({ openTab }) => {
+      const { page, press, heading, open } = await lms(openTab, logins.student)
+      await open('Courses')
+      await page.locator('.lms-card').filter({ hasText: 'Study skills' }).press('Enter')
+      await heading('Plan your week')
+      await page.getByText('It opens when every lesson is finished.').waitFor()
+      await press('Mark as done')
+      await page.getByText('1 of 2 lessons finished').waitFor()
+      await press('Next')
+      await heading('Take useful notes')
+      await press('Mark as done')
+      const test = page.getByRole('region', { name: 'Final test' })
+      await test.getByRole('radio', { name: 'Within a day' }).click()
+      await press('Finish test')
+      await test.getByRole('alert').filter({ hasText: 'Answer every question' }).waitFor()
+      await test.getByRole('radio', { name: 'Six hours without a stop' }).click()
+      await press('Finish test')
+      await test.getByText('Best result so far: 50%.').waitFor()
+      await test.getByRole('radio', { name: 'Within a day' }).click()
+      await test.getByRole('radio', { name: 'Short sessions with breaks' }).click()
+      await press('Finish test')
+      await heading('Course completed')
+      await page.evaluate(() => {
+        window.print = () => undefined
+      })
+      await press('Print certificate')
+      await page.emulateMedia({ media: 'print' })
+      await page.getByRole('heading', { name: 'Certificate of completion' }).waitFor()
+      await page.emulateMedia({ media: 'screen' })
+      await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+    },
+  )
+
+  useCase('LMS-20', 'Read class announcements as a parent', async ({ openTab }) => {
+    const { page, view, heading } = await lms(openTab, logins.parent)
+    await page.locator('aside nav button').filter({ hasText: 'My classes' }).click()
+    await page.locator('.lms-card').filter({ hasText: 'Science' }).click()
+    await heading('Shadows')
+    await view('Announcements')
+    await page.getByText('some thick card for the next lecture', { exact: false }).waitFor()
+    // Parents see announcements but not the students' discussion or the class link.
+    assert.equal(await page.getByText('Why is my shadow longer').count(), 0)
+    assert.equal(await page.getByRole('link', { name: /^Join / }).count(), 0)
   })
 }

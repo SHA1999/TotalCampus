@@ -19,6 +19,7 @@ All names, numbers and amounts are fictional. The examples follow one family thr
 | Any staff member | Employee | HRMS → My HR |
 | Parent | Parent | Portal and LMS, for children with a verified link |
 | Student | Student or LMS Student | Portal and LMS, their own record |
+| Applying family | No sign-in | The public application form and status page |
 
 See [App access and school roles](app-access.md) for the full permission table.
 
@@ -168,6 +169,14 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** Accounts Manager. **Where:** **Accounting** → **Accounts** → **New account**.
 **Example:** The accountant adds 5100 Sports for sports day costs. Cedar Heights School keeps its own chart and does not see it.
 
+### FIN-09 Collect one payment across a student’s open bills
+**Who:** Accounts Manager or front office. **Where:** ERP → **Fee billing** → **Collect payment**.
+**Example:** Lina pays ₹1,000 at the counter. The cashier finds Tejas by surname, ticks his Term 1 bill, enters ₹1,000 and records one receipt. The bill drops to ₹14,000.
+
+### FIN-10 Apply late fees and check the day’s collection
+**Who:** Accounts Manager. **Where:** **Fee billing** → **Apply late fees** and **Collections**.
+**Example:** The accountant runs late fees. No bill is overdue yet, so none is added. **Collections** shows the day's receipts, including Tejas's ₹1,000, and no online payments so far.
+
 ## ERP: the school day
 
 ### SD-01 Add the subjects and rooms the school uses
@@ -255,6 +264,10 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** Accounts Manager. **Where:** ERP → **Accounting** → **Payroll**.
 **Example:** The accountant posts the month's payroll, records the salary payment, and later reverses the payment with the reason "Wrong date", which makes the payroll payable again.
 
+### HR-08 Import staff records from a spreadsheet
+**Who:** HR Manager. **Where:** HRMS → **Staff** → **Import staff**.
+**Example:** HR uploads a CSV with code, name, designation, department and joining date. A row with the code "T 9" is flagged and nothing is saved. After fixing it to T-014, the preview shows 1 of 1 rows ready and Farah Qureshi, Teacher, is added.
+
 ## ERP: purchasing, stock and assets
 
 ### SUP-01 Add a stock item with a reorder level
@@ -326,9 +339,47 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** Student. **Where:** Portal.
 **Example:** Tejas signs in and sees his own class and the leave request his mother made. He cannot request leave himself.
 
-### POR-06 Remove a family member’s access
+### POR-06 Pay a bill online as a parent
+**Who:** Parent. **Where:** Portal → **Fees** → **Pay … online**.
+**Example:** Lina pays Tejas's Term 1 balance online. In the demo the payment goes through a sandbox and no money moves. A first attempt set to fail says nothing was charged. The second attempt succeeds and the bill shows **Paid online**. Tejas sees the payment in his portal but has no pay button.
+
+## Portal: messages and alerts
+
+### MSG-01 Write to the school office and get a reply
+**Who:** Parent, and office staff. **Where:** Portal → **Messages** → **New message**, and ERP → **Family messages**.
+**Example:** Lina asks "Has the morning pickup time changed?" under the subject Bus pickup. The office opens the conversation in ERP and replies "No, it is still 7:40.", which Lina reads in the portal.
+
+### MSG-02 Choose which alerts families get and check delivery
+**Who:** Administrator. **Where:** ERP → **Notifications** → **Templates** and **Delivery log**.
+**Example:** The office turns on the Leave decision email with the text "Leave for {student}: {status}.". Because no email connector is saved yet, a note says those emails will be logged as skipped. The delivery log shows the in-app alert "New message about Tejas A Fernandes".
+
+### MSG-03 Read, mute and clear alerts as a parent
+**Who:** Parent. **Where:** Portal → **Alerts**.
+**Example:** Lina sees the new-message alert, turns off in-app alerts for notices (SMS stays unavailable until the school sets it up), and marks everything read. The page fits her phone.
+
+## Portal: ending access
+
+### POR-07 Remove a family member’s access
 **Who:** Administrator. **Where:** the student record → **Unlink sign-in**.
 **Example:** The office unlinks the parent sign-in. On her next page load, the parent sees "No student is linked to your sign-in yet."
+
+## Sign-in security and the audit log
+
+### SEC-01 Review the audit log
+**Who:** School administrator. **Where:** My apps → **Audit log**.
+**Example:** The administrator checks who changed Portal Parent's account, filters by **Sign-in** and the username portalparent to see only that person's sign-ins, and reads the log on a phone.
+
+### SEC-02 End a member’s session from another device
+**Who:** School administrator. **Where:** **Audit log** → **Sessions**.
+**Example:** A parent reports a lost phone. The administrator ends one of Portal Parent's sessions, which signs that device out on its next request.
+
+### SEC-03 Turn on two-step sign-in and sign in with a code
+**Who:** Any member with a password. **Where:** My apps → **Security** → **Turn on**.
+**Example:** The administrator confirms their password (a wrong one is refused), scans the setup key into an authenticator app, enters its code and saves the eight recovery codes. Signing in on another tab now asks for a fresh code after the password. They then turn two-step sign-in off again.
+
+### SEC-04 Sign in as a parent with a code sent to a mobile
+**Who:** Parent. **Where:** **Security** → **Add mobile**, then sign-in → **Parent mobile**.
+**Example:** Lina adds +91 98123 45678 as her recovery mobile (a 5-digit number is refused). After signing out she chooses Parent mobile, asks for a code, and signs in with the six-digit code. The demo shows the text message on screen instead of sending it.
 
 ## LMS: teaching and learning
 
@@ -342,13 +393,13 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 **Who:** Teacher. **Where:** LMS home.
 **Example:** Leela signs in and sees the lecture that is on now, her two classes, and one answer waiting to be marked.
 
-### LMS-03 Plan next week’s lecture as a teacher
+### LMS-03 Plan next week’s lecture and share its recording as a teacher
 **Who:** Teacher. **Where:** LMS → the class → **Lectures** → **Next week**.
-**Example:** In Science for Class 7 LMS, Leela sees this week's note "Bring a torch and a ruler.", moves to next week and links the first lecture to the lesson Shadows. The topic fills in as Shadows and the lecture is saved.
+**Example:** In Science for Class 7 LMS, Leela sees this week's note "Bring a torch and a ruler.", moves to next week and links the first lecture to the lesson Shadows. The topic fills in as Shadows, she adds the recording link https://video.example.com/1, and the lecture shows **Watch the recording**.
 
 ### LMS-04 Organise units and lessons as a teacher
 **Who:** Teacher or Course Creator. **Where:** the class → **Lessons**.
-**Example:** Leela adds the unit Sound and the lesson Echoes, visible to students, linking https://example.com/echo. She moves Sound up. Deleting Sound is refused while it still has lessons.
+**Example:** Leela adds the unit Sound and the lesson Echoes, visible to students, linking https://example.com/echo. She attaches a picture, Echo.png, which students can open in the lesson. A PDF whose contents are not really a PDF is refused before upload. She moves Sound up. Deleting Sound is refused while it still has lessons.
 **Checks:** a unit needs a title, a lesson needs text, a link or a file, and a link must start with https://.
 
 ### LMS-05 Follow each student’s progress as a teacher
@@ -357,7 +408,7 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 
 ### LMS-06 Set a quiz as a teacher
 **Who:** Teacher. **Where:** the class → **Classwork** → **New classwork**.
-**Example:** Leela creates the quiz "Sound quiz" with the question "An echo is" and the options Reflected sound and A bright light.
+**Example:** Leela creates the quiz "Sound quiz" with the question "An echo is" and the options Reflected sound and A bright light, and a 5-minute time limit. She saves the question to the question bank for later quizzes.
 **Checks:** two identical options are refused.
 
 ### LMS-07 Mark an assignment and give feedback as a teacher
@@ -367,7 +418,7 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 
 ### LMS-08 Read lessons and track progress as a student
 **Who:** Student. **Where:** LMS home → the subject.
-**Example:** Tanvi sees "Light check" in Work to do. Opening Science takes her to her first unfinished lesson, Shadows. She marks it done (2 of 4), changes her mind (1 of 4), goes back to How light travels, and reads this week's lecture note.
+**Example:** Tanvi sees "Light check" in Work to do. Opening Science takes her to her first unfinished lesson, Shadows, where she opens the Shadows worksheet.pdf file. She marks it done (2 of 4), changes her mind (1 of 4), goes back to How light travels, and reads this week's lecture note.
 
 ### LMS-09 Take a quiz as a student
 **Who:** Student. **Where:** the subject → **Classwork** → the quiz.
@@ -375,7 +426,7 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 
 ### LMS-10 Hand in and change an assignment as a student
 **Who:** Student. **Where:** the subject → **Classwork** → the assignment.
-**Example:** Tanvi hands in "My first try", then uses **Change answer** to hand in "A bigger shadow near the torch." before it is marked.
+**Example:** Tanvi hands in "My first try" with her notes file Notes.txt attached, then uses **Change answer** to hand in "A bigger shadow near the torch." before it is marked.
 **Checks:** an empty answer is refused.
 
 ### LMS-11 Follow a child’s classwork as a parent
@@ -385,6 +436,68 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 ### LMS-12 Switch between teaching and family views
 **Who:** A teacher who is also a parent. **Where:** LMS home → **Teaching** and **Family**.
 **Example:** Nila Das has the Education User and Parent roles. With no classes or linked children yet, both views say so, and she can switch between them.
+
+### LMS-13 Set the online class link as a teacher
+**Who:** Teacher. **Where:** the class → **Online class**.
+**Example:** Leela saves https://meet.example.com/science as the meeting link for Science. Students get a **Join** button shortly before each lecture. A link without https:// is refused.
+
+### LMS-14 Answer a question in the class discussion as a teacher
+**Who:** Teacher. **Where:** the class → **Discussion**.
+**Example:** Rehan asked "Why is my shadow longer at 5 pm?". Leela replies "The sun is lower then." using only the keyboard to send it.
+
+### LMS-15 Keep a question bank as a teacher
+**Who:** Teacher. **Where:** the class → **Question bank**.
+**Example:** Leela tags the saved question "An echo is" with the topic Sound so she can find it for the next quiz.
+
+### LMS-16 Create a self-paced course and its final test
+**Who:** Teacher or Course Creator. **Where:** LMS → **Courses**.
+**Example:** Leela starts the course Chess club with the unit Openings. Publishing it is refused until it has a published lesson. In the ready-made Study skills course for Classes 6 to 12 she raises the final test pass mark to 100%.
+
+### LMS-17 Ask a question in the class discussion as a student
+**Who:** Student. **Where:** the subject → **Discussion**.
+**Example:** Tanvi reads Leela's reply to Rehan, asks "Can I use a lamp?", then removes her own post. She cannot remove Rehan's.
+
+### LMS-18 Take a timed quiz as a student
+**Who:** Student. **Where:** LMS → **Classwork** → **To do**.
+**Example:** Tanvi opens "Fractions in ten minutes". The questions stay hidden until she presses **Start**. She answers 3/4, reloads the page and finds the answer and the timer kept. When the ten minutes run out the quiz hands itself in and shows 2 of 4 marks.
+
+### LMS-19 Finish a course and print the certificate as a student
+**Who:** Student. **Where:** LMS → **Courses** → Study skills.
+**Example:** The final test opens only after Tanvi finishes both lessons. Her first try scores 50%, below the 100% pass mark, and leaving a question blank is refused. On her second try she passes, sees **Course completed** and prints her certificate of completion.
+
+### LMS-20 Read class announcements as a parent
+**Who:** Parent. **Where:** LMS → **My classes** → the subject → **Announcements**.
+**Example:** Suresh Rao reads that the class should bring some thick card for the next lecture. Parents do not see the students' discussion or the Join link.
+
+## Online admissions and certificates
+
+### ADM-01 Open online applications with a fee and interview slots
+**Who:** Admissions head (CRM Manager or Admin). **Where:** CRM → **Applications** → **Admission settings** and **Interview slots**.
+**Example:** The school opens Class 3 with a ₹500 application fee. Saving without ticking the public form box keeps applications closed. After ticking it, the desk says it is open for Class 3. The office adds an interview slot in Room 4 three days ahead for two families.
+
+### ADM-02 Apply online as a family without signing in
+**Who:** A family that is new to the school. **Where:** the public page `/apply/maple`.
+**Example:** Nina Kapur applies for her daughter Rhea, born 12/04/2018, and notes that she will bring the original birth certificate and one copy. A 5-digit mobile number is refused, so she enters 9811100077. She receives a reference like APP-2026-1 and an eight-letter access code. The page has no staff menus and fits a phone.
+
+### ADM-03 Review an application and offer a place
+**Who:** Admissions counsellor. **Where:** CRM → **Applications** → the application.
+**Example:** The counsellor books Rhea's interview. Offering a place is refused until the ₹500 fee is recorded, so they record receipt RCPT-1001 and then offer a place open for five days. Rhea moves to **Offers**.
+
+### ADM-04 Check the application and accept the place as a family
+**Who:** The applying family. **Where:** the status link from the confirmation page.
+**Example:** Nina opens the status page, which already holds her reference, types her access code in lower case, sees the offer and accepts it.
+
+### ADM-05 Admit an applicant who accepted
+**Who:** Admissions counsellor. **Where:** **Applications** → **Offers** → the application → **Admit as a student**.
+**Example:** The application shows that the family accepted. The counsellor admits Rhea, which creates her student record like any other admission.
+
+### ADM-06 Import students from a spreadsheet
+**Who:** Admissions head. **Where:** CRM → **Applications** → **Import students**.
+**Example:** The school moves its existing Class 5 list across. A row with a 5-digit phone number is flagged and nothing is saved. After the fix the preview shows 1 of 1 rows ready, and importing admits Asha Pillai through the usual admission step, with her admission charge.
+
+### CERT-01 Issue a certificate and ID cards
+**Who:** ERP Admin. **Where:** ERP → **Certificates**.
+**Example:** Rhea's family needs proof of enrolment for a bank. The office issues a bonafide certificate for "Bank account", numbered like BC/2026/0001. Recording that Rhea left is refused because she has no section yet. The **ID cards** tab lists her card ready to print.
 
 ## Team access and sign-in
 
@@ -409,4 +522,5 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 | Close a financial year | Needs an earlier financial year with postings, which the fresh demo does not have | `tests/finance-checks.mjs` |
 | CRM Viewer, Contractor and restricted ERP, HR and accounts roles | Role filtering is checked at the API | `tests/app-roles.test.mjs`, `tests/journey.test.mjs` and the module checks |
 | Live Gmail, WhatsApp, Twilio and Exotel connectors | The demo sends nothing outside the machine | `tests/crm-checks.mjs` with simulated providers |
-| Secure sign-in, online fee payment, notifications and online admissions | Being built on their own branches | Add use cases and tests here when each merges |
+| The Join button appearing 15 minutes before an online lecture, and the lecture now on for students | Depends on the time of day | `tests/learning-browser.mjs` sets the page clock to check both |
+| Live Razorpay payments and refunds | The demo uses the sandbox gateway only | `tests/online-fee-checks.mjs` |

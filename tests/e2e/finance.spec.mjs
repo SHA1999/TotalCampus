@@ -160,4 +160,30 @@ export default function financeUseCases(useCase) {
     await row('5990 Other expenses').waitFor()
     assert.equal(await row('5100 Sports').count(), 0)
   })
+
+  useCase('FIN-09', 'Collect one payment across a student’s open bills', async ({ openTab }) => {
+    const { page, dialog, press, closed, row } = await erp(openTab, 'Fee billing')
+    await press('Collect payment')
+    await dialog.getByLabel('Find a student').fill('Fernandes')
+    await dialog.getByRole('checkbox', { name: /Term 1/ }).check()
+    await dialog.getByLabel(/^Amount for FB/).fill('1000')
+    await press('Record ₹1,000 received')
+    await closed()
+    await page.getByText('Payment recorded against 1 bill').waitFor()
+    await row('Term 1').getByText('₹14,000', { exact: true }).waitFor()
+  })
+
+  useCase('FIN-10', 'Apply late fees and check the day’s collection', async ({ openTab }) => {
+    const { page, press, closed, row, fits } = await erp(openTab, 'Fee billing')
+    await press('Apply late fees')
+    await press('Bill late fees')
+    await closed()
+    await page.getByText('No bills are due a late fee').waitFor()
+    await press('Collections')
+    await page.getByRole('heading', { name: 'Daily collection' }).waitFor()
+    await row('Fernandes').first().waitFor()
+    await page.getByText('No online payments yet.').waitFor()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await fits('Collections')
+  })
 }

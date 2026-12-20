@@ -15,8 +15,11 @@ import exams from './exams.spec.mjs'
 import staff from './staff.spec.mjs'
 import supplies from './supplies.spec.mjs'
 import services from './services.spec.mjs'
-import portal from './portal.spec.mjs'
+import portal, { portalAccessEnd } from './portal.spec.mjs'
+import family from './family.spec.mjs'
+import security from './security.spec.mjs'
 import learning from './learning.spec.mjs'
+import admissions from './admissions.spec.mjs'
 import access from './access.spec.mjs'
 
 let campus
@@ -66,7 +69,11 @@ for (const area of [
   supplies,
   services,
   portal,
+  family,
+  portalAccessEnd,
+  security,
   learning,
+  admissions,
   access,
 ])
   area(useCase)

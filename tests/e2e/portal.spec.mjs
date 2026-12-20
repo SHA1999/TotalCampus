@@ -105,8 +105,11 @@ export default function portalUseCases(useCase) {
     await page.getByText('Family wedding').waitFor()
     assert.equal(await button('Request leave').count(), 0)
   })
+}
 
-  useCase('POR-06', 'Remove a family member’s access', async ({ openTab }) => {
+// Runs after the family pays online and exchanges messages.
+export function portalAccessEnd(useCase) {
+  useCase('POR-07', 'Remove a family member’s access', async ({ openTab }) => {
     const parent = await family(openTab, 'portalparent')
     await parent.page.getByText(childLine).waitFor()
     const erp = await studentRecord(openTab)

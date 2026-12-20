@@ -117,4 +117,24 @@ export default function staffUseCases(useCase) {
     await closed()
     await page.getByRole('button', { name: 'Record payment for' }).waitFor()
   })
+
+  useCase('HR-08', 'Import staff records from a spreadsheet', async ({ openTab }) => {
+    const { page, dialog, press, closed, row } = await hrms(openTab, 'Staff')
+    await press('Import staff')
+    const file = (text) => ({ name: 'staff.csv', mimeType: 'text/csv', buffer: Buffer.from(text) })
+    const header = 'code,name,designation,department,joined\n'
+    await dialog
+      .getByLabel('CSV file')
+      .setInputFiles(file(header + 'T 9,Farah Qureshi,Teacher,Science,2024-06-01\n'))
+    await dialog.getByText('need fixing before anything is saved', { exact: false }).waitFor()
+    assert.ok(await dialog.getByRole('button', { name: /^Import/ }).isDisabled())
+    await dialog
+      .getByLabel('CSV file')
+      .setInputFiles(file(header + 'T-014,Farah Qureshi,Teacher,Science,2024-06-01\n'))
+    await dialog.getByText('1 of 1 rows ready').waitFor()
+    await press('Import 1 staff members')
+    await closed()
+    await page.getByText('1 staff members added').waitFor()
+    await row('Farah Qureshi').getByText('Teacher').waitFor()
+  })
 }

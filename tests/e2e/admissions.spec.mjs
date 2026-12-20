@@ -1,0 +1,182 @@
+import assert from 'node:assert/strict'
+
+// A date in India time, as dd/mm/yyyy, some days from today.
+const day = (offset) => {
+  const d = new Date(Date.now() + offset * 86_400_000)
+  const [y, m, dd] = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' })
+    .format(d)
+    .split('-')
+  return `${dd}/${m}/${y}`
+}
+const applicant = 'Rhea Kapur'
+// The reference and access code the family receives, used again when they check their status.
+const receipt = {}
+
+async function desk(openTab) {
+  const tab = await openTab()
+  await tab.app('CRM')
+  await tab.open('Applications')
+  return tab
+}
+const application = (page) => page.getByRole('button', { name: 'Open application of ' + applicant })
+
+export default function admissionUseCases(useCase) {
+  useCase(
+    'ADM-01',
+    'Open online applications with a fee and interview slots',
+    async ({ openTab }) => {
+      const { page, dialog, press, closed } = await desk(openTab)
+      await page.getByText('Online applications are closed.').waitFor()
+      await press('Admission settings')
+      await dialog.getByRole('checkbox', { name: 'Class 3', exact: true }).click()
+      await dialog.getByLabel('Application fee in rupees').fill('500')
+      await press('Save settings')
+      await closed()
+      // Saving without ticking the public form box keeps applications closed.
+      await page.getByText('Online applications are closed.').waitFor()
+      await press('Admission settings')
+      await dialog.getByText('Accept applications on the public form').click()
+      await press('Save settings')
+      await closed()
+      await page.getByText(/Open for Class 3/).waitFor()
+      await press('Interview slots')
+      await dialog.getByLabel('Place').fill('Room 4')
+      await dialog.getByLabel('Date', { exact: true }).fill(day(3))
+      await dialog.getByLabel('Families per slot').fill('2')
+      await press('Add slot')
+      await dialog.getByText('0 of 2 booked').waitFor()
+      await press('Done')
+    },
+  )
+
+  useCase('ADM-02', 'Apply online as a family without signing in', async ({ openTab }) => {
+    const { page, alert, fits } = await openTab()
+    await page.goto(new URL('/apply/maple', page.url()).href)
+    await page.getByRole('heading', { name: /Apply for admission in/ }).waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Open CRM' }).count(), 0)
+    const form = page.getByRole('form', { name: 'Application form' })
+    await form.getByLabel('Full name').first().fill(applicant)
+    await form.getByLabel('Date of birth', { exact: true }).fill('12/04/2018')
+    await form.getByLabel('Full name').nth(1).fill('Nina Kapur')
+    await form.getByLabel('Mobile number').fill('12345')
+    await page.getByRole('button', { name: 'Send application' }).click()
+    await alert('10 digit mobile number', page)
+    await form.getByLabel('Mobile number').fill('9811100077')
+    await page.getByRole('button', { name: 'Add a document', exact: true }).click()
+    await form.getByLabel('Birth certificate details').fill('Original and one copy')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await fits('Application form')
+    await page.getByRole('button', { name: 'Send application' }).click()
+    await page.getByRole('heading', { name: 'Application received' }).waitFor()
+    receipt.reference = await page.locator('dt:has-text("Reference") + dd').innerText()
+    receipt.code = await page.locator('dt:has-text("Access code") + dd').innerText()
+    assert.match(receipt.reference, /^APP-\d{4}-\d+$/)
+    assert.match(receipt.code, /^[A-Z2-9]{8}$/)
+  })
+
+  useCase('ADM-03', 'Review an application and offer a place', async ({ openTab }) => {
+    const { page, dialog, press, choose, alert, closed } = await desk(openTab)
+    await application(page).click()
+    await dialog.getByText(receipt.reference).waitFor()
+    await press('Book an interview or test')
+    await dialog.getByText('Interview booked', { exact: false }).waitFor()
+    await choose(dialog, 'Next step', 'Offer a place')
+    await dialog.getByLabel('Offer open until', { exact: true }).fill(day(5))
+    await press('Offer a place')
+    // The application fee must be paid first.
+    await alert('application fee')
+    await choose(dialog, 'Next step', 'Record the application fee')
+    await dialog.getByLabel('Receipt or payment reference').fill('RCPT-1001')
+    await press('Record the application fee')
+    await dialog.getByText('Application fee paid (RCPT-1001)', { exact: false }).waitFor()
+    await choose(dialog, 'Next step', 'Offer a place')
+    await dialog.getByLabel('Offer open until', { exact: true }).fill(day(5))
+    await press('Offer a place')
+    await dialog.getByText(/Offer made/).waitFor()
+    await press('Done')
+    await closed()
+    await page.getByRole('button', { name: 'Offers', exact: true }).first().click()
+    await application(page).waitFor()
+  })
+
+  useCase(
+    'ADM-04',
+    'Check the application and accept the place as a family',
+    async ({ openTab }) => {
+      const { page, button } = await openTab()
+      // The family follows the status link from their confirmation, which carries the reference.
+      const link = new URL('/apply/maple/status', page.url())
+      link.searchParams.set('ref', receipt.reference)
+      await page.goto(link.href)
+      await page.waitForFunction(
+        (ref) => document.querySelector('input[name=reference]')?.value === ref,
+        receipt.reference,
+      )
+      // Codes are accepted in any letter case.
+      await page.getByLabel('Access code').fill(receipt.code.toLowerCase())
+      await button('Check status').click()
+      await page.getByText('The school has offered a place', { exact: false }).waitFor()
+      await button('Accept the place').click()
+      await page.getByText('You accepted the offer', { exact: false }).waitFor()
+    },
+  )
+
+  useCase('ADM-05', 'Admit an applicant who accepted', async ({ openTab }) => {
+    const { page, dialog, press, closed } = await desk(openTab)
+    await page.getByRole('button', { name: 'Offers', exact: true }).first().click()
+    await application(page).click()
+    await dialog.getByText('Family accepted the offer', { exact: false }).waitFor()
+    await press('Admit as a student')
+    await dialog.getByText('Admitted as a student', { exact: false }).waitFor()
+    await press('Close')
+    await closed()
+  })
+
+  useCase('ADM-06', 'Import students from a spreadsheet', async ({ openTab }) => {
+    const { page, dialog, press, closed } = await desk(openTab)
+    await press('Import students')
+    const file = (text) => ({
+      name: 'students.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(text),
+    })
+    const header = 'student,birthDate,grade,guardian,relationship,phone,email\n'
+    await dialog
+      .getByLabel('CSV file')
+      .setInputFiles(file(header + 'Asha Pillai,2016-02-14,5,Mohan Pillai,Father,12345,\n'))
+    await dialog.getByText('need fixing before anything is saved', { exact: false }).waitFor()
+    await dialog
+      .getByLabel('CSV file')
+      .setInputFiles(file(header + 'Asha Pillai,2016-02-14,5,Mohan Pillai,Father,9811100003,\n'))
+    await dialog.getByText('1 of 1 rows ready').waitFor()
+    await press('Import 1 students')
+    await closed()
+    await page.getByText('1 students admitted').waitFor()
+  })
+
+  useCase('CERT-01', 'Issue a certificate and ID cards', async ({ openTab }) => {
+    const { page, dialog, press, alert, closed, app, open } = await openTab()
+    await app('ERP')
+    await open('Certificates')
+    await page.getByLabel('Search').fill(applicant)
+    await page.getByRole('button', { name: 'Bonafide certificate for ' + applicant }).click()
+    await dialog.getByLabel('Purpose (optional)').fill('Bank account')
+    await press('Issue certificate')
+    await closed()
+    await page.getByRole('status').filter({ hasText: 'Bonafide certificate issued' }).waitFor()
+    // A student must be placed in a section before a leaving certificate.
+    await page.getByRole('button', { name: 'Record that ' + applicant + ' left' }).click()
+    await dialog.getByLabel('Reason for leaving').fill('Family moved to Pune')
+    await press('Record leaving')
+    await alert('section')
+    await press('Cancel')
+    await closed()
+    await press('Issued')
+    await page
+      .getByText(/^BC\/\d{4}\/\d{4}$/)
+      .first()
+      .waitFor()
+    await press('ID cards')
+    await page.getByText(applicant).first().waitFor()
+  })
+}
