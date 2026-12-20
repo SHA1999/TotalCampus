@@ -56,6 +56,8 @@ The database owner performs setup. Runtime connections use separate API and work
 
 ## Verify the project
 
+The [use-case catalogue](docs/use-cases.md) lists every workflow with who uses it and a worked example. `pnpm test:use-cases` runs one Playwright test per use case after `pnpm build`.
+
 Use Python 3.12+ for the inventory tests. For UI tests use an installed Chromium at `/usr/bin/chromium`, set `CHROMIUM_PATH`, or install a Playwright browser with `pnpm exec playwright install chromium`. Stop the demo app before testing. Leave 3001–3004, 4010, 3190 and 55435 available for the isolated browser run. Use the default API port when building and testing.
 
 ```sh

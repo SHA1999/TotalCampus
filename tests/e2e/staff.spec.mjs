@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict'
+import { teacher } from './data.mjs'
+
+async function hrms(openTab, section) {
+  const tab = await openTab()
+  await tab.app('HRMS')
+  await tab.open(section)
+  return tab
+}
+
+export default function staffUseCases(useCase) {
+  useCase('HR-01', 'Add a staff member and link their sign-in', async ({ openTab }) => {
+    const { page, dialog, press, button, choose, closed, alert, row, open } = await hrms(
+      openTab,
+      'My HR',
+    )
+    await page.getByText('not linked to a staff record', { exact: false }).waitFor()
+    await open('Staff')
+    await page.getByText('No staff records yet.').waitFor()
+    await button('New staff member').press('Enter')
+    await dialog.getByLabel('Full name').fill(teacher)
+    await dialog.getByLabel('Staff number').fill('T 1')
+    await dialog.getByLabel('Role').fill('Principal')
+    await dialog.getByLabel('Department').fill('Office')
+    await dialog.getByLabel('Joined', { exact: true }).fill('01/04/2020')
+    await choose(dialog, 'Sign-in', 'Ananya Rao (staff-maple)')
+    await press('Save staff member')
+    await alert('such as T-014')
+    await dialog.getByLabel('Staff number').fill('T-1')
+    await press('Save staff member')
+    await closed()
+    await row(teacher).getByText('Principal').waitFor()
+  })
+
+  useCase('HR-02', 'Ask for leave as an employee', async ({ openTab }) => {
+    const { page, dialog, press, closed } = await hrms(openTab, 'My HR')
+    await press('Request leave')
+    await dialog.getByText('12 of 12 days left this year.').waitFor()
+    await dialog.getByLabel('Half day').click()
+    await dialog.getByLabel('Reason').fill('Dentist visit')
+    await press('Save request')
+    await closed()
+    await page.getByText('Casual leave: 11.5 days left', { exact: false }).waitFor()
+  })
+
+  useCase('HR-03', 'Approve staff leave and manage leave types', async ({ openTab }) => {
+    const { dialog, press, closed, row } = await hrms(openTab, 'Staff leave')
+    await row('Dentist visit').getByText('0.5 days').waitFor()
+    await row('Dentist visit').getByRole('button', { name: 'Approve' }).press('Enter')
+    await row('Dentist visit').getByText('Approved').waitFor()
+    await press('Balances')
+    await row(teacher).getByText('11.5 of 12').waitFor()
+    await press('Types')
+    await press('Edit Sick leave')
+    await dialog.getByLabel('Days a year').fill('8')
+    await press('Save type')
+    await closed()
+    await row('Sick leave').getByText('8', { exact: true }).waitFor()
+  })
+
+  useCase('HR-04', 'Mark daily staff attendance', async ({ openTab }) => {
+    const { page, press, button, choose, row } = await hrms(openTab, 'Staff attendance')
+    await row(teacher).getByText('Casual leave, half day').waitFor()
+    assert.ok(await button('Save attendance').isDisabled())
+    await press('Mark the rest present')
+    await choose(page, 'Attendance for ' + teacher, 'Half day')
+    await press('Save attendance')
+    await page.getByText('Staff attendance saved').waitFor()
+  })
+
+  useCase('HR-05', 'Set a staff member’s monthly salary', async ({ openTab }) => {
+    const { page, dialog, press, button, closed } = await hrms(openTab, 'Payroll')
+    await page.getByText('No salary yet, so not included: Ananya Rao.', { exact: false }).waitFor()
+    assert.ok(await button('Finalise payroll').isDisabled())
+    await press('Salaries')
+    await press('Set salary for ' + teacher)
+    await dialog.getByRole('group', { name: 'Line 1' }).getByLabel('Amount').fill('50000')
+    await press('Add line')
+    const second = dialog.getByRole('group', { name: 'Line 2' })
+    await second.getByLabel('Name').fill('Provident fund')
+    await second.getByLabel('Amount').fill('1800.50')
+    await dialog.getByText('₹48,199.50').waitFor()
+    await press('Save salary')
+    await closed()
+  })
+
+  useCase('HR-06', 'Run the month’s payroll and print payslips', async ({ openTab }) => {
+    const { page, press, button, confirm, row, printed, open } = await hrms(openTab, 'Payroll')
+    await press('Payslips')
+    // The half day is paid leave, so the month is paid in full.
+    await row(teacher).getByText('₹48,199.50').waitFor()
+    await press('Finalise payroll')
+    await confirm.getByRole('button', { name: 'Finalise payroll' }).click()
+    await page.getByText('Ready to post', { exact: false }).waitFor()
+    await printed(() => button('Print payslip for ' + teacher).click(), 'Net pay ₹48,199.50')
+    // The employee sees the same payslip in My HR.
+    await open('My HR')
+    await press('Payslips')
+    await page.getByText('₹48,199.50').waitFor()
+  })
+
+  useCase('HR-07', 'Post payroll to the accounts and pay it', async ({ openTab }) => {
+    const { page, dialog, press, closed, switchApp, open } = await hrms(openTab, 'Payroll')
+    await switchApp('ERP')
+    await open('Accounting')
+    await press('Payroll')
+    await page.getByRole('button', { name: 'Post for' }).click()
+    await press('Post payroll')
+    await closed()
+    await page.getByRole('button', { name: 'Record payment for' }).click()
+    await press('Save payment')
+    await closed()
+    await page.getByRole('cell', { name: /Paid.*PR\/.*PY\// }).waitFor()
+    await page.getByRole('button', { name: 'Reverse for' }).click()
+    await dialog.getByLabel('Reason').fill('Wrong date')
+    await press('Reverse payment')
+    await closed()
+    await page.getByRole('button', { name: 'Record payment for' }).waitFor()
+  })
+}
