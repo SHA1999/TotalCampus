@@ -7,14 +7,14 @@
   min-height: 100dvh;
 }
 /* My apps has no sidebar: the logo sits in the bar and the page is one centred column. */
-.shell.home {
+.shell.bare {
   display: block;
 }
-.home .bar .brand {
+.bare .bar .brand {
   font-size: 17px;
   gap: 9px;
 }
-.home .bar .brand svg {
+.bare .bar .brand svg {
   width: 30px;
   height: 30px;
 }
@@ -862,7 +862,7 @@ footer {
   }
 }
 @media (max-width: 420px) {
-  .home .bar .brand {
+  .bare .bar .brand {
     font-size: 0;
     gap: 0;
   }
@@ -1094,7 +1094,30 @@ footer {
     display: none;
   }
   /* My apps has room for the school name, since it has no menu button. */
-  .home .bar .mobile-school {
+  .bare .bar .mobile-school {
     display: block;
   }
+}
+.settings-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--edge);
+  overflow-x: auto;
+}
+.settings-tabs button {
+  padding: 9px 14px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 560;
+  white-space: nowrap;
+}
+.settings-tabs button:hover {
+  color: var(--ink);
+}
+.settings-tabs button[aria-current] {
+  color: var(--ink);
+  border-bottom-color: var(--brand);
 }

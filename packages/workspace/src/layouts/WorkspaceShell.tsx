@@ -11,13 +11,14 @@ import {
   School as SchoolIcon,
   Check,
   ArrowRight,
+  Settings,
 } from 'lucide-react'
 import { type App, type School, type Workspace } from '@campus/contracts'
 import { useRouter, usePathname } from 'next/navigation'
 import { Button, short, Dialog, ThemeSelector, Tooltip } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { day, pretty } from '../lib/format'
-import { Page, paths, allowed, owner } from './navigation'
+import { Page, paths, allowed, owner, settingsPages, isSetting } from './navigation'
 import { WorkspaceContext } from './workspace'
 import { Logo } from './Logo'
 import { Sidebar } from './Sidebar'
@@ -211,24 +212,32 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   }
   // My apps is a launcher: the app cards are the navigation, so it has no sidebar.
   const home = !app
-  const schoolLabel = home ? 'Switch schools' : undefined
+  // My apps and the school settings pages belong to the main shell, so they have no app sidebar.
+  const settings = isSetting(pending ?? section)
+  const bare = home || settings
+  const schoolLabel = bare ? 'Switch schools' : undefined
+  const settingLinks = settingsPages.filter((page) => allowed(page, data.permissions))
   return (
     <div
       className={
-        'shell ' + (home ? 'home ' : '') + (drawer ? 'expanded ' : '') + (compact ? 'compact' : '')
+        'shell ' +
+        (bare ? 'bare ' : '') +
+        (home ? 'home ' : '') +
+        (drawer ? 'expanded ' : '') +
+        (compact ? 'compact' : '')
       }
     >
-      {drawer && !home && (
+      {drawer && !bare && (
         <button
           className="overlay"
           onClick={() => setDrawer(false)}
           aria-label="Close navigation"
         />
       )}
-      {!home && <Sidebar {...{ app, data, section, pending, open, accountMenu, setDrawer }} />}
+      {!bare && <Sidebar {...{ app, data, section, pending, open, accountMenu, setDrawer }} />}
       <main>
         <div className="bar">
-          {home ? (
+          {bare ? (
             <Logo />
           ) : (
             <>
@@ -275,6 +284,17 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
               {pretty(day(), true)}
             </span>
             <ThemeSelector />
+            {!settings && settingLinks.length > 0 && (
+              <Tooltip label="School settings">
+                <button
+                  aria-label="School settings"
+                  className="icon"
+                  onClick={() => open(settingLinks[0])}
+                >
+                  <Settings size={16} />
+                </button>
+              </Tooltip>
+            )}
             <Tooltip label="Refresh data">
               <button
                 aria-label="Refresh data"
@@ -302,6 +322,19 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
               {error}
               <button onClick={() => setLogin(true)}>Sign in</button>
             </div>
+          )}
+          {settings && (
+            <nav className="settings-tabs" aria-label="School settings">
+              {settingLinks.map((page) => (
+                <button
+                  key={page}
+                  aria-current={(pending ?? section) === page ? 'page' : undefined}
+                  onClick={() => open(page)}
+                >
+                  {page}
+                </button>
+              ))}
+            </nav>
           )}
           <WorkspaceContext.Provider
             key={token}

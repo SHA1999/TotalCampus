@@ -6,7 +6,7 @@ Staff, parents and students sign in with a username and password. Parents can in
 
 Start the [local demo](../README.md#start). The demo selector still opens Maple Grove or Cedar Heights as `staff-<school>`. Its generated password is in `.local/demo/accounts.json`.
 
-1. Open **Security** from the launcher sidebar, or from the account menu (**Security and sessions**). Change the password, add a recovery mobile, turn on two-step sign-in, or sign out other sessions.
+1. Open **Security** from My apps, the **School settings** (gear) button in the header, or the account menu (**Security and sessions**). Team access, Audit log and Security open in the main shell, without an app sidebar, with tabs to move between them. Change the password, add a recovery mobile, turn on two-step sign-in, or sign out other sessions.
 2. Turn on two-step sign-in: enter the current password, add the setup key to an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password and similar), and type the six-digit code. Save the eight recovery codes. They are shown once.
 3. Sign in from another tab with **Sign in with a username**. After the password, the form asks for the code. A recovery code works once in its place.
 4. Open **Audit log** as an administrator. **Activity** lists sign-ins, account changes and record changes, newest first, with filters by type and username, paging and CSV download. **Sessions** lists every open session and can end one. **Accounts** shows each sign-in's two-step status, lock, last sign-in and open sessions, with **Unlock**, **Reset two-step** and **Sign out everywhere**.

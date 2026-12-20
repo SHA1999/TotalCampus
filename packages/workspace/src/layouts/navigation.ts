@@ -41,6 +41,9 @@ export const crmPages = [
   'CRM settings',
 ] as const
 export type Page = keyof typeof paths
+// School-wide settings. They belong to the main shell, not to an app, so they show without an app sidebar.
+export const settingsPages = ['Team access', 'Audit log', 'Security'] as const
+export const isSetting = (page: Page) => (settingsPages as readonly Page[]).includes(page)
 export const paths = {
   Apps: '/',
   CRM: '/crm',

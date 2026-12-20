@@ -524,6 +524,11 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 **Example:** The administrator's ERP sidebar lists **Core ERP** (Accounting, Purchasing, Stock, Assets) first, then **School** (Students, Attendance, Timetable, Exams, Certificates, Fees, Fee billing, Transport, Hostel, Notices, Notifications, Family messages). Test Accountant (Accounts User) sees all of Core ERP but under School only Fees, Fee billing, Transport and Hostel. Test Teacher (Education User) sees no Core ERP heading, only the school day pages, and opening `/erp/accounting` shows an access message.
 **Checks:** headings appear only when the person may open a page under them, and the order stays the same for every role.
 
+### ACC-05 Open school settings from any app
+**Who:** Administrator. **Where:** the **School settings** (gear) button in the header.
+**Example:** While working in CRM Leads, the administrator presses **School settings** and lands on **Team access**, which opens in the main shell with no CRM sidebar. The **Audit log** and **Security** tabs move between the three settings pages, and **Apps** returns to My apps.
+**Checks:** settings pages have no app sidebar, and the header shows the school settings tabs instead.
+
 ## Not covered by browser tests yet
 
 | Capability | Why | Where it is tested instead |

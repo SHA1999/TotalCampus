@@ -122,4 +122,25 @@ export default function accessUseCases(useCase) {
       await teacher.getByText(/don’t have access/).waitFor()
     },
   )
+
+  useCase('ACC-05', 'Open school settings from any app', async ({ openTab }) => {
+    const { page, button, press, app, open, heading } = await openTab()
+    await app('CRM')
+    await open('Leads')
+    await press('School settings')
+    await heading('Team access')
+    assert.equal(await page.locator('aside').count(), 0)
+    const tabs = page.getByRole('navigation', { name: 'School settings' })
+    assert.equal(
+      await tabs.getByRole('button', { name: 'Team access' }).getAttribute('aria-current'),
+      'page',
+    )
+    await tabs.getByRole('button', { name: 'Audit log', exact: true }).click()
+    await heading('Audit log')
+    await tabs.getByRole('button', { name: 'Security', exact: true }).click()
+    await heading('Security')
+    assert.equal(await page.locator('aside').count(), 0)
+    await press('Apps')
+    await button('Open CRM').waitFor()
+  })
 }
