@@ -19,6 +19,7 @@ import { PortalController } from './portal.controller'
 import { LearningController } from './learning.controller'
 import { LearningFilesController } from './files.controller'
 import { OnlineLearningController } from './onlineLearning.controller'
+import { NotificationsController } from './notifications.controller'
 
 @Module({
   controllers: [
@@ -39,6 +40,7 @@ import { OnlineLearningController } from './onlineLearning.controller'
     LearningController,
     OnlineLearningController,
     LearningFilesController,
+    NotificationsController,
   ],
 })
 class ApiModule {}

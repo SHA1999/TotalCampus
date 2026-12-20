@@ -1,17 +1,27 @@
 'use client'
 import { useState } from 'react'
-import type { Family, FamilyChild, FamilyRecord } from '@campus/contracts'
+import type { Family, FamilyChild, FamilyInbox, FamilyRecord, Messages } from '@campus/contracts'
 import { Select, Tabs } from '@campus/ui'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useReport } from '@campus/workspace/features/forms/shared'
+import { AlertsView } from './AlertsView'
 import { AttendanceView } from './AttendanceView'
 import { ExamsView } from './ExamsView'
 import { FeesView } from './FeesView'
+import { MessagesView } from './MessagesView'
 import { OverviewView } from './OverviewView'
 import { TimetableView } from './TimetableView'
 import './portal.css'
 
-const views = ['Overview', 'Attendance', 'Timetable', 'Exams', 'Fees'] as const
+const views = [
+  'Overview',
+  'Attendance',
+  'Timetable',
+  'Exams',
+  'Fees',
+  'Messages',
+  'Alerts',
+] as const
 
 export function PortalPage() {
   const { data, error, reload } = useReport<Family>('portal')
@@ -71,6 +81,19 @@ function describe(child: FamilyChild) {
 function ChildRecord({ family, child }: { family: Family; child: FamilyChild }) {
   const { data, error, reload } = useReport<FamilyRecord>('portal/students/' + child.id)
   const [view, setView] = useState<string>('Overview')
+  // Unread counts on the tab labels. Each view reloads them after a change.
+  const alerts = useReport<FamilyInbox>('portal/notifications')
+  const messages = useReport<Messages>('messages')
+  const unreadAlerts = alerts.data?.unread ?? 0
+  const unreadMessages =
+    messages.data?.threads.filter((t) => t.unread && t.studentId === child.id).length ?? 0
+  const labels = views.map((v) =>
+    v === 'Alerts' && unreadAlerts
+      ? `Alerts (${unreadAlerts})`
+      : v === 'Messages' && unreadMessages
+        ? `Messages (${unreadMessages})`
+        : v,
+  )
   if (!data)
     return error ? (
       <div role="alert">
@@ -83,7 +106,11 @@ function ChildRecord({ family, child }: { family: Family; child: FamilyChild }) 
   return (
     <>
       {error && <div role="alert">{error}</div>}
-      <Tabs values={views} value={view} select={setView} />
+      <Tabs
+        values={labels}
+        value={labels[views.indexOf(view as (typeof views)[number])]}
+        select={(label) => setView(views[labels.indexOf(label)])}
+      />
       {view === 'Overview' && <OverviewView {...shared} notices={family.notices} />}
       {view === 'Attendance' && <AttendanceView {...shared} reload={reload} />}
       {view === 'Timetable' && <TimetableView record={data} today={family.today} />}
@@ -91,6 +118,8 @@ function ChildRecord({ family, child }: { family: Family; child: FamilyChild }) 
       {view === 'Fees' && (
         <FeesView record={data} child={child} today={family.today} reload={reload} />
       )}
+      {view === 'Messages' && <MessagesView child={child} changed={() => void messages.reload()} />}
+      {view === 'Alerts' && <AlertsView changed={() => void alerts.reload()} />}
     </>
   )
 }
