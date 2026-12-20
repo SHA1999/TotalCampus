@@ -135,6 +135,13 @@ export async function notificationTests({ t, call, read, a, b, worker, processEv
     const { bills } = await ok(call('portal/students/' + maple.child.studentId, maple.parent))
     const bill = bills.find((x) => x.outstanding > 0)
     assert.ok(bill)
+    // Online fee checks may already have paid towards this bill, so count only new receipts.
+    const receipts = async () =>
+      (await inbox(maple)).notifications.filter(
+        (x) => x.event === 'Payment receipt' && x.body.includes(bill.label),
+      )
+    await drain()
+    const before = (await receipts()).length
     const payment = {
       requestId: randomUUID(),
       kind: 'Payment',
@@ -146,11 +153,9 @@ export async function notificationTests({ t, call, read, a, b, worker, processEv
     await ok(call(`erp/bills/${bill.id}/payments`, a, payment))
     await ok(call(`erp/bills/${bill.id}/payments`, a, payment))
     await drain()
-    const receipts = (await inbox(maple)).notifications.filter(
-      (x) => x.event === 'Payment receipt' && x.body.includes(bill.label),
-    )
-    assert.equal(receipts.length, 1)
-    assert.match(receipts[0].body, /₹1 by UPI/)
+    const after = await receipts()
+    assert.equal(after.length, before + 1)
+    assert.ok(after.some((x) => /₹1 by UPI/.test(x.body)))
   })
 
   await t.test('Families can turn off an alert and mark alerts read', async () => {

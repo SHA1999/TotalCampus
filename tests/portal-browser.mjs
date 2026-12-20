@@ -154,7 +154,14 @@ export async function portalJourney({ page, button, dialog, choose, switchProduc
   await page.getByRole('note').filter({ hasText: 'Email is turned on' }).waitFor()
   await page.screenshot({ path: '.local/notification-templates.png', fullPage: true })
   await button('Delivery log').click()
-  await page.getByText('New message about Test Learner Rao').first().waitFor()
+  // The worker delivers alerts each second, and the log shows what was delivered when it loaded.
+  const delivered = page.getByText('New message about Test Learner Rao').first()
+  for (let i = 0; i < 10 && !(await delivered.isVisible()); i++) {
+    await page.waitForTimeout(1000)
+    await page.reload()
+    await button('Delivery log').click()
+  }
+  await delivered.waitFor()
   await page.screenshot({ path: '.local/notification-log.png', fullPage: true })
 
   await tab.reload()

@@ -428,7 +428,7 @@ export type LearnerWorkDetail = LearnerWork & {
   closed: boolean
 }
 
-export type Certificate = { code: string; student: string; course: string; finished: string }
+export type CourseCertificate = { code: string; student: string; course: string; finished: string }
 export type LearnerCourseCard = {
   id: string
   title: string
@@ -441,6 +441,6 @@ export type LearnerCourseCard = {
   joined: string | null
   attempts: number
   best: number | null
-  certificate: Certificate | null
+  certificate: CourseCertificate | null
 }
 export type LearnerOpenCourse = LearnerCourse & { questions: AskedQuestion[] }

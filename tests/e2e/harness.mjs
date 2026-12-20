@@ -2,6 +2,7 @@
 // and gives each use case a fresh browser tab that only talks to loopback.
 import { zones } from '../../packages/workspace/zones.mjs'
 import { chromium } from 'playwright'
+import { caller } from '../../tools/learning-demo.mjs'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { spawn, execFileSync } from 'node:child_process'
@@ -110,17 +111,7 @@ export async function startCampus() {
       }
     }
     // Calls the API directly, as the learning demo script does.
-    const call = async (path, token, body, method = body ? 'POST' : 'GET') => {
-      const res = await fetch(apiOrigin + '/' + path, {
-        method,
-        headers: {
-          ...(body ? { 'Content-Type': 'application/json' } : {}),
-          ...(token ? { Authorization: 'Bearer ' + token } : {}),
-        },
-        body: body ? JSON.stringify(body) : undefined,
-      })
-      return { status: res.status, data: await res.json() }
-    }
+    const call = caller(apiOrigin)
     return { openTab, closeTabs, call, errors, stop }
   } catch (e) {
     await stop()

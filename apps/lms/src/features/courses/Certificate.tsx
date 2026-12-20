@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import type { Certificate as Award } from '@campus/contracts'
+import type { CourseCertificate as Award } from '@campus/contracts'
 import { pretty } from '@campus/workspace/lib/format'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 

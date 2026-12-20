@@ -349,7 +349,7 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 ### LMS-04 Organise units and lessons as a teacher
 **Who:** Teacher or Course Creator. **Where:** the class → **Lessons**.
 **Example:** Leela adds the unit Sound and the lesson Echoes, visible to students, linking https://example.com/echo. She moves Sound up. Deleting Sound is refused while it still has lessons.
-**Checks:** a unit needs a title, a lesson needs text or a link, and a link must start with https://.
+**Checks:** a unit needs a title, a lesson needs text, a link or a file, and a link must start with https://.
 
 ### LMS-05 Follow each student’s progress as a teacher
 **Who:** Teacher. **Where:** the class → **Students**.
