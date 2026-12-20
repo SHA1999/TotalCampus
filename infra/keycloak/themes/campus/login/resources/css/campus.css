@@ -1,0 +1,26 @@
+/* Matches the TotalCampus workspace. Colours and shapes only, so Keycloak upgrades keep their layout. */
+:root {
+  --campus-ink: #09090b;
+  --pf-v5-global--primary-color--100: #09090b;
+  --pf-v5-global--primary-color--200: #27272a;
+  --pf-v5-global--link--Color: #3f3f46;
+  --pf-v5-global--link--Color--hover: #09090b;
+}
+.login-pf body {
+  background: #f4f4f5;
+}
+.pf-v5-c-login__main {
+  border: 1px solid #e4e4e7;
+  border-radius: 12px;
+}
+.pf-v5-c-button.pf-m-primary {
+  background-color: var(--campus-ink);
+  color: #fff;
+  border-radius: 8px;
+}
+.login-pf #kc-header #kc-header-wrapper {
+  color: var(--campus-ink) !important;
+  font-size: 24px;
+  letter-spacing: 0;
+  text-transform: none;
+}

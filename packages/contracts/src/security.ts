@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { contactPhone, credentials, login } from './crm'
+import type { Permissions, School } from './index'
 
 const school = credentials.shape.school
 const password = credentials.shape.password
@@ -42,7 +43,8 @@ export const auditQuery = z.strictObject({
 
 export type SignInResult = { token: string } | { challenge: string }
 export type CodeSent = { message: string; preview?: string }
-export type SessionMethod = 'Password' | 'Password and code' | 'Mobile code' | 'Demo'
+export type SessionMethod =
+  'Password' | 'Password and code' | 'Mobile code' | 'Demo' | 'Keycloak' | 'Access token'
 export type SignInSession = {
   id: string
   login: string
@@ -55,6 +57,8 @@ export type SignInSession = {
   current: boolean
 }
 export type SecurityOverview = {
+  // Who keeps the password and the two-step codes.
+  provider: 'local' | 'keycloak'
   login: string
   name: string
   family: boolean
@@ -65,6 +69,13 @@ export type SecurityOverview = {
   passwordChanged: string | null
   recoveryCodesLeft: number
   sessions: SignInSession[]
+}
+// What an app server needs to decide whether a page may open.
+export type CurrentSession = {
+  school: School
+  login: string
+  name: string
+  permissions: Permissions
 }
 export type TwoStepSetup = { secret: string; uri: string }
 export type AccountSecurity = {

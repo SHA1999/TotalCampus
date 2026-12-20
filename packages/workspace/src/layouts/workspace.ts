@@ -5,7 +5,10 @@ import { createContext, useContext } from 'react'
 type Session = {
   open: (page: Page) => void
   data: Workspace
+  // Empty when the browser holds the session in a cookie.
   token: string
+  // Keycloak keeps the sign-in.
+  sso: boolean
   refresh: () => Promise<boolean>
   // Replaces the session token, for example after a password change.
   renew: (token: string) => Promise<boolean>

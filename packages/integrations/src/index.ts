@@ -31,3 +31,19 @@ export { sendCode, sandboxOutbox, type CodeMessage, type CodeDelivery } from './
 export { razorpay, sandbox, sandboxCheckout, signSandbox, type Gateway } from './razorpay'
 export { sendNotification, sendTwilioSms, notificationProviders, type Outgoing } from './notify'
 export { facebookLead } from './leads'
+export {
+  keycloak,
+  KeycloakRefused,
+  KeycloakUnavailable,
+  type Keycloak,
+  type KeycloakApp,
+  type KeycloakSettings,
+  type Grant,
+  type Verified,
+} from './keycloak'
+export {
+  keycloakAdmin,
+  type KeycloakAdmin,
+  type KeycloakCredential,
+  type KeycloakEvent,
+} from './keycloakAdmin'

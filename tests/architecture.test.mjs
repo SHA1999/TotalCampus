@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { globSync, readFileSync } from 'node:fs'
+import { existsSync, globSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import { zones, shellConfig, productConfig } from '../packages/workspace/zones.mjs'
+import { roleDescriptions } from '../infra/keycloak/roles.mjs'
 import ts from 'typescript'
 
 const allowed = {
@@ -45,7 +46,10 @@ test('The shell owns only the launcher and proxies each product to a distinct se
   const publicPages = []
   const routes = await shellConfig.rewrites()
   const ports = new Set([3000])
-  assert.equal(globSync('apps/web/src/app/**/page.tsx').length, 1)
+  // Every server also has its own page for someone who signed out or has no access.
+  const open = 'signed-out'
+  assert.equal(globSync('apps/web/src/app/**/page.tsx').length, 2)
+  assert.ok(existsSync('apps/web/src/app/' + open + '/page.tsx'))
   const shell = JSON.parse(readFileSync('apps/web/package.json', 'utf8'))
   for (const [app, { port, paths }] of Object.entries(zones)) {
     const root = 'apps/' + app + '/src/app'
@@ -65,7 +69,7 @@ test('The shell owns only the launcher and proxies each product to a distinct se
     }
     for (const file of globSync(root + '/**/page.tsx')) {
       const route = relative(root, dirname(file)).replaceAll('\\', '/')
-      if (!route) continue
+      if (!route || route === open) continue
       assert.ok(paths.includes(route.split('/')[0]))
       // Families open the application pages without a session, so they are not in the sidebar.
       if (route.startsWith('apply/')) {
@@ -87,4 +91,22 @@ test('Default dev starts shell, every product, API and worker', () => {
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
   const match = scripts.dev.match(/turbo run dev --concurrency=(\d+)$/)
   assert.ok(match && Number(match[1]) > Object.keys(zones).length + 3)
+})
+test('Every server checks the sign-in before it serves a page', () => {
+  for (const app of ['web', ...Object.keys(zones)]) {
+    const source = readFileSync('apps/' + app + '/src/proxy.ts', 'utf8')
+    assert.match(source, /guard as proxy/, app)
+    // Only the API, static files and the two kinds of public page are left out.
+    const matcher = /matcher: \[?['"]([^'"]+)['"]/.exec(source)?.[1]
+    const covered = new RegExp('^' + matcher.replaceAll('\\\\', '\\') + '$')
+    // The product servers guard their own pages, also when a request comes through the shell.
+    const paths = app === 'web' ? ['/'] : zones[app].paths.map((p) => '/' + p)
+    for (const path of paths.filter((p) => p !== '/apply'))
+      assert.ok(covered.test(path), app + ' ' + path)
+    assert.ok(!covered.test('/signed-out'), app)
+  }
+})
+test('Keycloak offers exactly the roles that the school knows', async () => {
+  const { roles } = await import('../packages/contracts/dist/index.js')
+  assert.deepEqual(Object.keys(roleDescriptions).sort(), [...roles].sort())
 })

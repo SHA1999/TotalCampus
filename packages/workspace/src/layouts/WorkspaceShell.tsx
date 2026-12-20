@@ -16,7 +16,7 @@ import {
 import { type App, type School, type Workspace } from '@campus/contracts'
 import { useRouter, usePathname } from 'next/navigation'
 import { Button, short, Dialog, ThemeSelector, Tooltip } from '@campus/ui'
-import { request } from '@campus/api-client'
+import { request, sessionEnded, signInUrl } from '@campus/api-client'
 import { day, pretty } from '../lib/format'
 import { Page, paths, allowed, owner, settingsPages, isSetting } from './navigation'
 import { WorkspaceContext } from './workspace'
@@ -33,7 +33,8 @@ const names = { maple: 'Maple Grove School', cedar: 'Cedar Heights School' }
 // Families apply without signing in. Their pages skip the staff session entirely.
 export function WorkspaceShell({ children, app }: { children: ReactNode; app?: App }) {
   const pathname = usePathname()
-  if (pathname?.startsWith('/apply/')) return <div className="public-page">{children}</div>
+  if (pathname?.startsWith('/apply/') || pathname === '/signed-out')
+    return <div className="public-page">{children}</div>
   return <StaffShell app={app}>{children}</StaffShell>
 }
 function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
@@ -51,6 +52,9 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     [token, setToken] = useState('')
   const [login, setLogin] = useState(false)
   const [requireLogin, setRequireLogin] = useState(false)
+  const [sso, setSso] = useState(false),
+    [account, setAccount] = useState(false),
+    [ended, setEnded] = useState(false)
   const [inboxLead, setInboxLead] = useState<string>()
   const [schoolMenu, setSchoolMenu] = useState(false),
     [drawer, setDrawer] = useState(false),
@@ -102,6 +106,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     } catch (err) {
       if (sequence.current === step) {
         if (
+          !sso &&
           (!auth || resume) &&
           !which &&
           /membership is inactive|renew your session/.test((err as Error).message)
@@ -120,8 +125,29 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     }
   }
   useEffect(() => {
+    let keycloak = false,
+      opened = false
+    const signIn = () => {
+      if (!keycloak) return
+      // Keep an open page and its unsaved text. A page that never opened goes straight to sign-in.
+      if (opened) setEnded(true)
+      else window.location.assign(signInUrl(window.location.pathname + window.location.search))
+    }
+    // Another tab or an administrator may have ended the session while this tab was hidden.
+    const check = () => {
+      if (opened && document.visibilityState === 'visible')
+        void request('auth/session').catch(() => undefined)
+    }
+    window.addEventListener(sessionEnded, signIn)
+    document.addEventListener('visibilitychange', check)
     request<{ mode: string; demo?: boolean }>('health')
-      .then((r) => {
+      .then(async (r) => {
+        if (r.mode === 'keycloak') {
+          keycloak = true
+          setSso(true)
+          opened = await load()
+          return
+        }
         const session = sessionStorage.getItem('tc-session')
         if (session) void load(undefined, session, true)
         else if (r.mode === 'staff' || r.demo === false || sessionStorage.getItem('tc-staff'))
@@ -146,11 +172,13 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     window.addEventListener('pageshow', restore)
     window.addEventListener('keydown', onkey)
     return () => {
+      window.removeEventListener(sessionEnded, signIn)
+      document.removeEventListener('visibilitychange', check)
       window.removeEventListener('keydown', onkey)
       window.removeEventListener('pageshow', restore)
     }
   }, [])
-  if (!data && requireLogin)
+  if (!data && requireLogin && !sso)
     return (
       <div className="loading">
         <Logo />
@@ -169,7 +197,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           <>
             <ThemeSelector />
             <div role="alert">{error}</div>
-            <Button variant="secondary" onClick={() => load('maple')}>
+            <Button variant="secondary" onClick={() => load(sso ? undefined : 'maple')}>
               Try again
             </Button>
           </>
@@ -185,7 +213,17 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     sessionStorage.setItem('tc-session', next)
     return load(undefined, next, true)
   }
-  function signOut() {
+  async function signOut() {
+    if (sso) {
+      try {
+        const { everywhere } = await request<{ everywhere: boolean }>('auth/oidc/logout', '', {})
+        window.location.assign('/signed-out' + (everywhere ? '' : '?reason=partial'))
+      } catch (err) {
+        setAccount(false)
+        setError((err as Error).message)
+      }
+      return
+    }
     void request('auth/logout', token, {}).catch(() => undefined)
     sessionStorage.removeItem('tc-session')
     sequence.current++
@@ -207,7 +245,8 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     </button>
   )
   const accountMenu = () => {
-    if (data.crm.staffOnly || sessionStorage.getItem('tc-staff')) setLogin(true)
+    if (sso) setAccount(true)
+    else if (data.crm.staffOnly || sessionStorage.getItem('tc-staff')) setLogin(true)
     else setSchoolMenu(true)
   }
   // My apps is a launcher: the app cards are the navigation, so it has no sidebar.
@@ -215,7 +254,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   // My apps and the school settings pages belong to the main shell, so they have no app sidebar.
   const settings = isSetting(pending ?? section)
   const bare = home || settings
-  const schoolLabel = bare ? 'Switch schools' : undefined
+  const schoolLabel = sso ? 'Your account' : bare ? 'Switch schools' : undefined
   const settingLinks = settingsPages.filter((page) => allowed(page, data.permissions))
   return (
     <div
@@ -234,7 +273,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           aria-label="Close navigation"
         />
       )}
-      {!bare && <Sidebar {...{ app, data, section, pending, open, accountMenu, setDrawer }} />}
+      {!bare && <Sidebar {...{ app, data, section, pending, open, accountMenu, setDrawer, sso }} />}
       <main>
         <div className="bar">
           {bare ? (
@@ -277,7 +316,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           )}
           <div className="bar-end">
             <button className="mobile-school" onClick={accountMenu} aria-label={schoolLabel}>
-              {data.name.split(' ')[0]} · {data.crm.staffOnly ? 'Staff' : 'Demo'}
+              {data.name.split(' ')[0]} · {sso ? 'Account' : data.crm.staffOnly ? 'Staff' : 'Demo'}
             </button>
             <span className="date">
               <CalendarDays size={16} />
@@ -306,7 +345,11 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
                 <RefreshCw size={16} className={busy ? 'spin' : ''} />
               </button>
             </Tooltip>
-            <button className="avatar tone0" aria-label="Change demo school" onClick={accountMenu}>
+            <button
+              className="avatar tone0"
+              aria-label={sso ? 'Your account' : 'Change demo school'}
+              onClick={accountMenu}
+            >
               {short(data.operator)}
             </button>
           </div>
@@ -320,7 +363,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           {error && (
             <div role="alert">
               {error}
-              <button onClick={() => setLogin(true)}>Sign in</button>
+              {!sso && <button onClick={() => setLogin(true)}>Sign in</button>}
             </div>
           )}
           {settings && (
@@ -342,6 +385,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
               data,
               open,
               token,
+              sso,
               busy,
               refresh: () => load(),
               renew,
@@ -364,13 +408,42 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           </WorkspaceContext.Provider>{' '}
         </div>
       </main>
+      {account && (
+        <Dialog title="Your account" close={() => setAccount(false)}>
+          <div className="switcher">
+            <p>
+              <strong>{data.operator}</strong> · {data.crm.login}@{data.school}
+              <br />
+              {data.name}
+            </p>
+            {security(() => setAccount(false))}
+          </div>
+          <footer>
+            <Button onClick={() => void signOut()}>Sign out</Button>
+          </footer>
+        </Dialog>
+      )}
+      {ended && (
+        <Dialog title="Your session has ended" close={() => setEnded(false)}>
+          <div className="switcher">
+            <p>Sign in again to continue on this page. Copy any text you have not saved first.</p>
+          </div>
+          <footer>
+            <Button asChild>
+              <a href={signInUrl(window.location.pathname + window.location.search)}>
+                Sign in again
+              </a>
+            </Button>
+          </footer>
+        </Dialog>
+      )}
       {login && (
         <Dialog title="Sign in" close={() => setLogin(false)}>
           <StaffLogin submit={(t) => load(undefined, t)} close={() => setLogin(false)} />
           {(data.crm.staffOnly || sessionStorage.getItem('tc-staff')) && (
             <footer>
               {security(() => setLogin(false))}
-              <button className="text-action" onClick={signOut}>
+              <button className="text-action" onClick={() => void signOut()}>
                 Sign out
               </button>
             </footer>

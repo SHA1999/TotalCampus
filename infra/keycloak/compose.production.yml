@@ -1,0 +1,18 @@
+# Production: TLS ends at a reverse proxy on this host, which forwards to the loopback port below.
+# The proxy must replace the X-Forwarded-* headers and publish only /realms/ and /resources/.
+services:
+  database:
+    deploy:
+      resources:
+        limits: { memory: 1g }
+  keycloak:
+    ports:
+      - '127.0.0.1:${TC_KEYCLOAK_PORT:-8180}:8080'
+    environment:
+      KC_PROXY_HEADERS: xforwarded
+      KC_PROXY_TRUSTED_ADDRESSES: ${KC_PROXY_TRUSTED_ADDRESSES:?Set the address of the reverse proxy}
+      KC_HOSTNAME_ADMIN: ${KC_HOSTNAME_ADMIN:?Set a private address for the admin console}
+      KC_LOG_LEVEL: info
+    deploy:
+      resources:
+        limits: { memory: 2g }

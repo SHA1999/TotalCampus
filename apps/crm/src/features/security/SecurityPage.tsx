@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { KeyRound, Smartphone, ShieldCheck, MonitorSmartphone, Copy } from 'lucide-react'
 import type { SecurityOverview, TwoStepSetup } from '@campus/contracts'
 import { Button, Dialog, Form, useConfirmation } from '@campus/ui'
-import { request } from '@campus/api-client'
+import { request, signInUrl } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { ActionDialog, useNotice, useReport } from '@campus/workspace/features/forms/shared'
@@ -25,6 +25,13 @@ export function SecurityPage() {
       sessionStorage.removeItem(flash)
       setNotice(message)
     }
+    const query = new URLSearchParams(window.location.search)
+    if (query.has('updated')) {
+      setNotice(
+        query.get('updated') === '1' ? 'Your sign-in settings were updated' : 'No change made',
+      )
+      window.history.replaceState(null, '', window.location.pathname)
+    }
   }, [setNotice])
   if (!data)
     return error ? (
@@ -39,13 +46,21 @@ export function SecurityPage() {
     setNotice(message)
     void reload()
   }
+  const keycloak = data.provider === 'keycloak'
+  // Keycloak asks for the password and the codes on its own page, then returns here.
+  const change = (action: 'password' | 'two-step' | 'two-step-off') =>
+    window.location.assign(signInUrl('/access/security', { action }))
   const others = data.sessions.filter((s) => !s.current).length
   return (
     <div className="finance-page security-page">
       <header className="heading">
         <div>
           <h1>Security</h1>
-          <p>Your password, recovery mobile, two-step sign-in and where you are signed in.</p>
+          <p>
+            {keycloak
+              ? 'Your password, two-step sign-in and where you are signed in.'
+              : 'Your password, recovery mobile, two-step sign-in and where you are signed in.'}
+          </p>
         </div>
       </header>
       {error && <div role="alert">{error}</div>}
@@ -62,28 +77,33 @@ export function SecurityPage() {
                 : 'Set by a school administrator'}
             </p>
           </div>
-          <Button variant="secondary" onClick={() => setDialog('password')}>
+          <Button
+            variant="secondary"
+            onClick={() => (keycloak ? change('password') : setDialog('password'))}
+          >
             Change password
           </Button>
         </section>
-        <section className="panel" aria-labelledby="phone-title">
-          <span className="metric-icon">
-            <Smartphone size={18} />
-          </span>
-          <div>
-            <h2 id="phone-title">Recovery mobile</h2>
-            <p>
-              {data.recoveryPhone
-                ? 'Reset codes go to ' + data.recoveryPhone
-                : data.family
-                  ? 'Codes go to the mobile number the school has verified'
-                  : 'Not set. Add one so you can reset a forgotten password.'}
-            </p>
-          </div>
-          <Button variant="secondary" onClick={() => setDialog('phone')}>
-            {data.recoveryPhone ? 'Change mobile' : 'Add mobile'}
-          </Button>
-        </section>
+        {!keycloak && (
+          <section className="panel" aria-labelledby="phone-title">
+            <span className="metric-icon">
+              <Smartphone size={18} />
+            </span>
+            <div>
+              <h2 id="phone-title">Recovery mobile</h2>
+              <p>
+                {data.recoveryPhone
+                  ? 'Reset codes go to ' + data.recoveryPhone
+                  : data.family
+                    ? 'Codes go to the mobile number the school has verified'
+                    : 'Not set. Add one so you can reset a forgotten password.'}
+              </p>
+            </div>
+            <Button variant="secondary" onClick={() => setDialog('phone')}>
+              {data.recoveryPhone ? 'Change mobile' : 'Add mobile'}
+            </Button>
+          </section>
+        )}
         {!data.family && (
           <section className="panel" aria-labelledby="two-step-title">
             <span className="metric-icon">
@@ -98,13 +118,22 @@ export function SecurityPage() {
               </h2>
               <p>
                 {data.twoStep
-                  ? data.recoveryCodesLeft + ' of 8 recovery codes left'
+                  ? keycloak
+                    ? 'Sign-in asks for a code from your authenticator app'
+                    : data.recoveryCodesLeft + ' of 8 recovery codes left'
                   : data.admin
                     ? 'Recommended for administrators. You will need an authenticator app.'
                     : 'Ask for a code from an authenticator app after your password.'}
               </p>
             </div>
-            <Button variant="secondary" onClick={() => setDialog(data.twoStep ? 'off' : 'on')}>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                keycloak
+                  ? change(data.twoStep ? 'two-step-off' : 'two-step')
+                  : setDialog(data.twoStep ? 'off' : 'on')
+              }
+            >
               {data.twoStep ? 'Turn off' : 'Turn on'}
             </Button>
           </section>
@@ -116,7 +145,12 @@ export function SecurityPage() {
             <h2 id="sessions-title">
               <MonitorSmartphone size={17} aria-hidden /> Where you are signed in
             </h2>
-            <p>Each browser tab signs in separately. Sessions end after two idle hours.</p>
+            <p>
+              {keycloak
+                ? 'One sign-in opens every app in this browser.'
+                : 'Each browser tab signs in separately.'}{' '}
+              Sessions end after two idle hours.
+            </p>
           </div>
           <Button
             variant="secondary"

@@ -1,0 +1,60 @@
+# Shared by development and production. Run it through tools/keycloak.mjs, or with one of the
+# overlays next to this file. Every secret comes from the environment file, never from here.
+name: ${TC_KEYCLOAK_PROJECT:-totalcampus-keycloak}
+services:
+  database:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KC_DB_PASSWORD:?Set KC_DB_PASSWORD}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      - database:/var/lib/postgresql/data
+    networks: [private]
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U keycloak -d keycloak']
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  keycloak:
+    build: .
+    image: totalcampus/keycloak:26.8.3
+    restart: unless-stopped
+    command: ['start', '--optimized']
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      KC_DB_URL: jdbc:postgresql://database:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?Set KC_DB_PASSWORD}
+      KC_HOSTNAME: ${KC_HOSTNAME:?Set KC_HOSTNAME to the public address}
+      KC_HTTP_ENABLED: 'true'
+      # Used only when the master realm is first created. See docs/keycloak.md for rotating it.
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?Set KC_BOOTSTRAP_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?Set KC_BOOTSTRAP_ADMIN_PASSWORD}
+    networks: [private, edge]
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    healthcheck:
+      # The image has no curl. Bash asks the management port, which answers 503 until Keycloak is ready.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          head -n 1 <&3 | grep -q ' 200 '
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+networks:
+  # The database is reachable only from Keycloak.
+  private:
+    internal: true
+  edge: {}
+volumes:
+  database: {}

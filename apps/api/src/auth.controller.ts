@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Headers, HttpException, Param, Post, Query } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpException,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common'
 import {
   sessionChoice,
   credentials,
@@ -41,8 +51,19 @@ import {
   secureAccount,
   auditTrail,
   audit,
+  identityMode,
 } from '@campus/domain'
 import { db, ticket, actor, run, challenge, readChallenge, failure } from './session'
+import { device } from './device'
+import { LocalOnly } from './localOnly'
+import {
+  accountList,
+  auditWithKeycloak,
+  endOneSession,
+  endOthers,
+  keycloakOverview,
+  secureMember,
+} from './accounts'
 
 // A per-process brake in front of the database lockout. Unknown logins are slowed the same way.
 const attempts = new Map<string, { count: number; until: number }>()
@@ -65,30 +86,6 @@ async function confirming<T>(auth: string, work: () => Promise<T>) {
   return result
 }
 
-// Keeps a readable device label, not the full user agent.
-export function device(agent = '') {
-  const browser = /Edg\//.test(agent)
-    ? 'Edge'
-    : /Firefox\//.test(agent)
-      ? 'Firefox'
-      : /Chrome\//.test(agent)
-        ? 'Chrome'
-        : /Safari\//.test(agent)
-          ? 'Safari'
-          : 'Browser'
-  const system = /Android/.test(agent)
-    ? 'Android'
-    : /iPhone|iPad/.test(agent)
-      ? 'iOS'
-      : /Windows/.test(agent)
-        ? 'Windows'
-        : /Mac OS/.test(agent)
-          ? 'macOS'
-          : /Linux/.test(agent)
-            ? 'Linux'
-            : ''
-  return system ? browser + ' on ' + system : browser
-}
 const invalidLogin = () => new HttpException('Invalid login or password.', 401)
 const wrongCode = () => new HttpException('That code is not correct or has expired.', 401)
 const nobody = (school: string) => ({ school, user: '' })
@@ -96,9 +93,12 @@ const nobody = (school: string) => ({ school, user: '' })
 @Controller()
 export class AuthController {
   @Get('health') health() {
-    return { service: 'campus-api', mode: staffOnly() ? 'staff' : 'demo', demo: demoSelector() }
+    const mode = identityMode() === 'keycloak' ? 'keycloak' : staffOnly() ? 'staff' : 'demo'
+    return { service: 'campus-api', mode, demo: demoSelector() }
   }
-  @Post('demo') async demo(@Body() body: unknown, @Headers('user-agent') agent?: string) {
+  @UseGuards(LocalOnly)
+  @Post('demo')
+  async demo(@Body() body: unknown, @Headers('user-agent') agent?: string) {
     if (!demoSelector()) throw new HttpException('Staff sign-in required.', 403)
     const result = sessionChoice.safeParse(body)
     if (!result.success) throw new HttpException('Unknown demo school.', 400)
@@ -113,7 +113,9 @@ export class AuthController {
       failure(err)
     }
   }
-  @Post('login') async signin(
+  @UseGuards(LocalOnly)
+  @Post('login')
+  async signin(
     @Body() body: unknown,
     @Headers('user-agent') agent?: string,
   ): Promise<SignInResult> {
@@ -139,7 +141,9 @@ export class AuthController {
     release(key)
     return ticket(school, user, result.opened!)
   }
-  @Post('login/code') async code(@Body() body: unknown, @Headers('user-agent') agent?: string) {
+  @UseGuards(LocalOnly)
+  @Post('login/code')
+  async code(@Body() body: unknown, @Headers('user-agent') agent?: string) {
     const parsed = twoStepLogin.safeParse(body)
     if (!parsed.success)
       throw new HttpException('Enter the six-digit code or a recovery code.', 400)
@@ -162,7 +166,9 @@ export class AuthController {
     release('login:' + school + ':' + user)
     return ticket(school, user, opened)
   }
-  @Post('login/mobile') async mobile(@Body() body: unknown): Promise<CodeSent> {
+  @UseGuards(LocalOnly)
+  @Post('login/mobile')
+  async mobile(@Body() body: unknown): Promise<CodeSent> {
     const parsed = mobileStart.safeParse(body)
     if (!parsed.success) throw new HttpException('Enter a 10-digit Indian mobile number.', 400)
     const { school, phone } = parsed.data
@@ -180,10 +186,9 @@ export class AuthController {
       failure(err)
     }
   }
-  @Post('login/mobile/verify') async verify(
-    @Body() body: unknown,
-    @Headers('user-agent') agent?: string,
-  ) {
+  @UseGuards(LocalOnly)
+  @Post('login/mobile/verify')
+  async verify(@Body() body: unknown, @Headers('user-agent') agent?: string) {
     const parsed = mobileFinish.safeParse(body)
     if (!parsed.success) throw new HttpException('Enter the six-digit code.', 400)
     const { school, phone, code } = parsed.data
@@ -205,7 +210,9 @@ export class AuthController {
     release(key)
     return ticket(school, found.user, found.opened)
   }
-  @Post('password/reset') async reset(@Body() body: unknown): Promise<CodeSent> {
+  @UseGuards(LocalOnly)
+  @Post('password/reset')
+  async reset(@Body() body: unknown): Promise<CodeSent> {
     const parsed = resetStart.safeParse(body)
     if (!parsed.success) throw new HttpException('Choose a school and enter your username.', 400)
     const { school, login: user } = parsed.data
@@ -225,7 +232,9 @@ export class AuthController {
       failure(err)
     }
   }
-  @Post('password/reset/finish') async finish(@Body() body: unknown) {
+  @UseGuards(LocalOnly)
+  @Post('password/reset/finish')
+  async finish(@Body() body: unknown) {
     const parsed = resetFinish.safeParse(body)
     if (!parsed.success)
       throw new HttpException('Enter the code and a password of at least 12 characters.', 400)
@@ -251,9 +260,12 @@ export class AuthController {
 
   // Signed in.
   @Get('auth/security') security(@Headers('authorization') auth: string) {
+    if (identityMode() === 'keycloak') return keycloakOverview(auth)
     return run(auth, (tx) => securityOverview(tx, actor(auth).session))
   }
-  @Post('auth/logout') logout(@Headers('authorization') auth: string) {
+  @UseGuards(LocalOnly)
+  @Post('auth/logout')
+  logout(@Headers('authorization') auth: string) {
     const { session } = actor(auth)
     return run(auth, (tx) => endSession(tx, session, session))
   }
@@ -263,12 +275,16 @@ export class AuthController {
   ) {
     if (!/^[0-9a-f-]{36}$/.test(id))
       throw new HttpException('Record not found for this school.', 404)
+    if (identityMode() === 'keycloak') return endOneSession(auth, id)
     return run(auth, (tx) => endSession(tx, id, actor(auth).session))
   }
   @Post('auth/sessions/end-others') others(@Headers('authorization') auth: string) {
+    if (identityMode() === 'keycloak') return endOthers(auth)
     return run(auth, (tx) => endOtherSessions(tx, actor(auth).session))
   }
-  @Post('auth/password') async password(
+  @UseGuards(LocalOnly)
+  @Post('auth/password')
+  async password(
     @Headers('authorization') auth: string,
     @Body() body: unknown,
     @Headers('user-agent') agent?: string,
@@ -283,10 +299,9 @@ export class AuthController {
     )
     return ticket(me.school, me.user, opened)
   }
-  @Post('auth/recovery-phone') recovery(
-    @Headers('authorization') auth: string,
-    @Body() body: unknown,
-  ) {
+  @UseGuards(LocalOnly)
+  @Post('auth/recovery-phone')
+  recovery(@Headers('authorization') auth: string, @Body() body: unknown) {
     return confirming(auth, () =>
       run(auth, async (tx) => {
         const input = recoveryPhoneChange.parse(body)
@@ -295,10 +310,9 @@ export class AuthController {
       }),
     )
   }
-  @Post('auth/two-step/setup') setup(
-    @Headers('authorization') auth: string,
-    @Body() body: unknown,
-  ) {
+  @UseGuards(LocalOnly)
+  @Post('auth/two-step/setup')
+  setup(@Headers('authorization') auth: string, @Body() body: unknown) {
     const me = actor(auth)
     return confirming(auth, () =>
       run(auth, (tx) =>
@@ -306,23 +320,22 @@ export class AuthController {
       ),
     )
   }
-  @Post('auth/two-step/enable') enable(
-    @Headers('authorization') auth: string,
-    @Body() body: unknown,
-  ) {
+  @UseGuards(LocalOnly)
+  @Post('auth/two-step/enable')
+  enable(@Headers('authorization') auth: string, @Body() body: unknown) {
     return confirming(auth, () =>
       run(auth, (tx) => enableTwoStep(tx, twoStepEnable.parse(body).code)),
     )
   }
-  @Post('auth/two-step/disable') disable(
-    @Headers('authorization') auth: string,
-    @Body() body: unknown,
-  ) {
+  @UseGuards(LocalOnly)
+  @Post('auth/two-step/disable')
+  disable(@Headers('authorization') auth: string, @Body() body: unknown) {
     return confirming(auth, () =>
       run(auth, (tx) => disableTwoStep(tx, passwordCheck.parse(body).current)),
     )
   }
   @Get('auth/admin') admin(@Headers('authorization') auth: string) {
+    if (identityMode() === 'keycloak') return accountList(auth)
     return run(auth, (tx) => securityAdmin(tx, actor(auth).session))
   }
   @Post('auth/accounts/:login') account(
@@ -332,9 +345,13 @@ export class AuthController {
   ) {
     if (!loginName.safeParse(login).success)
       throw new HttpException('Record not found for this school.', 404)
-    return run(auth, (tx) => secureAccount(tx, login, accountChange.parse(body).change))
+    const parsed = accountChange.safeParse(body)
+    if (!parsed.success) throw new HttpException('Check the submitted fields.', 400)
+    if (identityMode() === 'keycloak') return secureMember(auth, login, parsed.data.change)
+    return run(auth, (tx) => secureAccount(tx, login, parsed.data.change))
   }
   @Get('auth/audit') audit(@Headers('authorization') auth: string, @Query() query: unknown) {
+    if (identityMode() === 'keycloak') return auditWithKeycloak(auth, query)
     return run(auth, (tx) => auditTrail(tx, query))
   }
 }

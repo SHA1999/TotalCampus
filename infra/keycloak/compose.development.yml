@@ -1,0 +1,8 @@
+# Local development: plain HTTP on loopback only.
+services:
+  keycloak:
+    ports:
+      - '127.0.0.1:${TC_KEYCLOAK_PORT:-8180}:8080'
+    # Lets Keycloak tell the API on this computer that a session has ended.
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'

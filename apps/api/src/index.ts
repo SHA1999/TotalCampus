@@ -3,6 +3,8 @@ import { Module } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify'
 import { db } from './session'
+import { checkIdentity, installGate } from './gate'
+import { OidcController } from './oidc.controller'
 import { AuthController } from './auth.controller'
 import { CRMController } from './crm.controller'
 import { IntegrationsController } from './integrations.controller'
@@ -26,6 +28,7 @@ import { CaptureController } from './capture.controller'
 @Module({
   controllers: [
     AuthController,
+    OidcController,
     CRMController,
     IntegrationsController,
     AdmissionsController,
@@ -49,6 +52,7 @@ import { CaptureController } from './capture.controller'
 })
 class ApiModule {}
 export async function start(port = Number(process.env.TC_API_PORT || 4010)) {
+  checkIdentity()
   const server = await NestFactory.create<NestFastifyApplication>(
     ApiModule,
     // A signed file address is longer than the usual limit on one part of a path.
@@ -65,13 +69,15 @@ export async function start(port = Number(process.env.TC_API_PORT || 4010)) {
       { parseAs: 'buffer', bodyLimit: 5000000 },
       (_req, body, done) => done(null, body),
     )
+  installGate(server.getHttpAdapter().getInstance())
   server.use(
     (_req: unknown, res: { setHeader: (key: string, val: string) => void }, next: () => void) => {
       res.setHeader('Cache-Control', 'private, no-store')
       next()
     },
   )
-  await server.listen(port, '127.0.0.1')
+  // Loopback unless a container or a Linux Docker host needs to reach it.
+  await server.listen(port, process.env.TC_API_HOST || '127.0.0.1')
   console.log('Demo API listening on ' + (await server.getUrl()))
   return { server, db }
 }

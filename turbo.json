@@ -10,7 +10,8 @@
         "!.next/cache/**"
       ],
       "env": [
-        "TC_API_PORT"
+        "TC_API_PORT",
+        "TC_WEB_PORT"
       ],
       "passThroughEnv": [
         "NEXT_TELEMETRY_DISABLED"

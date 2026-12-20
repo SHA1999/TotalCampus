@@ -1,9 +1,11 @@
 import { Checkbox } from '@campus/ui'
 import { roles } from '@campus/contracts'
+import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import type { EditorModel } from './useEditor'
 
 export function StaffFields({ model }: { model: EditorModel }) {
   const { kind, staff, check } = model
+  const { sso } = useWorkspace()
   return (
     <>
       {kind === 'staff' && (
@@ -45,6 +47,7 @@ export function StaffFields({ model }: { model: EditorModel }) {
           </fieldset>
           <label>
             {staff ? 'Reset password (optional)' : 'Password'}
+            {sso && <small>Temporary. They choose their own when they next sign in.</small>}
             <input
               autoComplete="new-password"
               name="password"

@@ -8,22 +8,24 @@ The CRM adds a shared inbox, calls, private recordings and attachments, contact 
 
 A runnable school admissions prototype for India. Two fictional schools share one PostgreSQL database. A single enquiry can become an enrolled student with a fee and class course. The product code is independent TypeScript. Frappe apps are used for feature discovery only.
 
-**Local demo only.** The school selector issues either demo identity without a password. Anyone reaching this demo can use both schools. Keep it on your own machine with sample data. Do not enter personal information, use it for real payments or deploy it to a public host.
+**Sample data only.** People sign in through [Keycloak](docs/keycloak.md), which runs in Docker, and one sign-in opens every app. `pnpm dev:local` runs the older demo without Docker, where a school selector issues either demo identity without a password. Keep the demo on your own machine. Do not enter personal information or use it for real payments.
 
 ## Start
 
-Use Node.js 24 and pnpm 11.25.0 as an ordinary, non-root user. Install pnpm with `npm install --global pnpm@11.25.0` if needed. The first installation downloads dependencies, including local PostgreSQL binaries. Linux x64 was tested. This demo needs no separate database service, Docker, Frappe install, cloud account or API keys.
+Use Node.js 24 and pnpm 11.25.0 as an ordinary, non-root user. Install pnpm with `npm install --global pnpm@11.25.0` if needed. The first installation downloads dependencies, including local PostgreSQL binaries. Linux x64 was tested. Start Docker Desktop, or Docker Engine with Compose, for Keycloak. This demo needs no separate database service, Frappe install, cloud account or API keys.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-One `pnpm dev` starts the shell (3000), CRM (3001), ERP (3002), LMS (3003), HRMS (3004), Portal (3005), API (4010) and worker. Each web server binds to loopback. Use the shell to switch apps under one origin. Each product port also opens directly.
+Sign in as `staff-maple@maple` or `staff-cedar@cedar`. The generated passwords are in `.local/demo/keycloak-accounts.json`. Without Docker, run `pnpm dev:local` instead.
 
-Open [127.0.0.1:3000](http://127.0.0.1:3000) when the web app and API are ready. Next.js reloads web changes. For TypeScript server or shared package edits run `pnpm watch:server` in a second terminal, or restart `pnpm dev` to rebuild. For a build without watchers run `pnpm build` then `pnpm start`. Both modes use the demo identities.
+One `pnpm dev` starts Keycloak (8180), the shell (3000), CRM (3001), ERP (3002), LMS (3003), HRMS (3004), Portal (3005), API (4010) and worker. Each web server binds to loopback. Use the shell to switch apps under one origin. Each product port also opens directly.
 
-Stop the app with Ctrl+C and run `pnpm db:stop` to stop PostgreSQL. The demo database persists in `.local/demo`. Setup applies migrations and seeds an empty database once. For a second, fresh demo, set `TC_HOME` to a new absolute directory outside source control and `TC_DB_PORT` to a free port before first startup. Use the same environment when stopping it.
+Open [127.0.0.1:3000](http://127.0.0.1:3000) when the web app and API are ready. Next.js reloads web changes. For TypeScript server or shared package edits run `pnpm watch:server` in a second terminal, or restart `pnpm dev` to rebuild. For a build without watchers run `pnpm build` then `pnpm start`. Both use Keycloak unless `TC_AUTH=local` is set.
+
+Stop the app with Ctrl+C and run `pnpm db:stop` and `pnpm auth:stop` to stop PostgreSQL and Keycloak. The demo database persists in `.local/demo`. Setup applies migrations and seeds an empty database once. For a second, fresh demo, set `TC_HOME` to a new absolute directory outside source control and `TC_DB_PORT` to a free port before first startup. Use the same environment when stopping it.
 
 ## Try the full flow
 
@@ -31,7 +33,7 @@ Stop the app with Ctrl+C and run `pnpm db:stop` to stop PostgreSQL. The demo dat
 2. Open **Follow-ups**. Select the student, set **Contacted** and save. On **Admissions**, switch to the board or search for the student. Reopen the record, set **Admitted** and confirm.
 3. Check **Students** for the admission number and **Learning** for the class course. Open the lesson, try its example and submit an answer. The server saves progress on a correct answer. The enquiry is locked. Admission creates a demo fee of ₹2,500.
 4. On **Fees**, record the simulated payment and check its status. Open the student's details again to see recent activity once the worker has processed it.
-5. Switch to Cedar Heights. Search for the new student and verify the record is absent. Switch back to see it again.
+5. Sign out and sign in as `staff-cedar@cedar`, or switch schools in `pnpm dev:local`. Search for the new student and verify the record is absent. Switch back to see it again.
 
 ## What runs
 
@@ -42,17 +44,18 @@ See [the code structure and shared UI guide](docs/code-structure.md) for routes,
 | apps/web | Unified launcher and shell on port 3000 |
 | apps/crm, apps/erp, apps/lms, apps/hrms | Separate Next.js projects with [standalone commands](docs/code-structure.md#running-individual-apps) |
 | packages/workspace | Shared session, layouts, navigation, record controls and styles |
-| apps/api | NestJS with Fastify, demo session and HTTP routes on 4010 |
+| apps/api | NestJS with Fastify, Keycloak sign-in, sessions and HTTP routes on 4010 |
 | apps/worker | Processes school events into local activity entries |
 | packages/ui | Shared React controls and base styles, including an adapted shadcn/ui Button |
 | packages/api-client | Same-origin browser requests and API error handling |
-| packages/integrations | Gmail, WhatsApp, Twilio, Exotel, recording downloads and signature checks |
+| infra/keycloak | Keycloak image, Compose files, realm, roles and sign-in page |
+| packages/integrations | Keycloak, Gmail, WhatsApp, Twilio, Exotel, recording downloads and signature checks |
 | packages/contracts | Shared Zod input schemas and TypeScript response types |
 | packages/domain | Admission, validation, enrolment, fee and activity rules |
 | packages/database | Drizzle, pg, numbered SQL migrations, roles, RLS and synthetic seed |
 | tools | Local PostgreSQL 17 startup on 55432 and a read-only Frappe inventory scanner |
 
-The database owner performs setup. Runtime connections use separate API and worker roles. The API checks school membership in a transaction and sets transaction-local school and actor IDs. The browser holds a 12-hour demo token in memory and remembers the school choice for the tab. The server filters the workspace by school and app permissions before sending records to the browser.
+The database owner performs setup. Runtime connections use separate API and worker roles. The API checks school membership in a transaction and sets transaction-local school and actor IDs. The browser holds an HttpOnly session cookie and no Keycloak token. In `pnpm dev:local` it holds a 12-hour demo token for the tab. The server filters the workspace by school and app permissions before sending records to the browser.
 
 ## Verify the project
 
@@ -64,11 +67,14 @@ Use Python 3.12+ for the inventory tests. For UI tests use an installed Chromium
 pnpm verify
 ```
 
-This runs the build, PostgreSQL and HTTP integration tests, static inventory tests and the Chromium journey. The tests use temporary databases and leave the regular demo database alone. The integration tests add 500 synthetic pupils per school with repeated enquiry IDs to check isolation and balances. This is a correctness test. No concurrent-user capacity has been established. Browser screenshots go to `.local/`. The GitHub Actions workflow runs the same checks on pushes and pull requests once installed in a remote repository.
+`pnpm test:keycloak` tests sign-in and access with real Keycloak accounts. It needs Docker and runs separately. The other suites use the built-in sign-in.
+
+`pnpm verify` runs the build, PostgreSQL and HTTP integration tests, static inventory tests and the Chromium journey. The tests use temporary databases and leave the regular demo database alone. The integration tests add 500 synthetic pupils per school with repeated enquiry IDs to check isolation and balances. This is a correctness test. No concurrent-user capacity has been established. Browser screenshots go to `.local/`. The GitHub Actions workflow runs the same checks on pushes and pull requests once installed in a remote repository.
 
 ## Further development
 
 - [Current workflows, design differences and release priorities](docs/first-workflows.md)
+- [Keycloak sign-in: design, settings, production deployment and limits](docs/keycloak.md)
 - [Target architecture and production controls](docs/architecture.md)
 - [Frappe reference inventory with source links](docs/reference-inventory.md)
 - [Repository conventions](AGENTS.md) and [project skills](.agents/skills)
@@ -77,4 +83,4 @@ To repeat discovery, place clean Git checkouts named `frappe`, `crm`, `education
 
 ## Release limits
 
-Staff mode supports local passwords and multiple school-scoped app roles. Password reset, parent mobile codes, two-step sign-in, revocable sessions and an audit log are described in [security](docs/security.md); set `TC_DEMO_SELECTOR=0` to hide the demo selector. Production identity verification, finer resource checks, backups, privacy controls and production operations remain open. Fee billing records payments in a local ledger. There is no payment gateway, bank reconciliation, tax handling or ERPNext integration. The LMS links to outside video meetings, does not scan uploaded files and has no college programmes. Its sample Learning page still previews one lesson per class.
+Sign-in, roles and sessions have separate development and production settings, described in [Keycloak sign-in](docs/keycloak.md) with their limits. The built-in sign-in and the audit log are described in [security](docs/security.md). Hosting of the app and its database, finer resource checks, backups, privacy controls and production operations remain open. Fee billing records payments in a local ledger. There is no payment gateway, bank reconciliation, tax handling or ERPNext integration. The LMS links to outside video meetings, does not scan uploaded files and has no college programmes. Its sample Learning page still previews one lesson per class.

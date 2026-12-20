@@ -30,6 +30,8 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   mkdirSync('.local', { recursive: true })
   const temp = mkdtempSync(resolve('.local/test-'))
   process.env.TC_HOME = temp
+  // These checks cover the school rules with the built-in sign-in. tests/keycloak covers Keycloak.
+  process.env.TC_AUTH = 'local'
   const sock = createServer().listen(0, '127.0.0.1')
   await once(sock, 'listening')
   process.env.TC_DB_PORT = String(sock.address().port)

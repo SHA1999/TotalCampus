@@ -4,6 +4,8 @@ This catalogue lists what each person can do in TotalCampus today, with a worked
 
 Run the browser tests with `pnpm build` and then `pnpm test:use-cases`. The suite starts its own database and servers, so stop the demo first and leave ports 3001–3005, 3190, 4010 and 55436 free. It runs the use cases in the order below on one fresh database, because later use cases build on records made by earlier ones, the way a school year builds up. To run part of it, add `-- --test-name-pattern="CRM-"`, and expect a use case to need the ones before it. On failure, screenshots are saved under `.local/e2e-failures/`.
 
+The use cases run with the built-in sign-in (`pnpm dev:local`). With [Keycloak](keycloak.md), people sign in on the Keycloak page instead of SEC-03, SEC-04 and ACC-02, and everything after sign-in is the same. [Keycloak tests](keycloak.md#tests) cover that part.
+
 All names, numbers and amounts are fictional. The examples follow one family through the year: **Tejas Fernandes** enquires for Class 5 at Maple Grove School, is admitted, corrected to **Tejas A Fernandes** in the ERP, placed in **Class 5 · A**, billed, marked, and followed by his parent in the portal.
 
 ## Who uses TotalCampus

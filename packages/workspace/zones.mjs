@@ -1,13 +1,38 @@
+// A second copy can run beside the usual one on other ports. Use the same value to build and start.
+export const webPort = Number(process.env.TC_WEB_PORT || 3000)
 export const zones = {
-  crm: { port: 3001, paths: ['crm', 'admissions', 'access'] },
-  erp: { port: 3002, paths: ['erp'] },
-  lms: { port: 3003, paths: ['lms'] },
-  hrms: { port: 3004, paths: ['hrms'] },
-  portal: { port: 3005, paths: ['portal', 'apply'] },
+  crm: { port: webPort + 1, paths: ['crm', 'admissions', 'access'] },
+  erp: { port: webPort + 2, paths: ['erp'] },
+  lms: { port: webPort + 3, paths: ['lms'] },
+  hrms: { port: webPort + 4, paths: ['hrms'] },
+  portal: { port: webPort + 5, paths: ['portal', 'apply'] },
 }
 const apiPort = Number(process.env.TC_API_PORT || 4010)
 const api = { source: '/api/:path*', destination: 'http://127.0.0.1:' + apiPort + '/:path*' }
-const common = { devIndicators: false, poweredByHeader: false, experimental: { cpus: 2 } }
+const basics = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+]
+const common = {
+  devIndicators: false,
+  poweredByHeader: false,
+  experimental: { cpus: 2 },
+  async headers() {
+    return [
+      { source: '/:path*', headers: basics },
+      {
+        // Schools embed the public enquiry form in their own website. Nothing else may be framed.
+        source: '/((?!apply/).*)',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+          },
+        ],
+      },
+    ]
+  },
+}
 export function productConfig(name) {
   return {
     ...common,

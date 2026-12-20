@@ -22,6 +22,7 @@
   "exports": {
     "./*.css": "./src/*.css",
     "./*": "./src/*.tsx",
+    "./guard": "./src/guard.ts",
     "./layouts/navigation": "./src/layouts/navigation.ts",
     "./layouts/workspace": "./src/layouts/workspace.ts",
     "./lib/format": "./src/lib/format.ts",

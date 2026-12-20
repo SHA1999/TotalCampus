@@ -95,6 +95,7 @@ export function Sidebar({
   open,
   accountMenu,
   setDrawer,
+  sso,
 }: {
   app?: App
   data: Workspace
@@ -103,6 +104,7 @@ export function Sidebar({
   open: (page: Page) => void
   accountMenu: () => void
   setDrawer: (v: boolean) => void
+  sso: boolean
 }) {
   const waiting = data.enquiries.filter(todayOrLate)
   const pms = data.permissions
@@ -118,13 +120,19 @@ export function Sidebar({
           <X />
         </button>
       </div>
-      <button className="school-picker" onClick={accountMenu} aria-label="Switch schools">
+      <button
+        className="school-picker"
+        onClick={accountMenu}
+        aria-label={sso ? 'Your account' : 'Switch schools'}
+      >
         <span className="school-icon">
           <Building2 size={18} />
         </span>
         <span className="info">
           <strong>{data.name}</strong>
-          <small>{data.crm.staffOnly ? 'Staff workspace' : 'Demo workspace'}</small>
+          <small>
+            {sso ? 'School workspace' : data.crm.staffOnly ? 'Staff workspace' : 'Demo workspace'}
+          </small>
         </span>
         <ChevronsUpDown size={15} />
       </button>

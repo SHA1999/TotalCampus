@@ -1,10 +1,12 @@
 # Secure sign-in and audit log
 
+> By default people sign in through [Keycloak](keycloak.md), which then owns passwords, two-step codes, lockout and single sign-on. This page describes the audit log, which both modes share, and the built-in sign-in used by `pnpm dev:local` (`TC_AUTH=local`) and the offline tests. In Keycloak mode the built-in sign-in routes are closed, and failed sign-ins, lockouts and password changes are copied from Keycloak into the same audit log when an administrator opens it.
+
 Staff, parents and students sign in with a username and password. Parents can instead sign in with a code sent to their mobile. Administrators can turn on two-step sign-in, see and end anyone's sessions, unlock accounts and read an audit log of sign-ins and record changes. Migration `019_secure_signin.sql` adds the tables and functions. Use fictional data only.
 
 ## Try it
 
-Start the [local demo](../README.md#start). The demo selector still opens Maple Grove or Cedar Heights as `staff-<school>`. Its generated password is in `.local/demo/accounts.json`.
+Start the local demo with `pnpm dev:local`. The demo selector still opens Maple Grove or Cedar Heights as `staff-<school>`. Its generated password is in `.local/demo/accounts.json`.
 
 1. Open **Security** from My apps, the **School settings** (gear) button in the header, or the account menu (**Security and sessions**). Team access, Audit log and Security open in the main shell, without an app sidebar, with tabs to move between them. Change the password, add a recovery mobile, turn on two-step sign-in, or sign out other sessions.
 2. Turn on two-step sign-in: enter the current password, add the setup key to an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password and similar), and type the six-digit code. Save the eight recovery codes. They are shown once.
@@ -44,15 +46,15 @@ All bodies are strict JSON. The school and actor come from the session, never fr
 
 ## Upstream comparison
 
-Traced from the published Frappe Framework behaviour (User, Login Manager, two-factor, Activity Log, Version, Access Log) and Moodle authentication (manual accounts, lockout, forgot password, MFA). Observed upstream features kept here: hashed passwords, lockout after failed attempts, reset by one-time link or code, session listing and revocation, TOTP with an authenticator app, a sign-in activity log and per-document change history. Differences: TotalCampus logs record changes in one school-scoped table instead of one Version row per document, sends parent codes by SMS rather than email links, keeps sessions per browser tab, and has no social sign-in, LDAP or SAML yet. No upstream code was copied.
+Traced from the published Frappe Framework behaviour (User, Login Manager, two-factor, Activity Log, Version, Access Log) and Moodle authentication (manual accounts, lockout, forgot password, MFA). Observed upstream features kept here: hashed passwords, lockout after failed attempts, reset by one-time link or code, session listing and revocation, TOTP with an authenticator app, a sign-in activity log and per-document change history. Differences: TotalCampus logs record changes in one school-scoped table instead of one Version row per document, sends parent codes by SMS rather than email links, keeps sessions per browser tab, and has no social sign-in, LDAP or SAML of its own. No upstream code was copied.
 
 ## Not covered yet
 
 - No QR code on the two-step setup screen; the key and an `otpauth://` link are shown instead. A QR library can be added later without changing the stored data.
 - IP addresses are not recorded. The API sits behind the Next.js proxy, which does not pass a trustworthy client address in the demo.
 - No retention or archiving policy for the audit log yet. Choose one with the school before real use.
-- Email reset links, single sign-on (Google Workspace, Microsoft Entra) and a required two-step policy per role are future work.
-- Production still needs HTTPS, a real SMS sender account and the demo selector turned off.
+- Email reset links, Google Workspace or Microsoft Entra accounts and a required two-step policy per role are future work.
+- The built-in sign-in is for local use. With `TC_ENV=production` the API only starts with [Keycloak](keycloak.md#production).
 
 ## Tests
 

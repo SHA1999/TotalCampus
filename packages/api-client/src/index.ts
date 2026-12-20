@@ -1,3 +1,19 @@
+// With Keycloak the session lives in a cookie that scripts cannot read, so no token is passed.
+// This header shows the API that the request came from one of our own pages.
+const own = { 'X-Campus-Request': '1' }
+export const sessionEnded = 'campus:session-ended'
+
+// Where signing in starts. Keycloak returns to the same page afterwards.
+export function signInUrl(
+  back: string,
+  options: { action?: 'password' | 'two-step' | 'two-step-off'; switchAccount?: boolean } = {},
+) {
+  const query = new URLSearchParams({ return: back })
+  if (options.action) query.set('action', options.action)
+  if (options.switchAccount) query.set('switch', '1')
+  return '/api/auth/oidc/login?' + query
+}
+
 export async function request<T>(
   url: string,
   token?: string,
@@ -8,6 +24,7 @@ export async function request<T>(
     method: method ?? (data ? 'POST' : 'GET'),
     cache: 'no-store',
     headers: {
+      ...own,
       ...(token ? { Authorization: 'Bearer ' + token } : {}),
       ...(data ? { 'Content-Type': 'application/json' } : {}),
     },
@@ -15,7 +32,10 @@ export async function request<T>(
   })
   if (!response.ok) {
     const info = await response.json().catch(() => null)
-    throw Error(info?.message || 'The demo API is unavailable. Check that it is running.')
+    const message = info?.message || 'The demo API is unavailable. Check that it is running.'
+    if (!token && (response.status === 401 || /membership is inactive/.test(message)))
+      globalThis.dispatchEvent?.(new Event(sessionEnded))
+    throw Error(message)
   }
   return response.json()
 }
@@ -38,7 +58,11 @@ export async function upload(
       signal.throwIfAborted()
       const response = await fetch(`/api/learning/files/${id}/parts/${part}`, {
         method: 'POST',
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/octet-stream' },
+        headers: {
+          ...own,
+          ...(token ? { Authorization: 'Bearer ' + token } : {}),
+          'Content-Type': 'application/octet-stream',
+        },
         body: file.slice(at, at + size),
         signal,
       }).catch(() => null)

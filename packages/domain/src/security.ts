@@ -46,8 +46,9 @@ export const idleMinutes = () => {
   const value = Number(process.env.TC_SESSION_IDLE_MINUTES)
   return Number.isInteger(value) && value >= 5 && value <= 720 ? value : 120
 }
-// The demo selector is on unless staff mode is on or TC_DEMO_SELECTOR=0.
-export const demoSelector = () => !staffOnly() && process.env.TC_DEMO_SELECTOR !== '0'
+// The demo selector exists only with the built-in sign-in, unless staff mode is on or TC_DEMO_SELECTOR=0.
+export const demoSelector = () =>
+  process.env.TC_AUTH === 'local' && !staffOnly() && process.env.TC_DEMO_SELECTOR !== '0'
 export const tooMany = 'Too many attempts. Wait 15 minutes before trying again.'
 
 let mfaKey: Buffer | undefined
@@ -179,7 +180,12 @@ export async function twoStepSignIn(tx: Tx, code: string) {
 }
 
 // Opens a session row for the login in context. Its id goes into the signed token.
-export async function openSession(tx: Tx, method: SessionMethod, client: string) {
+export async function openSession(
+  tx: Tx,
+  method: SessionMethod,
+  client: string,
+  detail: Record<string, string> = {},
+) {
   const label = client.replace(/[^\x20-\x7e]/g, '').slice(0, 160)
   // The demo selector reuses an open demo session from the same browser, so reloads add no rows.
   if (method === 'Demo') {
@@ -205,7 +211,7 @@ export async function openSession(tx: Tx, method: SessionMethod, client: string)
     )
   ).rows
   const [m] = (await tx.execute(sql`SELECT revision FROM campus.memberships`)).rows
-  if (method !== 'Demo') await audit(tx, 'Sign-in', 'Signed in', { method })
+  if (method !== 'Demo') await audit(tx, 'Sign-in', 'Signed in', { method, ...detail })
   return { id: String(row.id), expires: Number(row.expires), revision: Number(m.revision) }
 }
 
@@ -281,6 +287,7 @@ export async function securityOverview(tx: Tx, current: string): Promise<Securit
   ).rows.map((r) => asSession(r, current))
   const phone = String(row.recovery_phone ?? '')
   return {
+    provider: 'local',
     login: String(row.user_id),
     name: String(row.display_name),
     family: profiles.every((p) => p === 'Parent' || p === 'Student'),
@@ -480,6 +487,7 @@ export async function secureAccount(tx: Tx, login: string, change: string) {
     throw invalid('Turn off your own two-step sign-in from Security.')
   const [row] = (await tx.execute(sql`SELECT campus.secure_account(${login},${change}) AS done`))
     .rows
+  // Keycloak keeps its own lock and two-step state, so there may be nothing to change here.
   if (!row?.done && change !== 'endSessions')
     throw new Problem(404, 'Record not found for this school.')
   const action = {

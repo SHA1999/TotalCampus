@@ -9,12 +9,13 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
-    "@campus/database": "workspace:*",
     "@campus/contracts": "workspace:*",
+    "@campus/database": "workspace:*",
     "@campus/domain": "workspace:*",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",
     "@nestjs/platform-fastify": "^11.1.0",
+    "fastify": "^5.12.8",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.0"
   }

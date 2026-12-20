@@ -6,7 +6,7 @@ The Frappe person, source, owner, temperature, response deadline and conversion 
 
 ## Try it in demo mode
 
-1. Run `pnpm install --frozen-lockfile` and `pnpm dev` with Node 24 and pnpm 11.25.0. Open http://127.0.0.1:3000. Use fictional records only.
+1. Run `pnpm install --frozen-lockfile` and `pnpm dev:local` with Node 24 and pnpm 11.25.0. With `pnpm dev`, sign in through [Keycloak](keycloak.md) instead of using the demo selector. Open http://127.0.0.1:3000. Use fictional records only.
 2. Open **CRM → CRM settings → Rules**. Add a Website rule, tick two counsellors for its pool and choose **Round robin**, then check it with **Test with a lead**. Under **Automation** add a task for the New stage. Create two Website leads in **Leads** with different mobile numbers. Enter the guardian email and only select channels with explicit consent. Each lead shows its owner and the reason under **Owner**, and the automatic task appears under Tasks. See [lead assignment](crm-assignment.md) for how owners are chosen, lost leads and online applications.
 3. Create a partner under **Contacts → Organisations**. Edit a guardian in People to link the organisation, add an example.org email and set fictional consent preferences. Add free-text contact fields in CRM settings. Linked names and mobile numbers follow the admissions record. An independent contact has no student thread.
 4. Open the guardian's Inbox. Choose a Gmail template or WhatsApp, send a demo message and use **Simulate incoming** for a reply. Add a note and a PDF, JPEG, PNG or plain text file up to 5 MB. These files stay on the CRM record. They are not forwarded to providers.

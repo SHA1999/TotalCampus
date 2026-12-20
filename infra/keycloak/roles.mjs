@@ -1,0 +1,25 @@
+// The school roles from docs/app-access.md. tests/architecture.test.mjs keeps the names the same as
+// the roles in packages/contracts.
+export const roleDescriptions = {
+  Admin: 'School admin: CRM, ERP, LMS, HRMS and Team access at this school',
+  'CRM Admin': 'CRM manager plus settings, connector sync, export and file deletion',
+  'CRM Manager': 'School-wide enquiries, communications, deals, tasks and reports',
+  'CRM User': 'Own contacts and the enquiries, deals and tasks linked to them',
+  'CRM Contractor': 'Only the titles and dates of assigned tasks',
+  Viewer: 'School-wide read access to CRM records and reports',
+  Counsellor: 'Earlier name for CRM Manager, kept for existing members',
+  'ERP Admin': 'Students, guardians, sections, placements, fees and receipts',
+  'Education User': 'Teacher: rosters, timetable, and registers and marks for own classes',
+  'Accounts Manager': 'Fee plans, bills, payments, journals, purchasing, stock and assets',
+  'Accounts User': 'Read fees, bills, accounts, purchasing, stock and assets',
+  Moderator: 'Runs every class and course in the LMS',
+  'Course Creator': 'Lessons and courses for every class',
+  'Batch Evaluator': 'Marks every class',
+  'LMS Student': 'Sample course catalogue only',
+  'HR Manager': 'Staff records, attendance, leave, salaries and payroll',
+  'HR User': 'Read staff, mark attendance and record leave requests',
+  'Leave Approver': 'Read and decide staff leave, except their own',
+  Employee: 'Own leave, attendance and payslips',
+  Parent: 'Students whose guardian link is verified',
+  Student: 'Own record',
+}

@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 import { manageContacts } from './manageContacts'
 import { managePipeline } from './managePipeline'
 import { saveAccount } from './accounts'
+import { identityMode } from './identity'
 import { manageSettings } from './manageSettings'
 import { communicate } from './communicate'
 import { manageRules, setAway, reassign } from './assignment'
@@ -75,11 +76,13 @@ export async function command(tx: Tx, input: unknown) {
       if (c.login === me.login || c.login === 'staff-' + school)
         throw invalid('The current account and bootstrap account are protected.')
       const salt = randomBytes(24).toString('hex')
-      const digest = c.password
-        ? salt + ':' + ((await hash(c.password, salt, 64)) as Buffer).toString('hex')
-        : null
+      // Keycloak keeps the password. The database then holds none.
+      const digest =
+        c.password && identityMode() === 'local'
+          ? salt + ':' + ((await hash(c.password, salt, 64)) as Buffer).toString('hex')
+          : null
       if (
-        !digest &&
+        !c.password &&
         !(await tx.execute(sql`SELECT FROM campus.directory() WHERE login=${c.login}`)).rowCount
       )
         throw invalid('Enter a password of at least 12 characters.')

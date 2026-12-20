@@ -96,6 +96,7 @@ try {
   }
   if (!existsSync(join(home, 'media.key'))) put('media.key', secret())
   if (!existsSync(join(home, 'mfa.key'))) put('mfa.key', secret())
+  if (!existsSync(join(home, 'oidc.key'))) put('oidc.key', secret())
   if (!existsSync(join(home, 'payments.key'))) put('payments.key', secret())
   if (cmd === 'seed') {
     const accounts = existsSync(join(home, 'accounts.json'))

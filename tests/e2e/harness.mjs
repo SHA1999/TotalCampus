@@ -19,6 +19,7 @@ export async function startCampus() {
   mkdirSync('.local', { recursive: true })
   const temp = mkdtempSync(resolve('.local/e2e-'))
   process.env.TC_HOME = temp
+  process.env.TC_AUTH = 'local'
   process.env.TC_DB_PORT = process.env.TC_DB_PORT || '55436'
   const db = (cmd) =>
     execFileSync(process.execPath, ['tools/database.mjs', cmd], { stdio: 'inherit' })

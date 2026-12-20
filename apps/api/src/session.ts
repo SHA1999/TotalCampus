@@ -4,12 +4,13 @@ import { join } from 'node:path'
 import { createHmac } from 'node:crypto'
 import { sessionChoice, login } from '@campus/contracts'
 import { home, connection, type Tx } from '@campus/database'
-import { Problem, staffOnly, equal, asStaff } from '@campus/domain'
+import { Problem, staffOnly, equal, asStaff, identityMode } from '@campus/domain'
 
 const key = readFileSync(join(home, 'session.key'))
 export const db = connection('api')
 const sign = (body: string) => createHmac('sha256', key).update(body).digest('hex')
-const mode = () => (staffOnly() ? 'staff' : 'demo')
+// A ticket from one way of signing in never works with another.
+const mode = () => (identityMode() === 'keycloak' ? 'keycloak' : staffOnly() ? 'staff' : 'demo')
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 // The token names a server-side session, which can be ended before the signed expiry.
@@ -75,18 +76,18 @@ export function failure(err: unknown): never {
   throw new HttpException('Could not save or load records. Try again.', 500)
 }
 // A video player cannot send the session header, so it gets an address that opens one file for a few hours.
-// Access is checked again on every request.
+// Access and the session are checked again on every request, so signing out closes the file too.
 type Session = ReturnType<typeof actor>
-export function fileTicket({ school, user, revision }: Session, file: string) {
-  const data = [school, user, revision, Date.now() + 14400000, file].join('.')
+export function fileTicket({ school, user, revision, session }: Session, file: string) {
+  const data = [school, user, revision, session, Date.now() + 14400000, file].join('.')
   return data + '.' + sign('file.' + data)
 }
 export function openTicket(ticket: string) {
-  const [school, user, revision, expiry, file, sig, ...extra] = ticket.split('.')
-  const data = [school, user, revision, expiry, file].join('.')
+  const [school, user, revision, session, expiry, file, sig, ...extra] = ticket.split('.')
+  const data = [school, user, revision, session, expiry, file].join('.')
   if (extra.length || !sig || !equal(sig, sign('file.' + data)) || Number(expiry) <= Date.now())
     throw new HttpException('This link has expired. Open the file again.', 401)
-  return { session: { school, user, revision: Number(revision) }, file }
+  return { session: { school, user, revision: Number(revision), session }, file }
 }
 export const run = <T>(header: string, fn: (tx: Tx) => Promise<T>) =>
   attempt(() => actor(header), fn)

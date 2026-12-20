@@ -21,6 +21,8 @@ import { once } from 'node:events'
 mkdirSync('.local', { recursive: true })
 const temp = mkdtempSync(resolve('.local/ui-'))
 process.env.TC_HOME = temp
+// The built-in sign-in needs no Docker. tests/keycloak covers Keycloak in a browser.
+process.env.TC_AUTH = 'local'
 process.env.TC_DB_PORT = '55435'
 // On Windows the database server can hold a captured pipe open after pg_ctl exits.
 const db = (cmd) =>
