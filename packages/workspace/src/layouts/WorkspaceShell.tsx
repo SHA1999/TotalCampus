@@ -209,32 +209,45 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     if (data.crm.staffOnly || sessionStorage.getItem('tc-staff')) setLogin(true)
     else setSchoolMenu(true)
   }
+  // My apps is a launcher: the app cards are the navigation, so it has no sidebar.
+  const home = !app
+  const schoolLabel = home ? 'Switch schools' : undefined
   return (
-    <div className={'shell ' + (drawer ? 'expanded ' : '') + (compact ? 'compact' : '')}>
-      {drawer && (
+    <div
+      className={
+        'shell ' + (home ? 'home ' : '') + (drawer ? 'expanded ' : '') + (compact ? 'compact' : '')
+      }
+    >
+      {drawer && !home && (
         <button
           className="overlay"
           onClick={() => setDrawer(false)}
           aria-label="Close navigation"
         />
       )}
-      <Sidebar {...{ app, data, section, pending, open, accountMenu, setDrawer }} />{' '}
+      {!home && <Sidebar {...{ app, data, section, pending, open, accountMenu, setDrawer }} />}
       <main>
         <div className="bar">
-          <button
-            className="icon desktop"
-            onClick={() => setCompact(!compact)}
-            aria-label="Toggle sidebar"
-          >
-            <PanelLeft size={18} />
-          </button>
-          <button
-            className="icon mobile"
-            onClick={() => setDrawer(true)}
-            aria-label="Open navigation"
-          >
-            <Menu />
-          </button>
+          {home ? (
+            <Logo />
+          ) : (
+            <>
+              <button
+                className="icon desktop"
+                onClick={() => setCompact(!compact)}
+                aria-label="Toggle sidebar"
+              >
+                <PanelLeft size={18} />
+              </button>
+              <button
+                className="icon mobile"
+                onClick={() => setDrawer(true)}
+                aria-label="Open navigation"
+              >
+                <Menu />
+              </button>
+            </>
+          )}
           {app && !standalone && (
             <Tooltip label="Back to apps">
               <button className="icon" aria-label="Apps" onClick={() => open('Apps')}>
@@ -243,14 +256,18 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
             </Tooltip>
           )}
           <span className="sep" />
-          <button className="crumb" onClick={accountMenu}>
+          <button className="crumb" onClick={accountMenu} aria-label={schoolLabel}>
             {data.name}
             <ChevronDown size={13} />
           </button>
-          <ChevronRight className="crumb-arrow" size={14} />
-          <span>{pending ?? section}</span>
+          {!home && (
+            <>
+              <ChevronRight className="crumb-arrow" size={14} />
+              <span>{pending ?? section}</span>
+            </>
+          )}
           <div className="bar-end">
-            <button className="mobile-school" onClick={accountMenu}>
+            <button className="mobile-school" onClick={accountMenu} aria-label={schoolLabel}>
               {data.name.split(' ')[0]} · {data.crm.staffOnly ? 'Staff' : 'Demo'}
             </button>
             <span className="date">

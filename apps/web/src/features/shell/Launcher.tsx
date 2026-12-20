@@ -1,13 +1,23 @@
 'use client'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, ScrollText, ShieldCheck, UserCog } from 'lucide-react'
 
 import { allowed, sections } from '@campus/workspace/layouts/navigation'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 
 import { catalog } from '@campus/workspace/catalog'
+import { SchoolNews } from '@campus/workspace/features/notices/SchoolNews'
+
+// School-wide pages that used to sit in the sidebar of My apps.
+const tools = [
+  { page: 'Team access', icon: UserCog, hint: 'Members and app roles' },
+  { page: 'Audit log', icon: ScrollText, hint: 'Who changed what' },
+  { page: 'Security', icon: ShieldCheck, hint: 'Your sign-in and sessions' },
+] as const
+
 export function Launcher() {
   const { data, open } = useWorkspace()
   const { apps } = data.permissions
+  const shown = tools.filter((tool) => allowed(tool.page, data.permissions))
   return (
     <>
       <header className="heading">
@@ -53,6 +63,25 @@ export function Launcher() {
         })}
       </div>
       {!apps.length && <p className="banner">Ask your school administrator for app access.</p>}
+      {shown.length > 0 && (
+        <nav className="home-tools" aria-label="School settings">
+          {shown.map(({ page, icon: Icon, hint }) => (
+            <button
+              key={page}
+              className="panel home-tool"
+              aria-label={page}
+              onClick={() => open(page)}
+            >
+              <Icon size={17} />
+              <span>
+                <b>{page}</b>
+                <small>{hint}</small>
+              </span>
+            </button>
+          ))}
+        </nav>
+      )}
+      <SchoolNews />
     </>
   )
 }

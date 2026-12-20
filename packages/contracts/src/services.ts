@@ -4,6 +4,8 @@ export const serviceKinds = ['Transport', 'Hostel'] as const
 export type ServiceKind = (typeof serviceKinds)[number]
 export const audiences = ['Everyone', 'Staff', 'Families'] as const
 export type Audience = (typeof audiences)[number]
+export const noticeKinds = ['Announcement', 'News', 'Event'] as const
+export type NoticeKind = (typeof noticeKinds)[number]
 
 const id = z.uuid().toLowerCase()
 const version = z.number().int().nonnegative()
@@ -51,6 +53,10 @@ export const noticeCommand = z.strictObject({
   starts: date,
   ends: date.nullable(),
   active: z.boolean(),
+  // Older clients send neither, and get a plain announcement.
+  kind: z.enum(noticeKinds).default('Announcement'),
+  pinned: z.boolean().default(false),
+  eventOn: date.nullable().default(null),
   version,
 })
 export type ServiceCommand = z.input<typeof serviceCommand>
@@ -91,6 +97,10 @@ export type Notice = {
   starts: string
   ends: string | null
   active: boolean
+  kind: NoticeKind
+  // Shown as the banner on the My apps home page.
+  pinned: boolean
+  eventOn: string | null
   version: number
 }
 export type Notices = { today: string; notices: Notice[] }

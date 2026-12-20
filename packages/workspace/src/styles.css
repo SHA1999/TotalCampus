@@ -6,6 +6,21 @@
   grid-template-columns: var(--nav) minmax(0, 1fr);
   min-height: 100dvh;
 }
+/* My apps has no sidebar: the logo sits in the bar and the page is one centred column. */
+.shell.home {
+  display: block;
+}
+.home .bar .brand {
+  font-size: 17px;
+  gap: 9px;
+}
+.home .bar .brand svg {
+  width: 30px;
+  height: 30px;
+}
+.home .content {
+  max-width: 1140px;
+}
 aside {
   display: flex;
   flex-direction: column;
@@ -846,6 +861,12 @@ footer {
     padding-left: 14px;
   }
 }
+@media (max-width: 420px) {
+  .home .bar .brand {
+    font-size: 0;
+    gap: 0;
+  }
+}
 @media (max-width: 650px) {
   .content {
     padding: 22px 14px;
@@ -1071,5 +1092,9 @@ footer {
 @media (max-width: 430px) {
   .bar .mobile-school {
     display: none;
+  }
+  /* My apps has room for the school name, since it has no menu button. */
+  .home .bar .mobile-school {
+    display: block;
   }
 }

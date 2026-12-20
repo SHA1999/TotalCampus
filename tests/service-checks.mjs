@@ -199,6 +199,49 @@ export async function serviceTests({ t, call, a, b, db, scoped, sql }) {
     assert.deepEqual(await titles(b), ['Sports day'])
   })
 
+  await t.test('School news has a kind, a pinned banner and event days', async () => {
+    const base = {
+      body: 'Details for families and staff.',
+      audience: 'Everyone',
+      grade: null,
+      starts: today,
+      ends: null,
+      active: true,
+      version: 0,
+    }
+    const event = { ...base, id: randomUUID(), title: 'Annual day', kind: 'Event', eventOn: at(5) }
+    await fails(
+      400,
+      call('erp/notices', b, { ...event, kind: 'News' }),
+      /Only an event can have an event day/,
+    )
+    await ok(call('erp/notices', b, event))
+    const pinned = {
+      ...base,
+      id: randomUUID(),
+      title: 'Results are out',
+      kind: 'News',
+      pinned: true,
+    }
+    await ok(call('erp/notices', b, pinned))
+    await ok(call('erp/notices', b, pinned))
+    const { notices } = await ok(call('notices', b))
+    assert.deepEqual(
+      notices.map((x) => [x.title, x.kind, x.pinned]),
+      [
+        ['Results are out', 'News', true],
+        ['Annual day', 'Event', false],
+        ['Sports day', 'Announcement', false],
+      ],
+    )
+    assert.equal(notices[1].eventOn, at(5))
+    // Unpinning keeps the notice but moves it out of the banner.
+    await ok(call('erp/notices', b, { ...pinned, pinned: false, version: 1 }))
+    const after = (await ok(call('notices', b))).notices
+    assert.equal(after.filter((x) => x.pinned).length, 0)
+    assert.equal(after.length, 3)
+  })
+
   await t.test('Roles and database rules protect services', async () => {
     assert.ok((await list(teacher)).groups.length)
     assert.deepEqual((await list(teacher)).accounts, [])

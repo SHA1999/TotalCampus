@@ -26,7 +26,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ## Platform
 
 ### PLT-01 Open an app from My apps and move between apps
-**Who:** Any staff member. **Where:** My apps at `/`, then **Apps** in the sidebar.
+**Who:** Any staff member. **Where:** My apps at `/`, then the **Apps** button in the header.
 **Example:** The administrator opens TotalCampus and sees cards for CRM, ERP, LMS and HRMS. They open ERP, then use **Apps → HRMS** to check staff, then go back to CRM, and open LMS with the keyboard.
 **Checks:** each app opens at its own address and the launcher works by mouse and keyboard.
 
@@ -315,6 +315,11 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### SVC-04 Publish a notice to everyone
 **Who:** Administrator. **Where:** ERP → **Notices** → **New notice**.
 **Example:** The office posts "Sports day" with "Wear house colours. Gates open at 8." for Everyone. It shows on the ERP home and, in POR-02, in the parent portal.
+
+### SVC-05 Pin school news to the My apps home page
+**Who:** Administrator. **Where:** ERP → **Notices** → **New notice**, then **My apps** at `/`.
+**Example:** The office posts "Annual day" as an **Event**, ticks **Pin to the top of My apps as a banner** and saves. On My apps, below the app cards, School news shows Annual day as the banner and Sports day as a card. **Manage notices** goes back to Notices.
+**Checks:** My apps has no sidebar; the app cards and school settings shortcuts are the navigation.
 
 ## Portal: parents and students
 

@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+
 async function erp(openTab, section) {
   const tab = await openTab()
   await tab.app('ERP')
@@ -90,5 +92,26 @@ export default function serviceUseCases(useCase) {
     // The ERP home shows current notices.
     await page.locator('aside nav').getByRole('button', { name: 'ERP', exact: true }).click()
     await page.getByText('Gates open at 8.').waitFor()
+  })
+
+  useCase('SVC-05', 'Pin school news to the My apps home page', async ({ openTab }) => {
+    const { page, dialog, press, closed, row, choose, heading } = await erp(openTab, 'Notices')
+    await press('New notice')
+    await dialog.getByLabel('Title').fill('Annual day')
+    await dialog.getByLabel('Message').fill('Families are welcome in the main hall from 10 am.')
+    await choose(dialog, 'Type', 'Event')
+    await dialog.getByRole('checkbox', { name: 'Pin to the top of My apps as a banner' }).click()
+    await press('Save notice')
+    await closed()
+    await row('Annual day').getByText('Pinned').waitFor()
+    // My apps shows the app cards and school news, with no sidebar.
+    await press('Apps')
+    await page.getByRole('button', { name: 'Open ERP', exact: true }).waitFor()
+    assert.equal(await page.locator('aside').count(), 0)
+    const news = page.getByRole('region', { name: 'School news' })
+    await news.locator('.news-banner').filter({ hasText: 'Annual day' }).waitFor()
+    await news.locator('.news-card').filter({ hasText: 'Sports day' }).waitFor()
+    await press('Manage notices')
+    await heading('Notices')
   })
 }

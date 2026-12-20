@@ -1,20 +1,23 @@
 'use client'
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Pin, Plus } from 'lucide-react'
 import {
   audiences,
   grades,
+  noticeKinds,
   type Audience,
   type Notice,
   type NoticeCommand,
+  type NoticeKind,
   type Notices,
 } from '@campus/contracts'
-import { Button, DatePicker, Select, Tabs } from '@campus/ui'
+import { Button, Checkbox, DatePicker, Select, Tabs } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { pretty } from '@campus/workspace/lib/format'
 import { ActionDialog, useNotice, useReport } from '@campus/workspace/features/forms/shared'
+import '@campus/workspace/features/notices/notices.css'
 
 const past = (notice: Notice, today: string) =>
   !notice.active || (!!notice.ends && notice.ends < today)
@@ -38,7 +41,10 @@ export function NoticesPage() {
       <header className="heading">
         <div>
           <h1>Notices</h1>
-          <p>Staff see notices on each app’s home page. Families see theirs in the portal.</p>
+          <p>
+            Staff see notices on My apps and each app’s home page. Families see theirs in the
+            portal. Pin one to make it the banner on My apps.
+          </p>
         </div>
         <Button onClick={() => setEditing('new')}>
           <Plus size={17} /> New notice
@@ -64,6 +70,14 @@ export function NoticesPage() {
                 {shown.map((notice) => (
                   <tr key={notice.id}>
                     <td className="wrap">
+                      <span className="notice-kind">
+                        {notice.kind}
+                        {notice.pinned && (
+                          <span className="badge s0">
+                            <Pin size={11} /> Pinned
+                          </span>
+                        )}
+                      </span>
                       <strong>{notice.title}</strong>
                       <small>{notice.body.slice(0, 140)}</small>
                     </td>
@@ -75,6 +89,7 @@ export function NoticesPage() {
                       <span>
                         {pretty(notice.starts, true)}
                         {notice.ends && ' to ' + pretty(notice.ends, true)}
+                        {notice.eventOn && <small>Event on {pretty(notice.eventOn, true)}</small>}
                         {(!notice.active || notice.starts > data.today) && (
                           <small>{notice.active ? 'Not shown yet' : 'Withdrawn'}</small>
                         )}
@@ -130,6 +145,8 @@ function NoticeDialog({
 }) {
   const { token } = useWorkspace()
   const [audience, setAudience] = useState<string>(notice?.audience ?? 'Everyone')
+  const [kind, setKind] = useState<string>(notice?.kind ?? 'Announcement')
+  const [pinned, setPinned] = useState(notice?.pinned ?? false)
   return (
     <ActionDialog
       title={notice ? 'Edit notice' : 'New notice'}
@@ -147,6 +164,9 @@ function NoticeDialog({
           starts: text('starts'),
           ends: text('ends') || null,
           active: text('status') !== 'Withdrawn',
+          kind: kind as NoticeKind,
+          pinned,
+          eventOn: kind === 'Event' ? text('eventOn') || null : null,
           version: notice?.version ?? 0,
         } satisfies NoticeCommand
         await request('erp/notices', token, body)
@@ -168,6 +188,18 @@ function NoticeDialog({
           defaultValue={notice?.body}
         />
       </label>
+      <label>
+        Type
+        <Select label="Type" value={kind} options={noticeKinds} onChange={setKind} />
+      </label>
+      {kind === 'Event' && (
+        <DatePicker
+          label="Event day (optional)"
+          name="eventOn"
+          today={today}
+          defaultValue={notice?.eventOn ?? undefined}
+        />
+      )}
       <label>
         For
         <Select label="For" value={audience} options={audiences} onChange={setAudience} />
@@ -199,6 +231,10 @@ function NoticeDialog({
         today={today}
         defaultValue={notice?.ends ?? undefined}
       />
+      <label className="full notice-check">
+        <Checkbox checked={pinned} onCheckedChange={(value) => setPinned(value === true)} />
+        Pin to the top of My apps as a banner
+      </label>
       {notice && (
         <label>
           Status
