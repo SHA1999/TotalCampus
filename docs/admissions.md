@@ -31,6 +31,8 @@ Open a row on the Applications desk. **Next step** lists only the steps the curr
 
 Every step adds a line to the application's history with the staff member's name, or "Family" for public steps.
 
+When a deal is marked **Won**, the automated onboarding takes over: the family completes the form and documents online, checks run, the admission fee is paid online and the student is created with a Student ID. See [admission onboarding](admission-onboarding.md).
+
 The application fee is recorded by hand with a receipt reference. Online payment comes with the online fee collection work. Documents are names only until the shared upload service from the learning work is available.
 
 ## Record that a student left

@@ -50,7 +50,10 @@ export default function familyUseCases(useCase) {
     await parent.page.getByRole('heading', { name: 'Bus pickup' }).waitFor()
     const office = await erp(openTab, 'Family messages')
     await office.page.getByRole('button', { name: /Bus pickup/ }).click()
-    await office.page.getByText('Has the morning pickup time changed?').waitFor()
+    await office.page
+      .locator('.thread-messages')
+      .getByText('Has the morning pickup time changed?')
+      .waitFor()
     await office.page.getByLabel('Reply').fill('No, it is still 7:40.')
     await office.press('Send reply')
     await office.page.locator('.thread-messages').getByText('No, it is still 7:40.').waitFor()

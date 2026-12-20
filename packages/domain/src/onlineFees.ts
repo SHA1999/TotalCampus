@@ -333,7 +333,7 @@ export async function settleOrder(
 ) {
   await lockLedger(tx)
   const [order] = (
-    await tx.execute(sql`SELECT id,amount::float8,allocations,status,gateway_payment FROM campus.payment_orders
+    await tx.execute(sql`SELECT id,amount::float8,allocations,status,gateway_payment,onboarding_id FROM campus.payment_orders
       WHERE gateway=${p.gateway} AND gateway_order=${p.order} FOR UPDATE`)
   ).rows
   if (!order) return 'Unknown order'
@@ -381,7 +381,7 @@ export async function settleOrder(
     allocations,
   })
   await tx.execute(sql`UPDATE campus.payment_orders SET status='Paid',gateway_payment=${p.payment},receipt_id=${receipt.id},
-    paid=now(),note=${total > allocated ? 'Part of this payment is held as an advance to refund' : ''} WHERE id=${order.id}`)
+    paid=now(),note=${total > allocated && !order.onboarding_id ? 'Part of this payment is held as an advance to refund' : ''} WHERE id=${order.id}`)
   return total > allocated ? 'Recorded with an advance' : 'Recorded'
 }
 
@@ -447,14 +447,15 @@ export async function refundOrder(tx: Tx, key: string, input: unknown, gateway =
   if (await replayed(tx, request)) return { id }
   const [order] = (
     await tx.execute(sql`SELECT o.status,o.gateway,o.gateway_payment,o.amount::float8,o.receipt_id,
-      r.advance::float8,r.advance_refunded::float8,r.reversal_entry FROM campus.payment_orders o
+      r.advance::float8,r.advance_refunded::float8,r.advance_applied::float8,r.reversal_entry FROM campus.payment_orders o
       LEFT JOIN campus.fee_receipts r ON (r.school_id,r.id)=(o.school_id,o.receipt_id) WHERE o.id=${id}`)
   ).rows
   if (!order) throw missing()
   if (order.status !== 'Paid') throw new Problem(409, 'Only a paid order can be refunded.')
   if (order.gateway !== gateway.name)
     throw new Problem(409, 'This order was paid through another gateway.')
-  const advanceLeft = Number(order.advance) - Number(order.advance_refunded)
+  // An advance applied to a bill later, as admission onboarding does, is refunded with that bill's payment.
+  const advanceLeft = Number(order.advance) - Number(order.advance_refunded) - Number(order.advance_applied)
   let amount: number, lines: Line[]
   if (c.scope === 'Advance') {
     if (!advanceLeft) throw new Problem(409, 'There is no advance left to refund on this payment.')

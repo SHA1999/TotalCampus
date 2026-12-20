@@ -83,7 +83,9 @@ test('The shell owns only the launcher and proxies each product to a distinct se
   assert.deepEqual(pages.sort(), expected)
   assert.deepEqual(publicPages.sort(), [
     '/apply/[school]',
+    '/apply/[school]/activate',
     '/apply/[school]/enquire',
+    '/apply/[school]/onboard',
     '/apply/[school]/status',
   ])
 })

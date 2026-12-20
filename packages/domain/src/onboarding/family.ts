@@ -1,0 +1,443 @@
+// The family's side. The API verifies the signed link or session, then runs these as the automation
+// member, limited to that one case. Nothing here trusts a case ID from the request body.
+import { randomInt, randomUUID } from 'node:crypto'
+import {
+  activationCommand,
+  draftCommand,
+  familyApplication,
+  linkOpen,
+  linkVerify,
+  familySubmitCommand,
+  uploadQuery,
+  type FamilyCase,
+  type LinkOpened,
+} from '@campus/contracts'
+import { sql, type Tx } from '@campus/database'
+import { sendCode } from '@campus/integrations'
+import { account, staffOnly } from '../accounts'
+import { invalid, Problem } from '../base'
+import { seal } from '../cipher'
+import { conflict } from '../conflict'
+import { formatOf } from '../media'
+import { handleGatewayEvent, paymentGateway } from '../onlineFees'
+import { recordHistory, instanceFor } from '../workflow'
+import { sha256 } from './checks'
+import {
+  admissionNumber,
+  caseOf,
+  familyEditable,
+  requirementsFor,
+  settingsOf,
+  type CaseRow,
+} from './common'
+import { onboardingWorkflow } from './definition'
+import { codeHash, familySession, linkToken, readLink, readSession, tokenHash } from './links'
+
+const publicBase = () => (process.env.TC_PUBLIC_URL || 'http://127.0.0.1:3000').replace(/\/$/, '')
+export const linkUrl = (school: string, c: Pick<CaseRow, 'id' | 'link_version' | 'link_expires'>) =>
+  `${publicBase()}/apply/${school}/onboard?t=${linkToken(school, c.id, c.link_version, new Date(c.link_expires))}`
+export const activationUrl = (school: string, token: string) =>
+  `${publicBase()}/apply/${school}/activate?t=${encodeURIComponent(token)}`
+
+const gone = () =>
+  new Problem(410, 'This link no longer works. Ask the school office for a new link.')
+const masked = (phone: string) => '••••••' + phone.slice(-4)
+
+async function raise(
+  tx: Tx,
+  id: string,
+  kind: string,
+  dedupe: string,
+  payload: Record<string, unknown> = {},
+) {
+  await tx.execute(sql`SELECT campus.raise_workflow_event(campus.school_ctx(),${onboardingWorkflow},${kind},${id}::uuid,
+    ${JSON.stringify(payload)}::jsonb,${dedupe})`)
+}
+async function familyNote(tx: Tx, id: string, summary: string) {
+  const instance = await instanceFor(tx, onboardingWorkflow, id, false)
+  await recordHistory(tx, instance, 'Action', summary, {}, { actor: null })
+}
+
+// Opening a link sends a code to the mobile number on the lead, unless the school turned that off.
+export async function openLink(tx: Tx, school: string, input: unknown): Promise<LinkOpened> {
+  const { token } = linkOpen.parse(input)
+  const link = readLink(school, token)
+  if (!link) throw gone()
+  const [found] = (await tx.execute(sql`SELECT id FROM campus.onboardings WHERE id=${link.id}`))
+    .rows
+  if (!found) throw gone()
+  const c = await caseOf(tx, link.id, true)
+  if (
+    link.expired ||
+    c.link_version !== link.version ||
+    ['Completed', 'Cancelled', 'Rejected'].includes(c.state)
+  )
+    throw gone()
+  const s = await settingsOf(tx)
+  const [schoolRow] = (await tx.execute(sql`SELECT name FROM campus.schools`)).rows
+  const base = { school: String(schoolRow.name), maskedPhone: masked(c.phone) }
+  if (!s.identityCode) {
+    await opened(tx, c)
+    return { ...base, needsCode: false, session: familySession(school, c.id, c.link_version) }
+  }
+  if (c.code_attempts >= 5)
+    throw new Problem(429, 'Too many wrong codes. Ask the school office for a new link.')
+  // A fresh code at most once a minute and five times per link. A used code does not hold back the next.
+  if (c.code_hash && c.code_expires && new Date(c.code_expires).getTime() - Date.now() > 540_000)
+    return { ...base, needsCode: true }
+  if (c.codes_sent >= 5)
+    throw new Problem(429, 'Too many codes were sent. Ask the school office for a new link.')
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
+  await tx.execute(sql`UPDATE campus.onboardings SET code_hash=${codeHash(school, c.id, c.link_version, code)},
+    code_expires=now()+interval '10 minutes',codes_sent=codes_sent+1 WHERE id=${c.id}`)
+  const sent = await sendCode(
+    {
+      to: c.phone,
+      text: `${code} is your code to open the admission form. It expires in 10 minutes.`,
+    },
+    account(school, 'Twilio'),
+  )
+  await familyNote(tx, c.id, 'Identity code sent to the mobile on file')
+  return {
+    ...base,
+    needsCode: true,
+    ...(staffOnly() || !sent.preview ? {} : { preview: sent.preview }),
+  }
+}
+
+async function opened(tx: Tx, c: CaseRow) {
+  await tx.execute(sql`UPDATE campus.onboardings SET verified_link=link_version,opened=coalesce(opened,now()),
+    code_hash=NULL,code_expires=NULL,code_attempts=0 WHERE id=${c.id}`)
+  await raise(tx, c.id, 'link.opened', 'opened:' + c.id)
+}
+
+export async function verifyLink(tx: Tx, school: string, input: unknown) {
+  const { token, code } = linkVerify.parse(input)
+  const link = readLink(school, token)
+  if (!link) throw gone()
+  const [found] = (await tx.execute(sql`SELECT id FROM campus.onboardings WHERE id=${link.id}`))
+    .rows
+  if (!found) throw gone()
+  const c = await caseOf(tx, link.id, true)
+  if (link.expired || c.link_version !== link.version) throw gone()
+  if (c.code_attempts >= 5)
+    throw new Problem(429, 'Too many wrong codes. Ask the school office for a new link.')
+  if (!c.code_hash || !c.code_expires || new Date(c.code_expires) <= new Date())
+    throw new Problem(400, 'The code has expired. Ask for a new code.')
+  if (codeHash(school, c.id, c.link_version, code) !== c.code_hash) {
+    await tx.execute(
+      sql`UPDATE campus.onboardings SET code_attempts=code_attempts+1 WHERE id=${c.id}`,
+    )
+    return { wrong: true as const }
+  }
+  await opened(tx, c)
+  await familyNote(tx, c.id, 'Family confirmed the mobile number and opened the form')
+  return { session: familySession(school, c.id, c.link_version) }
+}
+
+// Checks a family session and returns its case.
+export async function sessionCase(tx: Tx, school: string, session: string, lock = false) {
+  const s = readSession(school, session)
+  if (!s) throw new Problem(401, 'Your session has ended. Open the link from your message again.')
+  const [found] = (await tx.execute(sql`SELECT id FROM campus.onboardings WHERE id=${s.id}`)).rows
+  if (!found) throw gone()
+  const c = await caseOf(tx, s.id, lock)
+  const settings = await settingsOf(tx)
+  if (c.link_version !== s.version || (settings.identityCode && c.verified_link !== s.version))
+    throw new Problem(401, 'Your session has ended. Open the link from your message again.')
+  return c
+}
+
+const stateMessage: Record<string, string> = {
+  Invited: 'Check the details we already have, add the rest and upload the documents.',
+  Collecting: 'Check the details we already have, add the rest and upload the documents.',
+  Verifying: 'Thank you. We are checking the documents now.',
+  Review: 'Thank you. The admissions team is reviewing the documents.',
+  Corrections:
+    'Some details need attention. See the notes below, update them and send the form again.',
+  AwaitingPayment: 'The documents are verified. Pay the admission fee to finish.',
+  CreatingStudent: 'Payment received. We are creating the student record.',
+  Activating: 'Payment received. We are setting up the portal accounts.',
+  Completed: 'Admission complete. Welcome to the school.',
+  Cancelled: 'This admission was cancelled. Please contact the school office.',
+  Rejected: 'This admission could not be completed. Please contact the school office.',
+}
+
+export async function familyCase(tx: Tx, school: string, session: string): Promise<FamilyCase> {
+  const c = await sessionCase(tx, school, session)
+  const s = await settingsOf(tx)
+  const [schoolRow] = (await tx.execute(sql`SELECT name FROM campus.schools`)).rows
+  const requirements = await requirementsFor(tx, c)
+  const { rows: docs } =
+    await tx.execute(sql`SELECT id,requirement_id,name,status,reason,expires_on::text
+    FROM campus.onboarding_documents WHERE onboarding_id=${c.id} AND status<>'Superseded'`)
+  let payment: FamilyCase['payment'] = null
+  if (c.state === 'AwaitingPayment') {
+    const [o] = (
+      await tx.execute(sql`SELECT id,gateway,gateway_order,amount::float8 FROM campus.payment_orders
+        WHERE onboarding_id=${c.id} AND status='Created' AND expires>now()`)
+    ).rows
+    if (o)
+      payment = {
+        orderId: String(o.id),
+        gateway: String(o.gateway),
+        keyId: paymentGateway().keyId,
+        gatewayOrder: String(o.gateway_order),
+        amount: Number(o.amount),
+      }
+  }
+  const [paid] = (
+    await tx.execute(
+      sql`SELECT 1 FROM campus.payment_orders WHERE onboarding_id=${c.id} AND status='Paid'`,
+    )
+  ).rows
+  return {
+    school: String(schoolRow.name),
+    reference: c.reference,
+    state: c.state,
+    student: c.student,
+    grade: c.grade,
+    year: c.year,
+    editable: familyEditable(c.state),
+    prefill: c.prefill as FamilyCase['prefill'],
+    draft: c.draft,
+    submitted: !!c.submitted,
+    version: c.version,
+    consentText: s.consentText,
+    requirements: requirements.map((q) => {
+      const d = docs.find((x) => x.requirement_id === q.id)
+      return {
+        ...q,
+        document: d
+          ? {
+              id: String(d.id),
+              name: String(d.name),
+              status: d.status as never,
+              reason: String(d.reason),
+              expiresOn: (d.expires_on as string | null) ?? null,
+            }
+          : null,
+      }
+    }),
+    fee: {
+      quote: c.fee_quote
+        ? { ...c.fee_quote, lines: c.fee_quote.lines.map(({ name, amount }) => ({ name, amount })) }
+        : null,
+      concession: Number(c.concession),
+      net: c.fee_net === null ? null : Number(c.fee_net),
+      paid: !!paid,
+    },
+    payment,
+    result:
+      c.student_number && c.admission_no
+        ? {
+            studentNumber: c.student_number,
+            admissionNo: admissionNumber(c.admission_no),
+            idCard: c.id_card as never,
+            parentSignIn: `Sign in to the parent portal with the mobile number ending ${c.phone.slice(-4)} and a one-time code.`,
+          }
+        : null,
+    message: stateMessage[c.state] ?? '',
+  }
+}
+
+export async function saveFamilyDraft(tx: Tx, school: string, session: string, input: unknown) {
+  const c = await sessionCase(tx, school, session, true)
+  const d = draftCommand.parse(input)
+  if (!familyEditable(c.state))
+    throw new Problem(409, 'The form has been sent and cannot be changed now.')
+  if (d.version !== c.version) throw conflict()
+  const [saved] = (
+    await tx.execute(sql`UPDATE campus.onboardings SET draft=${JSON.stringify(d.draft)}::jsonb,version=version+1,updated=now()
+      WHERE id=${c.id} RETURNING version`)
+  ).rows
+  await raise(tx, c.id, 'application.saved', 'saved:' + c.id)
+  return { version: Number(saved.version) }
+}
+
+const formatsOf: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+}
+export async function uploadFamilyDocument(
+  tx: Tx,
+  school: string,
+  session: string,
+  query: unknown,
+  bytes: unknown,
+) {
+  const c = await sessionCase(tx, school, session, true)
+  const q = uploadQuery.parse(query)
+  if (!familyEditable(c.state))
+    throw new Problem(409, 'The form has been sent and cannot be changed now.')
+  if (!Buffer.isBuffer(bytes) || !bytes.length) throw invalid('Choose a file to upload.')
+  const requirement = (await requirementsFor(tx, c)).find((r) => r.id === q.requirement)
+  if (!requirement) throw invalid('This document is not needed for this admission.')
+  const kind = formatOf(bytes)
+  const ending = q.name.split('.').at(-1)?.toLowerCase() ?? ''
+  const format = formatsOf[kind]
+  if (
+    !format ||
+    !(requirement.formats as string[]).includes(format) ||
+    ![format, format === 'jpg' ? 'jpeg' : format].includes(ending)
+  )
+    throw invalid(
+      `Upload ${requirement.formats.map((f) => f.toUpperCase()).join(', ')} files only. The file's contents must match its name.`,
+    )
+  if (bytes.length > requirement.maxBytes)
+    throw invalid(
+      `This file is too large. The limit is ${Math.round(requirement.maxBytes / 100_000) / 10} MB.`,
+    )
+  if (requirement.needsExpiry && !q.expires) throw invalid('Enter the date this document expires.')
+  const [count] = (
+    await tx.execute(
+      sql`SELECT count(*)::int AS n FROM campus.onboarding_documents WHERE onboarding_id=${c.id}`,
+    )
+  ).rows
+  if (Number(count.n) >= 40)
+    throw new Problem(429, 'Too many uploads on this form. Contact the school office.')
+  const digest = sha256(bytes)
+  const [same] = (
+    await tx.execute(sql`SELECT id FROM campus.onboarding_documents WHERE onboarding_id=${c.id}
+      AND requirement_id=${requirement.id} AND status IN ('Submitted','Verified') AND sha256=${digest}
+      AND expires_on IS NOT DISTINCT FROM ${q.expires || null}::date`)
+  ).rows
+  if (same) return { id: String(same.id) }
+  const id = randomUUID()
+  await tx.execute(sql`UPDATE campus.onboarding_documents SET status='Superseded',version=version+1
+    WHERE onboarding_id=${c.id} AND requirement_id=${requirement.id} AND status<>'Superseded'`)
+  await tx.execute(sql`INSERT INTO campus.onboarding_documents(school_id,id,onboarding_id,requirement_id,name,kind,bytes,sha256,
+      payload,expires_on,round)
+    VALUES(campus.school_ctx(),${id},${c.id},${requirement.id},${q.name},${kind},${bytes.length},${digest},
+      ${seal(`${school}:onboarding-document:${id}`, bytes)},${q.expires || null},${c.round + 1})`)
+  await raise(tx, c.id, 'application.saved', 'saved:' + c.id)
+  await familyNote(tx, c.id, `Family uploaded ${requirement.name}`)
+  return { id }
+}
+
+export async function submitFamilyApplication(
+  tx: Tx,
+  school: string,
+  session: string,
+  input: unknown,
+) {
+  const c = await sessionCase(tx, school, session, true)
+  const s = familySubmitCommand.parse(input)
+  if (!familyEditable(c.state)) throw new Problem(409, 'The form has already been sent.')
+  if (s.version !== c.version) throw conflict()
+  const data = familyApplication.parse(c.draft)
+  if (data.student.birthDate >= new Date().toISOString().slice(0, 10))
+    throw invalid('Check the date of birth.')
+  const requirements = await requirementsFor(tx, { ...c, admission_type: data.admissionType })
+  const { rows: docs } =
+    await tx.execute(sql`SELECT requirement_id,status FROM campus.onboarding_documents
+    WHERE onboarding_id=${c.id} AND status IN ('Submitted','Verified')`)
+  const missing = requirements.filter(
+    (r) => r.mandatory && !docs.some((d) => d.requirement_id === r.id),
+  )
+  if (missing.length) throw invalid('Upload: ' + missing.map((r) => r.name).join(', ') + '.')
+  const settings = await settingsOf(tx)
+  const identity = data.student.identityNumber
+  const round = c.round + 1
+  await tx.execute(sql`UPDATE campus.onboardings SET submitted=${JSON.stringify({
+    ...data,
+    student: { ...data.student, identityNumber: '' },
+  })}::jsonb,
+    round=${round},admission_type=${data.admissionType},
+    identity_sealed=${identity ? seal(`${school}:onboarding:${c.id}:identity`, Buffer.from(identity)) : null},
+    identity_last4=${identity ? identity.slice(-4) : null},
+    consent_version=${settings.consentVersion},consented=now(),consent_by=${data.guardians[0].name},
+    state='Verifying',version=version+1,updated=now() WHERE id=${c.id}`)
+  // The state is shown as Checking at once, so the form locks before the worker picks the event up.
+  await raise(tx, c.id, 'application.submitted', `submitted:${c.id}:${round}`, { round })
+  await familyNote(
+    tx,
+    c.id,
+    `Family sent the form (round ${round}) and gave consent version ${settings.consentVersion}`,
+  )
+  return { ok: true }
+}
+
+// The checkout for the open order. A failed or expired order gets a fresh one.
+export async function familyPayment(tx: Tx, school: string, session: string) {
+  const c = await sessionCase(tx, school, session, true)
+  if (c.state !== 'AwaitingPayment') throw new Problem(409, 'There is nothing to pay now.')
+  const view = await familyCase(tx, school, session)
+  if (view.payment) return view.payment
+  // Queue a job to make a new order, as the payment step does, and ask the family to wait a moment.
+  // At most one such job waits at a time.
+  const instance = await instanceFor(tx, onboardingWorkflow, c.id)
+  await tx.execute(sql`INSERT INTO campus.workflow_jobs(school_id,instance_id,key,action,args,state,entry)
+    SELECT campus.school_ctx(),${instance.id},${'family-pay:' + Date.now()},'onboarding.requestPayment','{}'::jsonb,
+      ${instance.state},${instance.entry}
+    WHERE NOT EXISTS(SELECT FROM campus.workflow_jobs WHERE instance_id=${instance.id} AND action='onboarding.requestPayment'
+      AND status='Queued')`)
+  return { preparing: true as const }
+}
+
+// Sandbox only: stands in for the gateway calling the webhook after a test payment.
+// The workflow moves on only because of this server-side event, never because of the browser.
+export async function sandboxPayment(
+  tx: Tx,
+  school: string,
+  session: string,
+  outcome: 'success' | 'failure',
+) {
+  const pay = await familyPayment(tx, school, session)
+  if ('preparing' in pay)
+    throw new Problem(409, 'A new payment link is being prepared. Try again in a few seconds.')
+  if (pay.gateway !== 'Sandbox') throw new Problem(409, 'This school uses the live gateway.')
+  const secret = paymentGateway()
+  if (secret.name !== 'Sandbox') throw new Problem(409, 'This school uses the live gateway.')
+  const event = 'evt_sbx' + randomUUID().replaceAll('-', '').slice(0, 16)
+  const payment = 'pay_sbx' + randomUUID().replaceAll('-', '').slice(0, 18)
+  const body =
+    outcome === 'success'
+      ? {
+          event: 'payment.captured',
+          payload: {
+            payment: {
+              entity: {
+                id: payment,
+                order_id: pay.gatewayOrder,
+                amount: pay.amount,
+                currency: 'INR',
+              },
+            },
+          },
+        }
+      : {
+          event: 'payment.failed',
+          payload: {
+            payment: {
+              entity: {
+                id: payment,
+                order_id: pay.gatewayOrder,
+                error_description: 'The test card was declined',
+              },
+            },
+          },
+        }
+  return handleGatewayEvent(tx, 'Sandbox', event, body)
+}
+
+// A new student chooses a password once. Returns the login to set it for.
+export async function readActivation(tx: Tx, input: unknown) {
+  const { token, password } = activationCommand.parse(input)
+  const [a] = (
+    await tx.execute(sql`SELECT login,used,expires<=now() AS expired FROM campus.account_activations
+      WHERE token_hash=${tokenHash(token)}`)
+  ).rows
+  if (!a || a.used || a.expired)
+    throw new Problem(
+      410,
+      'This activation link no longer works. Ask the school office for a new one.',
+    )
+  return { login: String(a.login), password }
+}
+export async function finishActivation(tx: Tx, login: string) {
+  await tx.execute(
+    sql`UPDATE campus.account_activations SET used=now() WHERE login=${login} AND used IS NULL`,
+  )
+}

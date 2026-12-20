@@ -17,6 +17,7 @@ import { admissionTests } from './admission-checks.mjs'
 import { assignmentTests } from './assignment-checks.mjs'
 import { captureTests } from './capture-checks.mjs'
 import { growthTests } from './growth-checks.mjs'
+import { onboardingTests } from './onboarding-checks.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -377,4 +378,5 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await assignmentTests({ t, call, read, a, b, db: api.db, scoped, sql, worker })
   await captureTests({ t, call, read, a, b, url, db: api.db, scoped, sql })
   await growthTests({ t, call, read, a, b, worker })
+  await onboardingTests({ t, call, a, b, url, worker, api: api.db, processEvents, scoped, sql })
 })

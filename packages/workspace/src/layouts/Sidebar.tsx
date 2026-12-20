@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   LoaderCircle,
   LayoutGrid,
   ShieldCheck,
@@ -54,6 +55,7 @@ const icons: Record<
   Leads: Inbox,
   'Follow-ups': CalendarCheck,
   Applications: FileText,
+  Onboarding: BadgeCheck,
   Inbox: MessagesSquare,
   Contacts: ContactRound,
   Deals: Handshake,
