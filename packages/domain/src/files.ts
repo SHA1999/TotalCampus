@@ -8,8 +8,8 @@ import {
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { denied, invalid, member, missing, Problem } from './base'
-import { seal, unseal } from './cipher'
 import { formatOf } from './media'
+import { discardObject, readObject, saveObject } from './objects'
 
 const megabytes = (bytes: number) => Math.round(bytes / 1024 / 1024) + ' MB'
 const parts = (bytes: number) => Math.ceil(bytes / filePart)
@@ -83,8 +83,20 @@ export async function saveFilePart(tx: Tx, key: string, number: string, bytes: u
       )
     await tx.execute(sql`UPDATE campus.learning_files SET kind=${kind} WHERE id=${id}`)
   }
-  await tx.execute(sql`INSERT INTO campus.learning_file_parts(school_id,file_id,part,payload)
-    VALUES(campus.school_ctx(),${id},${part},${seal(`${file.school}:${id}:${part}`, bytes)}) ON CONFLICT DO NOTHING`)
+  const object = await saveObject(
+    tx,
+    {
+      school: String(file.school),
+      area: 'learning',
+      record: id,
+      label: `${file.school}:${id}:${part}`,
+    },
+    bytes,
+  )
+  const added =
+    await tx.execute(sql`INSERT INTO campus.learning_file_parts(school_id,file_id,part,object_key)
+    VALUES(campus.school_ctx(),${id},${part},${object}) ON CONFLICT DO NOTHING`)
+  if (!added.rowCount) await discardObject(object)
   const done =
     await tx.execute(sql`UPDATE campus.learning_files f SET ready=true WHERE f.id=${id} AND f.kind<>''
     AND (SELECT count(*) FROM campus.learning_file_parts p WHERE p.file_id=f.id)=${total}`)
@@ -104,11 +116,11 @@ export async function fileInfo(tx: Tx, key: string) {
 }
 export async function readFilePart(tx: Tx, id: string, part: number) {
   const [row] = (
-    await tx.execute(sql`SELECT campus.school_ctx() AS school,payload FROM campus.learning_file_parts
+    await tx.execute(sql`SELECT campus.school_ctx() AS school,payload,object_key FROM campus.learning_file_parts
       WHERE file_id=${id} AND part=${part}`)
   ).rows
   if (!row) throw missing()
-  return unseal(`${row.school}:${id}:${part}`, row.payload as Buffer)
+  return readObject(row, `${row.school}:${id}:${part}`)
 }
 
 type Place =

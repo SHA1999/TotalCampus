@@ -2,6 +2,7 @@ import 'reflect-metadata'
 import { Module } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify'
+import { connectStorage } from '@campus/domain'
 import { db } from './session'
 import { checkIdentity, installGate } from './gate'
 import { OidcController } from './oidc.controller'
@@ -55,6 +56,7 @@ import { CaptureController } from './capture.controller'
 class ApiModule {}
 export async function start(port = Number(process.env.TC_API_PORT || 4010)) {
   checkIdentity()
+  await connectStorage()
   const server = await NestFactory.create<NestFastifyApplication>(
     ApiModule,
     // A signed file address is longer than the usual limit on one part of a path.
@@ -83,4 +85,8 @@ export async function start(port = Number(process.env.TC_API_PORT || 4010)) {
   console.log('Demo API listening on ' + (await server.getUrl()))
   return { server, db }
 }
-if (require.main === module) void start()
+if (require.main === module)
+  start().catch((err) => {
+    console.error(err instanceof Error ? err.message : err)
+    process.exit(1)
+  })

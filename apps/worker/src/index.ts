@@ -1,5 +1,5 @@
 import { connection } from '@campus/database'
-import { processEvents } from '@campus/domain'
+import { connectStorage, processEvents } from '@campus/domain'
 const db = connection('worker')
 // Workflow jobs act as each school's automation member through the API role, so row security applies.
 const api = connection('api')
@@ -11,6 +11,7 @@ process.once('SIGTERM', () => {
   stopping = true
 })
 async function main() {
+  await connectStorage()
   console.log('Processing local activity events')
   while (!stopping) {
     try {
@@ -26,4 +27,7 @@ async function main() {
   await db.$client.end()
   await api.$client.end()
 }
-void main()
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : err)
+  process.exit(1)
+})

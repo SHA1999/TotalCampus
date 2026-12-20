@@ -12,8 +12,30 @@ export function connection(kind: 'api' | 'worker') {
 export type DB = ReturnType<typeof connection>
 export type Tx = Parameters<Parameters<DB['transaction']>[0]>[0]
 export type Actor = { school: string; user: string }
-export async function scoped<T>(db: DB, actor: Actor, op: (tx: Tx) => Promise<T>) {
+
+// Work outside the database, such as a stored object, that must be undone when the transaction fails.
+const undo = new WeakMap<object, (() => Promise<void>)[]>()
+export function onRollback(tx: Tx, step: () => Promise<void>) {
+  const steps = undo.get(tx)
+  if (!steps) throw Error('This transaction cannot undo work outside the database.')
+  steps.push(step)
+}
+// Runs a transaction whose onRollback steps run if the work inside it throws. A failed COMMIT does not
+// run them, because the server may have committed before the connection dropped.
+export async function undoable<T>(db: DB, op: (tx: Tx) => Promise<T>) {
   return db.transaction(async (tx) => {
+    const steps: (() => Promise<void>)[] = []
+    undo.set(tx, steps)
+    try {
+      return await op(tx)
+    } catch (err) {
+      await Promise.allSettled(steps.map((step) => step()))
+      throw err
+    }
+  })
+}
+export async function scoped<T>(db: DB, actor: Actor, op: (tx: Tx) => Promise<T>) {
+  return undoable(db, async (tx) => {
     await tx.execute(
       sql`SELECT set_config('tc.school_id',${actor.school},true), set_config('tc.user_id',${actor.user},true)`,
     )

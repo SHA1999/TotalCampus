@@ -18,7 +18,7 @@ import {
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { denied, invalid, missing, Problem } from '../base'
-import { unseal } from '../cipher'
+import { readObject } from '../objects'
 import { conflict } from '../conflict'
 import {
   recordHistory,
@@ -485,16 +485,17 @@ export async function documentFile(tx: Tx, key: string, documentKey: string) {
   const doc = validId.parse(documentKey).toLowerCase()
   const [d] = (
     await tx.execute(
-      sql`SELECT name,kind,payload FROM campus.onboarding_documents WHERE id=${doc} AND onboarding_id=${id}`,
+      sql`SELECT name,kind,payload,object_key FROM campus.onboarding_documents WHERE id=${doc} AND onboarding_id=${id}`,
     )
   ).rows
   if (!d) throw missing()
-  if (!d.payload) throw new Problem(410, 'This file was removed after the retention period.')
+  if (!d.payload && !d.object_key)
+    throw new Problem(410, 'This file was removed after the retention period.')
   await tx.execute(sql`SELECT campus.audit_document_view(${doc}::uuid)`)
   return {
     name: String(d.name),
     kind: String(d.kind),
-    bytes: unseal(`${r.school}:onboarding-document:${doc}`, d.payload as Buffer),
+    bytes: await readObject(d, `${r.school}:onboarding-document:${doc}`),
   }
 }
 

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHmac } from 'node:crypto'
 import { sessionChoice, login } from '@campus/contracts'
-import { home, connection, type Tx } from '@campus/database'
+import { home, connection, undoable, type Tx } from '@campus/database'
 import { Problem, staffOnly, equal, asStaff, identityMode } from '@campus/domain'
 
 const key = readFileSync(join(home, 'session.key'))
@@ -111,7 +111,7 @@ export async function runPublic<T>(school: string, fn: (tx: Tx, school: string) 
   if (!sessionChoice.safeParse({ school }).success)
     throw new HttpException('Record not found for this school.', 404)
   try {
-    return await db.transaction((tx) => fn(tx, school))
+    return await undoable(db, (tx) => fn(tx, school))
   } catch (err) {
     failure(err)
   }

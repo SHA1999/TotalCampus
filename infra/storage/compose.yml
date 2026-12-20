@@ -1,0 +1,47 @@
+# MinIO for local development and tests. Production uses OCI Object Storage. See docs/object-storage.md.
+# pnpm storage:start runs this with generated keys. To run it by hand, copy storage.env.example and use
+#   docker compose --env-file <your file> -f infra/storage/compose.yml up --detach
+name: ${TC_STORAGE_PROJECT:-totalcampus-storage}
+services:
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    restart: unless-stopped
+    command: ['server', '/data', '--address', ':9000', '--console-address', ':9001']
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+    ports:
+      - '127.0.0.1:${TC_STORAGE_PORT:-9000}:9000'
+      - '127.0.0.1:${TC_STORAGE_CONSOLE_PORT:-9001}:9001'
+    volumes:
+      - objects:/data
+    networks: [storage]
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 3s
+      timeout: 5s
+      retries: 40
+  # Creates the private bucket and the application's own key, then exits. Safe to run again.
+  setup:
+    image: minio/mc@sha256:a7fe349ef4bd8521fb8497f55c6042871b2ae640607cf99d9bede5e9bdf11727
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-school-platform}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?Set STORAGE_ACCESS_KEY}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?Set STORAGE_SECRET_KEY}
+    volumes:
+      - ./setup.sh:/setup.sh:ro
+    entrypoint: ['/bin/sh', '/setup.sh']
+    networks: [storage]
+    security_opt: ['no-new-privileges:true']
+# An application container that joins this network reaches MinIO at http://minio:9000.
+networks:
+  storage:
+    name: ${TC_STORAGE_PROJECT:-totalcampus-storage}
+volumes:
+  objects: {}

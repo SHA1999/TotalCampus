@@ -28,6 +28,7 @@ This guide describes the runnable demo. [Architecture](architecture.md) covers t
 | Change Keycloak sign-in, the realm or the page guard | `apps/api/src/{gate,oidc.controller,accounts}.ts`, `packages/domain/src/identity.ts`, `packages/integrations/src/keycloak*.ts`, `packages/workspace/src/guard.ts`, `infra/keycloak` and migration 040 |
 | Change the built-in sign-in, sessions or the audit log | `apps/api/src/auth.controller.ts`, `packages/domain/src/security.ts`, `apps/crm/src/features/security`, `packages/workspace/src/features/auth` and migration 019 |
 | Change a workflow or transaction | `packages/domain/src` and `packages/database` |
+| Change where files are stored | `packages/storage/src` for providers, `packages/domain/src/objects.ts` for keys, encryption and cleanup, `infra/storage` and migration 042 |
 | Change how an external service receives requests | `packages/integrations/src` |
 
 ## Running individual apps

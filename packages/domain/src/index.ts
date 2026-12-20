@@ -1,6 +1,7 @@
 export * from './base'
 export * from './crm'
 export * from './media'
+export * from './objects'
 export * from './delivery'
 export * from './accounts'
 export * from '@campus/integrations'

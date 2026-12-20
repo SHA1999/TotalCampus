@@ -21,7 +21,7 @@ With the demo running, `pnpm demo:learning` adds Class 7 LMS to Maple Grove with
 - A **lecture** is one timetable period on a real date. It skips weekly days off and holidays. A teacher can add a topic, a note and a lesson. A written lecture stays as it was when the weekly timetable changes later.
 - **Units and lessons** belong to a subject, class and academic year. All sections share them, so any teacher of that subject in that class can edit them. Drafts are hidden from students.
 - **Classwork** belongs to one class. An assignment takes text, a link or files. A quiz has questions with one correct option. It can have a time limit and a different question order for each student.
-- **Files** are stored once, in encrypted parts of 4 MB, and attached to lessons, lectures, classwork or answers.
+- **Files** are stored once, in encrypted parts of 4 MB, and attached to lessons, lectures, classwork or answers. The parts are in [object storage](object-storage.md).
 - The **online class** settings hold one meeting link for a class and say whether its students may post. A lecture can have its own link and a recording link.
 - The **question bank** belongs to a subject and class, and carries over each year. A quiz copies its questions, so a later change in the bank does not alter it.
 - A **self-paced course** has its own units and lessons for a range of classes, outside the timetable. Progress carries over when a student moves to the next class.
@@ -93,7 +93,6 @@ Covered by [learning checks](../tests/learning-checks.mjs) and [online learning 
 - Uploaded files are not scanned for viruses. A live school needs this before students share files.
 - Meetings run in Google Meet, Zoom or Teams. A teacher pastes the link. TotalCampus does not create meetings, import recordings or take attendance from them.
 - Pages need an internet connection. There is no offline copy of lessons.
-- Files are kept in PostgreSQL. Object storage would suit a school with many long videos.
 - Private messages, a fixed start time for a test and typed quiz answers.
 
 Classwork marks do not change report cards. A class that leaves the timetable is no longer listed, although its records stay.

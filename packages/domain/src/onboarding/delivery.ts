@@ -87,8 +87,8 @@ export async function applyRetention(db: DB, school: string) {
       identity_sealed=NULL,ended=left(ended||' · personal data removed',200),version=version+1
       WHERE state IN ('Cancelled','Rejected') AND updated<now()-make_interval(days=>${s.retentionDays})
         AND ended NOT LIKE '%personal data removed%'`)
-    await tx.execute(sql`UPDATE campus.onboarding_documents d SET payload=NULL,purged=now()
-      FROM campus.onboardings o WHERE (o.school_id,o.id)=(d.school_id,d.onboarding_id) AND d.payload IS NOT NULL
+    await tx.execute(sql`UPDATE campus.onboarding_documents d SET payload=NULL,object_key=NULL,purged=now()
+      FROM campus.onboardings o WHERE (o.school_id,o.id)=(d.school_id,d.onboarding_id) AND d.purged IS NULL
         AND ((o.state IN ('Cancelled','Rejected') AND o.updated<now()-make_interval(days=>${s.retentionDays}))
           OR (o.state='Completed' AND o.completed<now()-make_interval(days=>${s.documentRetentionDays})))`)
     return cleared.rowCount ?? 0

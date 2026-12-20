@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { sql, type Tx } from '@campus/database'
 import { missing, invalid, event, writable, Problem } from './base'
 import { id as validId } from '@campus/contracts'
-import { seal, unseal } from './cipher'
+import { discardObject, readObject, saveObject } from './objects'
 export function sampleAudio() {
   const audio = Buffer.alloc(32044)
   audio.write('RIFF')
@@ -73,13 +73,17 @@ export async function saveFile(
   } else if (kind.startsWith('audio/'))
     throw invalid('Attach audio to a completed call with consent.')
   const id = randomUUID()
-  const payload = seal(c.school_id + ':' + id, bytes).toString('base64')
+  const key = await saveObject(
+    tx,
+    { school: String(c.school_id), area: 'crm', record: id, label: c.school_id + ':' + id },
+    bytes,
+  )
   const result =
-    await tx.execute(sql`INSERT INTO campus.media(school_id,id,lead,call_id,filename,kind,bytes,payload,expires)
- VALUES(campus.school_ctx(),${id},${lead},${call},${filename},${kind},${bytes.length},decode(${payload},'base64'),now()+${retention}::int*interval '1 day')
+    await tx.execute(sql`INSERT INTO campus.media(school_id,id,lead,call_id,filename,kind,bytes,object_key,expires)
+ VALUES(campus.school_ctx(),${id},${lead},${call},${filename},${kind},${bytes.length},${key},now()+${retention}::int*interval '1 day')
  ON CONFLICT(school_id,call_id) DO NOTHING`)
   if (!result.rowCount) {
-    if (providerFile) return
+    if (providerFile) return void (await discardObject(key))
     throw new Problem(409, 'This call already has a recording.')
   }
   await event(tx, lead, call ? 'Recording saved' : 'Attachment added')
@@ -90,12 +94,12 @@ export async function readFile(tx: Tx, key: string) {
   const id = validId.parse(key)
   const [row] = (
     await tx.execute(
-      sql`SELECT school_id,kind,payload FROM campus.media WHERE id=${id} AND (expires IS NULL OR expires>now())`,
+      sql`SELECT school_id,kind,payload,object_key FROM campus.media WHERE id=${id} AND (expires IS NULL OR expires>now())`,
     )
   ).rows
   if (!row) throw missing()
   return {
     kind: row.kind,
-    base64: unseal(row.school_id + ':' + id, row.payload as Buffer).toString('base64'),
+    base64: (await readObject(row, row.school_id + ':' + id)).toString('base64'),
   }
 }

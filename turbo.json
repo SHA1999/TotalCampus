@@ -22,6 +22,8 @@
       "persistent": true,
       "passThroughEnv": [
         "TC_*",
+        "STORAGE_*",
+        "OCI_*",
         "NEXT_TELEMETRY_DISABLED"
       ]
     },
@@ -30,6 +32,8 @@
       "persistent": true,
       "passThroughEnv": [
         "TC_*",
+        "STORAGE_*",
+        "OCI_*",
         "NEXT_TELEMETRY_DISABLED"
       ]
     },

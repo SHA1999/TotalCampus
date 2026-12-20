@@ -22,6 +22,9 @@ export async function startStack({ web = false } = {}) {
   Object.assign(process.env, {
     TC_AUTH: 'keycloak',
     TC_HOME: home,
+    // These tests cover sign-in. tests/storage covers MinIO.
+    STORAGE_PROVIDER: 'filesystem',
+    STORAGE_DIRECTORY: resolve(home, 'files'),
     TC_DB_PORT: process.env.TC_TEST_DB_PORT || '55437',
     TC_KEYCLOAK_HOME: resolve(home, 'keycloak'),
     TC_KEYCLOAK_PORT: process.env.TC_TEST_KEYCLOAK_PORT || '8182',

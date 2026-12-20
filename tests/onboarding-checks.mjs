@@ -353,13 +353,18 @@ export async function onboardingTests({
         as('submit', { consent: true, version: (await ok(as('case'))).version }),
         /already been sent/,
       )
-      // The stored bytes are sealed, not the file itself.
+      // The database holds only the key, and the stored bytes are sealed.
       const stored = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
         tx.execute(
-          sql`SELECT payload FROM campus.onboarding_documents WHERE onboarding_id=${anaya.id} AND name='birth.pdf'`,
+          sql`SELECT payload,object_key FROM campus.onboarding_documents WHERE onboarding_id=${anaya.id} AND name='birth.pdf'`,
         ),
       )
-      assert.ok(!stored.rows[0].payload.includes(Buffer.from('birth certificate of Anaya')))
+      const { connectStorage } = await import('../packages/domain/dist/index.js')
+      const { readAll } = await import('../packages/storage/dist/index.js')
+      const [{ payload, object_key: key }] = stored.rows
+      assert.equal(payload, null)
+      const object = await readAll(await (await connectStorage()).download(key))
+      assert.ok(!object.includes(Buffer.from('birth certificate of Anaya')))
     },
   )
 

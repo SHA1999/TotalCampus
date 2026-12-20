@@ -51,7 +51,7 @@ flowchart TB
 | TypeScript API | Use one NestJS app with Fastify, or an equivalent modular HTTP service. Validate input, authorise every operation and own each transaction. | The only public business API. Next.js server actions call it rather than duplicating its rules. |
 | PostgreSQL | Identity links, school records, constraints, transactions, jobs, audit log and reporting views | One write primary. A standby for recovery is optional and does not introduce another source of business truth. |
 | Worker | Generate PDFs, send messages, retry integrations, process imports and reconcile payments | Separately deployable process from the same codebase. Every job carries a school ID and an explicit service permission. |
-| Object storage | Private student documents, course files, receipt PDFs and export files | Store keys, ownership, checksums and access policy references in PostgreSQL. Issue short-lived signed URLs after authorisation. |
+| Object storage | Private student documents, course files, receipt PDFs and export files | Store keys, ownership, checksums and access policy references in PostgreSQL. The [storage package](object-storage.md) does this on MinIO or OCI. Files are encrypted before they are stored, so today the API decrypts and sends them after its permission check. Signed URLs suit content that the store itself may serve. |
 | Optional Redis | Rate limiting or short-lived cache when measurements justify it | No required second database. Start with PostgreSQL-backed jobs. Include school and permission scope in any personalised cache key. |
 
 Use one repository and one migration history. A small team can evolve modules together and keep enrolment, fees and class access consistent without distributed transactions.

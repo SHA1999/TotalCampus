@@ -4,6 +4,7 @@ import { deliverNotifications } from './notifications'
 import { escalateOverdue } from './followUp'
 import { runSequences } from './growth'
 import { runAutomation } from './onboarding'
+import { removeObjects } from './objects'
 
 // Uploads that nothing uses are cleared once an hour.
 const cleaned = new Map<string, number>()
@@ -28,6 +29,7 @@ export async function processEvents(db: DB, api?: DB) {
         await tx.execute(sql`SELECT campus.clean_files()`)
         cleaned.set(String(id), Date.now())
       }
+      await removeObjects(tx)
       await tx.execute(sql`WITH batch AS (
      SELECT school_id,id FROM campus.events WHERE processed IS NULL ORDER BY created LIMIT 50 FOR UPDATE SKIP LOCKED
    ), claimed AS (

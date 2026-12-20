@@ -15,7 +15,7 @@ Part 1 is the design: what was reused, the decisions and their reasons, the stat
 | Admission step: lead **Admitted** → enrolment → student, guardian, annual enrolment | `001`, `008`, `009` triggers | Student creation inserts the enrolment exactly as the CRM admission does, so the existing triggers create the student, guardian and annual enrolment. The admission number (`TC-0042`) stays the enrolment number. |
 | Fee plans, bills, receipts, advances, payment orders, sandbox and Razorpay gateway, signed webhooks, refunds | `010`, `020`, `onlineFees.ts` | The admission fee is quoted from a fee plan, paid through a payment order, and settled only by a verified gateway event. The money is held in **Fee advances (2300)** until the student exists, then billed and applied. |
 | Sessions, sign-in codes, audit log | `019_secure_signin.sql` | Applicant identity is checked with a one-time code to the mobile on the lead. Every onboarding table carries the audit trigger. |
-| Encrypted storage (`seal`/`unseal`, AES-256-GCM, key in `TC_HOME`) | `cipher.ts` | Uploaded documents and identity numbers are encrypted with a label tied to the school and record. |
+| Encrypted storage (`seal`/`unseal`, AES-256-GCM, key in `TC_HOME`) | `cipher.ts` | Uploaded documents and identity numbers are encrypted with a label tied to the school and record. Documents are kept in [object storage](object-storage.md), identity numbers in PostgreSQL. |
 | File type sniffing | `files.ts` | Uploads are typed from the name and the first bytes, never from the browser. |
 | Email, SMS and WhatsApp providers | `integrations/notify.ts` | Onboarding messages use the same providers and connectors as family alerts. |
 | Portal logins and guardian links | `016_portal.sql` | Activation creates Parent and Student sign-ins and verified guardian links, so the portal, fees and alerts work immediately. |
@@ -280,6 +280,5 @@ Cases with a failed automated step are under **Needs a person** with the error. 
 
 - The workflow shape (states and transitions) is edited through the API, not a visual editor.
 - The sandbox KYC provider stands in for a real one (for example DigiLocker or a bank-grade KYC vendor). No real provider is called.
-- Documents are stored encrypted in PostgreSQL, like call recordings. Moving them to object storage with signed URLs is the next step for large volumes.
 - Instalment plans for the admission fee: the first instalment is charged at admission; the rest follows the plan's normal billing.
 - Multiple campuses within one school are not modelled; the school is the institution boundary.

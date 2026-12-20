@@ -19,6 +19,7 @@ import { invalid, Problem } from '../base'
 import { seal } from '../cipher'
 import { conflict } from '../conflict'
 import { formatOf } from '../media'
+import { saveObject } from '../objects'
 import { handleGatewayEvent, paymentGateway } from '../onlineFees'
 import { recordHistory, instanceFor } from '../workflow'
 import { sha256 } from './checks'
@@ -305,12 +306,17 @@ export async function uploadFamilyDocument(
   ).rows
   if (same) return { id: String(same.id) }
   const id = randomUUID()
+  const key = await saveObject(
+    tx,
+    { school, area: 'onboarding', record: id, label: `${school}:onboarding-document:${id}` },
+    bytes,
+  )
   await tx.execute(sql`UPDATE campus.onboarding_documents SET status='Superseded',version=version+1
     WHERE onboarding_id=${c.id} AND requirement_id=${requirement.id} AND status<>'Superseded'`)
   await tx.execute(sql`INSERT INTO campus.onboarding_documents(school_id,id,onboarding_id,requirement_id,name,kind,bytes,sha256,
-      payload,expires_on,round)
+      object_key,expires_on,round)
     VALUES(campus.school_ctx(),${id},${c.id},${requirement.id},${q.name},${kind},${bytes.length},${digest},
-      ${seal(`${school}:onboarding-document:${id}`, bytes)},${q.expires || null},${c.round + 1})`)
+      ${key},${q.expires || null},${c.round + 1})`)
   await raise(tx, c.id, 'application.saved', 'saved:' + c.id)
   await familyNote(tx, c.id, `Family uploaded ${requirement.name}`)
   return { id }

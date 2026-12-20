@@ -1,2 +1,3 @@
 * text=auto
 *.sql text eol=lf
+infra/storage/*.sh text eol=lf

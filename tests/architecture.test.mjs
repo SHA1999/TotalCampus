@@ -17,7 +17,8 @@ const allowed = {
   'packages/ui': [],
   'packages/api-client': ['contracts'],
   'packages/integrations': ['contracts'],
-  'packages/domain': ['contracts', 'database', 'integrations'],
+  'packages/storage': [],
+  'packages/domain': ['contracts', 'database', 'integrations', 'storage'],
 }
 
 for (const [root, dependencies] of Object.entries(allowed)) {
@@ -38,6 +39,14 @@ for (const [root, dependencies] of Object.entries(allowed)) {
     }
   })
 }
+
+test('Only the storage package knows a storage provider', () => {
+  for (const file of globSync('{apps,packages}/*/{src,package.json}{,/**/*.{ts,tsx}}')) {
+    if (file.replaceAll('\\', '/').startsWith('packages/storage/') || !/\.(tsx?|json)$/.test(file))
+      continue
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /['"](@aws-sdk\/|oci-|minio['"])/, file)
+  }
+})
 
 test('The shell owns only the launcher and proxies each product to a distinct server', async () => {
   const source = readFileSync('packages/workspace/src/layouts/navigation.ts', 'utf8')
