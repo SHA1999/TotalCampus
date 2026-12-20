@@ -1,0 +1,94 @@
+async function erp(openTab, section) {
+  const tab = await openTab()
+  await tab.app('ERP')
+  await tab.open(section)
+  return tab
+}
+// Picks the first student offered and returns the name.
+async function firstStudent({ page, dialog }) {
+  await dialog.getByRole('combobox', { name: 'Student' }).click()
+  const option = page.getByRole('option').first()
+  const name = (await option.innerText()).split(',')[0].trim()
+  await option.click()
+  return name
+}
+
+export default function serviceUseCases(useCase) {
+  useCase('SVC-01', 'Set up a bus route with stops', async ({ openTab }) => {
+    const { dialog, press, button, closed, alert, row } = await erp(openTab, 'Transport')
+    const stop = (n) => dialog.getByRole('group', { name: 'Stop ' + n })
+    await button('New route').press('Enter')
+    await dialog.getByLabel('Route name').fill('North route')
+    await dialog.getByLabel('Vehicle number').fill('TS 00 AB 1234')
+    await dialog.getByLabel('Seats').fill('1')
+    await dialog.getByLabel('Fee for each bill').fill('1500')
+    await stop(1).getByLabel('Stop', { exact: true }).fill('Lake View')
+    await stop(1).getByLabel('Pickup').fill('07:30')
+    await stop(1).getByLabel('Drop').fill('15:45')
+    await press('Add stop')
+    await stop(2).getByLabel('Stop', { exact: true }).fill('Lake view')
+    await stop(2).getByLabel('Pickup').fill('07:40')
+    await stop(2).getByLabel('Drop').fill('15:35')
+    await press('Save route')
+    await alert('different name')
+    await stop(2).getByLabel('Stop', { exact: true }).fill('Old Market')
+    await press('Save route')
+    await closed()
+    await press('Routes')
+    await row('North route').waitFor()
+  })
+
+  useCase('SVC-02', 'Give a student a bus place and bill the riders', async ({ openTab }) => {
+    const tab = await erp(openTab, 'Transport')
+    const { page, dialog, press, choose, closed, row, open } = tab
+    await press('Add student')
+    const rider = await firstStudent(tab)
+    await choose(dialog, 'Stop', 'Old Market, 07:40')
+    await dialog.getByRole('button', { name: 'Add student' }).click()
+    await closed()
+    await row(rider).getByText('Old Market').waitFor()
+    await press('Routes')
+    await row('North route').getByText('1 of 1').waitFor()
+    await press('Issue bills')
+    await dialog.getByLabel('Name on the bill').fill('Bus, April')
+    await dialog.getByRole('button', { name: 'Issue bills' }).click()
+    await closed()
+    await page.getByText('1 bill issued').waitFor()
+    await open('Fee billing')
+    await page.getByText('Bus, April').first().waitFor()
+  })
+
+  useCase('SVC-03', 'Give a student a hostel bed and end the place', async ({ openTab }) => {
+    const tab = await erp(openTab, 'Hostel')
+    const { dialog, press, button, closed, row } = tab
+    await press('New room')
+    await dialog.getByLabel('Room').fill('101')
+    await dialog.getByLabel('Building').fill('Block A')
+    await dialog.getByLabel('Beds').fill('2')
+    await press('Save room')
+    await closed()
+    await press('Add student')
+    const boarder = await firstStudent(tab)
+    await dialog.getByRole('button', { name: 'Add student' }).click()
+    await closed()
+    await row(boarder).getByText('Block A, 101').waitFor()
+    await button('End place for ' + boarder).press('Enter')
+    await dialog.getByRole('button', { name: 'End place' }).click()
+    await closed()
+    await press('Past')
+    await row(boarder).getByText('Block A, 101').waitFor()
+  })
+
+  useCase('SVC-04', 'Publish a notice to everyone', async ({ openTab }) => {
+    const { page, dialog, press, closed, row } = await erp(openTab, 'Notices')
+    await press('New notice')
+    await dialog.getByLabel('Title').fill('Sports day')
+    await dialog.getByLabel('Message').fill('Wear house colours.\nGates open at 8.')
+    await press('Save notice')
+    await closed()
+    await row('Sports day').getByText('Everyone').waitFor()
+    // The ERP home shows current notices.
+    await page.locator('aside nav').getByRole('button', { name: 'ERP', exact: true }).click()
+    await page.getByText('Gates open at 8.').waitFor()
+  })
+}
