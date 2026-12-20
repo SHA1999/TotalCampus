@@ -23,7 +23,7 @@ const messages: Record<string, { title: string; text: string }> = {
     text: 'The sign-in server did not answer. Try again in a moment.',
   },
   partial: {
-    title: 'You are signed out of TotalCampus',
+    title: 'You are signed out of CampusWeave',
     text: 'The sign-in server did not confirm it. On a shared computer, close every browser window too.',
   },
 }

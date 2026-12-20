@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react'
 import '@fontsource-variable/inter'
 import { WorkspaceShell } from './layouts/WorkspaceShell'
+import mark from './layouts/campus-weave.svg'
 import '@campus/ui/styles.css'
 import './styles.css'
 import type { App } from '@campus/contracts'
 import './apps.css'
 export const metadata = {
-  title: 'TotalCampus · School workspace',
+  title: 'CampusWeave · School workspace',
+  icons: { icon: { url: mark.src, type: 'image/svg+xml', sizes: 'any' } },
   description: 'Admissions, students, fees and learning in one school workspace.',
   // Served by the shell app, so every product can be installed as one app.
   manifest: '/manifest.webmanifest',
-  appleWebApp: { capable: true, title: 'TotalCampus', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'CampusWeave', statusBarStyle: 'default' },
 }
 export default function Layout({ children, app }: { children: ReactNode; app?: App }) {
   return (

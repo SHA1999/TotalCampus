@@ -134,7 +134,7 @@ export function checkOrigin(request: FastifyRequest) {
   const origin = request.headers.origin
   const known = Object.values(provider().settings.apps).map((a) => a.origin)
   if (request.headers[csrfHeader] !== '1' || (origin && !known.includes(origin)))
-    throw new HttpException('This request did not come from a TotalCampus page.', 403)
+    throw new HttpException('This request did not come from a CampusWeave page.', 403)
 }
 
 // A provider signature or a one-time link protects these. They never carry a staff session.

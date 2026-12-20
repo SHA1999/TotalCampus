@@ -332,8 +332,8 @@ export async function startTwoStep(tx: Tx, current: string, label: string): Prom
   if (row.two_step) throw invalid('Two-step sign-in is already on.')
   const secret = base32(randomBytes(20))
   await tx.execute(sql`SELECT campus.set_two_step(${seal(secret)},false,NULL)`)
-  const name = encodeURIComponent('TotalCampus:' + label)
-  return { secret, uri: 'otpauth://totp/' + name + '?secret=' + secret + '&issuer=TotalCampus' }
+  const name = encodeURIComponent('CampusWeave:' + label)
+  return { secret, uri: 'otpauth://totp/' + name + '?secret=' + secret + '&issuer=CampusWeave' }
 }
 export async function enableTwoStep(tx: Tx, code: string) {
   const row = await me(tx)
@@ -405,8 +405,8 @@ export async function issueCode(
   const text =
     code +
     (purpose === 'Sign in'
-      ? ' is your TotalCampus sign-in code. It expires in 10 minutes.'
-      : ' is your TotalCampus password reset code. It expires in 10 minutes. Ignore this if you did not ask.')
+      ? ' is your CampusWeave sign-in code. It expires in 10 minutes.'
+      : ' is your CampusWeave password reset code. It expires in 10 minutes. Ignore this if you did not ask.')
   const sent = await sendCode({ to, text }, account(school, 'Twilio'))
   await audit(tx, 'Sign-in', 'Code sent', {
     purpose,

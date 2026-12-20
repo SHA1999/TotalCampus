@@ -86,7 +86,7 @@ export async function changeAccount(tx: Tx, input: unknown) {
   ).rows
   if (!old) throw missing()
   if (old.system && !c.active)
-    throw invalid('TotalCampus posts to this account, so it must stay active.')
+    throw invalid('CampusWeave posts to this account, so it must stay active.')
   const saved =
     await tx.execute(sql`UPDATE campus.accounts SET name=${c.name},active=${c.active},version=version+1
     WHERE code=${c.code} AND version=${c.version}`)

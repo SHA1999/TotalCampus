@@ -139,7 +139,7 @@ export function AccountingPage() {
             <div className="finance-heading">
               <div>
                 <h2>Chart of accounts</h2>
-                <p>Accounts that TotalCampus posts to can be renamed but not turned off.</p>
+                <p>Accounts that CampusWeave posts to can be renamed but not turned off.</p>
               </div>
               {canPost && (
                 <Button variant="secondary" onClick={() => setEditing('new')}>

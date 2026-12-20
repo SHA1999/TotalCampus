@@ -528,12 +528,12 @@ export default function crmUseCases(useCase) {
     await button('Delete view').waitFor({ state: 'detached' })
   })
 
-  useCase('CRM-24', 'Install TotalCampus as an app', async ({ openTab }) => {
+  useCase('CRM-24', 'Install CampusWeave as an app', async ({ openTab }) => {
     const { page } = await openTab()
     const link = await page.locator('link[rel="manifest"]').getAttribute('href')
     assert.equal(link, '/manifest.webmanifest')
     const manifest = await (await page.request.get(new URL(link, page.url()).href)).json()
-    assert.equal(manifest.name, 'TotalCampus')
+    assert.equal(manifest.name, 'CampusWeave')
     assert.equal(manifest.display, 'standalone')
     for (const icon of manifest.icons.filter((i) => i.type === 'image/png')) {
       const res = await page.request.get(new URL(icon.src, page.url()).href)

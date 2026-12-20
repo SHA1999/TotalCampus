@@ -1,4 +1,4 @@
-# TotalCampus school platform architecture
+# CampusWeave school platform architecture
 
 ## Current implementation
 

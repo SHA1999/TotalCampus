@@ -1,6 +1,6 @@
 # Keycloak sign-in
 
-Keycloak signs people in for the shell, CRM, ERP, LMS, HRMS, Portal and the API. One sign-in opens every app. Keycloak owns passwords, two-step codes, lockout and the single sign-on session. TotalCampus still owns school memberships, what each role may do, and the audit log. Use fictional data only in the demo.
+Keycloak signs people in for the shell, CRM, ERP, LMS, HRMS, Portal and the API. One sign-in opens every app. Keycloak owns passwords, two-step codes, lockout and the single sign-on session. CampusWeave still owns school memberships, what each role may do, and the audit log. Use fictional data only in the demo.
 
 ## Start it
 
@@ -97,7 +97,7 @@ In development, scripts can send `Authorization: Bearer` with an access token of
 | Path | Responsibility |
 | --- | --- |
 | `infra/keycloak/compose.yml` | Keycloak and its PostgreSQL, with one overlay for development and one for production |
-| `infra/keycloak/Dockerfile`, `themes/campus` | Optimised image with the TotalCampus sign-in page |
+| `infra/keycloak/Dockerfile`, `themes/campus` | Optimised image with the CampusWeave sign-in page |
 | `infra/keycloak/realm.mjs`, `roles.mjs` | Realm, clients, scopes and roles as code |
 | `infra/keycloak/apply.mjs`, `tools/keycloak.mjs` | Apply the realm, link members, write `oidc.json` |
 | `packages/integrations/src/keycloak.ts`, `keycloakAdmin.ts` | OpenID Connect and admin API calls |

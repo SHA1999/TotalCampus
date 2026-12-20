@@ -1,0 +1,127 @@
+/* Include the shared header only while My apps is on screen. */
+.home main:has(.launcher) {
+  --ink: light-dark(#243c54, #e1ebf7);
+  --secondary-ink: light-dark(#415970, #c7d6e6);
+  --sub: light-dark(#536a80, #afc4d8);
+  --edge: light-dark(#dae5ef, #364b61);
+  --brand: light-dark(#305f91, #9ac5ef);
+  --surface: light-dark(#fff, #203044);
+  --shade: light-dark(#eaf1f8, #2c4158);
+  --ring: var(--brand);
+  min-height: 100dvh;
+  background: light-dark(#f5f8fb, #162334);
+  color: var(--ink);
+}
+
+.launcher .heading {
+  padding: 24px;
+  border-radius: 15px;
+  background:
+    url('./campus.svg') right bottom / min(40%, 364px) auto no-repeat,
+    linear-gradient(105deg, var(--shade), light-dark(#e7f4f3, #203c46));
+}
+
+.launcher .heading > div {
+  max-width: 60%;
+  overflow-wrap: anywhere;
+}
+
+.launcher .app-grid {
+  grid-template-columns: repeat(auto-fit, minmax(21%, 1fr));
+  gap: 16px;
+  margin-block: 20px 24px;
+}
+
+.launcher .app-card {
+  --accent: light-dark(#416fa7, #9cbfee);
+  padding: 18px;
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+}
+
+.launcher .app-card:has(.tone2) {
+  --accent: light-dark(#287c78, #81cec2);
+}
+
+.launcher .app-card:has(.tone3) {
+  --accent: light-dark(#7660a9, #c8aff3);
+}
+
+.launcher .app-card:has(.tone4) {
+  --accent: light-dark(#a55e42, #efad91);
+}
+
+.launcher .app-card:hover {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  border-color: var(--accent);
+}
+
+.launcher .app-line b {
+  font-weight: 600;
+}
+
+.launcher .app-card strong {
+  font-weight: 550;
+}
+
+.launcher .school-news {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 16px;
+  margin-top: 26px;
+}
+
+.launcher .news-head,
+.launcher .news-empty,
+.launcher .news-loading {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* Keep pinned and regular notices in the same responsive grid. */
+.launcher .news-grid {
+  display: contents;
+}
+
+.launcher .news-banner {
+  margin: 0;
+  padding: 18px 20px;
+  color: var(--ink);
+  background: var(--shade);
+  border: 1px solid var(--edge);
+}
+
+.launcher .school-news h3 {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+.launcher .news-banner small {
+  margin-top: auto;
+  padding-top: 8px;
+  color: var(--sub);
+  opacity: 1;
+}
+
+@media (max-width: 960px) {
+  .launcher .app-grid {
+    grid-template-columns: repeat(auto-fit, minmax(45%, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .launcher .heading {
+    padding: 16px;
+    background-size:
+      min(40%, 210px) auto,
+      cover;
+  }
+}
+
+@media (max-width: 500px) {
+  .launcher .app-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}

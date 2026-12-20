@@ -91,7 +91,7 @@ Covered by [learning checks](../tests/learning-checks.mjs) and [online learning 
 ## Not included
 
 - Uploaded files are not scanned for viruses. A live school needs this before students share files.
-- Meetings run in Google Meet, Zoom or Teams. A teacher pastes the link. TotalCampus does not create meetings, import recordings or take attendance from them.
+- Meetings run in Google Meet, Zoom or Teams. A teacher pastes the link. CampusWeave does not create meetings, import recordings or take attendance from them.
 - Pages need an internet connection. There is no offline copy of lessons.
 - Private messages, a fixed start time for a test and typed quiz answers.
 

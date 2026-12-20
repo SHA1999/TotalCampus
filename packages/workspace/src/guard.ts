@@ -9,7 +9,7 @@ function denied(path: string) {
   const other = '/api/auth/oidc/login?' + new URLSearchParams({ switch: '1', return: path })
   return new NextResponse(
     `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width"><title>No access · TotalCampus</title><style>
+<meta name="viewport" content="width=device-width"><title>No access · CampusWeave</title><style>
 :root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;display:grid;place-content:center;
 min-height:100vh;margin:0;padding:24px;box-sizing:border-box}main{max-width:420px}h1{font-size:24px}
 a{color:inherit;display:inline-block;padding:8px 0;margin-right:20px}</style></head><body><main>

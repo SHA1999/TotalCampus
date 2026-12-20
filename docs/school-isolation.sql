@@ -1,4 +1,4 @@
--- TotalCampus | Shared PostgreSQL isolation exercise
+-- CampusWeave | Shared PostgreSQL isolation exercise
 -- Use an EMPTY DISPOSABLE PostgreSQL database as an administrator.
 -- psql -X -v ON_ERROR_STOP=1 -d disposable_db -f school-isolation.sql
 -- The final ROLLBACK removes the test role, schema and all synthetic records.

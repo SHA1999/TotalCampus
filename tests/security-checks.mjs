@@ -140,7 +140,8 @@ export async function securityTests({ t, call, read, a, b, db, scoped, sql, totp
     const { secret, uri } = await ok(
       call('auth/two-step/setup', token, { current: person.password }),
     )
-    assert.match(uri, /^otpauth:\/\/totp\/TotalCampus%3Asecadmin%40maple\?secret=/)
+    assert.match(uri, /^otpauth:\/\/totp\/CampusWeave%3Asecadmin%40maple\?secret=/)
+    assert.equal(new URL(uri).searchParams.get('issuer'), 'CampusWeave')
     assert.equal((await ok(call('auth/security', token))).pendingTwoStep, true)
     await fails(
       400,

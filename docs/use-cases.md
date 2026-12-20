@@ -1,6 +1,6 @@
 # Use cases
 
-This catalogue lists what each person can do in TotalCampus today, with a worked example for each use case. Every use case has a Playwright test with the same ID in [tests/e2e](../tests/e2e). `tests/use-cases.test.mjs` fails when a use case here has no test, or a test has no entry here.
+This catalogue lists what each person can do in CampusWeave today, with a worked example for each use case. Every use case has a Playwright test with the same ID in [tests/e2e](../tests/e2e). `tests/use-cases.test.mjs` fails when a use case here has no test, or a test has no entry here.
 
 Run the browser tests with `pnpm build` and then `pnpm test:use-cases`. The suite starts its own database and servers, so stop the demo first and leave ports 3001–3005, 3190, 4010 and 55436 free. It runs the use cases in the order below on one fresh database, because later use cases build on records made by earlier ones, the way a school year builds up. To run part of it, add `-- --test-name-pattern="CRM-"`, and expect a use case to need the ones before it. On failure, screenshots are saved under `.local/e2e-failures/`.
 
@@ -8,7 +8,7 @@ The use cases run with the built-in sign-in (`pnpm dev:local`). With [Keycloak](
 
 All names, numbers and amounts are fictional. The examples follow one family through the year: **Tejas Fernandes** enquires for Class 5 at Maple Grove School, is admitted, corrected to **Tejas A Fernandes** in the ERP, placed in **Class 5 · A**, billed, marked, and followed by his parent in the portal.
 
-## Who uses TotalCampus
+## Who uses CampusWeave
 
 | Person                   | Role in the app                       | Main apps                                          |
 | ------------------------ | ------------------------------------- | -------------------------------------------------- |
@@ -30,7 +30,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### PLT-01 Open an app from My apps and move between apps
 
 **Who:** Any staff member. **Where:** My apps at `/`, then the **Apps** button in the header.
-**Example:** The administrator opens TotalCampus and sees cards for CRM, ERP, LMS and HRMS. They open ERP, then use **Apps → HRMS** to check staff, then go back to CRM, and open LMS with the keyboard.
+**Example:** The administrator opens CampusWeave and sees cards for CRM, ERP, LMS and HRMS. They open ERP, then use **Apps → HRMS** to check staff, then go back to CRM, and open LMS with the keyboard.
 **Checks:** each app opens at its own address and the launcher works by mouse and keyboard.
 
 ### PLT-02 Open a page by its address and use reload and back
@@ -176,10 +176,10 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** Admissions counsellor. **Where:** CRM → **Leads** → filters → **Save view**.
 **Example:** Each morning a counsellor checks new Website leads. They filter Leads by source Website, show 25 rows a page and save the view as "Website leads". The next day they pick it from **Saved views** instead of setting the filters again, and delete it when the open day is over.
 
-### CRM-24 Install TotalCampus as an app
+### CRM-24 Install CampusWeave as an app
 
 **Who:** Any staff member or family. **Where:** the browser's **Install app** or **Add to Home Screen**.
-**Example:** The admissions head installs TotalCampus on her phone. It opens in its own window with the TotalCampus icon, starting at the workspace.
+**Example:** The admissions head installs CampusWeave on her phone. It opens in its own window with the CampusWeave icon, starting at the workspace.
 
 ## ERP: students and guardians
 

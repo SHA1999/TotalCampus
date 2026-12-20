@@ -1,4 +1,4 @@
-# An optimised Keycloak image with the TotalCampus sign-in theme built in.
+# An optimised Keycloak image with the CampusWeave sign-in theme built in.
 # Development and production run this same image. Pin both the tag and the digest when upgrading.
 ARG KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
 FROM ${KEYCLOAK_IMAGE} AS build

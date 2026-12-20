@@ -6,6 +6,7 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 
 import { catalog } from '@campus/workspace/catalog'
 import { SchoolNews } from '@campus/workspace/features/notices/SchoolNews'
+import './launcher.css'
 
 // School-wide pages that used to sit in the sidebar of My apps.
 const tools = [
@@ -19,7 +20,7 @@ export function Launcher() {
   const { apps } = data.permissions
   const shown = tools.filter((tool) => allowed(tool.page, data.permissions))
   return (
-    <>
+    <div className="launcher">
       <header className="heading">
         <div>
           <h1>My apps</h1>
@@ -82,6 +83,6 @@ export function Launcher() {
         </nav>
       )}
       <SchoolNews />
-    </>
+    </div>
   )
 }

@@ -86,11 +86,11 @@ The **Outlook** connector sends and imports email through Microsoft Graph for sc
 
 ## Install as an app
 
-The workspace has a web app manifest, so staff and families can install TotalCampus from Chrome, Edge or Safari ("Install app" or "Add to Home Screen"). It opens in its own window with the TotalCampus icon. It needs the network; there is no offline mode.
+The workspace has a web app manifest, so staff and families can install CampusWeave from Chrome, Edge or Safari ("Install app" or "Add to Home Screen"). It opens in its own window with the CampusWeave icon. It needs the network; there is no offline mode.
 
 ## Not done
 
-- **ERPNext sync.** TotalCampus keeps its own records; pushing leads or students into a separate ERPNext site needs that site's URL, API keys and field mapping, so it is left until a school asks for it.
+- **ERPNext sync.** CampusWeave keeps its own records; pushing leads or students into a separate ERPNext site needs that site's URL, API keys and field mapping, so it is left until a school asks for it.
 - **Generic IMAP mail.** Gmail and Outlook cover most schools. Plain IMAP and SMTP need a long-running mail client and stored passwords, which the connector design avoids.
 - **Native mobile apps.** The installable web app covers phones for now.
 

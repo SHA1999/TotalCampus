@@ -1,4 +1,4 @@
-# TotalCampus ERP
+# CampusWeave ERP
 
 ## Manage student and guardian records
 

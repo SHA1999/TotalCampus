@@ -1,10 +1,10 @@
 import type { MetadataRoute } from 'next'
 
-// Lets staff and families install TotalCampus on a phone or computer like an app.
+// Lets staff and families install CampusWeave on a phone or computer like an app.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'TotalCampus',
-    short_name: 'TotalCampus',
+    name: 'CampusWeave',
+    short_name: 'CampusWeave',
     description: 'Admissions, students, fees and learning in one school workspace.',
     start_url: '/',
     scope: '/',

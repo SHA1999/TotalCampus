@@ -29,6 +29,18 @@ const db = (cmd) =>
   execFileSync(process.execPath, ['tools/database.mjs', cmd], { stdio: 'inherit' })
 const errors = []
 const origin = 'http://127.0.0.1:3190'
+async function checkBrand(tab) {
+  assert.equal(await tab.title(), 'CampusWeave · School workspace')
+  const brand = tab.locator('.brand')
+  assert.equal(await brand.textContent(), 'CampusWeave')
+  const mark = brand.locator('img')
+  await mark.evaluate((image) => image.decode())
+  assert.equal(
+    await tab.locator('link[rel="icon"]').getAttribute('href'),
+    await mark.getAttribute('src'),
+  )
+}
+
 const productServers = []
 let api, web, worker, browser, page
 try {
@@ -133,6 +145,7 @@ try {
           await delay(200)
         }
         await tab.goto(address)
+        await checkBrand(tab)
         // An administrator has no family record, so the portal opens without one.
         if (product === 'portal') {
           await tab.getByText(/don’t have access/).waitFor()
@@ -179,6 +192,7 @@ try {
   }
   await page.goto(origin)
   await button('Open CRM').waitFor()
+  await checkBrand(page)
   await snap('shell')
   await page.setViewportSize({ width: 390, height: 844 })
   await button('Dark theme').click()

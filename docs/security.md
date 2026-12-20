@@ -46,7 +46,7 @@ All bodies are strict JSON. The school and actor come from the session, never fr
 
 ## Upstream comparison
 
-Traced from the published Frappe Framework behaviour (User, Login Manager, two-factor, Activity Log, Version, Access Log) and Moodle authentication (manual accounts, lockout, forgot password, MFA). Observed upstream features kept here: hashed passwords, lockout after failed attempts, reset by one-time link or code, session listing and revocation, TOTP with an authenticator app, a sign-in activity log and per-document change history. Differences: TotalCampus logs record changes in one school-scoped table instead of one Version row per document, sends parent codes by SMS rather than email links, keeps sessions per browser tab, and has no social sign-in, LDAP or SAML of its own. No upstream code was copied.
+Traced from the published Frappe Framework behaviour (User, Login Manager, two-factor, Activity Log, Version, Access Log) and Moodle authentication (manual accounts, lockout, forgot password, MFA). Observed upstream features kept here: hashed passwords, lockout after failed attempts, reset by one-time link or code, session listing and revocation, TOTP with an authenticator app, a sign-in activity log and per-document change history. Differences: CampusWeave logs record changes in one school-scoped table instead of one Version row per document, sends parent codes by SMS rather than email links, keeps sessions per browser tab, and has no social sign-in, LDAP or SAML of its own. No upstream code was copied.
 
 ## Not covered yet
 

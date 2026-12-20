@@ -26,7 +26,7 @@ import type { Tx } from '@campus/database'
 import { actor, db, run, runAs } from './session'
 import { forget, provider } from './gate'
 
-// Account work that changes both TotalCampus and Keycloak. The database goes first: it checks the
+// Account work that changes both CampusWeave and Keycloak. The database goes first: it checks the
 // caller and closes access at once. If Keycloak then fails, the person stays out until a retry.
 async function inKeycloak<T>(work: () => Promise<T>, saved = '') {
   try {
@@ -97,7 +97,7 @@ export async function saveMember(auth: string, login: string, password: string) 
     )
     await admin.signOut(id)
     await endKeycloakSessions(db, settings.issuer, id)
-  }, 'Saved in TotalCampus, but this person cannot sign in until you save again. ')
+  }, 'Saved in CampusWeave, but this person cannot sign in until you save again. ')
 }
 
 // A new student or parent chooses their own password from a one-time link. The caller has checked
@@ -157,7 +157,7 @@ export async function endOneSession(auth: string, id: string) {
       await admin.endSession(sid)
       const subject = await run(auth, (tx) => subjectOf(tx, settings.issuer, login))
       if (subject) await endKeycloakSessions(db, settings.issuer, subject, sid)
-    }, 'Ended in TotalCampus. ')
+    }, 'Ended in CampusWeave. ')
   return ended
 }
 export async function endOthers(auth: string) {
@@ -169,7 +169,7 @@ export async function endOthers(auth: string) {
   })
   await inKeycloak(async () => {
     for (const { sid } of others) await admin.endSession(sid)
-  }, 'Ended in TotalCampus. ')
+  }, 'Ended in CampusWeave. ')
   return result
 }
 

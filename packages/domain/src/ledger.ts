@@ -88,7 +88,7 @@ export async function checkPostingDate(tx: Tx, posted: string) {
     throw new Problem(409, `Financial year ${fiscalLabel(year)} is closed. Choose a later date.`)
 }
 
-// Accounts a school can buy or issue to, leaving out those that TotalCampus posts to.
+// Accounts a school can buy or issue to, leaving out those that CampusWeave posts to.
 export async function spendAccounts(tx: Tx) {
   const { rows } = await tx.execute(
     sql`SELECT code,name FROM campus.accounts WHERE active AND NOT system AND type='Expense' ORDER BY code`,

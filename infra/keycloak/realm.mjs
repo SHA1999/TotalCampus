@@ -1,4 +1,4 @@
-// The TotalCampus realm, as code. tools/keycloak.mjs applies it through the Keycloak admin API and can
+// The CampusWeave realm, as code. tools/keycloak.mjs applies it through the Keycloak admin API and can
 // run again at any time: it creates what is missing and resets what drifted. It never touches users.
 
 // Fixed ids let the API look up role mappings without permission to read clients and their secrets.
@@ -14,7 +14,7 @@ export const serviceRoles = ['manage-users', 'view-users', 'query-users', 'view-
 
 export function realmSettings({ production, idleMinutes, sessionHours, accessSeconds }) {
   return {
-    displayName: 'TotalCampus',
+    displayName: 'CampusWeave',
     enabled: true,
     sslRequired: production ? 'all' : 'external',
     loginTheme: 'campus',
@@ -136,7 +136,7 @@ const scope = (name, description, mapper) => ({
 })
 export const rolesScope = 'campus-roles'
 export const apiScopes = [
-  scope('campus-api', 'Access to the TotalCampus API', {
+  scope('campus-api', 'Access to the CampusWeave API', {
     protocolMapper: 'oidc-audience-mapper',
     config: {
       'included.client.audience': 'campus-api',
@@ -144,7 +144,7 @@ export const apiScopes = [
       'id.token.claim': 'false',
     },
   }),
-  scope(rolesScope, 'School roles for the TotalCampus API', {
+  scope(rolesScope, 'School roles for the CampusWeave API', {
     protocolMapper: 'oidc-usermodel-client-role-mapper',
     config: {
       'usermodel.clientRoleMapping.clientId': 'campus-api',
@@ -169,7 +169,7 @@ export function clients({ origins, backchannel, production }) {
       ...common,
       id: apiClientUuid,
       clientId: 'campus-api',
-      name: 'TotalCampus API',
+      name: 'CampusWeave API',
       publicClient: false,
       standardFlowEnabled: false,
       serviceAccountsEnabled: false,
@@ -182,7 +182,7 @@ export function clients({ origins, backchannel, production }) {
       ...common,
       ...scopes,
       clientId: clientId(app),
-      name: 'TotalCampus ' + (app === 'web' ? 'shell' : app.toUpperCase()),
+      name: 'CampusWeave ' + (app === 'web' ? 'shell' : app.toUpperCase()),
       baseUrl: origin,
       publicClient: false,
       clientAuthenticatorType: 'client-secret',
@@ -203,7 +203,7 @@ export function clients({ origins, backchannel, production }) {
     {
       ...common,
       clientId: serviceClient,
-      name: 'TotalCampus account provisioning',
+      name: 'CampusWeave account provisioning',
       publicClient: false,
       clientAuthenticatorType: 'client-secret',
       standardFlowEnabled: false,
@@ -222,7 +222,7 @@ export function clients({ origins, backchannel, production }) {
             ...common,
             ...scopes,
             clientId: cliClient,
-            name: 'TotalCampus developer tools',
+            name: 'CampusWeave developer tools',
             publicClient: true,
             standardFlowEnabled: true,
             serviceAccountsEnabled: false,

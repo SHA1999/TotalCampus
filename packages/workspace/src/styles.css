@@ -11,12 +11,7 @@
   display: block;
 }
 .bare .bar .brand {
-  font-size: 17px;
-  gap: 9px;
-}
-.bare .bar .brand svg {
-  width: 30px;
-  height: 30px;
+  font-size: 18px;
 }
 .home .content {
   max-width: 1140px;
@@ -41,12 +36,23 @@ aside {
   padding: 0 9px;
 }
 .brand {
+  color: light-dark(#08163f, #f1f6ff);
   font-size: 20px;
-  letter-spacing: -0.85px;
-  font-weight: 750;
+  letter-spacing: -0.055em;
+  font-weight: 780;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
+}
+.brand img {
+  flex: none;
+}
+.logo-row .brand {
+  font-size: 18px;
+}
+.logo-row .brand img {
+  width: 34px;
+  height: 34px;
 }
 .school-picker,
 .profile {

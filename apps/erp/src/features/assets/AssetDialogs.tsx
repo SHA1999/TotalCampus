@@ -82,7 +82,7 @@ export function OwnedDialog({
       }}
     >
       <p className="full finance-copy">
-        Use this for something the school owned before TotalCampus. For a new purchase, enter the
+        Use this for something the school owned before CampusWeave. For a new purchase, enter the
         supplier’s bill in Purchasing.
       </p>
       <label>
