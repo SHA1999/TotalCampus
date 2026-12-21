@@ -17,13 +17,18 @@ import { spawn, execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { once } from 'node:events'
+import { createServer } from 'node:net'
 
 mkdirSync('.local', { recursive: true })
 const temp = mkdtempSync(resolve('.local/ui-'))
 process.env.TC_HOME = temp
 // The built-in sign-in needs no Docker. tests/keycloak covers Keycloak in a browser.
 process.env.TC_AUTH = 'local'
-process.env.TC_DB_PORT = '55435'
+// A fixed port can already be taken on a busy machine, so ask the system for a free one.
+const sock = createServer().listen(0, '127.0.0.1')
+await once(sock, 'listening')
+process.env.TC_DB_PORT = String(sock.address().port)
+await new Promise((done) => sock.close(done))
 // On Windows the database server can hold a captured pipe open after pg_ctl exits.
 const db = (cmd) =>
   execFileSync(process.execPath, ['tools/database.mjs', cmd], { stdio: 'inherit' })

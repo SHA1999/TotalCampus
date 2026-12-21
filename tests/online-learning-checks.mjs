@@ -335,7 +335,9 @@ export async function onlineLearningTests({
           kind: 'Quiz',
           title: 'Timed sums',
           instructions: '',
-          due: today,
+          // An attempt ends at the close of its due day, so due today would cut the
+          // five minutes short when the checks run just before midnight in India.
+          due: shift(today, 1),
           maximum: 1,
           questions,
           minutes: 5,
