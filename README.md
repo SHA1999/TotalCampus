@@ -78,6 +78,7 @@ pnpm verify
 - [Current workflows, design differences and release priorities](docs/first-workflows.md)
 - [Object storage: settings, moving existing files, production on OCI and limits](docs/object-storage.md)
 - [Keycloak sign-in: design, settings, production deployment and limits](docs/keycloak.md)
+- [AI feature opportunities, with LMS priorities (future design)](docs/ai-features.md)
 - [Target architecture and production controls](docs/architecture.md)
 - [Frappe reference inventory with source links](docs/reference-inventory.md)
 - [Repository conventions](AGENTS.md) and [project skills](.agents/skills)
