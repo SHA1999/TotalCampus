@@ -4,6 +4,7 @@ import { Person } from '@campus/workspace/features/photos/Photos'
 import { useEffect, useState } from 'react'
 import { Play, Search, Settings2, X } from 'lucide-react'
 import {
+  classLabel,
   grades,
   type OnboardingDashboard,
   type OnboardingRow,
@@ -155,7 +156,7 @@ export function OnboardingPage() {
           {data.wonWithoutCase.map((w) => (
             <p key={w.lead}>
               <span>
-                {w.student} · {grades[w.grade - 1]}
+                {w.student} · {classLabel(w.grade)}
                 {w.error && <small className="error-text">{w.error}</small>}
               </span>
               {data.canWrite && (

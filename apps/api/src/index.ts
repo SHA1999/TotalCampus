@@ -26,6 +26,7 @@ import { NotificationsController } from './notifications.controller'
 import { OnlineAdmissionsController } from './onlineAdmissions.controller'
 import { OnboardingController } from './onboarding.controller'
 import { CaptureController } from './capture.controller'
+import { LeadImportController } from './leadImport.controller'
 import { PhotosController } from './photos.controller'
 
 @Module({
@@ -52,6 +53,7 @@ import { PhotosController } from './photos.controller'
     OnlineAdmissionsController,
     OnboardingController,
     CaptureController,
+    LeadImportController,
     PhotosController,
   ],
 })

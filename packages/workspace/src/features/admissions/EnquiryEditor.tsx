@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Clock3, GraduationCap, Check } from 'lucide-react'
 import {
+  classLabel,
   stages,
   contactPhone,
   temperatures,
@@ -95,7 +96,7 @@ export function Editor({
             email: field('email'),
             student: field('student'),
             guardian: field('guardian'),
-            grade: Number(field('grade')),
+            grade: Number(field('grade')) || null,
             phone: field('phone'),
             source: field('source') as Draft['source'],
             followUp: field('followUp') || null,
@@ -133,6 +134,7 @@ export function Editor({
             else
               await request('enquiries', token, {
                 ...details,
+                grade: Number(details.grade),
                 id: key,
                 contact: {
                   opted: !!field('phone') && form.has('opted'),
@@ -195,8 +197,12 @@ export function Editor({
                 required
                 name="grade"
                 placeholder="Select class"
-                defaultValue={entry?.grade.toString()}
-                options={grades.map((label, i) => ({ label, value: String(i + 1) }))}
+                defaultValue={entry ? String(entry.grade ?? 0) : undefined}
+                options={[
+                  // Only a lead that arrived without a class can stay without one.
+                  ...(entry && !entry.grade ? [{ label: classLabel(null), value: '0' }] : []),
+                  ...grades.map((label, i) => ({ label, value: String(i + 1) })),
+                ]}
               />
             </label>
             <label>

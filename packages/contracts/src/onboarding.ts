@@ -279,7 +279,7 @@ export type OnboardingDashboard = {
   canConfigure: boolean
   // Connectors the school has for sending links. With none, staff copy links and send them themselves.
   channels: ('Email' | 'SMS' | 'WhatsApp')[]
-  wonWithoutCase: { lead: string; student: string; grade: number; error: string }[]
+  wonWithoutCase: { lead: string; student: string; grade: number | null; error: string }[]
 }
 export type CaseDocument = {
   id: string

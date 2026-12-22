@@ -135,6 +135,8 @@ async function open(ctx: JobContext) {
     ).rows
     if (!lead) throw new Problem(409, 'The lead no longer exists.')
     if (lead.stage === 'Admitted') throw new Problem(409, 'This lead is already admitted.')
+    if (!lead.grade)
+      throw new Problem(409, 'The lead has no class. Add one to the lead, then retry.')
     if (!/^[6-9]\d{9}$/.test(String(lead.phone)))
       throw new Problem(
         409,
@@ -544,8 +546,8 @@ async function billAdmission(tx: Tx, c: CaseRow, studentId: string, annual: stri
       VALUES(campus.school_ctx(),${randomUUID()},${bill.id},'Concession',NULL,'',${posted},${amount},${entry})`)
   }
   const [paid] = // The online payment, or the fee received at the office.
-  (
-    await tx.execute(sql`SELECT coalesce(o.gateway_payment,r.reference) AS gateway_payment,r.method,r.id AS receipt,
+    (
+      await tx.execute(sql`SELECT coalesce(o.gateway_payment,r.reference) AS gateway_payment,r.method,r.id AS receipt,
         r.advance::float8,r.advance_applied::float8,r.advance_refunded::float8,
         e.series||'/'||e.year||'/'||lpad(e.number::text,4,'0') AS voucher
       FROM campus.fee_receipts r
@@ -553,7 +555,7 @@ async function billAdmission(tx: Tx, c: CaseRow, studentId: string, annual: stri
       LEFT JOIN campus.payment_orders o ON (o.school_id,o.receipt_id)=(r.school_id,r.id)
       WHERE r.reversal_entry IS NULL AND ((o.onboarding_id=${c.id} AND o.status='Paid') OR r.id=${c.receipt_id ?? null}::uuid)
       ORDER BY r.posted DESC LIMIT 1 FOR UPDATE OF r`)
-  ).rows
+    ).rows
   if (!paid) return ''
   const [due] = (
     await tx.execute(

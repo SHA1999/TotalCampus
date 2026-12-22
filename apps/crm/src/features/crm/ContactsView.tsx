@@ -1,3 +1,4 @@
+import { classLabel } from '@campus/contracts'
 import { Building2, Phone, MessageCircle } from 'lucide-react'
 import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
 import { deadline, contains } from './format'
@@ -23,7 +24,7 @@ export function ContactsView({ model }: { model: CRMModel }) {
                   e && (
                     <div className="cell" key={e.id}>
                       <a className="text-action" href={'/admissions?lead=' + e.id}>
-                        {e.stage} · Class {e.grade}
+                        {e.stage} · {classLabel(e.grade)}
                       </a>
                       <small>
                         {owner(crm.contacts.find((c) => c.lead === e.id)?.owner ?? '')} · added{' '}

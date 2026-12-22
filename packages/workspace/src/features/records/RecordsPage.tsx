@@ -27,10 +27,13 @@ export function RecordsPage({
   onOpen,
   dialogs,
   bulk,
+  tools,
 }: {
   onOpen?: (id: string) => void
   // Actions for leads ticked in the table. Without it the table has no checkboxes.
   bulk?: (ids: string[], clear: () => void) => ReactNode
+  // More buttons beside New lead. They get the leads on screen and the ticked ones.
+  tools?: (model: RecordsModel, ids: string[]) => ReactNode
   section: (typeof pages)[number]
   dialogs?: (model: RecordsModel) => ReactNode
 }) {
@@ -81,12 +84,15 @@ export function RecordsPage({
           <h1>{section}</h1>
           <p>{help[pages.findIndex((x) => x === section)]}</p>
         </div>
-        {write && (admissions || follow) && (
-          <Button disabled={busy} onClick={() => setEditing('new')}>
-            <Plus size={18} />
-            New lead
-          </Button>
-        )}
+        <div className="finance-actions">
+          {tools?.(model, [...ids])}
+          {write && (admissions || follow) && (
+            <Button disabled={busy} onClick={() => setEditing('new')}>
+              <Plus size={18} />
+              New lead
+            </Button>
+          )}
+        </div>
       </header>
       <RecordSummary model={model} />
       {admissions && (model.ready.length > 0 || model.queued) && (

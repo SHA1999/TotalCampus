@@ -1,6 +1,6 @@
 import { availableLeads } from '../format'
 import { Select, DatePicker } from '@campus/ui'
-import { dealStages } from '@campus/contracts'
+import { classLabel, dealStages } from '@campus/contracts'
 import { day } from '@campus/workspace/lib/format'
 import type { EditorModel } from './useEditor'
 
@@ -21,7 +21,7 @@ export function PipelineFields({ model }: { model: EditorModel }) {
               options={(kind === 'deal' && !lead ? availableLeads(data) : data.enquiries).map(
                 (e) => ({
                   value: e.id,
-                  label: e.student + ' · Class ' + e.grade + ' · ' + e.guardian,
+                  label: e.student + ' · ' + classLabel(e.grade) + ' · ' + e.guardian,
                 }),
               )}
             />

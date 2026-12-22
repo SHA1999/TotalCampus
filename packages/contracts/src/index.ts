@@ -12,12 +12,16 @@ export * from './security'
 export * from './admissions'
 export * from './leads'
 export * from './capture'
+export * from './leadImport'
 export * from './workflow'
 export * from './onboarding'
 import { contactEmail, contactPhone, type CRM } from './crm'
 import { stages, sources } from './leads'
 import { z } from 'zod'
 export const grades = Array.from({ length: 12 }, (_, i) => 'Class ' + (i + 1))
+// Leads from a bare list have no class until the counsellor asks.
+// A lead can arrive without a class, for example in an uploaded list.
+export const classLabel = (grade: number | null) => (grade ? 'Class ' + grade : 'Class not known')
 export const temperatures = ['Unrated', 'Cold', 'Warm', 'Hot'] as const
 const info = z.string().trim().max(120)
 const profile = z.strictObject({
@@ -61,6 +65,7 @@ export const createEnquiry = enquiry.extend({
 })
 export const changeEnquiry = enquiry.extend({
   contactRevision: z.number().int().positive().optional(),
+  grade: enquiry.shape.grade.nullable(),
   stage: z.enum(stages),
   // Required when the stage is Lost. Cleared when the lead is reopened.
   lostReason: z.string().trim().max(200).optional(),

@@ -66,6 +66,7 @@ export async function submitEnquiry(tx: Tx, school: string, input: unknown) {
   const body = input as Record<string, unknown>
   const parsed = capturedLead.safeParse({ ...body, source: 'Website' })
   if (!parsed.success) throw invalid(parsed.error.issues[0]?.message ?? 'Check the form.')
+  if (!parsed.data.grade) throw invalid('Choose a class.')
   await captureLead(tx, school, parsed.data, 'Form')
   return { received: true }
 }
@@ -100,9 +101,13 @@ export function mobileNumber(raw: string) {
         : digits
   return /^[6-9]\d{9}$/.test(local) ? local : ''
 }
-function classFrom(raw: string) {
+const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
+export function classFrom(raw: string) {
   const m = /(?:^|\D)(1[0-2]|[1-9])(?:st|nd|rd|th)?(?:\D|$)/i.exec(raw)
-  return m ? Number(m[1]) : 0
+  if (m) return Number(m[1])
+  // Many schools write Class VI or Std. X.
+  const roman = /(?:^|[^a-z])([ivx]+)(?:[^a-z]|$)/i.exec(raw)
+  return roman ? romans.indexOf(roman[1].toUpperCase()) + 1 : 0
 }
 const clip = (s: string, n: number) => s.trim().replace(/\s+/g, ' ').slice(0, n)
 
@@ -145,9 +150,9 @@ export function leadFromAnswers(
     student: clip(student, 80).length >= 2 ? clip(student, 80) : clip('Child of ' + parent, 80),
     phone,
     email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email.slice(0, 200) : '',
-    grade: grade || 1,
+    grade: grade || null,
     source: extra.source,
-    note: clip((grade ? '' : 'Class not given. ') + rest.join(' · '), 500),
+    note: clip(rest.join(' · '), 500),
     campaign: clip(extra.campaign ?? '', 80),
     utmSource: clip(extra.utmSource ?? '', 100),
     utmMedium: clip(extra.utmMedium ?? '', 100),
@@ -175,7 +180,6 @@ export function webhookLead(body: unknown): CapturedLead {
   const grade = Number(answers.grade)
   if (Number.isInteger(grade) && grade >= 1 && grade <= 12) {
     lead.grade = grade
-    lead.note = String(lead.note).replace(/^Class not given\. ?/, '')
   }
   return lead
 }
@@ -247,10 +251,9 @@ export async function unknownNumber(
       guardian: via === 'Phone' ? 'New caller' : 'WhatsApp contact',
       student: 'Name not given',
       phone: mobile,
-      grade: 1,
+      grade: null,
       source: via,
-      note:
-        'Class not given. First contact by ' + (via === 'Phone' ? 'phone call' : 'WhatsApp') + '.',
+      note: 'First contact by ' + (via === 'Phone' ? 'phone call' : 'WhatsApp') + '.',
     },
     'Hook',
   )

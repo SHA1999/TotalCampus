@@ -1,6 +1,7 @@
 import { stages, type Enquiry, sources, type Stage } from '@campus/contracts'
 import {
   CalendarClock,
+  FileUp,
   Globe2,
   MapPin,
   Megaphone,
@@ -22,9 +23,17 @@ export function StageBadge({ stage }: { stage: Stage }) {
 }
 export function Source({ source }: { source: Enquiry['source'] }) {
   const Icon =
-    [Globe2, UsersRound, MapPin, Phone, Megaphone, MousePointerClick, Search, MessageCircle][
-      sources.indexOf(source)
-    ] ?? Globe2
+    [
+      Globe2,
+      UsersRound,
+      MapPin,
+      Phone,
+      Megaphone,
+      MousePointerClick,
+      Search,
+      MessageCircle,
+      FileUp,
+    ][sources.indexOf(source)] ?? Globe2
   return (
     <span className="source">
       <Icon size={15} />

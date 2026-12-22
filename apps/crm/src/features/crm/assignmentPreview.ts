@@ -4,7 +4,7 @@ import type { AssignmentRule, Availability } from '@campus/contracts'
 export function previewAssignment(
   rules: AssignmentRule[],
   team: Availability[],
-  lead: { source: string; grade: number; campaign: string },
+  lead: { source: string; grade: number | null; campaign: string },
   now = new Date(),
 ) {
   const local = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }))
@@ -17,8 +17,10 @@ export function previewAssignment(
       (r) =>
         r.active &&
         (!r.sources.length || r.sources.includes(lead.source)) &&
-        lead.grade >= r.gradeFrom &&
-        lead.grade <= r.gradeTo &&
+        // A lead with no class matches only rules for every class.
+        (lead.grade
+          ? lead.grade >= r.gradeFrom && lead.grade <= r.gradeTo
+          : r.gradeFrom === 1 && r.gradeTo === 12) &&
         (!r.campaign || lead.campaign.toLowerCase().includes(r.campaign.toLowerCase())) &&
         (!r.days.length || r.days.includes(weekday)) &&
         hour >= r.hourFrom &&

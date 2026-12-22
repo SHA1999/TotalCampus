@@ -64,6 +64,8 @@ export async function edit(tx: Tx, key: string, input: Edit) {
     lost = e.stage === 'Lost'
   const reason = lost ? (e.lostReason ?? '') : ''
   if (lost && !reason) throw invalid('Enter why the lead was lost.')
+  if (!e.grade && (admitting || e.stage === 'Applied'))
+    throw invalid('Choose the class before this lead moves to ' + e.stage + '.')
   if (admitting) {
     // A family that applied online is admitted from Applications, after accepting the offer.
     const [application] = (

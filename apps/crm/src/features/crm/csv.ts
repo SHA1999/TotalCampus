@@ -1,4 +1,5 @@
 import type { Workspace } from '@campus/contracts'
+import { saveCsv } from '@campus/workspace/lib/csv'
 import { operator, deadline } from './format'
 
 export function csv(data: Workspace) {
@@ -20,16 +21,5 @@ export function csv(data: Workspace) {
       ]
     }),
   ]
-  const text = rows
-    .map((row) =>
-      row
-        .map((s) => '"' + (/^[=+@\-\t\r]/.test(s) ? "'" : '') + s.replaceAll('"', '""') + '"')
-        .join(','),
-    )
-    .join('\r\n')
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8' }))
-  link.download = data.school + '-admissions.csv'
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 3000)
+  saveCsv(data.school + '-admissions.csv', rows)
 }

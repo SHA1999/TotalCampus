@@ -1,0 +1,54 @@
+.modal:has(.upload-leads) {
+  width: min(680px, calc(100% - 24px));
+}
+.upload-leads .grid {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.upload-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--sub);
+}
+.upload-counts b {
+  display: block;
+  color: var(--ink);
+  font-size: 22px;
+}
+.table-wrap.upload-left-out td:last-child {
+  text-align: left;
+}
+@media (max-width: 650px) {
+  .upload-leads .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.upload-links {
+  display: flex;
+  gap: 18px;
+  font-weight: 560;
+}
+.upload-link {
+  justify-self: start;
+  font-weight: 560;
+}
+.past-upload {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.past-upload + .past-upload {
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+.past-upload small {
+  display: block;
+  color: var(--sub);
+}

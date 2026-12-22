@@ -923,6 +923,7 @@ footer {
     display: none;
   }
   .heading {
+    flex-wrap: wrap;
     gap: 8px;
   }
   .primary {

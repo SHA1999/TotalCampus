@@ -16,6 +16,7 @@ export const sources = [
   'Facebook ads',
   'Google ads',
   'WhatsApp',
+  'Uploaded list',
 ] as const
 export const assignmentMethods = ['Fixed', 'Round robin', 'Load balanced'] as const
 export type Stage = (typeof stages)[number]

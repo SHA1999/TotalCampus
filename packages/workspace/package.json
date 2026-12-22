@@ -26,6 +26,7 @@
     "./guard": "./src/guard.ts",
     "./layouts/navigation": "./src/layouts/navigation.ts",
     "./layouts/workspace": "./src/layouts/workspace.ts",
+    "./lib/csv": "./src/lib/csv.ts",
     "./lib/format": "./src/lib/format.ts",
     "./lib/lectures": "./src/lib/lectures.ts",
     "./features/files/files": "./src/features/files/files.ts",

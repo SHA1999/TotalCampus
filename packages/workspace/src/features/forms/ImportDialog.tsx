@@ -4,36 +4,11 @@ import { importColumns, type ImportCommand, type ImportResult } from '@campus/co
 import { Button, Dialog } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '../../layouts/workspace'
+import { csvRows } from '../../lib/csv'
 
 // Reads a CSV file with a header row. Quoted fields may hold commas, quotes and line breaks.
 export function parseCsv(text: string) {
-  const rows: string[][] = []
-  let row: string[] = [],
-    field = '',
-    quoted = false
-  const source = text.replace(/^\uFEFF/, '')
-  for (let i = 0; i < source.length; i++) {
-    const c = source[i]
-    if (quoted) {
-      if (c === '"' && source[i + 1] === '"') {
-        field += '"'
-        i++
-      } else if (c === '"') quoted = false
-      else field += c
-    } else if (c === '"') quoted = true
-    else if (c === ',') {
-      row.push(field)
-      field = ''
-    } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && source[i + 1] === '\n') i++
-      row.push(field)
-      rows.push(row)
-      row = []
-      field = ''
-    } else field += c
-  }
-  if (field || row.length) rows.push([...row, field])
-  const [header = [], ...body] = rows.filter((r) => r.some((cell) => cell.trim()))
+  const [header = [], ...body] = csvRows(text)
   return body.map((cells) =>
     Object.fromEntries(header.map((name, i) => [name.trim(), (cells[i] ?? '').trim()])),
   )

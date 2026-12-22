@@ -12,7 +12,7 @@ const leadList = (ids: string[]) =>
 export async function bulkStage(tx: Tx, c: Extract<Command, { action: 'bulkStage' }>) {
   const lost = c.stage === 'Lost'
   if (lost && !c.lostReason) throw invalid('Enter why these leads were lost.')
-  const { rows } = await tx.execute(sql`SELECT e.id,e.stage FROM campus.enquiries e
+  const { rows } = await tx.execute(sql`SELECT e.id,e.stage,e.grade FROM campus.enquiries e
     JOIN campus.contacts k ON (k.school_id,k.lead)=(e.school_id,e.id)
     WHERE e.id=ANY(${leadList(c.leads)}) ORDER BY e.id FOR UPDATE OF e`)
   let changed = 0
@@ -21,6 +21,8 @@ export async function bulkStage(tx: Tx, c: Extract<Command, { action: 'bulkStage
     const id = String(r.id)
     if (r.stage === 'Admitted') skipped.push({ lead: id, reason: 'Admitted leads are locked.' })
     else if (r.stage === c.stage) skipped.push({ lead: id, reason: 'Already at this stage.' })
+    else if (c.stage === 'Applied' && !r.grade)
+      skipped.push({ lead: id, reason: 'Add a class first.' })
     else {
       await tx.execute(sql`UPDATE campus.enquiries SET stage=${c.stage},lost_reason=${lost ? c.lostReason : ''},
         follow_up=CASE WHEN ${lost} THEN NULL ELSE follow_up END,version=version+1,updated=now() WHERE id=${id}`)

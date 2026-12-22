@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { type Enquiry, type Enrollment } from '@campus/contracts'
+import { classLabel, type Enquiry, type Enrollment } from '@campus/contracts'
 
 import { pages, todayOrLate } from '../../layouts/navigation'
 import { useWorkspace } from '../../layouts/workspace'
@@ -56,7 +56,7 @@ export function useRecords(section: (typeof pages)[number]) {
   const ready = enquiries.filter((e) => won.has(e.id) && e.stage !== 'Admitted')
   const [queued, setQueued] = useState(false)
   const filters = (e: Enquiry) =>
-    (grade === 'All classes' || grade === 'Class ' + e.grade) &&
+    (grade === 'All classes' || grade === classLabel(e.grade)) &&
     (stage === 'All stages' || e.stage === stage) &&
     (source === 'All sources' || e.source === source) &&
     (owner === 'All owners' || owners.get(e.id) === owner)

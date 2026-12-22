@@ -12,7 +12,8 @@ export const capturedLead = z
     guardian: name,
     phone: contactPhone.default(''),
     email: contactEmail.default(''),
-    grade: z.number().int().min(1).max(12),
+    // Ads and callers often do not say. The public form always asks.
+    grade: z.number().int().min(1).max(12).nullable(),
     source: z.enum(sources).default('Website'),
     note: z.string().trim().max(500).default(''),
     campaign: z.string().trim().max(80).default(''),

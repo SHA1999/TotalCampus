@@ -186,6 +186,16 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** CRM User, Manager or Admin. **Where:** a lead → the round photo beside the child's or guardian's name.
 **Example:** The counsellor adds a photo of the child and one of the guardian. They replace the initials in the lead list, the inbox and **Contacts**, and follow the child into the student record on admission.
 
+### CRM-26 Upload a list of leads and undo it
+
+**Who:** CRM Admin or CRM Manager. **Where:** CRM → **Leads** → **Upload leads**.
+**Example:** After an education fair the admissions head gets a list with only names and mobile numbers. They paste it, check the columns and see that one number is too short. The two good rows become leads in New from "Pune education fair". The list turns out to be last year's, so they open **Past uploads** and undo it.
+
+### CRM-27 Download leads
+
+**Who:** CRM Admin. **Where:** CRM → **Leads** → **Download**.
+**Example:** The admissions head filters Leads by source Website and downloads them for a mail merge. The download is recorded in the audit log.
+
 ## ERP: students and guardians
 
 ### STU-01 Correct a student’s name and date of birth

@@ -1,3 +1,4 @@
+import { classLabel } from '@campus/contracts'
 import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
 import { StageBadge } from '@campus/workspace/features/admissions/EnquiryDetails'
 import { Props } from './types'
@@ -33,7 +34,7 @@ export function Inbox(
             <span>
               <b>{e.guardian}</b>
               <small>
-                {e.student} · Class {e.grade}
+                {e.student} · {classLabel(e.grade)}
               </small>
               {recent.has(e.id) ? (
                 <small>{recent.get(e.id)?.body || recent.get(e.id)?.channel}</small>

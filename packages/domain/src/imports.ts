@@ -11,7 +11,7 @@ import { admitFamily, type Admission } from './onlineAdmissions'
 import { saveEmployee } from './staff'
 
 // Row IDs come from the request, so sending the same import again saves nothing new.
-const rowId = (request: string, kind: string, row: number) => {
+export const rowId = (request: string, kind: string, row: number) => {
   const h = createHash('sha256').update(`${request}:${kind}:${row}`).digest('hex')
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`
 }

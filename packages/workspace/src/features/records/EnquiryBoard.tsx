@@ -1,5 +1,5 @@
 import { Person } from '../photos/Photos'
-import { stages } from '@campus/contracts'
+import { classLabel, stages } from '@campus/contracts'
 import { StageBadge, DateText } from '../admissions/EnquiryDetails'
 import type { RecordsModel } from './useRecords'
 
@@ -23,7 +23,7 @@ export function EnquiryBoard({ model }: { model: RecordsModel }) {
                     <b>{e.student}</b>
                   </Person>
                   <small>
-                    Class {e.grade} · {e.source}
+                    {classLabel(e.grade)} · {e.source}
                   </small>
                   <DateText entry={e} />
                 </button>

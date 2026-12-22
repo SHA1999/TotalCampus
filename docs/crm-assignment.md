@@ -56,6 +56,10 @@ A family that already has an open lead with the same mobile number or email is n
 
 On **Leads**, tick leads (or a whole page) to **Change stage**, **Change owner** (CRM admins and managers) or **Send message** to each of them. Admitted leads are skipped by a stage change. A message is personalised with `{{guardian}}` and `{{student}}` and goes through the same checks as a single message, so leads without WhatsApp opt-in or an email are skipped and counted.
 
+## Lists of leads
+
+**Leads → Upload leads** adds up to 1,000 people from an Excel or CSV file, or pasted rows. Assignment rules, siblings and lead caps apply as they do to a single lead. A lead whose class is not known only matches rules that cover Class 1 to 12. See [lead upload and download](lead-import.md).
+
 ## Campaigns and cost per admission
 
 **CRM settings → Campaigns** lists campaigns with their channel, dates and spend so far. A lead belongs to a campaign when its Campaign field has the same name (case ignored); the lead form suggests campaign names, and the enquiry form fills the field from `utm_campaign`. **Reports → Campaigns** shows each campaign's leads, admissions, spend, cost per lead and cost per admission. CRM admins and managers manage campaigns.

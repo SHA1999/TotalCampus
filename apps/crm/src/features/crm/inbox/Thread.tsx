@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { Plus, Phone, MessageCircle, SquarePen, Mail, NotebookText, History } from 'lucide-react'
-import { channels } from '@campus/contracts'
+import { channels, classLabel } from '@campus/contracts'
 import { Button } from '@campus/ui'
 import { EditablePhoto } from '@campus/workspace/features/photos/Photos'
 import { request } from '@campus/api-client'
@@ -57,7 +57,7 @@ export function Thread({
           <div>
             <b>{e.guardian}</b>
             <small>
-              {e.student} · Class {e.grade}
+              {e.student} · {classLabel(e.grade)}
             </small>
           </div>
         </div>

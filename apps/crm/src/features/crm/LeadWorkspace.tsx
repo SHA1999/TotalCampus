@@ -1,5 +1,5 @@
 'use client'
-import type { Enquiry } from '@campus/contracts'
+import { classLabel, type Enquiry } from '@campus/contracts'
 import { useState } from 'react'
 import { Thread } from './inbox/Thread'
 import { CallPopup } from './inbox/CallPopup'
@@ -16,6 +16,7 @@ import { price } from './format'
 import { StageBadge } from '@campus/workspace/features/admissions/EnquiryDetails'
 import { leadScore } from './score'
 import { stamp } from './format'
+import { LeadTools } from '../leads/LeadTools'
 
 export function LeadWorkspace({ section }: { section: 'Leads' | 'Follow-ups' }) {
   const params = useSearchParams()
@@ -39,6 +40,9 @@ function LeadList({ section }: { section: 'Leads' | 'Follow-ups' }) {
           window.history.pushState(null, '', '?lead=' + id)
           window.scrollTo(0, 0)
         }}
+        tools={
+          section === 'Leads' ? (model, ids) => <LeadTools model={model} ids={ids} /> : undefined
+        }
         bulk={
           write
             ? (leads, done) => (
@@ -147,7 +151,7 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
     crm.team.some((t) => t.login === crm.login && t.profiles?.includes('CRM Manager'))
   const fields = [
     ['Lost because', e.stage === 'Lost' ? e.lostReason : ''],
-    ['Class', 'Class ' + e.grade],
+    ['Class', classLabel(e.grade)],
     ['Source', e.source],
     ['Follow-up', e.followUp && pretty(e.followUp, true)],
     ['Temperature', profile?.temperature],

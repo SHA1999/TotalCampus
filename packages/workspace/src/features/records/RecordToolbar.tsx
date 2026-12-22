@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Columns3, List, Search, X } from 'lucide-react'
-import { stages, grades, sources, type Command } from '@campus/contracts'
+import { classLabel, stages, grades, sources, type Command } from '@campus/contracts'
 import { Select, Tooltip } from '@campus/ui'
 import { request } from '@campus/api-client'
 import type { RecordsModel } from './useRecords'
@@ -179,7 +179,7 @@ export function RecordToolbar({ model }: { model: RecordsModel }) {
         )}
         <Select
           label="Filter class"
-          options={['All classes', ...grades]}
+          options={['All classes', ...grades, ...(roster ? [] : [classLabel(null)])]}
           value={grade}
           onChange={(v) => {
             setPage(0)

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Select } from '@campus/ui'
-import { sources, type AssignmentRule } from '@campus/contracts'
+import { classLabel, sources, type AssignmentRule } from '@campus/contracts'
 import { day, pretty } from '@campus/workspace/lib/format'
 import { previewAssignment } from './assignmentPreview'
 import type { CRMModel } from './useCRM'
@@ -21,7 +21,7 @@ export function RulesTab({ model }: { model: CRMModel }) {
   const [campaign, setCampaign] = useState('')
   const result = previewAssignment(crm.rules, crm.availability, {
     source,
-    grade: Number(grade),
+    grade: Number(grade) || null,
     campaign,
   })
   const today = day()
@@ -76,10 +76,13 @@ export function RulesTab({ model }: { model: CRMModel }) {
               label="Test class"
               value={grade}
               onChange={setGrade}
-              options={Array.from({ length: 12 }, (_, i) => ({
-                value: String(i + 1),
-                label: 'Class ' + (i + 1),
-              }))}
+              options={[
+                ...Array.from({ length: 12 }, (_, i) => ({
+                  value: String(i + 1),
+                  label: classLabel(i + 1),
+                })),
+                { value: '0', label: classLabel(null) },
+              ]}
             />
             <input
               aria-label="Test campaign"
