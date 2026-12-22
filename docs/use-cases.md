@@ -124,7 +124,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### CRM-13 Review admissions reports and export them
 
 **Who:** CRM Admin. **Where:** CRM → **Reports** → **Export CSV**.
-**Example:** The admissions head sees ₹45,000 in won deals and downloads `<school>-admissions.csv` with student, guardian, source, stage, owner, response time, deal value and open tasks for each enquiry, including Tejas Fernandes.
+**Example:** The admissions head opens Reports before the Monday meeting. It shows ₹45,000 won, how many enquiries were admitted and which families to call first. They choose one counsellor and the last 30 days to see that person's results, go back to all leads and download `<school>-admissions.csv` with student, guardian, source, stage, owner, response time, deal value and open tasks for each enquiry, including Tejas Fernandes.
 
 ### CRM-14 Share new enquiries across counsellors and cover someone who is away
 

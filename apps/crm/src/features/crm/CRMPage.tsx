@@ -91,7 +91,7 @@ export function CRMPage({
           }}
         />
       )}
-      {sub === 'Reports' && <Reports data={data} />}
+      {sub === 'Reports' && <Reports model={model} />}
       {sub === 'Contacts' && <ContactsView model={model} />}
       {sub === 'Tasks' && <TasksView model={model} />}
       {sub === 'Deals' && <DealsView model={model} />}

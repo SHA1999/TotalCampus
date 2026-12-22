@@ -70,11 +70,11 @@ On **Leads**, tick leads (or a whole page) to **Change stage**, **Change owner**
 
 ## Lead score
 
-Each open lead shows a score from 0 to 100 with its reasons: temperature, stage, referral or walk-in source, family replies, an attended or missed visit, recent activity, an overdue follow-up and whether both phone and email are known. **Reports → Leads most likely to join** lists the highest. The score is worked out in the browser from data the person can already see, so it changes as soon as the lead does.
+Each open lead shows a score from 0 to 100 with its reasons: temperature, stage, referral or walk-in source, family replies, an attended or missed visit, recent activity, an overdue follow-up and whether both phone and email are known. **Reports → Call these families first** lists the highest five. The score is worked out in the browser from data the person can already see, so it changes as soon as the lead does.
 
 ## Referrals
 
-The lead form has **Referred by**. When a referred lead is admitted its referral reward becomes due and CRM admins and managers get an alert. **Mark reward given** on the lead records it. **Reports → Referrals by referrer** counts leads per referrer and shows rewards still due.
+The lead form has **Referred by**. When a referred lead is admitted its referral reward becomes due and CRM admins and managers get an alert. **Mark reward given** on the lead records it. **Reports** counts leads per referrer and shows rewards still due.
 
 ## Lead lists at scale
 

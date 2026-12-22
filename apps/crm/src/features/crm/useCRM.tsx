@@ -31,6 +31,9 @@ export function useCRM(page: (typeof crmPages)[number], team = false) {
   const [focus, setFocus] = useState(initial || crm.log[0]?.lead || data.enquiries[0]?.id || '')
   const [linked, setLinked] = useState<'Call' | 'Email' | undefined>()
   const [filter, setFilter] = useState('All owners')
+  const [period, setPeriod] = useState('all')
+  // Academic years found on leads, offered as report periods.
+  const [years, setYears] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
   const send = async (cmd: Command, msg?: string | ((result: unknown) => string)) => {
@@ -167,6 +170,10 @@ export function useCRM(page: (typeof crmPages)[number], team = false) {
     setLinked,
     filter,
     setFilter,
+    period,
+    setPeriod,
+    years,
+    setYears,
     busy,
     send,
     action,
