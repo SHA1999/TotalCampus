@@ -32,8 +32,8 @@
   margin-top: 12px;
 }
 .ai-provider {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
   padding: 20px;
 }
@@ -64,6 +64,7 @@
 .ai-provider dl {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
   gap: 4px 12px;
   margin: 0;
   font-size: 12.5px;
@@ -75,13 +76,17 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-.ai-provider .finance-actions {
-  gap: 9px 16px;
-  align-self: end;
+.ai-provider .ai-key {
+  display: flex;
+  align-items: center;
 }
-.ai-provider .text-action {
-  font-size: 12.5px;
-  font-weight: 560;
+.ai-key span {
+  margin-right: auto;
+}
+/* One button in each card, all on the same line. */
+.ai-provider > button {
+  width: 100%;
+  margin-top: auto;
 }
 .ai-limit {
   display: flex;

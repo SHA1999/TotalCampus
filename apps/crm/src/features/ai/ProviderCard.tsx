@@ -1,5 +1,6 @@
+import { Pencil, Trash2 } from 'lucide-react'
 import type { AiSettings } from '@campus/contracts'
-import { Button } from '@campus/ui'
+import { Button, Tooltip } from '@campus/ui'
 import { ProviderIcon } from './ProviderIcon'
 import type { providers } from './providers'
 
@@ -25,15 +26,27 @@ export function ProviderCard({
       <div>
         <ProviderIcon name={name} />
         <h3>{title}</h3>
-        <span className={'badge ' + (used ? 's4' : account ? 's0' : 's1')}>
-          {used ? 'In use' : account ? 'Key added' : 'Not connected'}
-        </span>
+        {account && (
+          <span className={'badge ' + (used ? 's4' : 's0')}>{used ? 'In use' : 'Key added'}</span>
+        )}
       </div>
       <p>{about}</p>
       {account && (
         <dl>
           <dt>Key</dt>
-          <dd>{account.hint}</dd>
+          <dd className="ai-key">
+            <span>{account.hint}</span>
+            <Tooltip label="Replace key">
+              <button className="icon" aria-label="Replace key" disabled={!ready} onClick={connect}>
+                <Pencil size={15} />
+              </button>
+            </Tooltip>
+            <Tooltip label="Remove key">
+              <button className="icon" aria-label="Remove key" onClick={remove}>
+                <Trash2 size={15} />
+              </button>
+            </Tooltip>
+          </dd>
           {account.address && (
             <>
               <dt>Address</dt>
@@ -42,25 +55,15 @@ export function ProviderCard({
           )}
         </dl>
       )}
-      <div className="finance-actions">
-        {account ? (
-          <>
-            <Button variant={used ? 'secondary' : 'default'} disabled={!ready} onClick={choose}>
-              {used ? 'Change model' : `Use ${name === 'Custom' ? 'this provider' : name}`}
-            </Button>
-            <button className="text-action" disabled={!ready} onClick={connect}>
-              Replace key
-            </button>
-            <button className="text-action" onClick={remove}>
-              Remove key
-            </button>
-          </>
-        ) : (
-          <Button variant="secondary" disabled={!ready} onClick={connect}>
-            Add key
-          </Button>
-        )}
-      </div>
+      {account ? (
+        <Button variant={used ? 'secondary' : 'default'} disabled={!ready} onClick={choose}>
+          {used ? 'Change model' : `Use ${name === 'Custom' ? 'this provider' : name}`}
+        </Button>
+      ) : (
+        <Button variant="secondary" disabled={!ready} onClick={connect}>
+          Add key
+        </Button>
+      )}
     </section>
   )
 }

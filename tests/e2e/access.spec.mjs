@@ -193,7 +193,10 @@ export default function accessUseCases(useCase) {
     await heading('AI')
     await heading('Teachers see sample text')
     for (const name of ['Claude', 'ChatGPT', 'Gemini', 'Custom provider'])
-      await page.getByRole('region', { name, exact: true }).getByText('Not connected').waitFor()
+      await page
+        .getByRole('region', { name, exact: true })
+        .getByRole('button', { name: 'Add key' })
+        .waitFor()
     // The demo never contacts an outside service, so a key cannot be added here.
     assert.ok(await button('Add key').first().isDisabled())
     await page.getByLabel('Requests a day').fill('0')
