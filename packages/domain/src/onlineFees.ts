@@ -79,7 +79,7 @@ type Allocation = { bill: string; student: string; voucher: string; amount: numb
 
 // One entry: the money in, against each bill's receivable and any advance.
 // The caller holds the ledger lock and has checked the date and the balances.
-async function postReceipt(
+export async function postReceipt(
   tx: Tx,
   r: {
     method: string
@@ -455,7 +455,8 @@ export async function refundOrder(tx: Tx, key: string, input: unknown, gateway =
   if (order.gateway !== gateway.name)
     throw new Problem(409, 'This order was paid through another gateway.')
   // An advance applied to a bill later, as admission onboarding does, is refunded with that bill's payment.
-  const advanceLeft = Number(order.advance) - Number(order.advance_refunded) - Number(order.advance_applied)
+  const advanceLeft =
+    Number(order.advance) - Number(order.advance_refunded) - Number(order.advance_applied)
   let amount: number, lines: Line[]
   if (c.scope === 'Advance') {
     if (!advanceLeft) throw new Problem(409, 'There is no advance left to refund on this payment.')

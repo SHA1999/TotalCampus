@@ -29,7 +29,11 @@ const OnboardingSettingsDialog = dynamic(
 
 const views: Record<string, (r: OnboardingRow) => boolean> = {
   'Needs a person': (r) =>
-    r.openTasks > 0 || r.status === 'Failed' || r.escalated || r.state === 'Review',
+    r.openTasks > 0 ||
+    r.status === 'Failed' ||
+    r.escalated ||
+    r.state === 'Review' ||
+    r.linkPending,
   'With family': (r) =>
     (['Invited', 'Collecting', 'Corrections'] as OnboardingState[]).includes(r.state),
   Payment: (r) => r.state === 'AwaitingPayment',
@@ -138,6 +142,13 @@ export function OnboardingPage() {
           </div>
         ))}
       </section>
+      {data.channels.length === 0 && (
+        <p role="status" className="onboarding-warning onboarding-banner">
+          No email, SMS or WhatsApp connector is set up, so nothing reaches families automatically.
+          Open a case and use Copy link to send the form yourself, and record fees paid at the
+          office from the case.
+        </p>
+      )}
       {data.wonWithoutCase.length > 0 && (
         <section className="panel onboarding-waiting" aria-label="Won deals without onboarding">
           <strong>Won deals without onboarding</strong>
@@ -217,6 +228,7 @@ export function OnboardingPage() {
                     <td data-label="Stage">
                       <StateBadge row={r} />
                       {r.error && <small className="error-text">{r.error}</small>}
+                      {r.linkPending && !r.error && <small>Link not sent yet</small>}
                       {r.openTasks > 0 && !r.error && (
                         <small>
                           {r.openTasks} open task{r.openTasks > 1 ? 's' : ''}

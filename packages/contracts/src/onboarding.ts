@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { HistoryEntry, InstanceStatus, WorkflowTask } from './workflow'
+import { paymentMethods } from './finance'
 
 const id = z.uuid().toLowerCase()
 const version = z.number().int().nonnegative()
@@ -76,6 +77,8 @@ export const onboardingSettingsCommand = z.strictObject({
   paymentDays: z.number().int().min(1).max(30),
   identityCode: z.boolean(),
   alwaysReview: z.boolean(),
+  // Send the form link by itself when a deal is won, or leave it to staff to copy or send.
+  autoInvite: z.boolean().default(true),
   concessionLimit: z.number().int().min(0).max(100_000_000),
   retentionDays: z.number().int().min(30).max(3650),
   documentRetentionDays: z.number().int().min(30).max(3650),
@@ -200,6 +203,21 @@ export const onboardingAction = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('share'), version }),
   z.strictObject({ action: z.literal('activation'), version }),
   z.strictObject({ action: z.literal('retry'), version }),
+  // A fee received at the school office. It is held as an advance, like an online payment.
+  z
+    .strictObject({
+      action: z.literal('record_payment'),
+      version,
+      requestId: id,
+      method: z.enum(paymentMethods),
+      reference: z.string().trim().max(80),
+      posted: day,
+      amount: z.number().int().min(1).max(100_000_000),
+    })
+    .refine((p) => p.method === 'Cash' || p.reference.length >= 3, {
+      message: 'Enter the UPI, cheque or transfer reference.',
+      path: ['reference'],
+    }),
   z.strictObject({ action: z.literal('pause'), version }),
   z.strictObject({ action: z.literal('resume'), version }),
   z.strictObject({
@@ -233,6 +251,8 @@ export type OnboardingRow = {
   openTasks: number
   studentNumber: string | null
   feeNet: number | null
+  // The family has not had the link yet: nothing was delivered, copied by staff or opened.
+  linkPending: boolean
   created: string
   updated: string
 }
@@ -257,6 +277,8 @@ export type OnboardingDashboard = {
   canWrite: boolean
   canManage: boolean
   canConfigure: boolean
+  // Connectors the school has for sending links. With none, staff copy links and send them themselves.
+  channels: ('Email' | 'SMS' | 'WhatsApp')[]
   wonWithoutCase: { lead: string; student: string; grade: number; error: string }[]
 }
 export type CaseDocument = {

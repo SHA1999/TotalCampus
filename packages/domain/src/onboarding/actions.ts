@@ -14,6 +14,8 @@ import { admissionNumber, caseOf, leadEvent, pad, rupees, settingsOf, type CaseR
 import { onboardingDefinition } from './definition'
 import { identityMode, keycloakUsername } from '../identity'
 import { activationToken } from './links'
+import { notificationProviders } from '@campus/integrations'
+import { account } from '../accounts'
 
 const days = (n: number) => new Date(Date.now() + n * 86_400_000)
 const pretty = (d: Date | string) =>
@@ -81,6 +83,15 @@ async function compose(tx: Tx, c: CaseRow, purpose: Purpose, extra: Record<strin
       }
   }
 }
+// The family channels this school has a connector for.
+export async function connectedChannels(tx: Tx) {
+  const [{ school }] = (await tx.execute(sql`SELECT campus.school_ctx() AS school`)).rows as {
+    school: string
+  }[]
+  return (Object.keys(notificationProviders) as (keyof typeof notificationProviders)[]).filter(
+    (channel) => !!account(school, notificationProviders[channel]),
+  )
+}
 export async function queueMessage(
   tx: Tx,
   c: CaseRow,
@@ -89,17 +100,20 @@ export async function queueMessage(
   extra: Record<string, string> = {},
 ) {
   const { subject, body } = await compose(tx, c, purpose, extra)
-  const channels: [string, string][] = [['SMS', c.phone]]
-  if (c.email) channels.unshift(['Email', c.email])
-  let queued = 0
-  for (const [channel, destination] of channels) {
-    const added =
-      await tx.execute(sql`INSERT INTO campus.onboarding_messages(school_id,onboarding_id,key,purpose,channel,destination,subject,body)
+  // Email and SMS are always recorded, so the case shows what was not delivered; WhatsApp only when it is set up.
+  // Returns how many of them can really go out. With none, staff copy the link and send it themselves.
+  const ready = await connectedChannels(tx)
+  const channels: [string, string][] = []
+  if (c.email) channels.push(['Email', c.email])
+  channels.push(['SMS', c.phone])
+  if (ready.includes('WhatsApp')) channels.push(['WhatsApp', c.phone])
+  for (const [channel, destination] of channels)
+    await tx.execute(sql`INSERT INTO campus.onboarding_messages(school_id,onboarding_id,key,purpose,channel,destination,subject,body)
       VALUES(campus.school_ctx(),${c.id},${key},${purpose},${channel},${destination},${subject.slice(0, 160)},${body.slice(0, 2000)})
       ON CONFLICT DO NOTHING`)
-    queued += added.rowCount ?? 0
-  }
-  return queued
+  return channels.filter(([channel]) =>
+    ready.includes(channel as keyof typeof notificationProviders),
+  ).length
 }
 
 const academicYear = (value: unknown) => {
@@ -175,14 +189,22 @@ async function open(ctx: JobContext) {
   }
   const c = await caseOf(tx, id)
   await ctx.setFacts({ alwaysReview: s.alwaysReview, reference: c.reference })
-  await queueMessage(tx, c, 'Invitation', 'invite:1')
-  for (const [i, d] of s.reminderDays.entries())
+  if (!s.autoInvite)
+    return `Case ${c.reference} created. Staff send the link: Copy link or Send link.`
+  const sent = await queueMessage(tx, c, 'Invitation', 'invite:1')
+  await scheduleReminders(ctx, s.reminderDays)
+  return sent
+    ? `Case ${c.reference} created and the link sent`
+    : `Case ${c.reference} created. No email, SMS or WhatsApp connector is set up, so copy the link and send it yourself.`
+}
+
+export async function scheduleReminders(ctx: Pick<JobContext, 'schedule'>, reminderDays: number[]) {
+  for (const [i, d] of reminderDays.entries())
     await ctx.schedule(
       'onboarding.remind',
       { n: i + 1 },
       { key: 'remind:' + (i + 1), at: days(d), anyState: true },
     )
-  return `Case ${c.reference} created and the link sent`
 }
 
 async function message(ctx: JobContext) {
@@ -291,6 +313,13 @@ export async function requestPayment(ctx: JobContext, replace = false) {
     await ctx.raise('payment.captured', { amount: 0 }, 'paid:none:' + c.id)
     return 'Nothing to pay'
   }
+  // Paid at the office or online already: no new order.
+  const [paid] = (
+    await tx.execute(
+      sql`SELECT 1 FROM campus.payment_orders WHERE onboarding_id=${c.id} AND status='Paid'`,
+    )
+  ).rows
+  if (c.receipt_id || paid) return 'Already paid'
   const s = await settingsOf(tx)
   const [open] = (
     await tx.execute(sql`SELECT id,amount::float8,expires FROM campus.payment_orders
@@ -514,12 +543,16 @@ async function billAdmission(tx: Tx, c: CaseRow, studentId: string, annual: stri
     await tx.execute(sql`INSERT INTO campus.fee_payments(school_id,id,bill_id,kind,method,reference,posted,amount,entry_id)
       VALUES(campus.school_ctx(),${randomUUID()},${bill.id},'Concession',NULL,'',${posted},${amount},${entry})`)
   }
-  const [paid] = (
-    await tx.execute(sql`SELECT o.gateway_payment,r.id AS receipt,r.advance::float8,r.advance_applied::float8,
-        r.advance_refunded::float8,e.series||'/'||e.year||'/'||lpad(e.number::text,4,'0') AS voucher
-      FROM campus.payment_orders o JOIN campus.fee_receipts r ON (r.school_id,r.id)=(o.school_id,o.receipt_id)
+  const [paid] = // The online payment, or the fee received at the office.
+  (
+    await tx.execute(sql`SELECT coalesce(o.gateway_payment,r.reference) AS gateway_payment,r.method,r.id AS receipt,
+        r.advance::float8,r.advance_applied::float8,r.advance_refunded::float8,
+        e.series||'/'||e.year||'/'||lpad(e.number::text,4,'0') AS voucher
+      FROM campus.fee_receipts r
       JOIN campus.journal_entries e ON (e.school_id,e.id)=(r.school_id,r.entry_id)
-      WHERE o.onboarding_id=${c.id} AND o.status='Paid' ORDER BY o.paid DESC LIMIT 1 FOR UPDATE OF r`)
+      LEFT JOIN campus.payment_orders o ON (o.school_id,o.receipt_id)=(r.school_id,r.id)
+      WHERE r.reversal_entry IS NULL AND ((o.onboarding_id=${c.id} AND o.status='Paid') OR r.id=${c.receipt_id ?? null}::uuid)
+      ORDER BY r.posted DESC LIMIT 1 FOR UPDATE OF r`)
   ).rows
   if (!paid) return ''
   const [due] = (
@@ -542,7 +575,7 @@ async function billAdmission(tx: Tx, c: CaseRow, studentId: string, annual: stri
       ],
     })
     await tx.execute(sql`INSERT INTO campus.fee_payments(school_id,id,bill_id,kind,method,reference,posted,amount,entry_id,receipt_id)
-      VALUES(campus.school_ctx(),${randomUUID()},${bill.id},'Payment','Online',${String(paid.gateway_payment)},${posted},${amount},
+      VALUES(campus.school_ctx(),${randomUUID()},${bill.id},'Payment',${String(paid.method)},${String(paid.gateway_payment)},${posted},${amount},
         ${entry},${paid.receipt})`)
     await tx.execute(
       sql`UPDATE campus.fee_receipts SET advance_applied=advance_applied+${amount} WHERE id=${paid.receipt}`,

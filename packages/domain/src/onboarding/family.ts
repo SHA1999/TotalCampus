@@ -156,7 +156,8 @@ const stateMessage: Record<string, string> = {
   Review: 'Thank you. The admissions team is reviewing the documents.',
   Corrections:
     'Some details need attention. See the notes below, update them and send the form again.',
-  AwaitingPayment: 'The documents are verified. Pay the admission fee to finish.',
+  AwaitingPayment:
+    'The documents are verified. Pay the admission fee online below, or at the school office by cash, UPI, cheque or bank transfer.',
   CreatingStudent: 'Payment received. We are creating the student record.',
   Activating: 'Payment received. We are setting up the portal accounts.',
   Completed: 'Admission complete. Welcome to the school.',
@@ -368,7 +369,8 @@ export async function submitFamilyApplication(
 // The checkout for the open order. A failed or expired order gets a fresh one.
 export async function familyPayment(tx: Tx, school: string, session: string) {
   const c = await sessionCase(tx, school, session, true)
-  if (c.state !== 'AwaitingPayment') throw new Problem(409, 'There is nothing to pay now.')
+  if (c.state !== 'AwaitingPayment' || c.receipt_id)
+    throw new Problem(409, 'There is nothing to pay now.')
   const view = await familyCase(tx, school, session)
   if (view.payment) return view.payment
   // Queue a job to make a new order, as the payment step does, and ask the family to wait a moment.

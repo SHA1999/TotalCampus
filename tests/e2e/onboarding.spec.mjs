@@ -22,7 +22,8 @@ async function step(tab, view, name) {
   await page.getByRole('button', { name: view, exact: true }).click()
   await caseButton(page).click()
   await dialog.getByText(student).first().waitFor()
-  await choose(dialog, 'Next step', name)
+  // Copy link has its own button; the other steps are chosen from Next step.
+  if (name !== 'Copy link') await choose(dialog, 'Next step', name)
   await press(name)
   const link = dialog.locator('.onboarding-link span')
   if (/link/.test(name)) {
@@ -49,7 +50,9 @@ export default function onboardingUseCases(useCase) {
       const { page, dialog, press, closed, choose } = await desk(openTab)
       await press('Onboarding settings')
       await dialog.getByLabel('Student ID prefix').fill('MGS')
-      await dialog.getByText('Staff review every case').click()
+      // Staff check every case before the fee unless the school turns it off.
+      assert.ok(await dialog.getByLabel(/Staff review every case/).isChecked())
+      assert.ok(await dialog.getByLabel(/Send the form link to the family/).isChecked())
       await dialog.getByText(/^Next: SCH-/).waitFor()
       await press('Add a document')
       await dialog.getByLabel('Document', { exact: true }).fill('Birth certificate')
@@ -116,9 +119,18 @@ export default function onboardingUseCases(useCase) {
     const { page } = tab
     await page.getByRole('button', { name: 'With family', exact: true }).click()
     await caseButton(page).waitFor({ timeout: 20_000 })
-    shared.link = await step(tab, 'With family', 'Copy the family’s link')
+    // No connector is set up here, so the desk says the link has not reached the family.
+    await page.getByText(/No email, SMS or WhatsApp connector is set up/).waitFor()
+    await page
+      .getByRole('row', { name: new RegExp(student) })
+      .getByText('Link not sent yet')
+      .waitFor()
+    shared.link = await step(tab, 'With family', 'Copy link')
     assert.match(shared.link.pathname, /^\/apply\/maple\/onboard$/)
-    await tab.dialog.getByText(/Case ADM-\d{4}-\d{6} created and the link sent/).waitFor()
+    await tab.dialog.getByText(/Case ADM-\d{4}-\d{6} created\. No email, SMS or WhatsApp/).waitFor()
+    await tab.dialog
+      .getByText('The family has not received the link yet')
+      .waitFor({ state: 'detached' })
   })
 
   useCase(
@@ -219,5 +231,106 @@ export default function onboardingUseCases(useCase) {
     await page.getByRole('button', { name: 'Activate' }).click()
     await page.getByText(shared.studentNumber.toLowerCase()).waitFor()
     await page.getByRole('button', { name: 'Activate' }).waitFor({ state: 'detached' })
+  })
+
+  useCase('ONB-07', 'Record a fee paid at the office', async ({ openTab, call }) => {
+    const name = 'Arjun Pillai'
+    const admin = (await call('demo', null, { school: 'maple' })).data.token
+    const lead = randomUUID()
+    const created = await call('enquiries', admin, {
+      id: lead,
+      student: name,
+      guardian: 'Divya Pillai',
+      source: 'Walk-in',
+      phone: '9833300045',
+      email: '',
+      grade: 4,
+      followUp: null,
+      note: '',
+      profile: {
+        birthDate: '2018-03-21',
+        previousSchool: '',
+        academicYear: `${year}-${String((year + 1) % 100).padStart(2, '0')}`,
+        relationship: 'Mother',
+        alternatePhone: '',
+        city: 'Kochi',
+        address: '3 Canal Street, Kochi',
+        temperature: 'Hot',
+        campaign: '',
+        interests: '',
+      },
+    })
+    assert.equal(created.status, 201, JSON.stringify(created.data))
+    const deal = await call('crm', admin, {
+      action: 'deal',
+      lead,
+      stage: 'Won',
+      title: 'Admission',
+      amount: 120_000,
+      due: `${year}-04-01`,
+      probability: 100,
+      reason: '',
+    })
+    assert.ok([200, 201].includes(deal.status), JSON.stringify(deal.data))
+    const tab = await desk(openTab)
+    const { page, dialog, press, choose, closed } = tab
+    const open = async (view) => {
+      await page.getByRole('button', { name: view, exact: true }).click()
+      const button = page.getByRole('button', { name: 'Open onboarding of ' + name })
+      await button.waitFor({ timeout: 30_000 })
+      await button.click()
+      await dialog.getByText(name).first().waitFor()
+    }
+    // The link is not sent on its own, so the case waits for a person.
+    await open('Needs a person')
+    await press('Copy link')
+    const link = new URL(await dialog.locator('.onboarding-link span').innerText())
+    await press('Done')
+    await closed()
+    const family = (await openTab({ width: 390, height: 844 })).page
+    await family.goto(local(family, link))
+    await family.getByText(/We sent a 6 digit code/).waitFor()
+    const code = (await family.locator('.onboard-copy').innerText()).match(/Demo code: (\d{6})/)[1]
+    await family.getByLabel('Code').fill(code)
+    await family.getByRole('button', { name: 'Open the form' }).click()
+    const form = family.getByRole('form', { name: 'Admission form' })
+    await form.getByLabel('Relationship').first().fill('Mother')
+    await form
+      .locator('input[type=file]')
+      .first()
+      .setInputFiles({
+        name: 'birth-certificate.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('%PDF-1.4\nBirth certificate of Arjun Pillai\n%%EOF\n'),
+      })
+    await family.getByText('birth-certificate.pdf · Submitted').waitFor()
+    await form.getByRole('checkbox').check()
+    await family.getByRole('button', { name: 'Send to the school' }).click()
+    // Every case is reviewed by staff, even when the checks pass.
+    await open('Needs a person')
+    await dialog.getByText('birth-certificate.pdf · Verified').waitFor({ timeout: 30_000 })
+    await choose(dialog, 'Next step', 'Approve and ask for the fee')
+    await press('Approve and ask for the fee')
+    await dialog.getByText(/^Approved/).waitFor()
+    await press('Done')
+    await closed()
+    // The family pays by UPI at the office; the accountant records it.
+    await open('Payment')
+    await family.reload()
+    await family.getByText(/or at the school office/).waitFor({ timeout: 20_000 })
+    await choose(dialog, 'Next step', 'Record a payment received at the office')
+    await choose(dialog, 'Paid by', 'UPI')
+    assert.equal(await dialog.getByLabel('Amount in rupees').inputValue(), '1200')
+    await dialog.getByLabel('Reference').fill('UPI-55120931')
+    await press('Record a payment received at the office')
+    await dialog.getByText(/₹1,200(\.00)? received at the office by UPI \(UPI-55120931\)/).waitFor()
+    await press('Done')
+    await closed()
+    await open('Admitted')
+    await dialog
+      .getByText(new RegExp(`MGS-${year}-\\d{6}`))
+      .first()
+      .waitFor({ timeout: 30_000 })
+    await dialog.getByText(/Office · UPI · Paid/).waitFor()
   })
 }

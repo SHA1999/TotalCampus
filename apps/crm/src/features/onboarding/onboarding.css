@@ -149,3 +149,16 @@
     print-color-adjust: exact;
   }
 }
+.onboarding-warning {
+  font-size: 12.5px;
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-radius: 7px;
+  padding: 8px 11px;
+}
+.onboarding-banner {
+  margin: 0 0 14px;
+}
+.onboarding-share .onboarding-link {
+  margin: 0;
+}

@@ -272,6 +272,7 @@ export function OnboardingSettingsDialog({
                 paymentDays: Number(text('paymentDays')),
                 identityCode: form.get('identityCode') === 'on',
                 alwaysReview: form.get('alwaysReview') === 'on',
+                autoInvite: form.get('autoInvite') === 'on',
                 concessionLimit: toPaise(text('concessionLimit')),
                 retentionDays: Number(text('retentionDays')),
                 documentRetentionDays: Number(text('documentRetentionDays')),
@@ -387,6 +388,11 @@ export function OnboardingSettingsDialog({
                   <label>
                     <input type="checkbox" name="alwaysReview" defaultChecked={s.alwaysReview} />{' '}
                     Staff review every case, even when all checks pass
+                  </label>
+                  <label>
+                    <input type="checkbox" name="autoInvite" defaultChecked={s.autoInvite} /> Send
+                    the form link to the family when a deal is won (otherwise staff copy or send it
+                    from the case)
                   </label>
                 </fieldset>
                 <label className="full">

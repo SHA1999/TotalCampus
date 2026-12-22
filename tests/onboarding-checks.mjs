@@ -190,11 +190,15 @@ export async function onboardingTests({
       await fails(403, call('onboarding-settings', viewer, {}))
       const { settings } = await ok(call('onboarding-settings', a))
       assert.equal(settings.nextStudentId, 'SCH-' + year + '-000001')
+      // By default staff check every case before the fee, and the link goes out on Won.
+      assert.deepEqual([settings.alwaysReview, settings.autoInvite], [true, true])
       const changed = {
         ...settings,
         idPrefix: 'MGS',
         reminderDays: [2, 4],
         concessionLimit: 50_000,
+        // These checks follow the automatic route; staff review is on by default.
+        alwaysReview: false,
       }
       delete changed.consentVersion
       delete changed.nextStudentId
@@ -787,4 +791,142 @@ export async function onboardingTests({
     assert.equal(c.state, 'Cancelled')
     assert.equal(c.ended, 'Family moved to another city')
   })
+
+  await t.test(
+    'Staff send the link by hand, check every case and record a fee paid at the office',
+    async () => {
+      const { settings } = await ok(call('onboarding-settings', a))
+      const manual = { ...settings, autoInvite: false, alwaysReview: true }
+      delete manual.consentVersion
+      delete manual.nextStudentId
+      await ok(call('onboarding-settings', a, manual))
+      const ishaan = lead({
+        student: 'Ishaan Rao',
+        guardian: 'Priya Rao',
+        phone: '9822200041',
+        email: 'priya.rao@example.test',
+      })
+      await ok(call('enquiries', a, ishaan))
+      await win(ishaan.id)
+      await settle()
+      let c = await caseOf(ishaan.id)
+      // Nothing is sent on Won; the desk shows the link still has to reach the family.
+      assert.equal(c.state, 'Invited')
+      assert.deepEqual(c.messages, [])
+      assert.ok(
+        c.timeline.some((h) => /Copy link or Send link/.test(h.summary)),
+        JSON.stringify(c.timeline),
+      )
+      const row = () =>
+        ok(call('onboarding', a)).then((d) => d.rows.find((r) => r.id === ishaan.id))
+      assert.equal((await row()).linkPending, true)
+      assert.deepEqual((await ok(call('onboarding', a))).channels, [])
+      // Without a connector, Send link says so instead of pretending to send.
+      await fails(409, act(ishaan.id, { action: 'resend', version: c.version }), /Copy link/)
+      const { token, code } = await opened(ishaan.id)
+      assert.equal((await row()).linkPending, false)
+      const { session: s3 } = await ok(family()('verify', { token, code }))
+      const as3 = family(s3)
+      const view = await ok(as3('case'))
+      await ok(
+        as3('draft', {
+          draft: {
+            ...draft,
+            student: {
+              ...draft.student,
+              name: 'Ishaan Rao',
+              gender: 'Male',
+              identityNumber: 'ID12340000',
+            },
+            guardians: [
+              {
+                ...draft.guardians[0],
+                name: 'Priya Rao',
+                phone: '9822200041',
+                email: 'priya.rao@example.test',
+              },
+            ],
+          },
+          version: view.version,
+        }),
+      )
+      for (const r of view.requirements)
+        await ok(
+          upload(
+            as3,
+            r.id,
+            r.name.toLowerCase().replaceAll(' ', '-') + '.pdf',
+            pdf(r.name + ' of Ishaan'),
+            r.needsExpiry ? at(300) : '',
+          ),
+        )
+      await ok(as3('submit', { consent: true, version: (await ok(as3('case'))).version }))
+      await settle()
+      // Staff review is on, so the case waits for a person even though the checks passed.
+      c = await caseOf(ishaan.id)
+      assert.equal(c.state, 'Review')
+      for (const d of c.documents.filter((d) => d.status === 'Submitted'))
+        await ok(
+          call('onboarding/' + ishaan.id + '/documents/' + d.id, counsellor, {
+            decision: 'Verified',
+            reason: '',
+            version: d.version,
+          }),
+        )
+      c = await caseOf(ishaan.id)
+      await ok(act(ishaan.id, { action: 'approve', version: c.version }, counsellor))
+      await settle()
+      c = await caseOf(ishaan.id)
+      assert.equal(c.state, 'AwaitingPayment')
+      assert.equal(c.feeNet, 200_000)
+      assert.ok(c.actions.includes('record_payment'))
+      assert.ok(!(await caseOf(ishaan.id, counsellor)).actions.includes('record_payment'))
+      // The family paid by UPI at the office.
+      const paid = {
+        action: 'record_payment',
+        version: c.version,
+        requestId: randomUUID(),
+        method: 'UPI',
+        reference: 'UPI-4471209',
+        posted: today,
+        amount: 200_000,
+      }
+      await fails(403, act(ishaan.id, paid, counsellor))
+      await fails(400, act(ishaan.id, { ...paid, reference: '' }), /reference/)
+      await fails(400, act(ishaan.id, { ...paid, amount: 150_000 }), /full admission fee/)
+      await fails(400, act(ishaan.id, { ...paid, posted: at(2) }), /on or before today/)
+      await ok(act(ishaan.id, paid))
+      // A repeated request after a lost answer records nothing new.
+      await ok(act(ishaan.id, paid))
+      await fails(409, as3('pay', {}), /nothing to pay/)
+      await settle()
+      c = await caseOf(ishaan.id)
+      assert.equal(c.state, 'Completed', JSON.stringify(c.timeline.slice(-5)))
+      assert.ok(
+        c.timeline.some((h) => /received at the office by UPI \(UPI-4471209\)/.test(h.summary)),
+      )
+      assert.ok(c.payments.some((p) => p.gateway === 'Office · UPI' && p.status === 'Paid'))
+      const money = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+        tx.execute(sql`SELECT r.method,r.reference,r.advance::float8,r.advance_applied::float8,
+            (SELECT count(*)::int FROM campus.fee_receipts x WHERE x.reference='UPI-4471209') AS receipts,
+            (SELECT p.method FROM campus.fee_payments p WHERE p.reference='UPI-4471209') AS bill_method
+          FROM campus.onboardings o JOIN campus.fee_receipts r ON (r.school_id,r.id)=(o.school_id,o.receipt_id)
+          WHERE o.id=${ishaan.id}`),
+      )
+      assert.deepEqual(money.rows, [
+        {
+          method: 'UPI',
+          reference: 'UPI-4471209',
+          advance: 200_000,
+          advance_applied: 200_000,
+          receipts: 1,
+          bill_method: 'UPI',
+        },
+      ])
+      const student = (await ok(call('workspace', a))).students.find(
+        (s) => s.admissionNo === c.admissionNo,
+      )
+      assert.deepEqual([student.student, student.paid], ['Ishaan Rao', true])
+    },
+  )
 }

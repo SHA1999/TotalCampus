@@ -717,12 +717,12 @@ Families open `/m` on a phone. It shows the same records as the portal and LMS, 
 ### ONB-01 Set the Student ID format and the documents families upload
 
 **Who:** Administrator or CRM Admin. **Where:** CRM → **Onboarding** → **Onboarding settings**.
-**Example:** The school sets the Student ID prefix to MGS, so the next ID reads like MGS-2027-000001, and asks staff to review every case. It adds a birth certificate that the automatic checks verify.
+**Example:** The school sets the Student ID prefix to MGS, so the next ID reads like MGS-2027-000001. Staff review of every case and sending the link on Won are on by default. It adds a birth certificate that the automatic checks verify.
 
 ### ONB-02 Start onboarding when a deal is won
 
 **Who:** Admissions counsellor. **Where:** CRM → deal marked **Won**, then **Onboarding** → **With family**.
-**Example:** Kiara Menon's deal is won. A case with a reference like ADM-2027-000001 appears by itself, the invitation is queued by email and SMS, and the counsellor copies the family's secure link.
+**Example:** Kiara Menon's deal is won. A case with a reference like ADM-2027-000001 appears by itself. No email, SMS or WhatsApp connector is set up, so the desk warns that nothing reaches families and marks the case **Link not sent yet**. The counsellor presses **Copy link** in the case to send it on WhatsApp, and the warning goes away.
 
 ### ONB-03 Fill in the admission form and upload documents as a family
 
@@ -732,7 +732,7 @@ Families open `/m` on a phone. It shows the same records as the portal and LMS, 
 ### ONB-04 Review the checks and approve an admission
 
 **Who:** Admissions counsellor. **Where:** **Onboarding** → **Needs a person** → the case.
-**Example:** The birth certificate was verified automatically and the consistency check passed. The counsellor approves, which sends the payment request.
+**Example:** The birth certificate was verified automatically and the consistency check passed. Staff review every case, so it waits for the counsellor, who approves; that sends the payment request.
 
 ### ONB-05 Pay the admission fee and receive the Student ID
 
@@ -743,6 +743,11 @@ Families open `/m` on a phone. It shows the same records as the portal and LMS, 
 
 **Who:** Admissions counsellor, then the student. **Where:** **Onboarding** → **Admitted** → the case → **Copy the student’s activation link**.
 **Example:** Kiara chooses a password once. The page names her sign-in, which is her Student ID in lower case, and the link stops working after use.
+
+### ONB-07 Record a fee paid at the office
+
+**Who:** Admissions counsellor, then Accounts or Admin. **Where:** **Onboarding** → the case → **Copy link**, then **Payment** → the case → **Record a payment received at the office**.
+**Example:** Arjun Pillai's deal is won. The case waits under **Needs a person** until the counsellor copies the link. His mother sends the form, the counsellor approves it, and the page tells her she can pay online or at the school office. She pays ₹1,200 by UPI at the counter; the accountant records the UPI reference, which posts a fee receipt, and Arjun is admitted with his Student ID. The case shows **Office · UPI · Paid**.
 
 ## Team access and sign-in
 

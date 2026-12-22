@@ -47,7 +47,12 @@ Policy differences from upstream are listed under 1.12.
 9. **Payment state comes only from the gateway.** A browser return never moves the workflow. The checkout result is checked against the gateway's signature on the server, and the Razorpay webhook is handled by the existing handler. Either one settles the order once; a trigger on `payment_orders` raises `payment.captured` for the onboarding case. In the sandbox, the "pay" button asks the server to produce a signed webhook, so the sandbox follows the same path.
 10. **Admission money is an advance until the student exists.** Paying posts a receipt to Fee advances (2300). Creating the student bills the admission fee plan and applies the advance to that bill in one transaction, so the student's ledger shows both, and a refund before admission refunds the advance.
 11. **Student IDs come from a locked counter.** `student_id_counters` has one row per school, prefix and year. Taking a number is `UPDATE … SET last=last+1 RETURNING last`, which serialises concurrent admissions without gaps from rolled-back transactions being reused incorrectly (a rolled-back number is simply not used, and the unique constraint on `students.student_number` is the final guard). The number is written once; a trigger refuses later changes. The internal `students.id` UUID remains the key every table uses.
-12. **One student per case, enforced by the database.** `onboardings.student_id` is unique and set in the same transaction as the enrolment. The enrolment's unique `enquiry_id` already prevents a second student for the same lead, so a repeated payment event or a retried job finds the student and continues.
+12. **Families without connectors, and money taken at the counter (044).** As in common admissions CRMs, staff can always share the application link by hand and the office can receive the fee. So:
+    - **Send the link on Won** (`auto_invite`, on by default) can be turned off; staff then use **Copy link** or **Send link** on the case.
+    - Email and SMS are recorded for every invitation, WhatsApp only when it is connected. A message without a connector is marked Skipped. A case whose link has not been opened, copied or sent shows **Link not sent yet** and sits under **Needs a person**; the dashboard warns when no channel is connected. **Send link** refuses when no connector is set up instead of pretending to send.
+    - **Always review** (`always_review`) is now on by default: a person verifies every case before the fee is asked, even when every check passes.
+    - Accounts or Admin can **Record a payment received at the office** (Cash, UPI, Cheque or Bank transfer, with a reference except for cash, the full fee, a date on or before today). It posts a normal fee receipt to Fee advances (2300) through the same code as an online payment, links it on `onboardings.receipt_id`, closes the open online order so the family cannot pay twice, and raises `payment.captured` with the receipt in the dedupe key. Student creation then applies that advance to the admission bill exactly as for an online payment, and the bill payment carries the real method and reference. A request ID makes a retried form submit safe.
+13. **One student per case, enforced by the database.** `onboardings.student_id` is unique and set in the same transaction as the enrolment. The enrolment's unique `enquiry_id` already prevents a second student for the same lead, so a repeated payment event or a retried job finds the student and continues.
 
 ## 1.4 The onboarding workflow
 
@@ -80,12 +85,12 @@ stateDiagram-v2
 | Verifying | Run the automated checks | Retry on failure | Automation |
 | Review | Open a review task for admissions staff, tell the family nothing yet | SLA 2 days, escalate to CRM Admin | CRM Admin, CRM Manager, Admin |
 | Corrections | Queue a "corrections needed" message listing each document and reason | Reminders | Family |
-| AwaitingPayment | Quote the fee, create a payment order, queue the payment link | Reminders after 1 and 3 days, order expiry (7 days) then a new order | Family, gateway |
+| AwaitingPayment | Quote the fee, create a payment order, queue the payment link | Reminders after 1 and 3 days, order expiry (7 days) then a new order | Family, gateway, or Accounts recording an office payment |
 | CreatingStudent | Create the student, guardians, Student ID, bill and apply the advance, place in a section when one has room, mark the lead Admitted | Retries | Automation |
 | Activating | Create the Parent and Student sign-ins, issue the digital ID card, queue the confirmation with receipt, Student ID and activation link | Retries | Automation |
 | Completed, Cancelled, Rejected | Close open tasks and timers, update the CRM lead | none | none |
 
-Conditional branching is in the transitions: `when: { fact: "fee.net", op: "gt", value: 0 }` sends the case to payment, otherwise straight to student creation. A school can also turn on **Always review** to send every case through the Review checkpoint even when every check passes.
+Conditional branching is in the transitions: `when: { fact: "fee.net", op: "gt", value: 0 }` sends the case to payment, otherwise straight to student creation. **Always review** (on by default) sends every case through the Review checkpoint even when every check passes; a school that trusts its automated checks can turn it off.
 
 ## 1.5 The workflow engine
 
@@ -249,7 +254,8 @@ Gateway: the existing `POST /hooks/:school/Razorpay` webhook settles onboarding 
 2. Onboarding tables, Student ID counters, triggers from deals and payment orders (030).
 3. Handlers: invite, checks, quote and order, student creation, activation; messages outbox.
 4. Staff API and dashboard; family API and portal; settings.
-5. Integration checks (`tests/onboarding-checks.mjs`) and use cases ONB-01 to ONB-06 with browser tests.
+5. Integration checks (`tests/onboarding-checks.mjs`) and use cases ONB-01 to ONB-07 with browser tests.
+6. Manual link sharing, staff review by default and office payments (migration 044, ONB-07).
 
 # Part 2. Using it
 
@@ -257,16 +263,17 @@ Gateway: the existing `POST /hooks/:school/Razorpay` webhook settles onboarding 
 
 1. Open **CRM → Onboarding** as Admin or CRM Admin and choose **Onboarding settings**.
 2. Check the **Student ID** format. The preview shows the next number, for example `MGS-2027-000001`.
-3. Set the link lifetime, reminder days and payment window. Turn **Always review** on if every case must be checked by a person.
+3. Set the link lifetime, reminder days and payment window. **Staff review every case** is on by default; turn it off only if passing checks should go straight to the fee. Turn off **Send the form link to the family when a deal is won** if staff want to call the family first and share the link themselves.
 4. Add document requirements, for example *Birth certificate* (mandatory, PDF or image), *Address proof* (mandatory, needs an expiry date), *Transfer certificate* (mandatory for Transfer admissions, classes 2–12).
 5. In **ERP → Fees**, create an active fee plan for the class and year whose name contains "Admission". Its total (or its first instalment) is the admission fee. Without such a plan no fee is asked and the student is created after approval.
 
 ## 2.2 What happens after a deal is won
 
-1. A counsellor moves a lead's deal to **Won**. Within seconds the case appears under **Converted leads** with a reference such as `ADM-2027-000014`, and the family receives the link by the school's email, SMS or WhatsApp connector. Without a connector the case shows the message as Skipped and **Copy the family’s link** gives staff the link to send themselves.
+1. A counsellor moves a lead's deal to **Won**. Within seconds the case appears with a reference such as `ADM-2027-000014`, and the family receives the link by the school's email, SMS or WhatsApp connector. Without a connector (or with **Send the form link** turned off) the case shows **Link not sent yet** under **Needs a person**. Open it and press **Copy link**, then paste the link into WhatsApp or an SMS from the office phone. **Send link** sends a fresh link through the connected channels; the old link stops working.
 2. The guardian opens the link, enters the code sent to their mobile, checks the prefilled details, adds the rest, uploads the documents and gives consent.
-3. The checks run. If all pass, the family gets the payment link. If not, the case waits under **Needs a person** for staff.
-4. After the gateway confirms payment, the student is created with a Student ID, the advance is applied to the admission bill, the lead becomes **Admitted**, and the family receives the confirmation with the receipt number, Student ID, how the parent signs in with their mobile, and the student's activation link.
+3. The checks run, and the case waits under **Needs a person** for staff to verify the documents and approve (unless **Staff review every case** is off and every check passed).
+4. The family can pay online from the same link, or at the school office. For an office payment, Accounts or Admin opens the case under **Payment** and chooses **Record a payment received at the office**: the method, the UPI, cheque or transfer reference, the date and the amount (the full fee). This posts a fee receipt in Accounts.
+5. After the gateway confirms payment, or the office payment is recorded, the student is created with a Student ID, the advance is applied to the admission bill, the lead becomes **Admitted**, and the family receives the confirmation with the receipt number, Student ID, how the parent signs in with their mobile, and the student's activation link.
 
 ## 2.3 Review a case
 
@@ -281,4 +288,6 @@ Cases with a failed automated step are under **Needs a person** with the error. 
 - The workflow shape (states and transitions) is edited through the API, not a visual editor.
 - The sandbox KYC provider stands in for a real one (for example DigiLocker or a bank-grade KYC vendor). No real provider is called.
 - Instalment plans for the admission fee: the first instalment is charged at admission; the rest follows the plan's normal billing.
+- Part payments at the office: an office payment must cover the whole admission fee.
+- Reminders are scheduled only when the link goes out automatically on Won.
 - Multiple campuses within one school are not modelled; the school is the institution boundary.

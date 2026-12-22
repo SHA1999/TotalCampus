@@ -33,7 +33,8 @@ import {
   workflowTimeline,
   type Instance,
 } from '../workflow'
-import { queueMessage } from './actions'
+import { connectedChannels, queueMessage } from './actions'
+import { recordOfficePayment } from './office'
 import { admissionNumber, caseOf, ended, pad, requirementsFor, rupees, settingsOf } from './common'
 import { onboardingWorkflow } from './definition'
 import { activationUrl, linkUrl } from './family'
@@ -62,7 +63,11 @@ const need = async (tx: Tx, level: 'reader' | 'staff' | 'manager' | 'admin') => 
 const rowColumns = sql`o.id,o.reference,o.student,o.guardian,o.grade,o.year,o.state,coalesce(i.status,'Running') AS status,
   coalesce(i.error,'') AS error,coalesce(i.escalated,false) AS escalated,i.sla_due::text AS "slaDue",
   (SELECT count(*)::int FROM campus.workflow_tasks t WHERE (t.school_id,t.instance_id)=(i.school_id,i.id) AND t.status='Open') AS "openTasks",
-  o.student_number AS "studentNumber",o.fee_net::float8 AS "feeNet",o.created::text,o.updated::text`
+  o.student_number AS "studentNumber",o.fee_net::float8 AS "feeNet",
+  (o.state IN ('Invited','Collecting','Corrections','AwaitingPayment') AND o.opened IS NULL AND o.link_shared IS NULL
+    AND NOT EXISTS(SELECT FROM campus.onboarding_messages m WHERE (m.school_id,m.onboarding_id)=(o.school_id,o.id)
+      AND m.purpose='Invitation' AND m.status='Sent')) AS "linkPending",
+  o.created::text,o.updated::text`
 const joined = sql`campus.onboardings o LEFT JOIN campus.workflow_instances i
   ON (i.school_id,i.workflow,i.subject_id)=(o.school_id,${onboardingWorkflow},o.id)`
 
@@ -121,6 +126,7 @@ export async function onboardingDashboard(tx: Tx): Promise<OnboardingDashboard> 
     canWrite: r.staff,
     canManage: r.manager,
     canConfigure: r.admin,
+    channels: await connectedChannels(tx),
     wonWithoutCase,
   }
 }
@@ -156,11 +162,18 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
       CASE WHEN channel='SMS' THEN '••••••'||right(destination,4) ELSE destination END AS destination,
       subject,status,detail,created::text FROM campus.onboarding_messages WHERE onboarding_id=${id} ORDER BY created,channel`)
   ).rows as unknown as CaseMessage[]
-  const [finance] = (await tx.execute(sql`SELECT campus.finance_reader() AS ok`)).rows
+  const [finance] = (
+    await tx.execute(sql`SELECT campus.finance_reader() AS ok,campus.finance_writer() AS write`)
+  ).rows
+  // Online orders, and a fee received at the office.
   const payments = finance.ok
     ? ((
         await tx.execute(sql`SELECT id,gateway,amount::float8,status,note,created::text,paid::text,expires::text
-          FROM campus.payment_orders WHERE onboarding_id=${id} ORDER BY created`)
+          FROM campus.payment_orders WHERE onboarding_id=${id}
+          UNION ALL SELECT r.id,'Office · '||r.method,r.amount::float8,
+            CASE WHEN r.reversal_entry IS NULL THEN 'Paid' ELSE 'Reversed' END,r.reference,r.posted::text,r.posted::text,NULL
+          FROM campus.fee_receipts r WHERE r.id=${c.receipt_id ?? null}::uuid
+          ORDER BY 6`)
       ).rows as unknown as CasePayment[])
     : []
   const manager = await isManager(tx, instance)
@@ -182,6 +195,8 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     if (instance.status === 'Failed') actions.push('retry')
     if (c.state === 'Completed') actions.push('activation')
   }
+  if (finance.write && c.state === 'AwaitingPayment' && !c.receipt_id)
+    actions.push('record_payment')
   if (manager && open) {
     if (beforeStudent) actions.push('reject')
     actions.push(instance.status === 'Paused' ? 'resume' : 'pause', 'move')
@@ -272,6 +287,8 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
   const a = onboardingAction.parse(input)
   const instance = await instanceOf(tx, id)
   const c = await caseOf(tx, id, true)
+  // A payment sent again after a lost answer is recognised by its request ID, before the version check.
+  if (a.action === 'record_payment') return recordOfficePayment(tx, c, instance, a)
   if (a.version !== c.version) throw conflict()
   const manager = await isManager(tx, instance)
   const beforeStudent = [
@@ -403,7 +420,17 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
           link_expires=now()+make_interval(days=>${s.linkDays}),code_hash=NULL,code_attempts=0,codes_sent=0,
           version=version+1,updated=now() WHERE id=${id} RETURNING link_version`)
       ).rows
-      await queueMessage(tx, await caseOf(tx, id), 'Invitation', 'invite:' + next.link_version)
+      const sent = await queueMessage(
+        tx,
+        await caseOf(tx, id),
+        'Invitation',
+        'invite:' + next.link_version,
+      )
+      if (!sent)
+        throw new Problem(
+          409,
+          'No email, SMS or WhatsApp connector is set up. Use Copy link and send it to the family yourself.',
+        )
       await recordHistory(tx, instance, 'Manual', 'New link sent. Earlier links no longer work.')
       return { ok: true }
     }
@@ -412,6 +439,7 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
         throw new Problem(409, 'The family has nothing to do on this case now.')
       if (new Date(c.link_expires) <= new Date())
         throw new Problem(409, 'The link has expired. Send a new link.')
+      await tx.execute(sql`UPDATE campus.onboardings SET link_shared=now() WHERE id=${id}`)
       await recordHistory(tx, instance, 'Manual', 'Link copied by staff to send by hand')
       return { link: linkUrl(r.school, c) }
     }
@@ -499,9 +527,7 @@ export async function documentFile(tx: Tx, key: string, documentKey: string) {
   }
 }
 
-export async function onboardingSettings(
-  tx: Tx,
-): Promise<{
+export async function onboardingSettings(tx: Tx): Promise<{
   settings: OnboardingSettings
   requirements: import('@campus/contracts').DocumentRequirement[]
 }> {
@@ -536,14 +562,14 @@ export async function saveOnboardingSettings(tx: Tx, input: unknown) {
   const consent = c.consentText === s.consentText ? s.consentVersion : s.consentVersion + 1
   const values = sql`${c.idPrefix},${c.idDigits},${c.referencePrefix},${c.linkDays},${sql.param(c.reminderDays)}::int[],
     ${c.paymentDays},${c.identityCode},${c.alwaysReview},${c.concessionLimit},${c.retentionDays},${c.documentRetentionDays},
-    ${c.consentText},${consent}`
+    ${c.consentText},${consent},${c.autoInvite}`
   const saved = c.version
     ? await tx.execute(sql`UPDATE campus.onboarding_settings SET (id_prefix,id_digits,reference_prefix,link_days,reminder_days,
         payment_days,identity_code,always_review,concession_limit,retention_days,document_retention_days,consent_text,
-        consent_version)=(${values}),version=version+1,actor=campus.user_ctx() WHERE version=${c.version}`)
+        consent_version,auto_invite)=(${values}),version=version+1,actor=campus.user_ctx() WHERE version=${c.version}`)
     : await tx.execute(sql`INSERT INTO campus.onboarding_settings(school_id,id_prefix,id_digits,reference_prefix,link_days,
         reminder_days,payment_days,identity_code,always_review,concession_limit,retention_days,document_retention_days,
-        consent_text,consent_version,actor) VALUES(campus.school_ctx(),${values},campus.user_ctx()) ON CONFLICT DO NOTHING`)
+        consent_text,consent_version,auto_invite,actor) VALUES(campus.school_ctx(),${values},campus.user_ctx()) ON CONFLICT DO NOTHING`)
   if (!saved.rowCount) throw conflict()
   return { version: c.version + 1 }
 }

@@ -11,6 +11,7 @@ export type Settings = {
   paymentDays: number
   identityCode: boolean
   alwaysReview: boolean
+  autoInvite: boolean
   concessionLimit: number
   retentionDays: number
   documentRetentionDays: number
@@ -26,7 +27,8 @@ export const defaultSettings: Settings = {
   reminderDays: [2, 5],
   paymentDays: 7,
   identityCode: true,
-  alwaysReview: false,
+  alwaysReview: true,
+  autoInvite: true,
   concessionLimit: 0,
   retentionDays: 180,
   documentRetentionDays: 365,
@@ -39,7 +41,7 @@ export async function settingsOf(tx: Tx): Promise<Settings> {
   const [s] = (
     await tx.execute(sql`SELECT id_prefix AS "idPrefix",id_digits AS "idDigits",reference_prefix AS "referencePrefix",
       link_days AS "linkDays",reminder_days AS "reminderDays",payment_days AS "paymentDays",identity_code AS "identityCode",
-      always_review AS "alwaysReview",concession_limit::float8 AS "concessionLimit",retention_days AS "retentionDays",
+      always_review AS "alwaysReview",auto_invite AS "autoInvite",concession_limit::float8 AS "concessionLimit",retention_days AS "retentionDays",
       document_retention_days AS "documentRetentionDays",consent_text AS "consentText",consent_version AS "consentVersion",
       version FROM campus.onboarding_settings`)
   ).rows
@@ -58,6 +60,8 @@ export type CaseRow = {
   id: string
   reference: string
   lead_id: string
+  receipt_id: string | null
+  link_shared: string | null
   application_id: string | null
   year: number
   grade: number

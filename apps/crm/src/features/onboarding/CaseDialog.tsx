@@ -1,9 +1,10 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
-import { Copy, FileText } from 'lucide-react'
+import { Copy, FileText, Send } from 'lucide-react'
 import {
   grades,
   onboardingStateLabels,
+  paymentMethods,
   onboardingStates,
   type CaseDocument,
   type DocumentDecision,
@@ -34,7 +35,12 @@ const labels: Record<Step, string> = {
   pause: 'Pause the automation',
   resume: 'Resume the automation',
   move: 'Move to another stage',
+  record_payment: 'Record a payment received at the office',
 }
+// Copy link and Send link have their own buttons.
+const linkSteps = ['share', 'resend']
+const today = () =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
 const when = (at: string) =>
   new Date(at).toLocaleString('en-GB', {
     day: 'numeric',
@@ -59,13 +65,15 @@ export function CaseDialog({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [link, setLink] = useState('')
+  const [method, setMethod] = useState<(typeof paymentMethods)[number]>('Cash')
+  // One request ID per payment form, so a retry after a lost answer is not recorded twice.
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID())
   const load = useCallback(async () => {
     try {
       const detail = await request<OnboardingCase>('onboarding/' + id, token)
       setCase(detail)
-      setStep((s) =>
-        s && detail.actions.includes(s) ? s : (detail.actions[0] as Step | undefined),
-      )
+      const steps = detail.actions.filter((a) => !linkSteps.includes(a))
+      setStep((s) => (s && steps.includes(s) ? s : (steps[0] as Step | undefined)))
     } catch (err) {
       setError((err as Error).message)
     }
@@ -111,6 +119,34 @@ export function CaseDialog({
     const url = URL.createObjectURL(await response.blob())
     window.open(url, '_blank', 'noopener')
     setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  }
+
+  const run = async (body: OnboardingAction) => {
+    setSaving(true)
+    setError('')
+    setLink('')
+    try {
+      const result = await request<{ link?: string }>('onboarding/' + id, token, body)
+      if (result.link) {
+        setLink(result.link)
+        await navigator.clipboard?.writeText(result.link).catch(() => undefined)
+      }
+      if (body.action === 'record_payment') setRequestId(crypto.randomUUID())
+      changed(
+        result.link
+          ? 'Link copied. Send it to the family on WhatsApp, SMS or email.'
+          : body.action === 'record_payment'
+            ? 'Payment recorded'
+            : body.action === 'resend'
+              ? 'New link sent'
+              : 'Case updated',
+      )
+      await load()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setSaving(false)
+    }
   }
 
   const current = c?.documents.filter((d) => d.status !== 'Superseded') ?? []
@@ -291,7 +327,47 @@ export function CaseDialog({
 
           {c.idCard && <IdCardView card={c.idCard} />}
 
-          {c.actions.length > 0 && step && (
+          {c.actions.includes('share') && (
+            <section aria-label="Family link" className="onboarding-section onboarding-share">
+              <strong>Family’s form link</strong>
+              {c.linkPending ? (
+                <p role="status" className="onboarding-warning">
+                  The family has not received the link yet. Copy it and send it on WhatsApp, SMS or
+                  email yourself, or use Send link if a connector is set up.
+                </p>
+              ) : (
+                <p className="finance-copy">
+                  The family fills in the form and uploads the documents from this link.
+                </p>
+              )}
+              <div className="onboarding-doc-actions">
+                <Button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void run({ action: 'share', version: c.version })}
+                >
+                  <Copy size={15} /> Copy link
+                </Button>
+                {c.actions.includes('resend') && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={saving}
+                    onClick={() => void run({ action: 'resend', version: c.version })}
+                  >
+                    <Send size={15} /> Send link
+                  </Button>
+                )}
+              </div>
+              {link && (
+                <p className="onboarding-link">
+                  <Copy size={14} aria-hidden /> <span>{link}</span>
+                </p>
+              )}
+            </section>
+          )}
+
+          {step && (
             <Form
               className="application-step"
               onSubmit={async (event) => {
@@ -323,23 +399,18 @@ export function CaseDialog({
                               }
                             : step === 'approve'
                               ? { action: step, version, note: text('note') || undefined }
-                              : { action: step, version }
-                setSaving(true)
-                setError('')
-                setLink('')
-                try {
-                  const result = await request<{ link?: string }>('onboarding/' + id, token, body)
-                  if (result.link) {
-                    setLink(result.link)
-                    await navigator.clipboard?.writeText(result.link).catch(() => undefined)
-                  }
-                  changed(result.link ? 'Link copied' : 'Case updated')
-                  await load()
-                } catch (err) {
-                  setError((err as Error).message)
-                } finally {
-                  setSaving(false)
-                }
+                              : step === 'record_payment'
+                                ? {
+                                    action: step,
+                                    version,
+                                    requestId,
+                                    method,
+                                    reference: text('reference'),
+                                    posted: text('posted'),
+                                    amount: toPaise(text('amount')),
+                                  }
+                                : { action: step, version }
+                await run(body)
               }}
             >
               <fieldset disabled={saving}>
@@ -349,7 +420,9 @@ export function CaseDialog({
                     <Select
                       label="Next step"
                       value={step}
-                      options={c.actions.map((s) => ({ value: s, label: labels[s as Step] }))}
+                      options={c.actions
+                        .filter((s) => !linkSteps.includes(s))
+                        .map((s) => ({ value: s, label: labels[s as Step] }))}
                       onChange={(value) => {
                         setStep(value as Step)
                         setError('')
@@ -429,12 +502,66 @@ export function CaseDialog({
                   )}
                   {step === 'resend' && (
                     <p className="full finance-copy">
-                      Sends a new link by email and SMS. The old link stops working.
+                      Sends a new link by every connected channel. The old link stops working.
                     </p>
+                  )}
+                  {step === 'record_payment' && (
+                    <>
+                      <label>
+                        Paid by
+                        <Select
+                          label="Paid by"
+                          value={method}
+                          options={paymentMethods.map((m) => ({ value: m, label: m }))}
+                          onChange={(value) => setMethod(value as typeof method)}
+                        />
+                      </label>
+                      <label>
+                        {method === 'Cash' ? 'Receipt book number (optional)' : 'Reference'}
+                        <input
+                          name="reference"
+                          required={method !== 'Cash'}
+                          minLength={method === 'Cash' ? 0 : 3}
+                          maxLength={80}
+                          placeholder={
+                            method === 'UPI'
+                              ? 'UPI transaction ID'
+                              : method === 'Cheque'
+                                ? 'Cheque number and bank'
+                                : method === 'Bank transfer'
+                                  ? 'UTR number'
+                                  : ''
+                          }
+                        />
+                      </label>
+                      <label>
+                        Received on
+                        <input
+                          name="posted"
+                          type="date"
+                          required
+                          max={today()}
+                          defaultValue={today()}
+                        />
+                      </label>
+                      <label>
+                        Amount in rupees
+                        <input
+                          name="amount"
+                          required
+                          {...rupeeInput}
+                          defaultValue={String((c.feeNet ?? 0) / 100)}
+                        />
+                      </label>
+                      <p className="full finance-copy">
+                        Posts a fee receipt in Accounts and finishes the admission, as an online
+                        payment would. The family’s online payment link stops working.
+                      </p>
+                    </>
                   )}
                 </div>
               </fieldset>
-              {link && (
+              {link && !c.actions.includes('share') && (
                 <p className="onboarding-link">
                   <Copy size={14} aria-hidden /> <span>{link}</span>
                 </p>
@@ -453,14 +580,14 @@ export function CaseDialog({
               </footer>
             </Form>
           )}
-          {error && !c.actions.length && <div role="alert">{error}</div>}
+          {error && !step && <div role="alert">{error}</div>}
 
           {(c.payments.length > 0 || c.messages.length > 0) && (
             <section aria-label="Payments and messages" className="onboarding-section">
               <strong>Payments and messages</strong>
               {c.payments.map((p) => (
                 <p key={p.id}>
-                  Payment {money(p.amount)} · {p.status}
+                  Payment {money(p.amount)} · {p.gateway} · {p.status}
                   {p.note && ` · ${p.note}`} · {when(p.created)}
                 </p>
               ))}
