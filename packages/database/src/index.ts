@@ -5,9 +5,24 @@ import { drizzle } from 'drizzle-orm/node-postgres'
 import { sql } from 'drizzle-orm'
 export { sql }
 export const home = resolve(process.env.TC_HOME || resolve(__dirname, '../../../.local/demo'))
+const amount = (name: string, usual: number) => {
+  const value = Number(process.env[name])
+  return Number.isInteger(value) && value > 0 ? value : usual
+}
 export function connection(kind: 'api' | 'worker') {
   const config = JSON.parse(readFileSync(resolve(home, kind + '.json'), 'utf8'))
-  return drizzle(new Pool({ ...config, max: kind === 'worker' ? 2 : 8 }))
+  const pool = new Pool({
+    ...config,
+    max: kind === 'worker' ? 2 : amount('TC_DB_CONNECTIONS', 10),
+    // Without these limits one slow query could hold every connection and stop the whole API.
+    connectionTimeoutMillis: 10000,
+    statement_timeout: kind === 'worker' ? 120000 : amount('TC_DB_STATEMENT_MS', 20000),
+    lock_timeout: 15000,
+    idle_in_transaction_session_timeout: 120000,
+  })
+  // An idle connection can drop when the database restarts. Unhandled, that would end the process.
+  pool.on('error', (err) => console.error('Database connection lost', err.name))
+  return drizzle(pool)
 }
 export type DB = ReturnType<typeof connection>
 export type Tx = Parameters<Parameters<DB['transaction']>[0]>[0]

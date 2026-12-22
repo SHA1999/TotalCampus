@@ -35,6 +35,8 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   process.env.TC_HOME = temp
   // These checks cover the school rules with the built-in sign-in. tests/keycloak covers Keycloak.
   process.env.TC_AUTH = 'local'
+  // One session sends far more here than a person can. tests/limits.test.mjs covers the limits.
+  process.env.TC_REQUESTS_PER_SESSION = '1000000'
   const sock = createServer().listen(0, '127.0.0.1')
   await once(sock, 'listening')
   process.env.TC_DB_PORT = String(sock.address().port)

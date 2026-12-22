@@ -29,6 +29,7 @@ const sock = createServer().listen(0, '127.0.0.1')
 await once(sock, 'listening')
 process.env.TC_DB_PORT = String(sock.address().port)
 await new Promise((done) => sock.close(done))
+process.env.TC_REQUESTS_PER_SESSION = '1000000'
 // On Windows the database server can hold a captured pipe open after pg_ctl exits.
 const db = (cmd) =>
   execFileSync(process.execPath, ['tools/database.mjs', cmd], { stdio: 'inherit' })
@@ -226,7 +227,11 @@ try {
     new MutationObserver(() => {
       const status = document.querySelector('main [role=status]')?.textContent
       const card = document.querySelector('[aria-label="Open CRM"]')
-      if (status) sessionStorage.setItem('tc-test-leaving', status + (card?.checkVisibility() ? ' with cards' : ''))
+      if (status)
+        sessionStorage.setItem(
+          'tc-test-leaving',
+          status + (card?.checkVisibility() ? ' with cards' : ''),
+        )
     }).observe(document.body, { childList: true, subtree: true })
   })
   const held = page.waitForRequest((r) => slowApp(new URL(r.url())))

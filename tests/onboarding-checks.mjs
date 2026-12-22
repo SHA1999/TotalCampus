@@ -929,4 +929,55 @@ export async function onboardingTests({
       assert.deepEqual([student.student, student.paid], ['Ishaan Rao', true])
     },
   )
+  await t.test('A CRM User opens onboarding only for their own leads', async () => {
+    const seller = await signIn('onboardseller', 'CRM User')
+    const all = (await ok(call('onboarding', counsellor))).rows
+    assert.ok(all.length > 1)
+    assert.deepEqual((await ok(call('onboarding', seller))).rows, [])
+    const { id, version } = await ok(call('onboarding/' + all[0].id, counsellor))
+    await fails(404, call('onboarding/' + id, seller))
+    await fails(
+      404,
+      call('onboarding/' + id, seller, { action: 'cancel', version, reason: 'Not mine' }),
+    )
+    const hidden = await scoped(api, { school: 'maple', user: 'onboardseller' }, (tx) =>
+      tx.execute(sql`SELECT (SELECT count(*)::int FROM campus.onboarding_documents) AS documents,
+        (SELECT count(*)::int FROM campus.onboarding_checks) AS checks,
+        (SELECT count(*)::int FROM campus.onboarding_messages) AS messages`),
+    )
+    assert.deepEqual(hidden.rows, [{ documents: 0, checks: 0, messages: 0 }])
+    // The case opens once its lead is theirs.
+    const { crm } = await ok(call('workspace', a))
+    const {
+      id: contact,
+      revision,
+      name,
+      phone,
+      email,
+      org,
+      opted,
+      consent,
+      fields,
+    } = crm.contacts.find((c) => c.lead === id)
+    await ok(
+      call('crm', a, {
+        action: 'contact',
+        id: contact,
+        revision,
+        name,
+        phone,
+        email,
+        org,
+        opted,
+        consent,
+        fields,
+        owner: 'onboardseller',
+      }),
+    )
+    assert.deepEqual(
+      (await ok(call('onboarding', seller))).rows.map((r) => r.id),
+      [id],
+    )
+    assert.equal((await ok(call('onboarding/' + id, seller))).id, id)
+  })
 }

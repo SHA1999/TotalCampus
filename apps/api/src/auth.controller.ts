@@ -55,6 +55,7 @@ import {
 } from '@campus/domain'
 import { db, ticket, actor, run, challenge, readChallenge, failure } from './session'
 import { device } from './device'
+import { Budget } from './limits'
 import { LocalOnly } from './localOnly'
 import {
   accountList,
@@ -66,16 +67,11 @@ import {
 } from './accounts'
 
 // A per-process brake in front of the database lockout. Unknown logins are slowed the same way.
-const attempts = new Map<string, { count: number; until: number }>()
+const attempts = new Budget(900)
 function brake(key: string, max = 5) {
-  const now = Date.now()
-  for (const [k, entry] of attempts) if (entry.until <= now) attempts.delete(k)
-  const a = attempts.get(key) || { count: 0, until: now + 900000 }
-  if (a.count >= max || attempts.size >= 5000) throw new HttpException(tooMany, 429)
-  a.count++
-  attempts.set(key, a)
+  if (!attempts.take(key, max)) throw new HttpException(tooMany, 429)
 }
-const release = (key: string) => attempts.delete(key)
+const release = (key: string) => attempts.release(key)
 // Re-entering the current password is braked per login and released once it succeeds.
 async function confirming<T>(auth: string, work: () => Promise<T>) {
   const me = actor(auth)

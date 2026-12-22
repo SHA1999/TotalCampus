@@ -72,7 +72,19 @@ export function failure(err: unknown): never {
   }
   if ((err as { cause?: { code?: string } }).cause?.code === '23505')
     throw new HttpException('That entry already exists.', 409)
-  console.error('Database operation failed', err instanceof Error ? err.name : 'Unknown error')
+  const cause = (err as { cause?: { code?: string; message?: string } }).cause
+  // The code names the kind of failure. The message can hold a family's details, so it is not logged.
+  console.error(
+    'Database operation failed',
+    err instanceof Error ? err.name : 'Unknown error',
+    cause?.code ?? '',
+  )
+  // Stopped by the time limit, or no database connection became free.
+  if (
+    cause?.code === '57014' ||
+    /timeout exceeded when trying to connect/.test(cause?.message ?? '')
+  )
+    throw new HttpException('The server is busy. Try again in a moment.', 503)
   throw new HttpException('Could not save or load records. Try again.', 500)
 }
 // A video player cannot send the session header, so it gets an address that opens one file for a few hours.
