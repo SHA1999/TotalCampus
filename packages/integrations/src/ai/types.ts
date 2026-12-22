@@ -53,7 +53,7 @@ export const tokens = (value: unknown) =>
   typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : 0
 
 // Tests make these shorter.
-export const retryPauses = [2000, 5000, 10000]
+export const retryPauses = [4000]
 // Sends to a fixed provider address. Listing models is quick, but writing a quiz can take a minute.
 export async function callAi(
   url: string,
@@ -62,7 +62,8 @@ export async function callAi(
 ): Promise<any> {
   const signal = AbortSignal.timeout(body ? 100000 : 15000)
   let trouble: AiFailed
-  // A crowded provider turns requests away at once and without charge, so ask again after a pause.
+  // A crowded provider often recovers in seconds, so ask once more. Refused requests can still count
+  // towards a free account's daily limit (20 a day on some Gemini models), so do not ask again and again.
   for (const pause of [...retryPauses, 0]) {
     try {
       const response = await fetch(url, {
