@@ -561,6 +561,10 @@ label.check {
   margin-top: 6px;
   color: var(--sub);
 }
+/* Keep Alerts beside the page's other buttons instead of floating in the middle. */
+.crm > .heading > div:first-child {
+  margin-right: auto;
+}
 .alerts-panel {
   width: 380px;
   padding: 14px;

@@ -39,7 +39,7 @@ export function CRMHeader({ model }: { model: CRMModel }) {
 
   return (
     <>
-      <header className="heading">
+      <header className={'heading' + (sub === 'Reports' ? ' report-heading' : '')}>
         <div>
           {linked && (
             <button className="text-action" onClick={() => setLinked(undefined)}>
@@ -49,7 +49,7 @@ export function CRMHeader({ model }: { model: CRMModel }) {
           <h1>{sub}</h1>
           <p>{descriptions[crmPages.indexOf(sub)]}</p>
         </div>
-        <AlertsButton model={model} />
+        {sub !== 'Reports' && <AlertsButton model={model} />}
         {write &&
           sub === 'Contacts' &&
           tab !== 'Duplicates' &&
@@ -88,6 +88,8 @@ export function CRMHeader({ model }: { model: CRMModel }) {
             Export CSV
           </Button>
         )}
+        {/* The filters and the export belong together, so Alerts follows them here. */}
+        {sub === 'Reports' && <AlertsButton model={model} />}
         {sub === 'Inbox' &&
           admin &&
           crm.connections
