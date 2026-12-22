@@ -338,7 +338,7 @@ export async function saveUnit(tx: Tx, input: unknown) {
   return { id: c.id }
 }
 
-async function authorUnit(tx: Tx, unit: string) {
+export async function authorUnit(tx: Tx, unit: string) {
   const [row] = (
     await tx.execute(
       sql`SELECT campus.authors_unit(id) AS author FROM campus.learning_units WHERE id=${unit}`,
@@ -432,8 +432,9 @@ export async function removeContent(tx: Tx, input: unknown) {
       table: sql`campus.learning_lessons`,
       allowed: sql`campus.authors_unit(x.unit_id)`,
       used: sql`SELECT 1 FROM campus.learning_progress WHERE lesson_id=${c.id}
-        UNION ALL SELECT 1 FROM campus.learning_lectures WHERE lesson_id=${c.id} LIMIT 1`,
-      message: 'A student or a lecture already uses this lesson. Unpublish it to hide it.',
+        UNION ALL SELECT 1 FROM campus.learning_lectures WHERE lesson_id=${c.id}
+        UNION ALL SELECT 1 FROM campus.learning_work WHERE lesson_id=${c.id} LIMIT 1`,
+      message: 'A student, a lecture or a quiz already uses this lesson. Unpublish it to hide it.',
     },
     work: {
       table: sql`campus.learning_work`,
@@ -471,6 +472,17 @@ export async function removeContent(tx: Tx, input: unknown) {
   return { ok: true }
 }
 
+// A lesson that this class takes. Another class or year has its own.
+export async function classLesson(tx: Tx, at: Course, id: string) {
+  const [lesson] = (
+    await tx.execute(sql`SELECT l.title,l.body FROM campus.learning_lessons l
+      JOIN campus.learning_units u ON (u.school_id,u.id)=(l.school_id,l.unit_id)
+      WHERE l.id=${id} AND ${subjectCourse(at.year, at.grade, at.subjectId)}`)
+  ).rows
+  if (!lesson) throw invalid('Choose a lesson from this class.')
+  return { title: String(lesson.title), body: String(lesson.body) }
+}
+
 export async function saveLecture(tx: Tx, input: unknown) {
   const c = lectureCommand.parse(input)
   const at = await classRights(tx, c.sectionId, c.subjectId)
@@ -493,10 +505,7 @@ export async function saveLecture(tx: Tx, input: unknown) {
       throw new Problem(409, 'The timetable has no lecture for this class in that period.')
   }
   if (c.lessonId && c.lessonId !== old?.lesson_id) {
-    const found = await tx.execute(sql`SELECT 1 FROM campus.learning_lessons l
-      JOIN campus.learning_units u ON (u.school_id,u.id)=(l.school_id,l.unit_id)
-      WHERE l.id=${c.lessonId} AND u.year=${at.year} AND u.grade=${at.grade} AND u.subject_id=${at.subjectId}`)
-    if (!found.rowCount) throw invalid('Choose a lesson from this class.')
+    await classLesson(tx, at, c.lessonId)
   }
   const place = { section: at.sectionId, day: c.day, period: c.period }
   const same =

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { onlineLearningTests } from './online-learning-checks.mjs'
+import { aiTests } from './ai-checks.mjs'
 
 const dates = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' })
 const today = dates.format(new Date())
@@ -383,4 +384,5 @@ export async function learningTests({ t, call, read, a, b, db, scoped, sql, url,
   cedar.login = 'lmsteacher'
   const shared = { t, call, ok, fails, db, scoped, sql, url, clean }
   await onlineLearningTests({ ...shared, schools, year, today, shift })
+  await aiTests({ ...shared, schools, today, shift })
 }

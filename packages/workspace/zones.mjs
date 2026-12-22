@@ -19,7 +19,8 @@ const basics = [
 const common = {
   devIndicators: false,
   poweredByHeader: false,
-  experimental: { cpus: 2 },
+  // Writing a quiz with AI can take longer than the default 30 seconds.
+  experimental: { cpus: 2, proxyTimeout: 120000 },
   async headers() {
     return [
       { source: '/:path*', headers: basics },

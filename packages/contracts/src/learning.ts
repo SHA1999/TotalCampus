@@ -99,6 +99,13 @@ export const quizQuestion = z
     // The position of the correct option.
     answer: z.number().int().min(0).max(5),
     marks: z.number().int().min(1).max(100),
+    // Why the answer is right. Students see it together with the answer. Left out when empty.
+    why: z
+      .string()
+      .trim()
+      .max(500)
+      .transform((x) => x || undefined)
+      .optional(),
   })
   .refine((q) => q.answer < q.options.length && new Set(q.options).size === q.options.length)
 export const workCommand = z.strictObject({
@@ -114,6 +121,9 @@ export const workCommand = z.strictObject({
   // A time limit, and a different question order for each student. Both are for quizzes.
   minutes: z.number().int().min(1).max(300).nullable().default(null),
   shuffle: z.boolean().default(false),
+  // The lesson this quiz finishes, and whether answers show before the due date. Both are for quizzes.
+  lessonId: id.nullable().default(null),
+  reveal: z.boolean().default(false),
   files,
   published: z.boolean(),
   version,
@@ -318,6 +328,10 @@ export type WorkDetail = WorkRow & {
   files: FileRef[]
   questions: QuizQuestion[]
   shuffle: boolean
+  reveal: boolean
+  lesson: { id: string; title: string } | null
+  // Null until someone has taken the quiz.
+  results: QuizResults | null
   // A timed quiz that someone has opened cannot change either.
   started: boolean
   teach: boolean
@@ -327,6 +341,20 @@ export type WorkDetail = WorkRow & {
     roll: number
     submission: Submission | null
   }[]
+}
+
+// How a class did in a quiz. A student whose marks were changed by hand counts with the new marks.
+export type QuizResults = {
+  taken: number
+  students: number
+  // Percentages of the total marks.
+  average: number
+  highest: number
+  lowest: number
+  // Students in each fifth of the marks, lowest first.
+  spread: number[]
+  // In the order of the quiz. `chosen` counts the students who picked each option.
+  questions: { correct: number; blank: number; chosen: number[] }[]
 }
 
 export type BankQuestion = { id: string; topic: string; question: QuizQuestion; version: number }
@@ -409,18 +437,39 @@ export type Learning = {
     created: string
   }[]
 }
-export type LearnerLesson = Omit<CourseLesson, 'published' | 'version'> & { finished: boolean }
+export type LessonQuiz = {
+  id: string
+  title: string
+  due: string
+  count: number
+  maximum: number
+  minutes: number | null
+  submitted: string | null
+  marks: number | null
+  closed: boolean
+}
+export type LearnerLesson = Omit<CourseLesson, 'published' | 'version'> & {
+  finished: boolean
+  quiz: LessonQuiz | null
+}
 export type LearnerCourse = {
   units: { id: string; title: string; lessons: LearnerLesson[] }[]
 }
 // `at` is the place of this question in the answers, whatever order it is shown in.
-export type AskedQuestion = Omit<QuizQuestion, 'answer'> & { at: number; answer: number | null }
+export type AskedQuestion = Omit<QuizQuestion, 'answer' | 'why'> & {
+  at: number
+  answer: number | null
+  why?: string | null
+}
 export type LearnerWorkDetail = LearnerWork & {
   instructions: string
   files: FileRef[]
+  // Whether the right answers show before the due date, and the lesson this quiz finishes.
+  reveal: boolean
+  lesson: { id: string; title: string } | null
   // How many questions there are. A timed quiz lists them only after the student starts.
   count: number
-  // Correct answers appear after the due date, once the student has answered.
+  // Correct answers appear after the due date, or at once if the teacher chose that, and only once the student has answered.
   questions: AskedQuestion[]
   attempt: { answers: (number | null)[]; seconds: number } | null
   submission: Submission | null

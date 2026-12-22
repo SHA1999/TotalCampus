@@ -55,3 +55,4 @@ export {
   type KeycloakEvent,
 } from './keycloakAdmin'
 export * from './kyc'
+export * from './ai'

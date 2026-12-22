@@ -1,0 +1,362 @@
+import assert from 'node:assert/strict'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+// Runs after the learning checks, with the same teacher, student and parent in both schools.
+export async function aiTests({ t, call, ok, fails, db, scoped, sql, schools, today, shift }) {
+  const place = (s) => ({ sectionId: s.section.id, subjectId: s.subjectId })
+  const ask = (s, more = {}) => ({
+    id: randomUUID(),
+    ...place(s),
+    topic: 'Echoes',
+    lessonId: null,
+    count: 5,
+    level: 'Medium',
+    avoid: [],
+    ...more,
+  })
+  const work = (s, more = {}) => ({
+    id: randomUUID(),
+    ...place(s),
+    kind: 'Quiz',
+    title: 'Echo check',
+    instructions: '',
+    due: shift(today, 3),
+    maximum: 1,
+    questions: [],
+    minutes: null,
+    shuffle: false,
+    files: [],
+    published: true,
+    version: 0,
+    ...more,
+  })
+  for (const s of schools) {
+    const { classes } = await ok(call('learning/teaching', s.teacher))
+    s.subjectId = classes.find((x) => x.mine && x.sectionId === s.section.id).subjectId
+    const { roster } = await ok(call(`learning/classes/${s.section.id}/${s.subjectId}`, s.teacher))
+    s.names = roster.map((x) => x.student)
+    s.path = 'learning/students/' + s.child.studentId
+  }
+  const [maple, cedar] = schools
+  const body =
+    'Sound travels through the air as waves. A hard wall reflects these waves back to our ears. ' +
+    'We hear the reflected sound as an echo when the wall is far away.'
+
+  await t.test(
+    'A teacher drafts a quiz with AI, and nothing is saved until they save it',
+    async () => {
+      for (const s of schools) {
+        assert.deepEqual(await ok(call('ai/status', s.teacher)), {
+          ready: true,
+          sample: true,
+          provider: 'Sample',
+        })
+        const before = (await ok(call('learning/teaching', s.teacher))).work.length
+        const request = ask(s)
+        const { questions } = await ok(call('ai/quiz', s.teacher, request))
+        assert.equal(questions.length, 5)
+        for (const q of questions) {
+          assert.equal(q.options[q.answer], 'The right answer')
+          assert.ok(q.why)
+        }
+        assert.equal((await ok(call('learning/teaching', s.teacher))).work.length, before)
+        await fails(409, call('ai/quiz', s.teacher, request), /already sent/)
+        const { questions: more } = await ok(
+          call('ai/quiz', s.teacher, ask(s, { count: 2, avoid: questions.map((q) => q.prompt) })),
+        )
+        assert.ok(more.every((q) => !questions.some((old) => old.prompt === q.prompt)))
+      }
+      for (const wrong of [
+        { count: 0 },
+        { count: 21 },
+        { topic: '' },
+        { level: 'Impossible' },
+        { school: 'cedar' },
+      ])
+        await fails(400, call('ai/quiz', maple.teacher, ask(maple, wrong)))
+      await fails(404, call('ai/quiz', maple.teacher, ask(cedar)))
+      await fails(403, call('ai/quiz', maple.outsider, ask(maple)))
+      for (const token of [maple.pupil, maple.parent]) {
+        await fails(403, call('ai/quiz', token, ask(maple)))
+        await fails(403, call('ai/status', token))
+      }
+    },
+  )
+
+  await t.test('A quiz belongs to a lesson and finishes it', async () => {
+    for (const s of schools) {
+      const unitId = randomUUID()
+      await ok(
+        call('learning/units', s.teacher, { id: unitId, ...place(s), title: 'AI', version: 0 }),
+      )
+      const draft = { id: randomUUID(), unitId, title: 'Echoes', notes: '' }
+      assert.match((await ok(call('ai/lesson', s.teacher, draft))).body, /sample text/)
+      s.lesson = randomUUID()
+      const lesson = { id: s.lesson, unitId, title: 'Echoes', body, link: '', files: [] }
+      await ok(call('learning/lessons', s.teacher, { ...lesson, published: true, version: 0 }))
+      const { questions } = await ok(
+        call('ai/quiz', s.teacher, ask(s, { topic: '', lessonId: s.lesson, count: 3 })),
+      )
+      assert.match(questions[0].prompt, /_____/)
+      s.quiz = work(s, { lessonId: s.lesson, reveal: true, questions })
+      await ok(call('learning/work', s.teacher, s.quiz))
+      await ok(call('learning/work', s.teacher, s.quiz))
+      const lessonOf = async (token) => {
+        const { units } = await ok(call(`${s.path}/subjects/${s.subjectId}`, token))
+        return units.flatMap((x) => x.lessons).find((x) => x.id === s.lesson)
+      }
+      const open = await lessonOf(s.pupil)
+      assert.equal(open.finished, false)
+      assert.deepEqual([open.quiz.id, open.quiz.count, open.quiz.submitted], [s.quiz.id, 3, null])
+
+      // Neither the answer nor its reason leaves the server before the student hands in.
+      const asked = await ok(call(`${s.path}/work/${s.quiz.id}`, s.pupil))
+      assert.equal(asked.lesson.id, s.lesson)
+      for (const q of asked.questions) assert.deepEqual([q.answer, q.why], [null, null])
+
+      const answers = questions.map((q, i) =>
+        i === 0 ? (q.answer + 1) % 4 : i === 1 ? null : q.answer,
+      )
+      const paper = { body: '', link: '', answers, files: [], version: 0 }
+      await fails(403, call(`${s.path}/work/${s.quiz.id}`, s.parent, paper))
+      await ok(call(`${s.path}/work/${s.quiz.id}`, s.pupil, paper))
+      const done = await lessonOf(s.parent)
+      assert.equal(done.finished, true)
+      assert.equal(Number(done.quiz.marks), 1)
+      const shown = await ok(call(`${s.path}/work/${s.quiz.id}`, s.pupil))
+      assert.deepEqual(
+        shown.questions.map((q) => [q.answer, q.why]),
+        questions.map((q) => [q.answer, q.why]),
+      )
+
+      const { results, lesson: linked } = await ok(call('learning/work/' + s.quiz.id, s.teacher))
+      assert.equal(linked.title, 'Echoes')
+      assert.deepEqual([results.taken, results.average], [1, 33.3])
+      assert.deepEqual(results.spread, [0, 1, 0, 0, 0])
+      assert.deepEqual(
+        results.questions.map((q) => [q.correct, q.blank]),
+        [
+          [0, 0],
+          [0, 1],
+          [1, 0],
+        ],
+      )
+      assert.equal(results.questions[0].chosen[answers[0]], 1)
+      const advice = await ok(call(`ai/work/${s.quiz.id}/advice`, s.teacher, { id: randomUUID() }))
+      assert.equal(advice.steps.length, 2)
+    }
+    const s = maple
+    const { questions } = s.quiz
+    await fails(
+      409,
+      call('learning/work', s.teacher, work(s, { lessonId: s.lesson, questions })),
+      /already has/,
+    )
+    await fails(
+      400,
+      call('learning/work', s.teacher, work(s, { lessonId: cedar.lesson, questions })),
+      /lesson from this class/,
+    )
+    await fails(
+      400,
+      call('learning/work', s.teacher, work(s, { kind: 'Assignment', reveal: true })),
+      /Only a quiz/,
+    )
+    // The lesson is fixed once a student has answered. Showing the answers is not.
+    await fails(409, call('learning/work', s.teacher, { ...s.quiz, lessonId: null, version: 1 }))
+    await ok(call('learning/work', s.teacher, { ...s.quiz, reveal: false, version: 1 }))
+    const hidden = await ok(call(`${s.path}/work/${s.quiz.id}`, s.pupil))
+    assert.ok(hidden.questions.every((q) => q.answer === null && q.why === null))
+    await fails(
+      409,
+      call('learning/remove', s.teacher, { kind: 'lesson', id: s.lesson, version: 1 }),
+    )
+    const empty = work(s, { questions })
+    await ok(call('learning/work', s.teacher, empty))
+    assert.equal((await ok(call('learning/work/' + empty.id, s.teacher))).results, null)
+    await fails(
+      409,
+      call(`ai/work/${empty.id}/advice`, s.teacher, { id: randomUUID() }),
+      /No student/,
+    )
+    await fails(404, call(`ai/work/${s.quiz.id}/advice`, cedar.teacher, { id: randomUUID() }))
+  })
+
+  await t.test('Administrators choose the provider and the daily limit', async () => {
+    for (const s of schools) {
+      await fails(403, call('ai/settings', s.teacher))
+      const start = await ok(call('ai/settings', s.token))
+      assert.deepEqual([start.provider, start.version, start.canConnect], ['Sample', 0, false])
+      assert.ok(start.used.today >= 4)
+      assert.ok(start.recent.every((x) => !JSON.stringify(x).includes('Echoes')))
+      const settings = { provider: 'Sample', model: '', dailyLimit: start.used.today, version: 0 }
+      await ok(call('ai/settings', s.token, settings))
+      await ok(call('ai/settings', s.token, settings))
+      await fails(409, call('ai/settings', s.token, { ...settings, dailyLimit: 9 }))
+      await fails(429, call('ai/quiz', s.teacher, ask(s)), /all its AI requests for today/)
+      await ok(call('ai/settings', s.token, { ...settings, dailyLimit: 200, version: 1 }))
+      await ok(call('ai/quiz', s.teacher, ask(s)))
+      await fails(
+        400,
+        call('ai/settings', s.token, { ...settings, provider: 'Claude', version: 2 }),
+      )
+      await fails(
+        400,
+        call('ai/settings', s.token, { ...settings, provider: 'Claude', model: 'x', version: 2 }),
+      )
+      await fails(403, call('ai/connect', s.teacher, { provider: 'Claude', key: 'sample-key-1' }))
+      await fails(
+        400,
+        call('ai/connect', s.token, { provider: 'Claude', key: 'sample-key-1' }),
+        /TC_CONNECTOR_KEY/,
+      )
+      await ok(call('ai/settings', s.token, { ...settings, provider: null, version: 2 }))
+      await fails(409, call('ai/quiz', s.teacher, ask(s)), /not set up/)
+      assert.equal((await ok(call('ai/status', s.teacher))).ready, false)
+    }
+  })
+
+  await t.test('A key is checked, sealed and used for its own school only', async () => {
+    const domain = await import('../packages/domain/dist/index.js')
+    const native = globalThis.fetch
+    const sent = []
+    let answer = () => Response.json({}, { status: 500 })
+    try {
+      process.env.TC_STAFF_ONLY = '1'
+      process.env.TC_LIVE = '1'
+      process.env.TC_CONNECTOR_KEY = randomBytes(32).toString('hex')
+      globalThis.fetch = async (url, init) => {
+        sent.push({ url: String(url), init })
+        return answer(String(url))
+      }
+      const as = (school, user) => (step) => scoped(db, { school, user }, step)
+      const admin = as('maple', 'staff-maple')
+      const teacher = as('maple', maple.login)
+      const key = 'sample-key-' + randomUUID()
+      answer = () => Response.json({ error: { message: key } }, { status: 401 })
+      const connect = () => domain.connectAi(admin, 'maple', { provider: 'Claude', key })
+      await assert.rejects(
+        connect(),
+        (err) => /refused the key/.test(err.message) && err.status === 502,
+      )
+      assert.deepEqual((await admin((tx) => domain.aiSettings(tx, 'maple'))).accounts, [])
+      answer = () =>
+        Response.json({ data: [{ id: 'claude-opus-5-6', display_name: 'Claude Opus 5.6' }] })
+      assert.deepEqual((await connect()).models, [
+        { id: 'claude-opus-5-6', name: 'Claude Opus 5.6' },
+      ])
+      const sealed = readFileSync(join(process.env.TC_HOME, 'maple.ai'))
+      assert.ok(!sealed.includes(key))
+      const settings = await admin((tx) => domain.aiSettings(tx, 'maple'))
+      assert.deepEqual(settings.accounts, [
+        { provider: 'Claude', hint: '•••• ' + key.slice(-4), address: '' },
+      ])
+      const choose = {
+        provider: 'Claude',
+        model: 'claude-opus-5-6',
+        dailyLimit: 200,
+        version: settings.version,
+      }
+      await admin((tx) => domain.saveAiSettings(tx, 'maple', choose))
+      assert.equal((await teacher((tx) => domain.aiStatus(tx, 'maple'))).provider, 'Claude')
+
+      const question = (n) => ({
+        question: 'Why do we hear an echo? ' + n,
+        options: ['The sound comes back', 'The air is warm', 'The ear is tired', 'The wall sings'],
+        why: 'A hard wall reflects sound.',
+        right: 0,
+      })
+      const reply = (questions, more = {}) =>
+        Response.json({
+          stop_reason: 'end_turn',
+          content: [{ type: 'thinking' }, { type: 'text', text: JSON.stringify({ questions }) }],
+          usage: { input_tokens: 700, output_tokens: 90 },
+          ...more,
+        })
+      // One repeats another and one has two equal options, so neither reaches the teacher.
+      answer = () =>
+        reply([
+          question(1),
+          question(1),
+          { ...question(2), options: ['a', 'a', 'b', 'c'] },
+          question(3),
+        ])
+      const quiz = () =>
+        domain.writeQuiz(teacher, 'maple', ask(maple, { lessonId: maple.lesson, topic: '' }))
+      const { questions } = await quiz()
+      assert.equal(questions.length, 2)
+      for (const q of questions) assert.equal(q.options[q.answer], 'The sound comes back')
+      const { url, init } = sent.at(-1)
+      assert.equal(url, 'https://api.anthropic.com/v1/messages')
+      assert.equal(init.headers['x-api-key'], key)
+      assert.match(init.body, /hard wall reflects/)
+      for (const name of maple.names)
+        assert.ok(!init.body.includes(name), 'no student name is sent')
+
+      for (const [make, message] of [
+        [() => reply([], { stop_reason: 'refusal' }), /declined/],
+        [() => reply([question(1)], { stop_reason: 'max_tokens' }), /too long/],
+        [() => reply([]), /usable answer/],
+        [() => Response.json({ error: 'secret text' }, { status: 429 }), /no credit left/],
+        [() => Response.json({}, { status: 404 }), /does not accept this model/],
+        [() => Response.json({ content: null }), /usable answer/],
+      ]) {
+        answer = make
+        await assert.rejects(quiz(), (err) => err.status === 502 && message.test(err.message))
+      }
+      const { rows } = await scoped(db, { school: 'maple', user: 'staff-maple' }, (tx) =>
+        tx.execute(
+          sql`SELECT status,tokens_in FROM campus.ai_runs WHERE provider='Claude' ORDER BY created`,
+        ),
+      )
+      assert.deepEqual(
+        rows.map((x) => x.status),
+        ['Done', ...Array(6).fill('Failed')],
+      )
+      assert.equal(rows[0].tokens_in, 700)
+
+      const cedarAdmin = as('cedar', 'staff-cedar')
+      assert.deepEqual((await cedarAdmin((tx) => domain.aiSettings(tx, 'cedar'))).accounts, [])
+      await admin((tx) => domain.disconnectAi(tx, 'maple', { provider: 'Claude' }))
+      assert.equal((await teacher((tx) => domain.aiStatus(tx, 'maple'))).ready, false)
+    } finally {
+      globalThis.fetch = native
+      delete process.env.TC_LIVE
+      delete process.env.TC_STAFF_ONLY
+      delete process.env.TC_CONNECTOR_KEY
+    }
+  })
+
+  await t.test('Direct queries keep AI records and lesson quizzes inside the school', async () => {
+    const as = (user, step, school = 'maple') => scoped(db, { school, user }, step)
+    const count = async (user, table) =>
+      Number(
+        (await as(user, (tx) => tx.execute(sql`SELECT count(*) AS n FROM ${sql.raw(table)}`)))
+          .rows[0].n,
+      )
+    assert.equal(await count(maple.login, 'campus.ai_runs'), 0)
+    assert.equal(await count('lmspupil', 'campus.ai_settings'), 0)
+    assert.equal(await count('staff-maple', 'campus.ai_settings'), 1)
+    const denied = (user, query) =>
+      assert.rejects(
+        as(user, (tx) => tx.execute(query)),
+        (err) => err.cause?.code === '42501',
+      )
+    await denied(
+      'staff-maple',
+      sql`INSERT INTO campus.ai_runs(school_id,id,actor,feature,provider,model)
+      VALUES('maple',gen_random_uuid(),'staff-maple','Quiz','Sample','')`,
+    )
+    await denied(maple.login, sql`SELECT campus.lesson_quiz(${maple.lesson}::uuid,NULL,NULL)`)
+    const none = await as(maple.login, (tx) =>
+      tx.execute(sql`UPDATE campus.ai_settings SET daily_limit=5000`),
+    )
+    assert.equal(none.rowCount, 0)
+    const { rows } = await as('lmspupil', (tx) =>
+      tx.execute(sql`SELECT campus.start_ai(gen_random_uuid(),'Quiz','Sample','') AS result`),
+    )
+    assert.equal(rows[0].result, 'Denied')
+  })
+}

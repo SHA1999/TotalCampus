@@ -19,18 +19,36 @@ export function account(school: string, provider: Provider): Account | undefined
 }
 export const connectorReady = () =>
   staffOnly() && /^[0-9a-f]{64}$/i.test(process.env.TC_CONNECTOR_KEY ?? '')
-export function accounts(school: string): Partial<Record<Provider, Account>> {
-  const path = join(home, school + '.providers')
-  if (!existsSync(path)) return {}
+// Keys for outside services stay in encrypted files, not in the database. `owner` ties a file to its school.
+export function openSealed(file: string, owner: string) {
+  const path = join(home, file)
+  if (!existsSync(path)) return
   const bytes = readFileSync(path)
   const cipher = createDecipheriv(
     'aes-256-gcm',
     Buffer.from(process.env.TC_CONNECTOR_KEY!, 'hex'),
     bytes.subarray(0, 12),
   )
-  cipher.setAAD(Buffer.from(school))
+  cipher.setAAD(Buffer.from(owner))
   cipher.setAuthTag(bytes.subarray(12, 28))
   return JSON.parse(Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]).toString())
+}
+export function seal(file: string, owner: string, value: object) {
+  const iv = randomBytes(12)
+  const cipher = createCipheriv(
+    'aes-256-gcm',
+    Buffer.from(process.env.TC_CONNECTOR_KEY!, 'hex'),
+    iv,
+  )
+  cipher.setAAD(Buffer.from(owner))
+  const body = Buffer.concat([cipher.update(JSON.stringify(value)), cipher.final()])
+  const path = join(home, file)
+  const temp = path + '.' + randomBytes(8).toString('hex')
+  writeFileSync(temp, Buffer.concat([iv, cipher.getAuthTag(), body]), { mode: 0o600, flag: 'wx' })
+  renameSync(temp, path)
+}
+export function accounts(school: string): Partial<Record<Provider, Account>> {
+  return openSealed(school + '.providers', school) ?? {}
 }
 
 export function saveAccount(school: string, provider: Provider, c: Account) {
@@ -69,18 +87,7 @@ export function saveAccount(school: string, provider: Provider, c: Account) {
       throw invalid('Check account SID, phone numbers and region.')
   }
   const cfg = { ...accounts(school), [provider]: c }
-  const iv = randomBytes(12)
-  const cipher = createCipheriv(
-    'aes-256-gcm',
-    Buffer.from(process.env.TC_CONNECTOR_KEY!, 'hex'),
-    iv,
-  )
-  cipher.setAAD(Buffer.from(school))
-  const body = Buffer.concat([cipher.update(JSON.stringify(cfg)), cipher.final()])
-  const path = join(home, school + '.providers')
-  const temp = path + '.' + randomBytes(8).toString('hex')
-  writeFileSync(temp, Buffer.concat([iv, cipher.getAuthTag(), body]), { mode: 0o600, flag: 'wx' })
-  renameSync(temp, path)
+  seal(school + '.providers', school, cfg)
 }
 
 // Email goes through Outlook only when it is configured for live use and Gmail is not.
