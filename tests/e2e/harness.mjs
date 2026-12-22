@@ -9,19 +9,29 @@ import { spawn, execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { once } from 'node:events'
+import { createServer } from 'node:net'
 
 export const origin = 'http://127.0.0.1:3190'
 export const password = 'samplepassphrase123'
 const products = ['crm', 'erp', 'lms', 'hrms', 'portal']
 const timeout = Number(process.env.TC_E2E_TIMEOUT || 8000)
 
+async function freePort() {
+  const sock = createServer().listen(0, '127.0.0.1')
+  await once(sock, 'listening')
+  const { port } = sock.address()
+  await new Promise((done) => sock.close(done))
+  return port
+}
+
 export async function startCampus() {
   mkdirSync('.local', { recursive: true })
   const temp = mkdtempSync(resolve('.local/e2e-'))
   process.env.TC_HOME = temp
   process.env.TC_AUTH = 'local'
+  // A fixed port can already be taken on a busy machine, so ask the system for a free one.
+  process.env.TC_DB_PORT = process.env.TC_DB_PORT || String(await freePort())
   process.env.TC_REQUESTS_PER_SESSION = '1000000'
-  process.env.TC_DB_PORT = process.env.TC_DB_PORT || '55436'
   const db = (cmd) =>
     execFileSync(process.execPath, ['tools/database.mjs', cmd], { stdio: 'inherit' })
   const processes = []

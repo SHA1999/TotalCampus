@@ -268,8 +268,14 @@ export default function crmUseCases(useCase) {
   })
 
   useCase('CRM-13', 'Review admissions reports and export them', async ({ openTab }) => {
-    const { page, press, see } = await crm(openTab, 'Reports')
+    const { page, press, see, choose } = await crm(openTab, 'Reports')
     await see('₹45,000')
+    await page.getByRole('region', { name: 'Admissions funnel' }).getByText('Enquired').waitFor()
+    await choose(page, 'Counsellor', 'Ananya Rao')
+    await choose(page, 'Report period', 'Last 30 days')
+    await see('To see ad costs, choose All time and All counsellors.')
+    await choose(page, 'Counsellor', 'All counsellors')
+    await choose(page, 'Report period', 'All time')
     const download = page.waitForEvent('download')
     await press('Export CSV')
     const file = await download

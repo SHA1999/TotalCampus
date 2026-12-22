@@ -1,8 +1,9 @@
 import { availableLeads } from './format'
 import { Download } from 'lucide-react'
-import { Button } from '@campus/ui'
+import { Button, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { csv } from './csv'
+import { periods } from './reportFormat'
 import { crmPages } from '@campus/workspace/layouts/navigation'
 import type { CRMModel } from './useCRM'
 import { AlertsButton } from './AlertsButton'
@@ -62,8 +63,34 @@ export function CRMHeader({ model }: { model: CRMModel }) {
           ) : (
             <small>All eligible leads already have deals.</small>
           ))}
+        {sub === 'Reports' && (
+          <div className="report-filters">
+            <Select
+              label="Report period"
+              value={model.period}
+              onChange={model.setPeriod}
+              options={periods(model.years)}
+            />
+            <Select
+              label="Counsellor"
+              value={model.filter}
+              onChange={model.setFilter}
+              options={[
+                { value: 'All owners', label: 'All counsellors' },
+                ...crm.team
+                  .filter((t) => t.role !== 'Viewer')
+                  .map((t) => ({ value: t.login, label: t.name })),
+              ]}
+            />
+          </div>
+        )}
         {sub === 'Reports' && admin && (
-          <Button variant="secondary" onClick={() => csv(data)}>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              void csv(data, token, model.period, model.filter).catch((e) => setFailure(e.message))
+            }
+          >
             <Download size={16} />
             Export CSV
           </Button>

@@ -1,25 +1,27 @@
-import type { Workspace } from '@campus/contracts'
+import type { ReportLead, Workspace } from '@campus/contracts'
+import { request } from '@campus/api-client'
 import { saveCsv } from '@campus/workspace/lib/csv'
 import { operator, deadline } from './format'
+import { reportQuery } from './reportFormat'
 
-export function csv(data: Workspace) {
+// Saves the leads that the report on screen covers.
+export async function csv(data: Workspace, token: string, period: string, owner: string) {
+  const leads = await request<ReportLead[]>(
+    'crm/reports/leads?' + reportQuery(period, owner),
+    token,
+  )
   const rows = [
     ['Student', 'Guardian', 'Source', 'Stage', 'Owner', 'Response SLA', 'Deals INR', 'Open tasks'],
-    ...data.enquiries.map((e) => {
-      const c = data.crm.contacts.find((x) => x.lead === e.id)!
-      return [
-        e.student,
-        e.guardian,
-        e.source,
-        e.stage,
-        operator(data, c.owner),
-        deadline(c),
-        String(
-          data.crm.deals.filter((d) => d.lead === e.id).reduce((v, d) => v + d.amount, 0) / 100,
-        ),
-        String(data.crm.tasks.filter((t) => t.lead === e.id && !t.done).length),
-      ]
-    }),
+    ...leads.map((e) => [
+      e.student,
+      e.guardian,
+      e.source,
+      e.stage,
+      operator(data, e.owner),
+      deadline(e),
+      String(e.deals / 100),
+      String(e.openTasks),
+    ]),
   ]
   saveCsv(data.school + '-admissions.csv', rows)
 }

@@ -13,7 +13,7 @@ export const leadName = (data: Workspace, id: string) =>
   data.enquiries.find((e) => e.id === id)?.student || 'Unknown'
 export const operator = (data: Workspace, login: string) =>
   data.crm.team.find((t) => t.login === login)?.name || login
-export function deadline(c: Contact) {
+export function deadline(c: Pick<Contact, 'deadline' | 'responded'>) {
   if (!c.deadline) return 'No deadline'
   if (c.responded) return c.responded <= c.deadline ? 'SLA met' : 'Late response'
   return (Date.parse(c.deadline) < Date.now() ? 'Overdue · ' : 'Due · ') + stamp(c.deadline)
