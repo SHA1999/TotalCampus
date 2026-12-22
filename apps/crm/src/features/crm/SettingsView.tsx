@@ -1,6 +1,7 @@
 import { Phone, MessageCircle, Mail, Settings2 } from 'lucide-react'
 import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
 import type { CRMModel } from './useCRM'
+import { MessagingTab } from './MessagingTab'
 import { RulesTab } from './RulesTab'
 import { CaptureTab } from './CaptureTab'
 
@@ -15,7 +16,7 @@ export function SettingsView({ model }: { model: CRMModel }) {
         <>
           <div className="connections">
             {crm.connections.map((p, i) => {
-              const Icon = [Mail, MessageCircle, Phone, Phone, Mail][i] ?? Mail
+              const Icon = [Mail, MessageCircle, Phone, Phone, Mail, MessageCircle][i] ?? Mail
               return (
                 <article key={p.provider} className="panel">
                   <div className="flex">
@@ -41,8 +42,11 @@ export function SettingsView({ model }: { model: CRMModel }) {
                         'Send email and import recent inbox messages.',
                         'Receive replies and send messages or approved templates.',
                         'Bridge calls and track outcomes and recordings.',
-                        'Connect counsellors to guardians and keep a call log.',
+                        crm.messaging.settings.smsProvider === 'Twilio'
+                          ? 'Connect counsellors to guardians, keep a call log and send SMS.'
+                          : 'Connect counsellors to guardians and keep a call log. Calls only, no SMS.',
                         'Send email from a Microsoft 365 mailbox and import replies.',
+                        'Send SMS to families in India and record what was delivered.',
                       ][i]
                     }
                   </p>
@@ -99,6 +103,7 @@ export function SettingsView({ model }: { model: CRMModel }) {
           )),
           'No custom contact fields yet.',
         )}
+      {tab === 'Messaging' && <MessagingTab model={model} />}
       {tab === 'Rules' && <RulesTab model={model} />}
       {tab === 'Lead capture' && <CaptureTab model={model} />}
       {tab === 'Campaigns' &&

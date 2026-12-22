@@ -269,13 +269,10 @@ export async function onboardingTests({
         c.requirements.map((r) => r.name),
         ['Birth certificate', 'Address proof', 'Identity card'],
       )
-      // Email and SMS invitations; without connectors they are skipped, never left half sent.
+      // Without a connector the link waits for staff to send by hand.
       assert.deepEqual(
         c.messages.map((m) => [m.purpose, m.channel, m.status]),
-        [
-          ['Invitation', 'Email', 'Skipped'],
-          ['Invitation', 'SMS', 'Skipped'],
-        ],
+        [['Invitation', 'By hand', 'Needs sending']],
       )
       assert.ok(c.timeline.some((h) => /lead\.won/.test(h.summary)))
       const dashboard = await ok(call('onboarding', a))
@@ -502,7 +499,7 @@ export async function onboardingTests({
     )
     assert.equal(invited.length, 2)
     const { rows: told } = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
-      tx.execute(sql`SELECT body FROM campus.onboarding_messages WHERE purpose='Confirmation'`),
+      tx.execute(sql`SELECT body FROM campus.lead_messages WHERE purpose='Confirmation'`),
     )
     assert.ok(told.length)
     for (const { login } of invited)
@@ -943,7 +940,7 @@ export async function onboardingTests({
     const hidden = await scoped(api, { school: 'maple', user: 'onboardseller' }, (tx) =>
       tx.execute(sql`SELECT (SELECT count(*)::int FROM campus.onboarding_documents) AS documents,
         (SELECT count(*)::int FROM campus.onboarding_checks) AS checks,
-        (SELECT count(*)::int FROM campus.onboarding_messages) AS messages`),
+        (SELECT count(*)::int FROM campus.lead_messages) AS messages`),
     )
     assert.deepEqual(hidden.rows, [{ documents: 0, checks: 0, messages: 0 }])
     // The case opens once its lead is theirs.

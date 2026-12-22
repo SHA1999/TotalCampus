@@ -21,16 +21,19 @@ import {
   type ThreadMessage,
 } from '@campus/contracts'
 import { scoped, sql, type DB, type Tx } from '@campus/database'
-import { notificationProviders, sendNotification, type Outgoing } from '@campus/integrations'
-import { account, accounts, connectorReady } from './accounts'
+import { Refused, sendNotification, type Outgoing } from '@campus/integrations'
+import { accounts, connectorReady } from './accounts'
+import { messageRoute, messageSender, smsText, templateValues } from './messaging'
 import { denied, member, missing, Problem, requireAccess } from './base'
 import { conflict } from './conflict'
 
 // Staff: templates, delivery log and which outside channels can send.
 export async function notificationCentre(tx: Tx): Promise<NotificationCentre> {
   await requireAccess(tx, 'manageAcademics')
-  const templates = (await tx.execute(sql`SELECT * FROM campus.notification_settings()`))
-    .rows as unknown as NotificationTemplate[]
+  const templates = (
+    await tx.execute(sql`SELECT s.*,coalesce(t.provider_template,'') AS "providerTemplate"
+      FROM campus.notification_settings() s LEFT JOIN campus.notification_templates t USING(event,channel)`)
+  ).rows as unknown as NotificationTemplate[]
   const log = (
     await tx.execute(sql`SELECT n.id,n.event,n.channel,s.name AS student,g.name AS guardian,n.destination,
       n.subject,n.status,n.detail,n.created,n.updated FROM campus.notifications n
@@ -42,35 +45,43 @@ export async function notificationCentre(tx: Tx): Promise<NotificationCentre> {
     school: string
   }[]
   const saved = connectorReady() ? accounts(school) : {}
+  const { smsProvider, channels } = await messageRoute(tx)
+  const carried = {
+    Email: !!(saved.Gmail || saved.Outlook),
+    SMS: smsProvider !== 'None' && !!saved[smsProvider],
+    WhatsApp: !!saved.WhatsApp,
+  }
   const connected = notificationChannels.filter(
     (c): c is Exclude<NotificationChannel, 'In-app'> =>
-      c !== 'In-app' && !!saved[notificationProviders[c]],
+      c !== 'In-app' && channels.includes(c) && carried[c],
   )
-  return { templates, log, connected }
+  return { templates, log, connected, smsProvider }
 }
 
 export async function saveTemplate(tx: Tx, input: unknown) {
   await requireAccess(tx, 'manageAcademics')
   const c = templateCommand.parse(input)
   const [current] = (
-    await tx.execute(sql`SELECT enabled,subject,body,version FROM campus.notification_settings()
+    await tx.execute(sql`SELECT s.enabled,s.subject,s.body,s.version,coalesce(t.provider_template,'') AS template
+      FROM campus.notification_settings() s LEFT JOIN campus.notification_templates t USING(event,channel)
       WHERE event=${c.event} AND channel=${c.channel}`)
-  ).rows as { enabled: boolean; subject: string; body: string; version: number }[]
+  ).rows as { enabled: boolean; subject: string; body: string; version: number; template: string }[]
   // A retry of the save that just succeeded.
   if (
     current.enabled === c.enabled &&
     current.subject === c.subject &&
     current.body === c.body &&
+    current.template === c.providerTemplate &&
     (current.version === c.version || current.version === c.version + 1)
   )
     return { version: current.version }
   if (current.version !== c.version) throw conflict()
   const saved = c.version
     ? await tx.execute(sql`UPDATE campus.notification_templates SET enabled=${c.enabled},subject=${c.subject},
-        body=${c.body},version=version+1,actor=campus.user_ctx(),updated=now()
+        body=${c.body},provider_template=${c.providerTemplate},version=version+1,actor=campus.user_ctx(),updated=now()
         WHERE event=${c.event} AND channel=${c.channel} AND version=${c.version}`)
-    : await tx.execute(sql`INSERT INTO campus.notification_templates(school_id,event,channel,enabled,subject,body,actor)
-        VALUES(campus.school_ctx(),${c.event},${c.channel},${c.enabled},${c.subject},${c.body},campus.user_ctx())
+    : await tx.execute(sql`INSERT INTO campus.notification_templates(school_id,event,channel,enabled,subject,body,provider_template,actor)
+        VALUES(campus.school_ctx(),${c.event},${c.channel},${c.enabled},${c.subject},${c.body},${c.providerTemplate},campus.user_ctx())
         ON CONFLICT DO NOTHING`)
   if (!saved.rowCount) throw conflict()
   return { version: c.version + 1 }
@@ -84,22 +95,55 @@ export async function deliverNotifications(db: DB, school: string, batch = 5) {
     await tx.execute(sql`SELECT campus.fan_out_notifications()`)
   })
   for (let i = 0; i < batch; i++) {
-    const item = (await scoped(
-      db,
-      actor,
-      async (tx) => (await tx.execute(sql`SELECT * FROM campus.claim_notification()`)).rows[0],
-    )) as Outgoing | undefined
+    const { item, route } = await scoped(db, actor, async (tx) => ({
+      item: (await tx.execute(sql`SELECT * FROM campus.claim_notification()`))
+        .rows[0] as unknown as
+        (Outgoing & { facts: Record<string, unknown>; template: string }) | undefined,
+      route: await messageRoute(tx),
+    }))
     if (!item) return
     let receipt: string | null = null
     let note: string | null = null
-    const cfg = account(school, notificationProviders[item.channel])
-    if (!cfg) note = 'No ' + notificationProviders[item.channel] + ' connector is set up.'
+    const sender = messageSender(school, item.channel, route.smsProvider)
+    if (!route.channels.includes(item.channel))
+      note = item.channel + ' is turned off in CRM settings → Messaging.'
+    else if (item.channel === 'SMS' && route.smsProvider === 'None')
+      note = 'No SMS service is chosen in CRM settings → Messaging.'
+    else if (!sender) note = 'No ' + item.channel + ' connector is set up.'
+    else if (sender.provider === 'MSG91' && !item.template)
+      note = 'This alert has no MSG91 template ID yet.'
+    // The claim counted this message, so the limit is passed only beyond it.
+    else if (item.channel === 'SMS' && route.smsUsed > route.smsLimit)
+      note = 'The monthly SMS limit is reached.'
     else
       try {
-        const external = await sendNotification(item, cfg)
+        const sms = item.channel === 'SMS'
+        const [wording] = (
+          await scoped(db, actor, (tx) =>
+            tx.execute(sql`SELECT campus.alert_wording(${item.id}) AS body`),
+          )
+        ).rows
+        const external = await sendNotification(
+          {
+            ...item,
+            body: sms ? smsText(item.body) : item.body,
+            values: templateValues(
+              String(wording?.body ?? ''),
+              Object.fromEntries(
+                Object.entries(item.facts).map(([k, v]) => [
+                  k,
+                  sms ? smsText(String(v)) : String(v),
+                ]),
+              ),
+            ),
+          },
+          sender.provider,
+          sender.account,
+        )
         if (typeof external === 'string' && external.length) receipt = external
-      } catch {
-        /* An unclear result goes to review. Never resend blindly. */
+      } catch (err) {
+        // A clear refusal is recorded. An unclear result goes to review. Never resend blindly.
+        if (err instanceof Refused) note = 'The provider refused it: ' + err.message
       }
     await scoped(db, actor, (tx) =>
       tx.execute(sql`SELECT campus.finish_notification(${item.id},${receipt},${note})`),

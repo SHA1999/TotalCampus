@@ -10,7 +10,7 @@ export async function mergeLeads(tx: Tx, c: Extract<Command, { action: 'merge' }
     remove = c.remove.toLowerCase()
   if (keep === remove) throw invalid('Choose two different leads.')
   const { rows } =
-    await tx.execute(sql`SELECT e.id,e.student,e.stage,c.phone,c.email,c.opted,c.consent,
+    await tx.execute(sql`SELECT e.id,e.student,e.stage,c.phone,c.email,c.opted,c.sms_opted,c.consent,
       EXISTS(SELECT FROM campus.applications a WHERE a.id=e.id) AS applied,
       (SELECT count(*)::int FROM campus.deals d WHERE d.lead=e.id) AS deals
     FROM campus.enquiries e JOIN campus.contacts c ON (c.school_id,c.lead)=(e.school_id,e.id)
@@ -38,6 +38,7 @@ export async function mergeLeads(tx: Tx, c: Extract<Command, { action: 'merge' }
   await tx.execute(sql`UPDATE campus.contacts SET
       email=CASE WHEN email='' THEN ${String(gone.email)} ELSE email END,
       opted=opted OR (${samePhone} AND ${!!gone.opted}),
+      sms_opted=sms_opted OR (${samePhone} AND ${!!gone.sms_opted}),
       consent=consent OR (${samePhone} AND ${!!gone.consent}),
       revision=revision+1 WHERE lead=${keep}`)
   const reason = ('Duplicate of ' + kept.student).slice(0, 200)

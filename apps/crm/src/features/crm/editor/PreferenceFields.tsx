@@ -62,7 +62,7 @@ export function PreferenceFields({ model }: { model: EditorModel }) {
                 <input
                   name={'account.' + key}
                   type={
-                    /secret|token|^key$/i.test(key)
+                    /secret|token|key$/i.test(key)
                       ? 'password'
                       : key === 'callback'
                         ? 'url'
@@ -80,6 +80,12 @@ export function PreferenceFields({ model }: { model: EditorModel }) {
             ))}
           {pref.provider === 'WhatsApp' && (
             <small className="full">Webhook path · /api/hooks/{data.school}/WhatsApp</small>
+          )}
+          {pref.provider === 'MSG91' && (
+            <small className="full">
+              Delivery reports · POST to /api/hooks/{data.school}/MSG91 with the report secret in an
+              x-report-secret header. Choose MSG91 under Messaging to start sending.
+            </small>
           )}
           {pref.provider === 'Twilio' && (
             <small className="full">

@@ -2,10 +2,13 @@ import { Check, RotateCcw } from 'lucide-react'
 import { Button } from '@campus/ui'
 import { day, pretty } from '@campus/workspace/lib/format'
 import { contains } from './format'
+import { NeedsSending } from './NeedsSending'
 import type { CRMModel } from './useCRM'
 
 export function TasksView({ model }: { model: CRMModel }) {
-  const { crm, write, query, tab, busy, action, name, owner, who, edit, open, group } = model
+  const { crm, write, query, tab, busy, action, name, owner, who, edit, open, group, setTab } =
+    model
+  const waiting = crm.messaging.waiting
   const taskRows = crm.tasks.filter(
     (t) =>
       who(t.owner) &&
@@ -16,7 +19,8 @@ export function TasksView({ model }: { model: CRMModel }) {
           : !t.done && (tab === 'Open' || (tab === 'Overdue' ? t.due < day() : t.due === day())))),
   )
 
-  return group(
+  if (tab === 'Needs sending') return <NeedsSending model={model} />
+  const list = group(
     taskRows.map((t) => (
       <div className="entry" key={t.id}>
         <span className={'badge ' + (t.done ? 's4' : 's1')}>{t.done ? 'Completed' : 'Open'}</span>
@@ -50,5 +54,19 @@ export function TasksView({ model }: { model: CRMModel }) {
       </div>
     )),
     'No tasks in this view.',
+  )
+  return (
+    <>
+      {waiting > 0 && (
+        <p className="crm-hint" role="status">
+          {waiting} {waiting === 1 ? 'message' : 'messages'} to families could not go out
+          automatically.
+          <button className="text-action" onClick={() => setTab('Needs sending')}>
+            Send by hand
+          </button>
+        </p>
+      )}
+      {list}
+    </>
   )
 }

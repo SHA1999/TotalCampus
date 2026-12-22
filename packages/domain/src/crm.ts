@@ -14,6 +14,7 @@ import { manageRules, setAway, reassign } from './assignment'
 import { mergeLeads, readAlerts, saveHours } from './followUp'
 import { saveCapture, newCaptureKey } from './capture'
 import { bulkStage, broadcast } from './bulk'
+import { saveMessaging, saveMessageRule, testMessage, markMessageSent } from './messaging'
 import { manageCampaign, manageSequence, saveVisit, referralPaid, manageView } from './growth'
 
 const hash = promisify(scrypt)
@@ -51,6 +52,9 @@ export async function command(tx: Tx, input: unknown) {
     'captureKey',
     'removeTemplate',
     'deleteFile',
+    'messaging',
+    'messageRule',
+    'testMessage',
   ]
   const me = await writable(tx, admin.includes(c.action))
   const [scope] = (await tx.execute(sql`SELECT campus.school_ctx() AS school`)).rows
@@ -138,6 +142,14 @@ export async function command(tx: Tx, input: unknown) {
       return referralPaid(tx, c)
     case 'bulkStage':
       return bulkStage(tx, c)
+    case 'messaging':
+      return saveMessaging(tx, c)
+    case 'messageRule':
+      return saveMessageRule(tx, c)
+    case 'testMessage':
+      return testMessage(tx, school, c)
+    case 'messageSent':
+      return markMessageSent(tx, c)
     case 'broadcast':
       return broadcast(tx, c, school)
     case 'template':

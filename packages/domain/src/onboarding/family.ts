@@ -14,8 +14,9 @@ import {
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { sendCode } from '@campus/integrations'
-import { account, staffOnly } from '../accounts'
+import { staffOnly } from '../accounts'
 import { invalid, Problem } from '../base'
+import { codeRoute } from '../messaging'
 import { seal } from '../cipher'
 import { conflict } from '../conflict'
 import { formatOf } from '../media'
@@ -94,9 +95,10 @@ export async function openLink(tx: Tx, school: string, input: unknown): Promise<
   const sent = await sendCode(
     {
       to: c.phone,
+      code,
       text: `${code} is your code to open the admission form. It expires in 10 minutes.`,
     },
-    account(school, 'Twilio'),
+    await codeRoute(tx, school),
   )
   await familyNote(tx, c.id, 'Identity code sent to the mobile on file')
   return {

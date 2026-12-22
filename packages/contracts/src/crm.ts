@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { assignmentMethods, stages } from './leads'
 import type { CaptureSettings } from './capture'
+import { messagingCommands, type Messaging } from './messaging'
 export const escalations = ['None', 'Alert managers', 'Reassign'] as const
 export const contactPhone = z
   .string()
@@ -35,7 +36,7 @@ export const roles = [
   'Parent',
   'Student',
 ] as const
-export const providers = ['Gmail', 'WhatsApp', 'Twilio', 'Exotel', 'Outlook'] as const
+export const providers = ['Gmail', 'WhatsApp', 'Twilio', 'Exotel', 'Outlook', 'MSG91'] as const
 // The connectors that send and receive email.
 export const mailProviders = ['Gmail', 'Outlook'] as const
 export const connectorFields = {
@@ -74,6 +75,10 @@ export const connectorFields = {
     clientId: 'Application (client) ID',
     clientSecret: 'Client secret',
     refreshToken: 'Refresh token',
+  },
+  MSG91: {
+    authKey: 'Auth key',
+    reportSecret: 'Delivery report secret (choose any long text)',
   },
 }
 export const sequenceChannels = ['Email', 'WhatsApp', 'Task'] as const
@@ -134,6 +139,7 @@ export const crmCommand = z.discriminatedUnion('action', [
     owner: login,
     org: id.nullable(),
     opted: z.boolean(),
+    smsOpted: z.boolean().default(false),
     consent: z.boolean(),
     fields: z.record(z.string().min(1).max(50), optional),
   }),
@@ -373,6 +379,7 @@ export const crmCommand = z.discriminatedUnion('action', [
     base64: z.base64().max(7000000),
   }),
   z.strictObject({ action: z.literal('deleteFile'), id }),
+  ...messagingCommands,
 ])
 export type Command = z.infer<typeof crmCommand>
 export type Provider = (typeof providers)[number]
@@ -394,6 +401,7 @@ export type Contact = {
   org: string | null
   owner: string
   opted: boolean
+  smsOpted: boolean
   consent: boolean
   fields: Record<string, string>
   deadline: string | null
@@ -449,6 +457,7 @@ export type CRM = {
   runs: SequenceRun[]
   visits: Visit[]
   views: SavedView[]
+  messaging: Messaging
   connections: (Omit<Row<'preference'>, 'id' | 'account'> & {
     live: boolean
     configured: boolean

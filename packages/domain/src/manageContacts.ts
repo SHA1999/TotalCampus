@@ -26,7 +26,7 @@ export async function manageContacts(
       break
     case 'contact': {
       if (!c.phone && !c.email) throw invalid('Enter an email or mobile number.')
-      if (!c.phone && (c.opted || c.consent))
+      if (!c.phone && (c.opted || c.smsOpted || c.consent))
         throw invalid('Phone consent requires a mobile number.')
       const keys = (await tx.execute(sql`SELECT name FROM campus.custom_fields`)).rows.map(
         (f) => f.name,
@@ -41,8 +41,8 @@ export async function manageContacts(
         throw missing()
       if (!c.id)
         return (
-          await tx.execute(sql`INSERT INTO campus.contacts(school_id,name,phone,email,org,owner,opted,consent,fields)
-  VALUES(campus.school_ctx(),${c.name},${c.phone},${c.email},${c.org},${c.owner},${c.opted},${c.consent},${fields}::jsonb) RETURNING id`)
+          await tx.execute(sql`INSERT INTO campus.contacts(school_id,name,phone,email,org,owner,opted,sms_opted,consent,fields)
+  VALUES(campus.school_ctx(),${c.name},${c.phone},${c.email},${c.org},${c.owner},${c.opted},${c.smsOpted},${c.consent},${fields}::jsonb) RETURNING id`)
         ).rows[0]
       const [old] = (
         await tx.execute(sql`SELECT * FROM campus.contacts WHERE id=${c.id} FOR UPDATE`)
@@ -52,7 +52,7 @@ export async function manageContacts(
       if (old.lead && (old.phone !== c.phone || old.name !== c.name))
         throw invalid('Change guardian name or phone from Leads.')
       await tx.execute(
-        sql`UPDATE campus.contacts SET name=${c.name},phone=${c.phone},email=${c.email},org=${c.org},owner=${c.owner},opted=${c.opted},consent=${c.consent},fields=${fields}::jsonb,revision=revision+1 WHERE id=${c.id}`,
+        sql`UPDATE campus.contacts SET name=${c.name},phone=${c.phone},email=${c.email},org=${c.org},owner=${c.owner},opted=${c.opted},sms_opted=${c.smsOpted},consent=${c.consent},fields=${fields}::jsonb,revision=revision+1 WHERE id=${c.id}`,
       )
       if (old.lead && old.owner !== c.owner)
         await tx.execute(sql`INSERT INTO campus.assignment_log(school_id,lead,owner,previous,reason,actor)
@@ -65,6 +65,8 @@ export async function manageContacts(
             c.owner +
             ' · WhatsApp ' +
             (c.opted ? 'on' : 'off') +
+            ' · SMS ' +
+            (c.smsOpted ? 'on' : 'off') +
             ' · recording ' +
             (c.consent ? 'on' : 'off'),
         )

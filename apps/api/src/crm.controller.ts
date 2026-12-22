@@ -1,6 +1,13 @@
 import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common'
 import { crmCommand } from '@campus/contracts'
-import { readFile, command, identityMode, crmReport, reportLeads } from '@campus/domain'
+import {
+  readFile,
+  command,
+  identityMode,
+  crmReport,
+  reportLeads,
+  waitingMessages,
+} from '@campus/domain'
 import { run } from './session'
 import { saveMember } from './accounts'
 
@@ -18,6 +25,9 @@ export class CRMController {
   }
   @Get('crm/reports/leads') leads(@Headers('authorization') auth: string, @Query() query: unknown) {
     return run(auth, (tx) => reportLeads(tx, query))
+  }
+  @Get('crm/messages') messages(@Headers('authorization') auth: string) {
+    return run(auth, (tx) => waitingMessages(tx))
   }
   @Get('media/:id') media(@Headers('authorization') auth: string, @Param('id') id: string) {
     return run(auth, (tx) => readFile(tx, id))

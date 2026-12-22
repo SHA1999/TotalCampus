@@ -7,6 +7,7 @@ import { toCommand } from './toCommand'
 type Skipped = { skipped?: { reason: string }[]; changed?: number; sent?: number }
 // Bulk actions report how many leads they reached and why any were skipped.
 function notice(action: string) {
+  if (action === 'testMessage') return 'Test sent'
   if (action !== 'bulkStage' && action !== 'broadcast') return 'Changes saved'
   return (result: unknown) => {
     const r = (result ?? {}) as Skipped
@@ -44,6 +45,7 @@ export function useEditor({
   const staff = crm.team.find((x) => x.login === key)
   const template = crm.templates.find((x) => x.id === key)
   const pref = crm.connections.find((x) => x.provider === key)
+  const messageRule = crm.messaging.rules.find((x) => x.kind === key)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [dealStage, setDealStage] = useState<string>(deal?.stage || 'Qualified')
@@ -117,6 +119,7 @@ export function useEditor({
     staff,
     template,
     pref,
+    messageRule,
     busy,
     error,
     dealStage,

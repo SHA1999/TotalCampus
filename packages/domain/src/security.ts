@@ -23,7 +23,8 @@ import {
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Problem, denied, invalid } from './base'
-import { account, staffOnly } from './accounts'
+import { codeRoute } from './messaging'
+import { staffOnly } from './accounts'
 
 const derive = (password: string, salt: string) =>
   new Promise<Buffer>((resolve, reject) =>
@@ -407,7 +408,7 @@ export async function issueCode(
     (purpose === 'Sign in'
       ? ' is your CampusWeave sign-in code. It expires in 10 minutes.'
       : ' is your CampusWeave password reset code. It expires in 10 minutes. Ignore this if you did not ask.')
-  const sent = await sendCode({ to, text }, account(school, 'Twilio'))
+  const sent = await sendCode({ to, text, code }, await codeRoute(tx, school))
   await audit(tx, 'Sign-in', 'Code sent', {
     purpose,
     channel: sent.channel,

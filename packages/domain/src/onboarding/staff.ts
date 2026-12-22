@@ -65,8 +65,8 @@ const rowColumns = sql`o.id,o.reference,o.student,o.guardian,o.grade,o.year,o.st
   (SELECT count(*)::int FROM campus.workflow_tasks t WHERE (t.school_id,t.instance_id)=(i.school_id,i.id) AND t.status='Open') AS "openTasks",
   o.student_number AS "studentNumber",o.fee_net::float8 AS "feeNet",
   (o.state IN ('Invited','Collecting','Corrections','AwaitingPayment') AND o.opened IS NULL AND o.link_shared IS NULL
-    AND NOT EXISTS(SELECT FROM campus.onboarding_messages m WHERE (m.school_id,m.onboarding_id)=(o.school_id,o.id)
-      AND m.purpose='Invitation' AND m.status='Sent')) AS "linkPending",
+    AND NOT EXISTS(SELECT FROM campus.lead_messages m WHERE (m.school_id,m.onboarding_id)=(o.school_id,o.id)
+      AND m.purpose='Invitation' AND m.status IN ('Sent','Delivered','Sent by hand'))) AS "linkPending",
   o.created::text,o.updated::text`
 const joined = sql`campus.onboardings o LEFT JOIN campus.workflow_instances i
   ON (i.school_id,i.workflow,i.subject_id)=(o.school_id,${onboardingWorkflow},o.id)`
@@ -159,8 +159,8 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
   ).rows as unknown as CaseCheck[]
   const messages = (
     await tx.execute(sql`SELECT id,purpose,channel,
-      CASE WHEN channel='SMS' THEN '••••••'||right(destination,4) ELSE destination END AS destination,
-      subject,status,detail,created::text FROM campus.onboarding_messages WHERE onboarding_id=${id} ORDER BY created,channel`)
+      CASE WHEN channel IN ('SMS','WhatsApp','By hand') THEN '••••••'||right(destination,4) ELSE destination END AS destination,
+      subject,status,detail,created::text FROM campus.lead_messages WHERE onboarding_id=${id} ORDER BY created,channel`)
   ).rows as unknown as CaseMessage[]
   const [finance] = (
     await tx.execute(sql`SELECT campus.finance_reader() AS ok,campus.finance_writer() AS write`)
@@ -429,7 +429,7 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
       if (!sent)
         throw new Problem(
           409,
-          'No email, SMS or WhatsApp connector is set up. Use Copy link and send it to the family yourself.',
+          'No channel can send the link now. Use Copy link and send it to the family yourself.',
         )
       await recordHistory(tx, instance, 'Manual', 'New link sent. Earlier links no longer work.')
       return { ok: true }
@@ -440,6 +440,8 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
       if (new Date(c.link_expires) <= new Date())
         throw new Problem(409, 'The link has expired. Send a new link.')
       await tx.execute(sql`UPDATE campus.onboardings SET link_shared=now() WHERE id=${id}`)
+      await tx.execute(sql`UPDATE campus.lead_messages SET status='Sent by hand',sent_by=campus.user_ctx(),updated=now()
+        WHERE onboarding_id=${id} AND purpose='Invitation' AND status='Needs sending'`)
       await recordHistory(tx, instance, 'Manual', 'Link copied by staff to send by hand')
       return { link: linkUrl(r.school, c) }
     }

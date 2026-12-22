@@ -26,9 +26,10 @@ const tones: Record<DeliveryStatus, string> = {
   Skipped: 's0',
   'Opted out': 's0',
   Review: 's3',
+  Failed: 's2',
   Blocked: 's2',
 }
-const attention = (d: Delivery) => d.status === 'Review' || d.status === 'Blocked'
+const attention = (d: Delivery) => ['Review', 'Blocked', 'Failed'].includes(d.status)
 
 export function NotificationsPage() {
   const { data, error, reload } = useReport<NotificationCentre>('erp/notifications')
@@ -64,9 +65,9 @@ export function NotificationsPage() {
       {error && <div role="alert">{error}</div>}
       {missing.length > 0 && (
         <p className="banner" role="note">
-          {missing.join(', ')} {missing.length > 1 ? 'are' : 'is'} turned on but has no connector
-          saved. Those alerts are logged as skipped until a school administrator adds one in CRM
-          settings.
+          {missing.join(', ')} {missing.length > 1 ? 'are' : 'is'} turned on but is not ready to
+          send. Those alerts are logged as skipped until an administrator connects it and turns it
+          on in CRM settings, under Messaging.
         </p>
       )}
       <section className="panel" aria-label={view}>
@@ -123,6 +124,7 @@ export function NotificationsPage() {
       {editing && (
         <TemplateDialog
           template={editing}
+          msg91={data.smsProvider === 'MSG91'}
           close={() => setEditing(undefined)}
           done={() => {
             setEditing(undefined)
@@ -187,9 +189,11 @@ function DeliveryLog({ rows }: { rows: Delivery[] }) {
 
 function TemplateDialog({
   template,
+  msg91,
   close,
   done,
 }: {
+  msg91: boolean
   template: NotificationTemplate
   close: () => void
   done: () => void
@@ -208,6 +212,7 @@ function TemplateDialog({
           enabled: form.get('enabled') === 'on',
           subject: String(form.get('subject') ?? ''),
           body: String(form.get('body') ?? ''),
+          providerTemplate: String(form.get('providerTemplate') ?? '').trim(),
           version: template.version,
         } satisfies TemplateCommand
         await request('erp/notifications/templates', token, body)
@@ -243,8 +248,20 @@ function TemplateDialog({
         Placeholders: {notificationFacts[template.event].map((f) => `{${f}}`).join(', ')}.
         {sms && ' Keep an SMS to 320 characters.'}
         {template.channel === 'WhatsApp' &&
-          ' WhatsApp only delivers free text within 24 hours of the family’s last message.'}
+          ' Without an approved template, WhatsApp delivers only within 24 hours of the family’s last message.'}
       </p>
+      {(sms || template.channel === 'WhatsApp') && (
+        <label className="full">
+          {sms ? 'MSG91 template ID' : 'WhatsApp template name'}
+          <input
+            name="providerTemplate"
+            maxLength={100}
+            pattern="[A-Za-z0-9_\-]*"
+            defaultValue={template.providerTemplate}
+          />
+          {msg91 && sms && <small className="muted">MSG91 sends only approved templates.</small>}
+        </label>
+      )}
     </ActionDialog>
   )
 }

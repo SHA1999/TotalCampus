@@ -1,6 +1,7 @@
 import { sql, type Tx } from '@campus/database'
 import { providers, type CRM } from '@campus/contracts'
 import { member } from './base'
+import { messagingOverview, noMessaging } from './messaging'
 import { staffOnly, accounts, connectorReady } from './accounts'
 
 export async function dashboard(tx: Tx, school: string): Promise<CRM> {
@@ -10,6 +11,7 @@ export async function dashboard(tx: Tx, school: string): Promise<CRM> {
       login: staff.login,
       role: staff.role,
       staffOnly: staffOnly(),
+      messaging: noMessaging,
       connections: [],
       team: [],
       contacts: [],
@@ -52,11 +54,12 @@ export async function dashboard(tx: Tx, school: string): Promise<CRM> {
     login: staff.login,
     role: staff.role,
     staffOnly: staffOnly(),
+    messaging: await messagingOverview(tx),
     connections,
     team: await get(
       sql`SELECT * FROM campus.directory() JOIN campus.app_directory() USING(login) WHERE NOT campus.own_contacts_only() OR login=campus.user_ctx() ORDER BY name`,
     ),
-    contacts: await get(sql`SELECT * FROM campus.contacts ORDER BY name`),
+    contacts: await get(sql`SELECT *,sms_opted AS "smsOpted" FROM campus.contacts ORDER BY name`),
     orgs: await get(sql`SELECT * FROM campus.organisations ORDER BY name`),
     fields: (await get(sql`SELECT name FROM campus.custom_fields ORDER BY name`)).map(
       (r) => r.name,

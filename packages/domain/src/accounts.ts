@@ -47,6 +47,10 @@ export function saveAccount(school: string, provider: Provider, c: Account) {
     (!/^\d+$/.test(c.phoneId) || !/^v\d+\.\d+$/.test(c.version) || !/^\w{2,10}$/.test(c.language))
   )
     throw invalid('Check the phone ID, Graph version and language.')
+  if (provider === 'MSG91' && (!/^[\w.-]{8,200}$/.test(c.authKey) || c.reportSecret.length < 16))
+    throw invalid(
+      'Check the auth key, and use at least 16 characters for the delivery report secret.',
+    )
   if (provider === 'Outlook' && !/^[\w.-]{1,100}$/.test(c.tenant))
     throw invalid('Check the directory (tenant) ID.')
   if (provider === 'Twilio' || provider === 'Exotel') {

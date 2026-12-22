@@ -22,6 +22,8 @@ import {
   handleCall,
   incomingVoice,
   handleMeta,
+  readMsg91,
+  reportDelivery,
   pullGmail,
   pullOutlook,
   receive,
@@ -31,7 +33,10 @@ import {
 } from '@campus/domain'
 import { db, actor, run } from './session'
 
-function config(school: string, provider: 'Gmail' | 'Outlook' | 'WhatsApp' | 'Exotel' | 'Twilio') {
+function config(
+  school: string,
+  provider: 'Gmail' | 'Outlook' | 'WhatsApp' | 'Exotel' | 'Twilio' | 'MSG91',
+) {
   if (!sessionChoice.safeParse({ school }).success) throw new HttpException('Unknown school', 404)
   const c = account(school, provider)
   if (!c) throw new HttpException('No live connector configured', 404)
@@ -94,6 +99,19 @@ export class IntegrationsController {
     if (!req.rawBody || !verifyMeta(c, req.rawBody, signature || ''))
       throw new HttpException('Invalid signature', 403)
     return hook(school, 'WhatsApp', (tx) => handleMeta(tx, c, body))
+  }
+  // MSG91 does not sign its reports, so the school gives it a secret to send as a header.
+  @HttpCode(200) @Post('hooks/:school/MSG91') smsReports(
+    @Param('school') school: string,
+    @Headers('x-report-secret') secret: string,
+    @Body() body: unknown,
+  ) {
+    const c = config(school, 'MSG91')
+    if (!equal(secret || '', c.reportSecret)) throw new HttpException('Invalid secret', 403)
+    return hook(school, 'MSG91', async (tx) => {
+      for (const report of readMsg91(body)) await reportDelivery(tx, school, 'SMS', report)
+      return { ok: true }
+    })
   }
   // Facebook lead ads use the same Meta app as WhatsApp: its verify token, app secret and token.
   @Get('hooks/:school/Facebook') facebookChallenge(

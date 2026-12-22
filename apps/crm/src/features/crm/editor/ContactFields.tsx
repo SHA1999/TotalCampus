@@ -73,6 +73,7 @@ export function ContactFields({ model }: { model: EditorModel }) {
           {(!person?.lead || person.phone) && (
             <>
               {check('opted', 'Guardian opted in to WhatsApp', person?.opted)}
+              {check('smsOpted', 'Guardian agreed to SMS messages', person?.smsOpted)}
               {check('consent', 'Guardian consented to call recording', person?.consent)}
             </>
           )}

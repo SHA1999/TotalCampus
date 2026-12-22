@@ -1,0 +1,383 @@
+import assert from 'node:assert/strict'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { readFileSync, rmSync } from 'node:fs'
+
+const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
+
+// Channels, the SMS service and the rule behind each message to a family. See docs/messaging.md.
+export async function messagingTests({
+  t,
+  call,
+  read,
+  a,
+  b,
+  url,
+  temp,
+  worker,
+  api,
+  processEvents,
+  scoped,
+  sql,
+}) {
+  const ok = async (promise) => {
+    const result = await promise
+    assert.ok([200, 201].includes(result.status), JSON.stringify(result.data))
+    return result.data
+  }
+  const fails = async (status, promise, message) => {
+    const result = await promise
+    assert.equal(result.status, status, JSON.stringify(result.data))
+    if (message) assert.match(JSON.stringify(result.data), message)
+  }
+  const settle = async (rounds = 8) => {
+    for (let i = 0; i < rounds; i++) await processEvents(worker, api)
+  }
+  let staff = a
+  const crm = (body, token = staff) => call('crm', token, body)
+  const messaging = async (token = staff) => (await read(token)).crm.messaging
+  const channels = async (fields, token = staff) => {
+    const { settings } = await messaging(token)
+    return crm({ action: 'messaging', ...settings, ...fields }, token)
+  }
+  const rule = async (kind, fields, token = staff) => {
+    const saved = (await messaging(token)).rules.find((r) => r.kind === kind)
+    return crm({ action: 'messageRule', ...saved, ...fields }, token)
+  }
+  let phone = 9811100000
+  const won = async (fields = {}, token = staff) => {
+    const id = randomUUID()
+    await ok(
+      call('enquiries', token, {
+        id,
+        student: 'Tara Bose',
+        guardian: 'Mitali Bose',
+        source: 'Referral',
+        phone: String(++phone),
+        email: 'mitali.bose@example.test',
+        grade: 3,
+        followUp: null,
+        note: '',
+        ...fields,
+      }),
+    )
+    await ok(
+      crm(
+        {
+          action: 'deal',
+          lead: id,
+          stage: 'Won',
+          title: 'Admission',
+          amount: 0,
+          due: today,
+          probability: 100,
+          reason: '',
+        },
+        token,
+      ),
+    )
+    await settle()
+    return id
+  }
+  // The API connection reads as the school's automation member, like the worker does.
+  const rows = async (lead) =>
+    (
+      await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+        tx.execute(sql`SELECT id,purpose,channel,status,detail,destination,body FROM campus.lead_messages
+          WHERE lead_id=${lead} ORDER BY created,id`),
+      )
+    ).rows
+  const tried = async (lead) => (await rows(lead)).map((m) => [m.channel, m.status])
+  const change = (query) =>
+    scoped(api, { school: 'maple', user: 'automation' }, (tx) => tx.execute(query))
+  const waiting = async (token = staff) => (await ok(call('crm/messages', token))).messages
+  const password = randomUUID()
+  await ok(
+    crm({
+      action: 'staff',
+      login: 'messageviewer',
+      name: 'Message viewer',
+      active: true,
+      password,
+      role: 'Viewer',
+    }),
+  )
+  const viewer = (
+    await ok(call('login', null, { school: 'maple', login: 'messageviewer', password }))
+  ).token
+
+  // Earlier checks left the automatic link off.
+  const { settings: onboarding } = await ok(call('onboarding-settings', a))
+  delete onboarding.consentVersion
+  delete onboarding.nextStudentId
+  await ok(call('onboarding-settings', a, { ...onboarding, autoInvite: true }))
+
+  await t.test(
+    'Administrators choose channels and wording, and each school keeps its own',
+    async () => {
+      const { settings, rules } = await messaging()
+      assert.deepEqual([settings.version, settings.smsProvider], [0, 'None'])
+      assert.equal(rules.find((r) => r.kind === 'Review request').enabled, false)
+      await fails(403, channels({ channels: ['Email'] }, viewer))
+      await fails(400, channels({ channels: ['Email', 'Email'] }), /once/)
+      await fails(400, channels({ reviewUrl: 'http://example.org/r' }), /https/)
+      await fails(400, channels({ opens: 20, closes: 9 }), /last sending hour/)
+      await ok(channels({ channels: ['Email', 'SMS'] }))
+      await fails(409, crm({ action: 'messaging', ...settings, channels: [] }))
+      assert.deepEqual((await messaging()).settings.channels, ['Email', 'SMS'])
+      assert.deepEqual((await messaging(b)).settings.channels, ['WhatsApp', 'Email', 'SMS'])
+      await fails(400, rule('Invitation', { body: 'Dear {guardian}, welcome.' }), /\{link\}/)
+      await fails(400, rule('Invitation', { body: '{link} {birth_date}' }), /birth_date/)
+      await fails(400, rule('Review request', { enabled: true }), /review link/)
+      const before = rules.find((r) => r.kind === 'Reminder')
+      await ok(rule('Reminder', { channels: ['Email'] }))
+      await fails(409, crm({ action: 'messageRule', ...before }))
+      await fails(
+        409,
+        crm({ action: 'testMessage', kind: 'Reminder', channel: 'SMS', to: '9811100000' }),
+      )
+    },
+  )
+
+  await t.test('Without a connector the message waits for staff to send by hand', async () => {
+    const lead = await won()
+    assert.deepEqual(await tried(lead), [['By hand', 'Needs sending']])
+    const [m] = (await waiting()).filter((x) => x.lead === lead)
+    assert.match(
+      m.body,
+      /Dear Mitali Bose, Tara Bose's place .* https?:\/\/\S+\/apply\/maple\/onboard\?t=/,
+    )
+    assert.match(m.detail, /Email: not connected\. SMS: no SMS service chosen/)
+    assert.ok(!(await rows(lead))[0].body.includes('http'), 'the stored copy has no link')
+    assert.ok((await messaging()).waiting > 0)
+    await fails(403, call('crm/messages', viewer))
+    assert.ok(!(await waiting(b)).some((x) => x.lead === lead))
+    await fails(404, crm({ action: 'messageSent', id: m.id }, b))
+    await fails(403, crm({ action: 'messageSent', id: m.id }, viewer))
+    await ok(crm({ action: 'messageSent', id: m.id }))
+    await fails(404, crm({ action: 'messageSent', id: m.id }))
+    assert.deepEqual(await tried(lead), [['By hand', 'Sent by hand']])
+    // A rule that is off queues nothing.
+    await ok(rule('Invitation', { enabled: false }))
+    assert.deepEqual(await tried(await won()), [])
+    await ok(rule('Invitation', { enabled: true }))
+  })
+
+  await t.test('Live messages follow the rules, with mock HTTP', async () => {
+    const native = globalThis.fetch
+    const hits = []
+    let sms = () => Response.json({ type: 'success', message: 'req' + hits.length })
+    globalThis.fetch = async (target, opts) => {
+      if (String(target).startsWith(url)) return native(target, opts)
+      const u = new URL(target)
+      const body = typeof opts?.body === 'string' ? opts.body : ''
+      if (u.hostname === 'oauth2.googleapis.com') return Response.json({ access_token: 'test' })
+      hits.push({ host: u.hostname, body, headers: opts?.headers })
+      if (u.hostname === 'gmail.googleapis.com') return Response.json({ id: 'mail' + hits.length })
+      if (u.hostname === 'control.msg91.com') return sms()
+      if (u.hostname === 'api.twilio.com') return Response.json({ sid: 'tw' + hits.length })
+      if (u.hostname === 'graph.facebook.com')
+        return Response.json({ messages: [{ id: 'wa' + hits.length }] })
+      throw Error('Unexpected destination ' + u.hostname)
+    }
+    const to = (host) => hits.filter((h) => h.host === host)
+    // An earlier check saved accounts under a key it did not keep.
+    rmSync(temp + '/maple.providers', { force: true })
+    try {
+      process.env.TC_STAFF_ONLY = '1'
+      process.env.TC_LIVE = '1'
+      process.env.TC_CONNECTOR_KEY = randomBytes(32).toString('hex')
+      const account = JSON.parse(readFileSync(temp + '/accounts.json', 'utf8')).maple
+      staff = (await ok(call('login', null, { school: 'maple', ...account }))).token
+      const connect = (provider, values, enabled = true) =>
+        crm({ action: 'preference', provider, account: values, enabled, retention: 30 })
+      await fails(400, connect('MSG91', { authKey: 'demo-auth-key', reportSecret: 'short' }), /16/)
+      const secret = 'report-secret-of-maple'
+      await ok(connect('MSG91', { authKey: 'demo-auth-key', reportSecret: secret }))
+      await ok(
+        connect('Twilio', {
+          sid: 'account',
+          token: 'token',
+          agent: '+919000000001',
+          from: '+919000000002',
+          callback: 'https://example.org/api/hooks/maple/Twilio',
+        }),
+      )
+      assert.ok(!readFileSync(temp + '/maple.providers').includes('demo-auth-key'))
+
+      // Twilio is connected for calls, and no SMS leaves through it unless the school says so.
+      await ok(channels({ channels: ['SMS'] }))
+      assert.deepEqual(await tried(await won()), [['By hand', 'Needs sending']])
+      assert.equal(hits.length, 0)
+
+      // MSG91 needs its approved template, and gets only the values the wording names.
+      await ok(channels({ smsProvider: 'MSG91', codeTemplate: 'code_1' }))
+      assert.match((await rows(await won()))[0].detail, /no approved template/)
+      await ok(rule('Invitation', { smsTemplate: 'invite_1' }))
+      const first = await won()
+      assert.deepEqual(await tried(first), [['SMS', 'Sent']])
+      assert.equal(hits.length, 1)
+      const sent = JSON.parse(hits[0].body)
+      assert.equal(sent.template_id, 'invite_1')
+      assert.equal(sent.recipients[0].mobiles, '91' + phone)
+      assert.equal(sent.recipients[0].guardian, 'Mitali Bose')
+      assert.match(sent.recipients[0].link, /\/apply\/maple\/onboard\?t=/)
+      assert.ok(!('first_name' in sent.recipients[0]))
+      assert.equal(hits[0].headers.authkey, 'demo-auth-key')
+      // The full link counts towards the length, so this one message is three SMS parts.
+      assert.equal((await messaging()).smsUsed, 3)
+
+      // Delivery reports need the school's secret. A failed SMS moves on to email.
+      const report = (body, key = secret, school = 'maple') =>
+        native(url + '/hooks/' + school + '/MSG91', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-report-secret': key },
+          body: JSON.stringify(body),
+        }).then((r) => r.status)
+      assert.equal(await report({ requestId: 'req1', status: '1' }, 'wrong'), 403)
+      assert.notEqual(await report({ requestId: 'req1', status: '1' }, secret, 'cedar'), 200)
+      assert.equal(await report({ requestId: 'req1', status: '1' }), 200)
+      assert.deepEqual(await tried(first), [['SMS', 'Delivered']])
+      await ok(connect('Gmail', { clientId: 'd', clientSecret: 'client', refreshToken: 'token' }))
+      await ok(channels({ channels: ['SMS', 'Email'] }))
+      const second = await won()
+      const failed = { requestId: 'req' + hits.length, status: '2', failureReason: 'Switched off' }
+      for (let i = 0; i < 2; i++) assert.equal(await report(failed), 200)
+      await settle()
+      assert.deepEqual(await tried(second), [
+        ['SMS', 'Failed'],
+        ['Email', 'Sent'],
+      ])
+      assert.equal(to('gmail.googleapis.com').length, 1)
+
+      // A refusal moves on too. An unclear answer never does, so no family gets a message twice.
+      sms = () => Response.json({ type: 'error', message: 'Template not approved' })
+      assert.deepEqual(await tried(await won()), [
+        ['SMS', 'Refused'],
+        ['Email', 'Sent'],
+      ])
+      sms = () => new Response('gateway', { status: 502 })
+      assert.deepEqual(await tried(await won()), [['SMS', 'Review']])
+      sms = () => new Response('busy', { status: 429 })
+      const busy = await won()
+      assert.deepEqual(await tried(busy), [['SMS', 'Queued']])
+      sms = () => Response.json({ type: 'success', message: 'req' + hits.length })
+      await change(sql`UPDATE campus.lead_messages SET send_after=now() WHERE lead_id=${busy}`)
+      await settle()
+      assert.deepEqual(await tried(busy), [['SMS', 'Sent']])
+
+      // A message can name its own channels, and the monthly limit stops SMS.
+      await ok(rule('Invitation', { channels: ['Email'] }))
+      assert.deepEqual(await tried(await won()), [['Email', 'Sent']])
+      await ok(rule('Invitation', { channels: [] }))
+      await ok(channels({ smsLimit: 0 }))
+      assert.deepEqual(await tried(await won()), [['Email', 'Sent']])
+      await ok(channels({ smsLimit: 1000 }))
+
+      // WhatsApp sends the approved template any time, with named values.
+      await ok(
+        connect('WhatsApp', {
+          phoneId: '123',
+          token: 'token',
+          appSecret: 'secret',
+          verifyToken: 'check',
+          version: 'v23.0',
+          language: 'en',
+        }),
+      )
+      await ok(channels({ channels: ['WhatsApp', 'Email'] }))
+      assert.deepEqual(await tried(await won()), [['Email', 'Sent']])
+      await ok(rule('Invitation', { whatsappTemplate: 'admission_form' }))
+      assert.deepEqual(await tried(await won()), [['WhatsApp', 'Sent']])
+      const wa = JSON.parse(to('graph.facebook.com').at(-1).body)
+      assert.equal(wa.template.name, 'admission_form')
+      assert.ok(
+        wa.template.components[0].parameters.some(
+          (p) => p.parameter_name === 'guardian' && p.text === 'Mitali Bose',
+        ),
+      )
+
+      // The review request goes once, days after the admission, and by SMS only with consent.
+      await ok(
+        channels({
+          channels: ['SMS'],
+          reviewUrl: 'https://example.org/review',
+          opens: 0,
+          closes: 24,
+        }),
+      )
+      await ok(rule('Review request', { enabled: true, delayDays: 3, smsTemplate: 'review_1' }))
+      await fails(400, channels({ reviewUrl: '' }), /Turn off the review request/)
+      const admit = async (lead) => {
+        await change(sql`UPDATE campus.enquiries SET stage='Admitted' WHERE id=${lead}`)
+        const all = (await rows(lead)).filter((m) => m.purpose === 'Review request')
+        await settle()
+        return all
+      }
+      const due = async (lead) => {
+        await change(sql`UPDATE campus.lead_messages SET send_after=now() WHERE lead_id=${lead}`)
+        await settle()
+        return (await rows(lead))
+          .filter((m) => m.purpose === 'Review request' && m.status !== 'Cancelled')
+          .map((m) => [m.channel, m.status])
+      }
+      const happy = await won()
+      const person = (await read(staff)).crm.contacts.find((c) => c.lead === happy)
+      assert.equal(person.smsOpted, false)
+      const contact = {
+        action: 'contact',
+        id: person.id,
+        revision: person.revision,
+        name: person.name,
+        phone: person.phone,
+        email: person.email,
+        org: person.org,
+        owner: person.owner,
+        opted: person.opted,
+        consent: person.consent,
+        fields: person.fields,
+        smsOpted: true,
+      }
+      await ok(crm(contact))
+      assert.deepEqual(
+        (await admit(happy)).map((m) => m.status),
+        ['Scheduled'],
+      )
+      assert.deepEqual(await due(happy), [['SMS', 'Sent']])
+      const review = JSON.parse(hits.at(-1).body)
+      assert.equal(review.template_id, 'review_1')
+      assert.equal(review.recipients[0].review_link, 'https://example.org/review')
+      const sibling = await won({ phone: person.phone, student: 'Rahul Bose' })
+      assert.deepEqual(await admit(sibling), [])
+      const quiet = await won()
+      await admit(quiet)
+      assert.deepEqual(await due(quiet), [['By hand', 'Needs sending']])
+
+      // A test uses made-up details, and tells the administrator what the service said.
+      const trial = {
+        action: 'testMessage',
+        kind: 'Review request',
+        channel: 'SMS',
+        to: '+91 98111 00000',
+      }
+      await fails(
+        403,
+        crm(trial, viewer).then((r) => (r.status === 401 ? { ...r, status: 403 } : r)),
+      )
+      await ok(crm(trial))
+      assert.equal(JSON.parse(hits.at(-1).body).recipients[0].guardian, 'Test Parent')
+      sms = () => Response.json({ type: 'error', message: 'Template not approved' })
+      await fails(502, crm(trial), /Template not approved/)
+      assert.equal(to('api.twilio.com').length, 0)
+
+      // Twilio sends SMS only once the school picks it.
+      await ok(channels({ smsProvider: 'Twilio' }))
+      assert.deepEqual(await tried(await won()), [['SMS', 'Sent']])
+      assert.equal(to('api.twilio.com').length, 1)
+    } finally {
+      globalThis.fetch = native
+      delete process.env.TC_LIVE
+      delete process.env.TC_STAFF_ONLY
+      delete process.env.TC_CONNECTOR_KEY
+    }
+  })
+}

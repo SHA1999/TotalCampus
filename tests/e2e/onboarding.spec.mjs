@@ -127,7 +127,9 @@ export default function onboardingUseCases(useCase) {
       .waitFor()
     shared.link = await step(tab, 'With family', 'Copy link')
     assert.match(shared.link.pathname, /^\/apply\/maple\/onboard$/)
-    await tab.dialog.getByText(/Case ADM-\d{4}-\d{6} created\. No email, SMS or WhatsApp/).waitFor()
+    await tab.dialog
+      .getByText(/Case ADM-\d{4}-\d{6} created\. No channel could send the link/)
+      .waitFor()
     await tab.dialog
       .getByText('The family has not received the link yet')
       .waitFor({ state: 'detached' })

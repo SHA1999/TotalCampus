@@ -27,7 +27,7 @@ Open **ERP → Notifications** as Admin or ERP Admin.
 1. **Templates** lists each event against In-app, Email, SMS and WhatsApp. In-app is on by default. The other channels stay off until you turn them on.
 2. Choose a cell to edit it. Turn **Send this alert to families** on or off and change the wording. Placeholders such as `{student}`, `{date}` or `{amount}` are filled for each family. The dialog lists those available for the event. An SMS is limited to 320 characters.
 3. Save. The cell shows **edited** once the school uses its own wording. Another school's templates are unaffected.
-4. Outside channels use the connectors saved in **CRM → Settings**: Gmail for email, the Twilio account for SMS, and WhatsApp Cloud for WhatsApp. A banner warns when a channel is on without a connector.
+4. Outside channels use the connectors, allowed channels and SMS service set in **CRM settings → Messaging**: Gmail or Outlook for email, MSG91 (or Twilio, if chosen) for SMS, and WhatsApp Cloud for WhatsApp. MSG91 sends only approved wording, so give each SMS alert its **MSG91 template ID**. A **WhatsApp template name** lets an alert reach families who have not written in the last 24 hours. A banner warns when a channel is on but not ready. See [messaging](messaging.md).
 
 **Delivery log** shows the latest 300 alerts with their recipient, address and status. **Needs review** filters to those that need a person.
 
@@ -36,7 +36,8 @@ Open **ERP → Notifications** as Admin or ERP Admin.
 | Delivered, Read | In the parent's portal, then opened |
 | Queued, Sending | Waiting for the worker, or being sent now |
 | Sent | The provider accepted it and returned a message ID |
-| Skipped | The channel has no connector, or the demo is not in live mode |
+| Failed | The provider's delivery report says it did not arrive |
+| Skipped | The channel is off or not connected, has no approved template, is over the month's SMS limit or was refused, or the demo is not in live mode |
 | Opted out | The guardian turned this alert off. Nothing was sent |
 | Blocked | The guardian's address, link or opt-out, or the template, changed before sending |
 | Review | The provider's answer was unclear. Check with the provider before sending the same news again |
@@ -95,6 +96,6 @@ See the [integration checks](../tests/notification-checks.mjs) and the browser s
 - Frappe sends notifications from document events configured at runtime. Here the events are fixed in the migration and schools change only wording and channels.
 - Moodle lets each user choose channels for every message type. Here parents choose per event and channel, and the school decides which channels exist.
 - WhatsApp sends free text, which Meta only delivers within 24 hours of the family's last message. Approved WhatsApp templates are not mapped yet.
-- SMS reuses the Twilio account saved for calls. Indian DLT template registration is the school's responsibility.
+- SMS goes through the service chosen under Messaging. A Twilio account saved for calls sends none unless chosen. Indian DLT template registration is the school's responsibility.
 - There are no staff-facing alerts, attachments, read receipts or message deletion yet. Notifications are not sent to student sign-ins.
 - The online fees workstream can hand its fee reminders to the **Fee due** event instead of sending its own.
