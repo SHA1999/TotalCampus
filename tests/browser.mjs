@@ -23,6 +23,7 @@ const temp = mkdtempSync(resolve('.local/ui-'))
 process.env.TC_HOME = temp
 // The built-in sign-in needs no Docker. tests/keycloak covers Keycloak in a browser.
 process.env.TC_AUTH = 'local'
+process.env.TC_REQUESTS_PER_SESSION = '1000000'
 process.env.TC_DB_PORT = '55435'
 // On Windows the database server can hold a captured pipe open after pg_ctl exits.
 const db = (cmd) =>
@@ -221,7 +222,11 @@ try {
     new MutationObserver(() => {
       const status = document.querySelector('main [role=status]')?.textContent
       const card = document.querySelector('[aria-label="Open CRM"]')
-      if (status) sessionStorage.setItem('tc-test-leaving', status + (card?.checkVisibility() ? ' with cards' : ''))
+      if (status)
+        sessionStorage.setItem(
+          'tc-test-leaving',
+          status + (card?.checkVisibility() ? ' with cards' : ''),
+        )
     }).observe(document.body, { childList: true, subtree: true })
   })
   const held = page.waitForRequest((r) => slowApp(new URL(r.url())))

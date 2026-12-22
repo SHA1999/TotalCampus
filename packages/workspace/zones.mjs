@@ -10,6 +10,9 @@ export const zones = {
 const apiPort = Number(process.env.TC_API_PORT || 4010)
 const api = { source: '/api/:path*', destination: 'http://127.0.0.1:' + apiPort + '/:path*' }
 const basics = [
+  // Browsers ignore this on http, so it only takes effect on a real https address.
+  { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+  { key: 'Permissions-Policy', value: 'geolocation=()' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
 ]

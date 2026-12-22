@@ -39,25 +39,10 @@ import {
 import { sql } from '@campus/database'
 import { run, runAs } from './session'
 import { activateMember } from './accounts'
+import { spend, type Visitor } from './limits'
 
 const sqlSetPassword = (hashed: string) => sql`SELECT campus.set_own_password(${hashed})`
 
-// Families have no sign-in. Each address gets a small budget of attempts, as on the application form.
-const budgets = new Map<string, { count: number; until: number }>()
-type Request = { ip?: string; headers?: Record<string, unknown> }
-function spend(req: Request, kind: string, limit: number) {
-  const forwarded = String(req.headers?.['x-forwarded-for'] ?? '')
-    .split(',')[0]
-    .trim()
-  const key = kind + ':' + (forwarded || req.ip || 'unknown')
-  const now = Date.now()
-  for (const [k, entry] of budgets) if (entry.until <= now) budgets.delete(k)
-  const entry = budgets.get(key) ?? { count: 0, until: now + 600_000 }
-  if (entry.count >= limit || budgets.size >= 5000)
-    throw new HttpException('Too many attempts. Wait ten minutes and try again.', 429)
-  entry.count++
-  budgets.set(key, entry)
-}
 // The family's link or session is checked in the domain step, which then acts only on that case
 // as the school's automation member.
 const asSchool = (school: string) => {
@@ -122,7 +107,7 @@ export class OnboardingController {
   }
 
   @HttpCode(200) @Post('public/onboarding/:school/open') open(
-    @Req() req: Request,
+    @Req() req: Visitor,
     @Param('school') school: string,
     @Body() body: unknown,
   ) {
@@ -130,7 +115,7 @@ export class OnboardingController {
     return runAs(asSchool(school), (tx) => openLink(tx, school, body))
   }
   @HttpCode(200) @Post('public/onboarding/:school/verify') async verify(
-    @Req() req: Request,
+    @Req() req: Visitor,
     @Param('school') school: string,
     @Body() body: unknown,
   ) {
@@ -154,7 +139,7 @@ export class OnboardingController {
     return runAs(asSchool(school), (tx) => saveFamilyDraft(tx, school, session, body))
   }
   @HttpCode(200) @Post('public/onboarding/:school/documents') upload(
-    @Req() req: Request,
+    @Req() req: Visitor,
     @Param('school') school: string,
     @Headers('x-onboarding-session') session: string,
     @Query() query: unknown,
@@ -177,7 +162,7 @@ export class OnboardingController {
     return runAs(asSchool(school), (tx) => familyPayment(tx, school, session))
   }
   @HttpCode(200) @Post('public/onboarding/:school/sandbox-pay') sandbox(
-    @Req() req: Request,
+    @Req() req: Visitor,
     @Param('school') school: string,
     @Headers('x-onboarding-session') session: string,
     @Body() body: { outcome?: string },
@@ -187,7 +172,7 @@ export class OnboardingController {
     return runAs(asSchool(school), (tx) => sandboxPayment(tx, school, session, outcome))
   }
   @HttpCode(200) @Post('public/activate/:school') async activate(
-    @Req() req: Request,
+    @Req() req: Visitor,
     @Param('school') school: string,
     @Body() body: unknown,
   ) {

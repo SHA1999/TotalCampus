@@ -27,6 +27,23 @@ Start the local demo with `pnpm dev:local`. The demo selector still opens Maple 
 | Audit log | `campus.audit_log` is append-only. The API role can read it only as an administrator of the same school and can write only through `campus.audit_event` (sign-in and account events). Triggers record creates, changes and deletes on students, guardians, guardian links, enquiries, annual enrolments, staff, salaries, pay runs, leave, fee plans, bills, payments, journal entries, accounts, supplier payments, report cards, notices, memberships and portal links. Changed fields are kept with old and new values cut to 200 characters. Password hashes, secrets, tokens and codes are never copied. |
 | Demo selector | On unless `TC_STAFF_ONLY=1` or `TC_DEMO_SELECTOR=0`. When off, the shell opens the sign-in screen and `POST /demo` returns 403. The selector skips passwords and two-step sign-in, so it must stay off for any real use. |
 
+## Limits on requests
+
+These apply in both sign-in modes. `apps/api/src/limits.ts` holds the request limits and `packages/database/src/index.ts` the database limits.
+
+| Limit | Value | Setting |
+| --- | --- | --- |
+| Requests from one session | 600 a minute, then 429 | `TC_REQUESTS_PER_SESSION` |
+| Requests from one address | 6,000 a minute, because a school can share one address. Requests from the server itself do not count | `TC_REQUESTS_PER_ADDRESS` |
+| Public forms and family links | A few attempts for each address in ten minutes, set for each step | |
+| Size of a request | 1 MB. CRM files, imports, photos, onboarding documents and course file parts may be larger | `large` in `limits.ts` |
+| Database query | 20 seconds, then 503 | `TC_DB_STATEMENT_MS` |
+| Database connections of one API process | 10. A request waits up to 10 seconds for one, then gets 503 | `TC_DB_CONNECTIONS` |
+
+The sender's address is read from the end of `X-Forwarded-For`, skipping our own proxies, so an address that the sender adds is ignored. By default proxies on the same machine or a private network are trusted. Set `TC_TRUSTED_PROXIES` to a comma-separated list of addresses or ranges for anything else, such as a load balancer with a public address. The API itself must never be reachable from the internet.
+
+Counts live in the memory of one API process. Before running several, move them to a shared store.
+
 ## API
 
 All bodies are strict JSON. The school and actor come from the session, never from a mutation body.
