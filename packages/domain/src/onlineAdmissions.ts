@@ -213,6 +213,8 @@ export async function saveSlot(tx: Tx, input: unknown) {
   const starts = sql`(${c.starts}::timestamp AT TIME ZONE 'Asia/Kolkata')`
   if (!old) {
     if (c.version !== 0) throw conflict()
+    const [{ ahead }] = (await tx.execute(sql`SELECT ${starts}>now() AS ahead`)).rows
+    if (!ahead) throw invalid('Choose a date and time in the future for this slot.')
     await tx.execute(sql`INSERT INTO campus.admission_slots(school_id,id,kind,starts,place,capacity,active)
       VALUES(campus.school_ctx(),${c.id},${c.kind},${starts},${c.place},${c.capacity},${c.active})`)
     return { id: c.id }

@@ -23,7 +23,7 @@ Open a row on the Applications desk. **Next step** lists only the steps the curr
 | Offered | Record the family's answer, record the fee, notes |
 | Accepted | **Admit as a student**, record the fee, withdrawal |
 
-- **Interview slots** holds dated interview or test sittings with a room and a number of families. A full or closed slot cannot be booked. Closing a slot keeps existing bookings.
+- **Interview slots** holds dated interview or test sittings with a room and a number of families. A new slot must be in the future. A full or closed slot cannot be booked. Closing a slot keeps existing bookings.
 - An offer needs the application fee paid, waived or not required, and an answer-by date. The family cannot accept after that date.
 - The waitlist is ordered by when the application arrived, per class and year.
 - **Admit as a student** runs the existing admission step: it creates the lead in CRM at stage Admitted, the enrolment, the student and guardian records and the admission charge, in one transaction. The application then links to that lead.

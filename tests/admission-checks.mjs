@@ -134,6 +134,8 @@ export async function admissionTests({ t, call, read, a, b }) {
       version: 0,
     }
     await fails(403, call('admission-slots', viewer, slot))
+    const past = { ...slot, id: randomUUID(), starts: `${at(-1)}T10:30` }
+    await fails(400, call('admission-slots', counsellor, past), /future/)
     await ok(call('admission-slots', counsellor, slot))
     let app = await find(a, first.id)
     await fails(403, act(viewer, first.id, { action: 'waitlist', version: app.version }))

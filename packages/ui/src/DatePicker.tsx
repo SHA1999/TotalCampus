@@ -50,6 +50,8 @@ export function DatePicker({
   }
   function choose(date?: Date) {
     update(date ? format(date, display) : '')
+    // Tell the form, which clears its message on input just as it does for typing.
+    input.current?.dispatchEvent(new Event('input', { bubbles: true }))
     setOpen(false)
   }
   return (
