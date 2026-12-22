@@ -11,6 +11,7 @@ import { AiUse } from './AiUse'
 import { ConnectDialog } from './ConnectDialog'
 import { ModelDialog } from './ModelDialog'
 import { ProviderCard } from './ProviderCard'
+import { ProviderIcon } from './ProviderIcon'
 import { providers, titleOf, type LiveProvider } from './providers'
 import './ai.css'
 
@@ -77,7 +78,11 @@ export function AiPage() {
       </header>
       {(error || problem) && <div role="alert">{error || problem}</div>}
       <section className="panel ai-state" aria-label="AI in use" data-on={!!data.provider}>
-        <Sparkles size={22} aria-hidden />
+        {data.provider && data.provider !== 'Sample' ? (
+          <ProviderIcon name={data.provider} />
+        ) : (
+          <Sparkles size={22} aria-hidden />
+        )}
         <div>
           <h2>
             {data.provider === 'Sample'

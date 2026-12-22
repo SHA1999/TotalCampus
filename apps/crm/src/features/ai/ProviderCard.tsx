@@ -1,5 +1,6 @@
 import type { AiSettings } from '@campus/contracts'
 import { Button } from '@campus/ui'
+import { ProviderIcon } from './ProviderIcon'
 import type { providers } from './providers'
 
 export function ProviderCard({
@@ -22,6 +23,7 @@ export function ProviderCard({
   return (
     <section className="panel ai-provider" aria-label={title} data-used={used || undefined}>
       <div>
+        <ProviderIcon name={name} />
         <h3>{title}</h3>
         <span className={'badge ' + (used ? 's4' : account ? 's0' : 's1')}>
           {used ? 'In use' : account ? 'Key added' : 'Not connected'}
