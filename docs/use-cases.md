@@ -675,7 +675,7 @@ Families open `/m` on a phone. It shows the same records as the portal and LMS, 
 ### ADM-01 Open online applications with a fee and interview slots
 
 **Who:** Admissions head (CRM Manager or Admin). **Where:** CRM → **Applications** → **Admission settings** and **Interview slots**.
-**Example:** The school opens Class 3 with a ₹500 application fee. Saving without ticking the public form box keeps applications closed. After ticking it, the desk says it is open for Class 3. The office adds an interview slot in Room 4 three days ahead for two families.
+**Example:** The school opens Class 3 with a ₹500 application fee. Saving without ticking the public form box keeps applications closed. After ticking it, the desk says it is open for Class 3. The office adds an interview slot in Room 4 three days ahead for two families. Leaving out the date names the missing field, and a past date is refused. A slot can be closed and reopened.
 
 ### ADM-02 Apply online as a family without signing in
 

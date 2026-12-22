@@ -25,7 +25,7 @@ export default function admissionUseCases(useCase) {
     'ADM-01',
     'Open online applications with a fee and interview slots',
     async ({ openTab }) => {
-      const { page, dialog, press, closed } = await desk(openTab)
+      const { page, dialog, press, closed, alert } = await desk(openTab)
       await page.getByText('Online applications are closed.').waitFor()
       await press('Admission settings')
       await dialog.getByRole('checkbox', { name: 'Class 3', exact: true }).click()
@@ -40,11 +40,27 @@ export default function admissionUseCases(useCase) {
       await closed()
       await page.getByText(/Open for Class 3/).waitFor()
       await press('Interview slots')
+      // The message names the empty field, and goes away once a date is picked.
+      await dialog.getByLabel('Place').fill('  ')
+      await press('Add slot')
+      await alert('Place needs at least 2 characters.')
       await dialog.getByLabel('Place').fill('Room 4')
+      await press('Add slot')
+      await alert('Fill in Date.')
+      await press('Choose date')
+      await press('Today')
+      await dialog.getByRole('alert').waitFor({ state: 'detached' })
+      await dialog.getByLabel('Date', { exact: true }).fill(day(-1))
+      await press('Add slot')
+      await alert('Choose a date and time in the future for this slot.')
       await dialog.getByLabel('Date', { exact: true }).fill(day(3))
       await dialog.getByLabel('Families per slot').fill('2')
       await press('Add slot')
       await dialog.getByText('0 of 2 booked').waitFor()
+      await dialog.getByRole('button', { name: /^Close Interview slot/ }).click()
+      await dialog.getByText('0 of 2 booked · closed').waitFor()
+      await dialog.getByRole('button', { name: /^Reopen Interview slot/ }).click()
+      await dialog.getByRole('button', { name: /^Close Interview slot/ }).waitFor()
       await press('Done')
     },
   )

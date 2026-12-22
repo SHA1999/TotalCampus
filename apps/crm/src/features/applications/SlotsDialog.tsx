@@ -55,15 +55,13 @@ export function SlotsDialog({
                   className="text-action"
                   disabled={saving}
                   aria-label={`${s.active ? 'Close' : 'Reopen'} ${s.kind} slot at ${s.starts.replace('T', ' ')}`}
-                  onClick={() =>
-                    void save({ ...s, active: !s.active }, () =>
-                      setList((all) =>
-                        all.map((x) =>
-                          x.id === s.id ? { ...x, active: !s.active, version: s.version + 1 } : x,
-                        ),
-                      ),
+                  onClick={() => {
+                    // The booked count is worked out by the server, which refuses it here.
+                    const { booked, ...slot } = s
+                    void save({ ...slot, active: !s.active }, (saved) =>
+                      setList((all) => all.map((x) => (x.id === s.id ? { ...saved, booked } : x))),
                     )
-                  }
+                  }}
                 >
                   {s.active ? 'Close' : 'Reopen'}
                 </button>
@@ -76,6 +74,7 @@ export function SlotsDialog({
       </div>
       <Form
         key={formKey}
+        onInput={() => setError('')}
         onSubmit={(event) => {
           event.preventDefault()
           const form = new FormData(event.currentTarget)
@@ -102,7 +101,14 @@ export function SlotsDialog({
             </label>
             <label>
               Place
-              <input name="place" required minLength={2} maxLength={80} placeholder="Room 4" />
+              <input
+                name="place"
+                required
+                pattern="\s*\S.*\S\s*"
+                data-pattern-message="Place needs at least 2 characters."
+                maxLength={80}
+                placeholder="Room 4"
+              />
             </label>
             <DatePicker label="Date" name="day" required today={today} />
             <label>
