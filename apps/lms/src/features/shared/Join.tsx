@@ -3,16 +3,7 @@ import type { Lecture } from '@campus/contracts'
 import { Button } from '@campus/ui'
 import { Files } from './Files'
 import { OutsideLink } from './LessonText'
-import { minutesBetween, type Now } from './time'
-
-const early = 15
-const joinable = (x: Lecture, now: Now) =>
-  !!x.join &&
-  x.day === now.day &&
-  !!x.starts &&
-  !!x.ends &&
-  now.time < x.ends &&
-  minutesBetween(now.time, x.starts) <= early
+import { joinable, type Now } from './time'
 
 // The button appears 15 minutes before an online lecture starts and goes when it ends.
 export function Join({ lecture: x, now }: { lecture: Lecture; now: Now }) {

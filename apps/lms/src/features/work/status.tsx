@@ -1,11 +1,8 @@
 import type { LearnerWork } from '@campus/contracts'
 import { pretty } from '@campus/workspace/lib/format'
-import { addDays } from '../shared/time'
+import { addDays, missed, waiting } from '../shared/time'
 
-// A quiz can no longer be answered after its due date. An assignment can still be handed in late.
-export const missed = (x: LearnerWork, today: string) =>
-  !x.submitted && x.kind === 'Quiz' && x.due < today
-export const waiting = (x: LearnerWork, today: string) => !x.submitted && !missed(x, today)
+export { missed, waiting }
 
 export function DueBadge({ due, today }: { due: string; today: string }) {
   const [tone, text] =

@@ -15,6 +15,9 @@ type Session = {
   inboxLead?: string
   openInbox: (lead: string) => void
   busy: boolean
+  // Opens the sign-in or account window.
+  account: () => void
+  signOut: () => Promise<void>
 }
 export const WorkspaceContext = createContext<Session | null>(null)
 export function useWorkspace() {

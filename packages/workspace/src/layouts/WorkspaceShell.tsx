@@ -42,6 +42,8 @@ export function WorkspaceShell({ children, app }: { children: ReactNode; app?: A
 function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   const router = useRouter()
   const pathname = usePathname()
+  // Families have a phone app of their own, with its own header and menu.
+  const phone = pathname === paths['Phone app']
   const section = (Object.keys(paths) as Page[]).find((p) => paths[p] === pathname) ?? 'Apps'
   // The same product build can be opened directly or through the shell origin.
   const standalone =
@@ -106,7 +108,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           sessionStorage.setItem('tc-session', ticket)
         }
         sessionStorage.setItem('tc-school', payload.school)
-        if (data || auth) open(standalone ?? 'Apps')
+        if (data || auth) open(phone ? 'Phone app' : (standalone ?? 'Apps'))
         setSchoolMenu(false)
       }
       return true
@@ -191,7 +193,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   }, [])
   if (!data && requireLogin && !sso)
     return (
-      <div className="loading">
+      <div className={'loading' + (phone ? ' phone' : '')}>
         <Logo />
         <ThemeSelector />
         <section className="panel sign">
@@ -202,7 +204,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     )
   if (!data)
     return (
-      <div className="loading">
+      <div className={'loading' + (phone ? ' phone' : '')}>
         <Logo />
         {error ? (
           <>
@@ -270,6 +272,113 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   const bare = home || settings
   const schoolLabel = sso ? 'Your account' : bare ? 'Switch schools' : undefined
   const settingLinks = settingsPages.filter((page) => allowed(page, data.permissions))
+  const session = {
+    data,
+    open,
+    token,
+    sso,
+    busy,
+    refresh: () => load(),
+    renew,
+    inboxLead,
+    openInbox: (lead: string) => open('Inbox', lead),
+    account: accountMenu,
+    signOut,
+  }
+  const dialogs = (
+    <>
+      {account && (
+        <Dialog title="Your account" close={() => !signingOut && setAccount(false)}>
+          <div className="switcher">
+            <p>
+              <strong>{data.operator}</strong> · {data.crm.login}@{data.school}
+              <br />
+              {data.name}
+            </p>
+            {security(() => setAccount(false))}
+          </div>
+          <footer>
+            <Button
+              disabled={signingOut}
+              aria-busy={signingOut || undefined}
+              onClick={() => void signOut()}
+            >
+              {signingOut && <LoaderCircle className="spin" size={16} aria-hidden />}
+              {signingOut ? 'Signing out…' : 'Sign out'}
+            </Button>
+          </footer>
+        </Dialog>
+      )}
+      {ended && (
+        <Dialog title="Your session has ended" close={() => setEnded(false)}>
+          <div className="switcher">
+            <p>Sign in again to continue on this page. Copy any text you have not saved first.</p>
+          </div>
+          <footer>
+            <Button asChild>
+              <a href={signInUrl(window.location.pathname + window.location.search)}>
+                Sign in again
+              </a>
+            </Button>
+          </footer>
+        </Dialog>
+      )}
+      {login && (
+        <Dialog title="Sign in" close={() => setLogin(false)}>
+          <StaffLogin submit={(t) => load(undefined, t)} close={() => setLogin(false)} />
+          {(data.crm.staffOnly || sessionStorage.getItem('tc-staff')) && (
+            <footer>
+              {security(() => setLogin(false))}
+              <button className="text-action" onClick={() => void signOut()}>
+                Sign out
+              </button>
+            </footer>
+          )}
+        </Dialog>
+      )}
+      {schoolMenu && (
+        <Dialog title="Switch demo school" close={() => setSchoolMenu(false)}>
+          <div className="switcher">
+            <p>Each fictional school has its own records. Use sample data only.</p>
+            {(['maple', 'cedar'] as const).map((key) => (
+              <button key={key} disabled={busy} onClick={() => load(key)}>
+                <SchoolIcon size={20} />
+                {names[key]}
+                {key === data.school ? <Check size={18} /> : <ArrowRight size={18} />}
+              </button>
+            ))}
+            <button
+              onClick={() => {
+                setSchoolMenu(false)
+                setLogin(true)
+              }}
+            >
+              Sign in with a username
+              <ArrowRight size={18} />
+            </button>
+            {security(() => setSchoolMenu(false))}
+          </div>
+        </Dialog>
+      )}
+    </>
+  )
+  if (phone)
+    return (
+      <>
+        {allowed(section, data.permissions) ? (
+          <WorkspaceContext.Provider key={token} value={session}>
+            {children}
+          </WorkspaceContext.Provider>
+        ) : (
+          <div className="loading phone">
+            <Logo />
+            <p>Sign in as a parent or a student to use the phone app.</p>
+            <Button onClick={() => (sso ? setAccount(true) : setLogin(true))}>Sign in</Button>
+          </div>
+        )}
+        {dialogs}
+      </>
+    )
   return (
     <div
       className={
@@ -393,20 +502,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
               ))}
             </nav>
           )}
-          <WorkspaceContext.Provider
-            key={token}
-            value={{
-              data,
-              open,
-              token,
-              sso,
-              busy,
-              refresh: () => load(),
-              renew,
-              inboxLead,
-              openInbox: (lead) => open('Inbox', lead),
-            }}
-          >
+          <WorkspaceContext.Provider key={token} value={session}>
             {!allowed(section, data.permissions) ? (
               <div className="empty">
                 <p role="alert">You don’t have access to this page at {data.name}.</p>
@@ -422,79 +518,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           </WorkspaceContext.Provider>{' '}
         </div>
       </main>
-      {account && (
-        <Dialog title="Your account" close={() => !signingOut && setAccount(false)}>
-          <div className="switcher">
-            <p>
-              <strong>{data.operator}</strong> · {data.crm.login}@{data.school}
-              <br />
-              {data.name}
-            </p>
-            {security(() => setAccount(false))}
-          </div>
-          <footer>
-            <Button
-              disabled={signingOut}
-              aria-busy={signingOut || undefined}
-              onClick={() => void signOut()}
-            >
-              {signingOut && <LoaderCircle className="spin" size={16} aria-hidden />}
-              {signingOut ? 'Signing out…' : 'Sign out'}
-            </Button>
-          </footer>
-        </Dialog>
-      )}
-      {ended && (
-        <Dialog title="Your session has ended" close={() => setEnded(false)}>
-          <div className="switcher">
-            <p>Sign in again to continue on this page. Copy any text you have not saved first.</p>
-          </div>
-          <footer>
-            <Button asChild>
-              <a href={signInUrl(window.location.pathname + window.location.search)}>
-                Sign in again
-              </a>
-            </Button>
-          </footer>
-        </Dialog>
-      )}
-      {login && (
-        <Dialog title="Sign in" close={() => setLogin(false)}>
-          <StaffLogin submit={(t) => load(undefined, t)} close={() => setLogin(false)} />
-          {(data.crm.staffOnly || sessionStorage.getItem('tc-staff')) && (
-            <footer>
-              {security(() => setLogin(false))}
-              <button className="text-action" onClick={() => void signOut()}>
-                Sign out
-              </button>
-            </footer>
-          )}
-        </Dialog>
-      )}
-      {schoolMenu && (
-        <Dialog title="Switch demo school" close={() => setSchoolMenu(false)}>
-          <div className="switcher">
-            <p>Each fictional school has its own records. Use sample data only.</p>
-            {(['maple', 'cedar'] as const).map((key) => (
-              <button key={key} disabled={busy} onClick={() => load(key)}>
-                <SchoolIcon size={20} />
-                {names[key]}
-                {key === data.school ? <Check size={18} /> : <ArrowRight size={18} />}
-              </button>
-            ))}
-            <button
-              onClick={() => {
-                setSchoolMenu(false)
-                setLogin(true)
-              }}
-            >
-              Sign in with a username
-              <ArrowRight size={18} />
-            </button>
-            {security(() => setSchoolMenu(false))}
-          </div>
-        </Dialog>
-      )}
+      {dialogs}
     </div>
   )
 }

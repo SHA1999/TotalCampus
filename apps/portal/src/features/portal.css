@@ -123,3 +123,13 @@
 .portal-sandbox strong {
   font-size: 26px;
 }
+.portal-phone {
+  display: none;
+  color: var(--brand);
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .portal-phone {
+    display: inline;
+  }
+}

@@ -1,61 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { FileUp, X } from 'lucide-react'
-import { fileLimits, filesPerPlace, fileTypes, type FileRef } from '@campus/contracts'
+import { fileLimits, filesPerPlace } from '@campus/contracts'
 import { Button } from '@campus/ui'
-import { upload } from '@campus/api-client'
-import { useWorkspace } from '@campus/workspace/layouts/workspace'
-import { fileSize } from './Files'
+import { accept, fileSize, useUploads } from '@campus/workspace/features/files/files'
 
-type Item = Pick<FileRef, 'id' | 'name' | 'bytes'> & { done: number; problem?: string }
-
-// Uploads start as soon as files are chosen. The form saves once `busy` is false.
-export function useUploads(saved: FileRef[] = []) {
-  const { token } = useWorkspace()
-  const [items, setItems] = useState<Item[]>(() => saved.map((x) => ({ ...x, done: 1 })))
-  const running = useRef(new Map<string, AbortController>())
-  useEffect(() => {
-    const uploads = running.current
-    return () => uploads.forEach((x) => x.abort())
-  }, [])
-  const change = (id: string, fields: Partial<Item>) =>
-    setItems((list) => list.map((x) => (x.id === id ? { ...x, ...fields } : x)))
-  function add(files: File[], limit: number) {
-    for (const file of files.slice(0, filesPerPlace - items.length)) {
-      const id = crypto.randomUUID()
-      const item = { id, name: file.name, bytes: file.size, done: 0 }
-      const problem =
-        file.size > limit
-          ? `This file is larger than ${fileSize(limit)}.`
-          : file.size
-            ? undefined
-            : 'This file is empty.'
-      setItems((list) => [...list, { ...item, problem }])
-      if (problem) continue
-      const controller = new AbortController()
-      running.current.set(id, controller)
-      upload(file, token, id, (done) => change(id, { done }), controller.signal)
-        .catch((err) => {
-          if (!controller.signal.aborted) change(id, { problem: (err as Error).message })
-        })
-        .finally(() => running.current.delete(id))
-    }
-  }
-  function remove(id: string) {
-    running.current.get(id)?.abort()
-    setItems((list) => list.filter((x) => x.id !== id))
-  }
-  return {
-    items,
-    add,
-    remove,
-    ids: items.map((x) => x.id),
-    busy: items.some((x) => x.done < 1 || x.problem),
-  }
-}
-
-const accept = Object.keys(fileTypes)
-  .map((x) => '.' + x)
-  .join()
+export { useUploads }
 export function FilePicker({
   uploads: { items, add, remove },
   limit,

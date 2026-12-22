@@ -1,17 +1,8 @@
 'use client'
-import { useState } from 'react'
-import type {
-  CheckoutOrder,
-  FamilyBill,
-  FamilyChild,
-  FamilyPayments,
-  FamilyRecord,
-} from '@campus/contracts'
+import type { FamilyBill, FamilyChild, FamilyPayments, FamilyRecord } from '@campus/contracts'
 import { Button, Dialog } from '@campus/ui'
-import { request } from '@campus/api-client'
-import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
-import { useReport } from '@campus/workspace/features/forms/shared'
+import { usePayment } from './usePayment'
 
 const state = (bill: FamilyBill, today: string) =>
   !bill.outstanding
@@ -25,23 +16,6 @@ const orderStatus: Record<FamilyPayments['orders'][number]['status'], string> = 
   Refunded: 'Refunded',
 }
 
-type Checkout = { order: CheckoutOrder; error: string; busy: boolean }
-type RazorpayWindow = Window & {
-  Razorpay?: new (options: Record<string, unknown>) => { open: () => void }
-}
-
-// Razorpay's hosted checkout, loaded only when the school uses the live test gateway.
-function loadRazorpay() {
-  return new Promise<void>((resolve, reject) => {
-    if ((window as RazorpayWindow).Razorpay) return resolve()
-    const script = document.createElement('script')
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
-    script.onload = () => resolve()
-    script.onerror = () => reject(new Error('Could not open the payment page. Try again.'))
-    document.body.appendChild(script)
-  })
-}
-
 export function FeesView({
   record,
   child,
@@ -53,84 +27,9 @@ export function FeesView({
   today: string
   reload: () => Promise<void>
 }) {
-  const { token } = useWorkspace()
-  const payments = useReport<FamilyPayments>('portal/payments')
-  const open = record.bills.filter((bill) => bill.outstanding > 0)
-  // Only a guardian pays. A student sign-in sees the same bills without the button.
-  const canPay = !!child.relationship && child.active
-  const [skipped, setSkipped] = useState<string[]>([])
-  const chosen = open.filter((bill) => !skipped.includes(bill.id))
-  const total = chosen.reduce((sum, bill) => sum + bill.outstanding, 0)
-  const due = record.bills.reduce((sum, bill) => sum + bill.outstanding, 0)
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID())
-  const [checkout, setCheckout] = useState<Checkout>()
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
-  const [starting, setStarting] = useState(false)
-
-  async function finish(order: CheckoutOrder, result: { payment: string; signature: string }) {
-    await request(`portal/payments/${order.id}/confirm`, token, result)
-    setCheckout(undefined)
-    setRequestId(crypto.randomUUID())
-    setMessage(`${exactMoney(order.amount)} paid. The payment shows on each bill below.`)
-    await Promise.all([reload(), payments.reload()])
-  }
-
-  async function start() {
-    if (starting) return
-    setStarting(true)
-    setError('')
-    setMessage('')
-    try {
-      const order = await request<CheckoutOrder>('portal/payments', token, {
-        requestId,
-        bills: chosen.map((bill) => bill.id),
-      })
-      if (order.gateway === 'Sandbox') setCheckout({ order, error: '', busy: false })
-      else {
-        await loadRazorpay()
-        const Razorpay = (window as RazorpayWindow).Razorpay!
-        new Razorpay({
-          key: order.keyId,
-          order_id: order.gatewayOrder,
-          amount: order.amount,
-          currency: 'INR',
-          name: order.school,
-          description: chosen.map((bill) => bill.label).join(', '),
-          handler: (r: { razorpay_payment_id: string; razorpay_signature: string }) =>
-            void finish(order, {
-              payment: r.razorpay_payment_id,
-              signature: r.razorpay_signature,
-            }).catch((err) => setError((err as Error).message)),
-        }).open()
-      }
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setStarting(false)
-    }
-  }
-
-  async function simulate(outcome: 'success' | 'failure') {
-    if (!checkout || checkout.busy) return
-    const { order } = checkout
-    setCheckout({ ...checkout, busy: true, error: '' })
-    try {
-      const result = await request<{ failed?: true; payment: string; signature: string }>(
-        `portal/payments/${order.id}/sandbox`,
-        token,
-        { outcome },
-      )
-      if (result.failed) {
-        setCheckout({ order, busy: false, error: 'The test payment failed. Nothing was charged.' })
-        return
-      }
-      await finish(order, result)
-    } catch (err) {
-      setCheckout({ order, busy: false, error: (err as Error).message })
-    }
-  }
-
+  const { payments, open, canPay, chosen, total, due, choose, start, starting, ...payment } =
+    usePayment(record, child, reload)
+  const { checkout, setCheckout, simulate, paid, error } = payment
   return (
     <section className="panel" aria-label="Fees">
       <div className="finance-heading">
@@ -148,9 +47,9 @@ export function FeesView({
           </Button>
         )}
       </div>
-      {message && (
+      {paid !== undefined && (
         <p className="portal-paid" role="status">
-          {message}
+          {exactMoney(paid)} paid. The payment shows on each bill below.
         </p>
       )}
       {error && <div role="alert">{error}</div>}
@@ -162,16 +61,9 @@ export function FeesView({
               <label className="check">
                 <input
                   type="checkbox"
-                  checked={!skipped.includes(bill.id)}
+                  checked={chosen.includes(bill)}
                   aria-label={`Pay ${bill.label}`}
-                  onChange={(event) => {
-                    setSkipped(
-                      event.target.checked
-                        ? skipped.filter((id) => id !== bill.id)
-                        : [...skipped, bill.id],
-                    )
-                    setRequestId(crypto.randomUUID())
-                  }}
+                  onChange={(event) => choose(bill.id, event.target.checked)}
                 />
                 <h3>{bill.label}</h3>
               </label>

@@ -1,39 +1,12 @@
-import { useState } from 'react'
 import { FileAudio, FileText, FileVideo, Image as Picture } from 'lucide-react'
 import type { FileRef } from '@campus/contracts'
-import { request } from '@campus/api-client'
-import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { fileSize, useOpenFile } from '@campus/workspace/features/files/files'
 
-export const fileSize = (bytes: number) =>
-  bytes < 1024 * 1024
-    ? Math.max(1, Math.round(bytes / 1024)) + ' KB'
-    : Math.round(bytes / 1024 / 1024) + ' MB'
 const icons = { video: FileVideo, audio: FileAudio, image: Picture }
 
 // Videos, sound and pictures open under their name. Other files open in a new tab or download.
 export function Files({ files }: { files: FileRef[] }) {
-  const { token } = useWorkspace()
-  const [shown, setShown] = useState<FileRef & { src: string }>()
-  const [problem, setProblem] = useState('')
-  async function open(file: FileRef) {
-    setProblem('')
-    if (shown?.id === file.id) return setShown(undefined)
-    const media = /^(video|audio|image)\//.test(file.kind)
-    const download = file.kind.startsWith('application/vnd')
-    // Browsers allow a new tab only directly after the click.
-    const tab = media || download ? null : window.open('', '_blank')
-    if (tab) tab.opener = null
-    try {
-      const { path } = await request<{ path: string }>('learning/files/' + file.id, token)
-      const src = '/api/' + path
-      if (media) setShown({ ...file, src })
-      else if (tab) tab.location.replace(src)
-      else window.location.assign(src)
-    } catch (err) {
-      tab?.close()
-      setProblem((err as Error).message)
-    }
-  }
+  const { shown, open, problem, setProblem } = useOpenFile()
   if (!files.length) return null
   return (
     <div className="lms-files">

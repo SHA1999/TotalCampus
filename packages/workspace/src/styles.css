@@ -553,6 +553,21 @@ kbd {
 .loading {
   padding-top: 32vh;
 }
+/* Signing in to the family phone app, in its green. */
+.loading.phone,
+body:has(.m-app) .modal {
+  color-scheme: light;
+  --brand: #0f6b4d;
+  --on-brand: #fff;
+  --hover: #0a4532;
+}
+.loading.phone {
+  min-height: 100dvh;
+  padding-top: 20vh;
+  align-content: start;
+  background: #f3f5fa;
+  color: #0f1b33;
+}
 .board {
   display: flex;
   gap: 12px;

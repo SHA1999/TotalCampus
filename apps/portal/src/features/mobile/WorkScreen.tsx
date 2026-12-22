@@ -1,0 +1,95 @@
+import { useState } from 'react'
+import type { Learning, LearnerWork } from '@campus/contracts'
+import { addDays, count, missed, waiting } from '@campus/workspace/lib/lectures'
+import { pretty } from '@campus/workspace/lib/format'
+import { firstName, usePhone } from './phone'
+import { useData } from './store'
+import { Card, Empty, Icon, Pending, Pill, Row, Screen, Segments, type Tone } from './ui'
+
+export function DuePill({ work: x, today }: { work: LearnerWork; today: string }) {
+  const [tone, text]: [Tone, string] =
+    x.marks !== null
+      ? ['good', `${x.marks} of ${x.maximum}`]
+      : x.submitted
+        ? x.late
+          ? ['warn', 'Handed in late']
+          : ['good', 'Handed in']
+        : missed(x, today)
+          ? ['bad', 'Missed']
+          : x.due < today
+            ? ['bad', 'Was due ' + pretty(x.due)]
+            : x.due === today
+              ? ['bad', 'Due today']
+              : x.due === addDays(today, 1)
+                ? ['warn', 'Tomorrow']
+                : ['good', pretty(x.due)]
+  return <Pill tone={tone}>{text}</Pill>
+}
+
+const kinds: Record<string, { title: string; kind: string }> = {
+  homework: { title: 'Homework', kind: 'Assignment' },
+  quizzes: { title: 'Quizzes', kind: 'Quiz' },
+}
+
+export function WorkScreen() {
+  const { child, parent, today, route, go } = usePhone()
+  const { data, error, reload } = useData<Learning>('learning/students/' + child.id)
+  const [view, setView] = useState<'todo' | 'done'>('todo')
+  const only = kinds[route.id ?? '']
+  const work = (data?.work ?? []).filter((x) => !only || x.kind === only.kind)
+  const todo = work.filter((x) => waiting(x, today)).sort((a, b) => a.due.localeCompare(b.due))
+  const done = work
+    .filter((x) => !waiting(x, today))
+    .sort((a, b) => (b.submitted ?? b.due).localeCompare(a.submitted ?? a.due))
+  const shown = view === 'todo' ? todo : done
+  return (
+    <Screen
+      title={only?.title ?? (parent ? 'Homework' : 'Classwork')}
+      sub={
+        (parent ? firstName(child.name) + ', ' : '') +
+        (data ? `${todo.length} to do, ${done.length} done` : '…')
+      }
+    >
+      {!data ? (
+        <Pending error={error} reload={reload} />
+      ) : (
+        <>
+          <Card label="Show" className="m-tight">
+            <Segments
+              label="Show"
+              value={view}
+              choose={setView}
+              options={[
+                { value: 'todo', label: `To do ${todo.length}` },
+                { value: 'done', label: `Done ${done.length}` },
+              ]}
+            />
+          </Card>
+          {shown.length ? (
+            <Card label={view === 'todo' ? 'To do' : 'Done'}>
+              <ul className="m-list">
+                {shown.map((x) => (
+                  <Row
+                    key={x.id}
+                    start={<Icon name={x.kind === 'Quiz' ? 'quiz' : 'homework'} />}
+                    title={x.title}
+                    sub={[
+                      x.subject,
+                      x.minutes ? count(x.minutes, 'minute') : count(x.maximum, 'mark'),
+                    ].join(', ')}
+                    end={<DuePill work={x} today={today} />}
+                    open={() => go('task', x.id)}
+                  />
+                ))}
+              </ul>
+            </Card>
+          ) : (
+            <Empty icon={only?.kind === 'Quiz' ? 'quiz' : 'homework'}>
+              {view === 'todo' ? 'Nothing to do right now.' : 'Nothing handed in yet.'}
+            </Empty>
+          )}
+        </>
+      )}
+    </Screen>
+  )
+}

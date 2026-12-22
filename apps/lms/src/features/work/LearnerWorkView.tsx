@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import NextLink from 'next/link'
 import type { LearnerWorkDetail, SubmitCommand } from '@campus/contracts'
 import { Button, Form, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { pretty } from '@campus/workspace/lib/format'
+import { useAnswers } from '@campus/workspace/features/work/useAnswers'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { linkInput } from '../classes/ContentDialogs'
@@ -180,19 +181,6 @@ function StartQuiz({
   )
 }
 
-// Counts down from what the server says is left, so a wrong clock on the device does not matter.
-function useCountdown(seconds: number | null) {
-  const [ends] = useState(() => performance.now() + (seconds ?? 0) * 1000)
-  const read = () => Math.max(0, Math.ceil((ends - performance.now()) / 1000))
-  const [left, setLeft] = useState(seconds ?? 0)
-  useEffect(() => {
-    if (seconds === null) return
-    const timer = setInterval(() => setLeft(read()), 500)
-    return () => clearInterval(timer)
-  }, [])
-  return left
-}
-
 function AnswerForm({
   work,
   path,
@@ -205,40 +193,15 @@ function AnswerForm({
   expired: () => void
 }) {
   const { token } = useWorkspace()
-  const [answers, setAnswers] = useState<(number | null)[]>(
-    () => work.attempt?.answers ?? work.questions.map(() => null),
+  const { answers, setAnswers, timed, left, saved, blank, saving, setSaving } = useAnswers(
+    work,
+    path,
+    expired,
   )
-  const timed = work.attempt !== null
-  const left = useCountdown(work.attempt?.seconds ?? null)
   const uploads = useUploads(work.submission?.files)
-  const [kept, setKept] = useState(answers)
-  const [retry, setRetry] = useState(0)
-  const saves = useRef(Promise.resolve())
-  const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState('')
   const { ask, confirmation } = useConfirmation()
   const quiz = work.kind === 'Quiz'
-  const blank = answers.filter((x) => x === null).length
-  // Keeps each choice on the server, in order, shortly after it is made.
-  useEffect(() => {
-    if (!timed || kept === answers) return
-    const timer = setTimeout(() => {
-      saves.current = saves.current.then(() =>
-        request(path + '/answers', token, { answers }).then(
-          () => setKept(answers),
-          () => void setTimeout(() => setRetry((x) => x + 1), 4000),
-        ),
-      )
-    }, 600)
-    return () => clearTimeout(timer)
-  }, [answers, retry])
-  const over = timed && left === 0
-  useEffect(() => {
-    if (!over || saving) return
-    setSaving(true)
-    const command = { body: '', link: '', answers, version: 0 } satisfies SubmitCommand
-    request(path, token, command).then(expired, expired)
-  }, [over])
   async function send(form: FormData) {
     if (saving) return
     if (quiz) {
@@ -314,7 +277,7 @@ function AnswerForm({
           {quiz && (
             <span role="status">
               {work.questions.length - blank} of {work.questions.length} answered
-              {timed && (kept === answers ? ', saved' : ', saving…')}
+              {timed && (saved ? ', saved' : ', saving…')}
             </span>
           )}
           <Button disabled={saving || uploads.busy}>{saving ? 'Saving…' : 'Hand in'}</Button>

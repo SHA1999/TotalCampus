@@ -630,6 +630,36 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 **Who:** Parent. **Where:** LMS → **My classes** → the subject → **Announcements**.
 **Example:** Suresh Rao reads that the class should bring some thick card for the next lecture. Parents do not see the students' discussion or the Join link.
 
+## Phone app: students and parents
+
+Families open `/m` on a phone. It shows the same records as the portal and LMS, and follows the same rules. These use cases follow the learning demo family: **Tanvi Rao** in Class 7 LMS and her father **Suresh Rao**.
+
+### PHN-01 Use the phone app as a student
+
+**Who:** Student. **Where:** `/m` → **Timetable**, **Lessons**, **Classwork**.
+**Example:** Tanvi looks at next week's classes, marks the lesson Equivalent fractions as done and moves on to Adding fractions. She starts writing the Fractions worksheet, looks at the timetable, comes back to find her answer still there, and hands it in. It moves to **Done**.
+**Checks:** the phone's back button returns to the last screen, and no screen scrolls sideways.
+
+### PHN-02 Take a timed quiz on the phone
+
+**Who:** Student. **Where:** `/m` → **Classwork** → the quiz → **Start quiz**.
+**Example:** Tanvi answers one question at a time while the time left shows at the top. After a reload the first answer is still there and the clock has kept running. **Finish** warns that one question is blank, and she hands it in.
+
+### PHN-03 Pay fees on the phone as a parent
+
+**Who:** Parent. **Where:** `/m` → **Fees** → **Pay**.
+**Example:** Suresh ticks the bills to pay. A test payment set to fail says nothing was charged. The next one succeeds, a tick appears and the bill moves to **Paid**. Tanvi sees the bill on her phone without a pay button.
+
+### PHN-04 Ask for leave on the phone as a parent
+
+**Who:** Parent. **Where:** `/m` → **Attendance** → **Ask for leave**.
+**Example:** Suresh opens the sheet, pulls it down to close it, opens it again, chooses **Not well** and sends the request. It shows **Pending** until he cancels it. Tanvi sees the request but cannot ask for leave.
+
+### PHN-05 Write to a teacher and read alerts on the phone
+
+**Who:** Parent. **Where:** `/m` → **Messages** and **Alerts**.
+**Example:** Suresh asks the Science teacher which torch to buy, reads the answer and replies. He then marks every alert read and turns off in-app alerts for notices. SMS stays unavailable until the school sets it up.
+
 ## Online admissions and certificates
 
 ### ADM-01 Open online applications with a fee and interview slots
