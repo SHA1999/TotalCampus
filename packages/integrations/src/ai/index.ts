@@ -11,5 +11,5 @@ export const aiAdapters: Record<Exclude<AiProvider, 'Sample'>, AiAdapter> = {
   Gemini: gemini,
   Custom: custom,
 }
-export { AiFailed, type AiAsk, type AiReply, type AiTrouble } from './types'
+export { AiFailed, retryPauses, type AiAsk, type AiReply, type AiTrouble } from './types'
 export { customUrl, customWith, publicAddress } from './custom'

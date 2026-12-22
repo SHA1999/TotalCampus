@@ -1,3 +1,4 @@
+import { setTimeout } from 'node:timers/promises'
 import type { AiModel } from '@campus/contracts'
 import type { Account } from '../http'
 
@@ -16,7 +17,8 @@ export type AiAdapter = {
   ask: (account: Account, ask: AiAsk) => Promise<AiReply>
 }
 
-export type AiTrouble = 'Key' | 'Model' | 'Busy' | 'Declined' | 'Long' | 'Unreadable' | 'Down'
+export type AiTrouble =
+  'Key' | 'Model' | 'Busy' | 'Crowded' | 'Declined' | 'Long' | 'Unreadable' | 'Down'
 export class AiFailed extends Error {
   constructor(
     public trouble: AiTrouble,
@@ -32,7 +34,8 @@ export const mostTokens = 16000
 
 export function troubleOf(status: number): AiTrouble {
   if (status === 401 || status === 403) return 'Key'
-  if (status === 402 || status === 429 || status === 529) return 'Busy'
+  if (status === 402 || status === 429) return 'Busy'
+  if (status === 503 || status === 529) return 'Crowded'
   if (status === 400 || status === 404 || status === 422) return 'Model'
   return 'Down'
 }
@@ -49,24 +52,33 @@ export function readJson(text: unknown): unknown {
 export const tokens = (value: unknown) =>
   typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : 0
 
+// Tests make these shorter.
+export const retryPauses = [2000, 5000, 10000]
 // Sends to a fixed provider address. Listing models is quick, but writing a quiz can take a minute.
 export async function callAi(
   url: string,
   headers: Record<string, string>,
   body?: object,
 ): Promise<any> {
-  let response: Response
-  try {
-    response = await fetch(url, {
-      method: body ? 'POST' : 'GET',
-      headers: { ...headers, ...(body ? { 'content-type': 'application/json' } : {}) },
-      body: body && JSON.stringify(body),
-      redirect: 'error',
-      signal: AbortSignal.timeout(body ? 100000 : 15000),
-    })
-    if (response.ok) return await response.json()
-  } catch {
-    throw new AiFailed('Down')
+  const signal = AbortSignal.timeout(body ? 100000 : 15000)
+  let trouble: AiFailed
+  // A crowded provider turns requests away at once and without charge, so ask again after a pause.
+  for (const pause of [...retryPauses, 0]) {
+    try {
+      const response = await fetch(url, {
+        method: body ? 'POST' : 'GET',
+        headers: { ...headers, ...(body ? { 'content-type': 'application/json' } : {}) },
+        body: body && JSON.stringify(body),
+        redirect: 'error',
+        signal,
+      })
+      if (response.ok) return await response.json()
+      trouble = new AiFailed(troubleOf(response.status), response.status)
+      if (trouble.trouble !== 'Crowded' || !pause) break
+      await setTimeout(pause, undefined, { signal })
+    } catch {
+      throw new AiFailed('Down')
+    }
   }
-  throw new AiFailed(troubleOf(response.status), response.status)
+  throw trouble!
 }

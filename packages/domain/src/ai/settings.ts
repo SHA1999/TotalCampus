@@ -30,10 +30,12 @@ const troubles = {
   Model:
     'The AI provider does not accept this model. An administrator can choose another in School settings, under AI.',
   Busy: 'The AI account has reached a limit or has no credit left. Try again in a few minutes.',
+  Crowded:
+    'The AI provider has too many requests right now. Try again in a few minutes, or ask an administrator to choose another model.',
   Declined: 'The AI declined to write about this. Change the topic and try again.',
   Long: 'The answer was too long. Ask for fewer questions or a narrower topic.',
   Unreadable: 'The AI did not send a usable answer. Try again.',
-  Down: 'The AI provider did not answer. Try again in a moment.',
+  Down: 'The AI provider did not answer. Try again in a few minutes. If this goes on, an administrator can choose another model.',
 } as const
 // A 502 keeps a provider's trouble apart from a mistake in the request.
 export function aiProblem(err: unknown) {

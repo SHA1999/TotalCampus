@@ -2,7 +2,8 @@ import { callAi, AiFailed, mostTokens, readJson, tokens, type AiAdapter } from '
 
 const base = 'https://generativelanguage.googleapis.com/v1beta/'
 const headers = (key: string) => ({ 'x-goog-api-key': key })
-const other = /image|tts|audio|live|embedding|robotics|computer-use/
+const other =
+  /image|banana|omni|tts|audio|live|transcribe|embedding|robotics|computer-use|customtools|decision/
 type Listed = { name: string; displayName?: string; supportedGenerationMethods?: string[] }
 
 export const gemini: AiAdapter = {

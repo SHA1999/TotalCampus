@@ -6,6 +6,7 @@ import {
   customUrl,
   customWith,
   publicAddress,
+  retryPauses,
 } from '../packages/integrations/dist/index.js'
 import { toQuestions } from '../packages/domain/dist/ai/index.js'
 
@@ -16,6 +17,7 @@ const ask = {
   name: 'quiz',
   schema: { type: 'object', properties: {}, required: [], additionalProperties: false },
 }
+retryPauses.splice(0, retryPauses.length, 1, 1)
 const trouble = (name) => (err) => err instanceof AiFailed && err.trouble === name
 
 // Answers one request and returns what was sent.
@@ -115,7 +117,8 @@ test('A provider that fails gives a reason without its own text', async () => {
       [401, 'Key'],
       [429, 'Busy'],
       [404, 'Model'],
-      [503, 'Down'],
+      [500, 'Down'],
+      [503, 'Crowded'],
     ]) {
       const refused = Response.json({ error: { message: 'private' } }, { status })
       await assert.rejects(
@@ -125,6 +128,40 @@ test('A provider that fails gives a reason without its own text', async () => {
     }
     await assert.rejects(answering(Error('timeout'), go), trouble('Down'))
   }
+})
+
+test('A crowded provider is asked again before the teacher sees a message', async () => {
+  const native = globalThis.fetch
+  let asked = 0
+  globalThis.fetch = async () => {
+    asked += 1
+    if (asked < 3) return Response.json({}, { status: 503 })
+    return Response.json({
+      candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '{"a":1}' }] } }],
+    })
+  }
+  try {
+    const { answer } = await aiAdapters.Gemini.ask({ key: 'k' }, ask)
+    assert.deepEqual(answer, { a: 1 })
+    assert.equal(asked, 3)
+    // A limit on the account does not pass in seconds, so it is reported at once.
+    asked = 0
+    globalThis.fetch = async () => ((asked += 1), Response.json({}, { status: 429 }))
+    await assert.rejects(aiAdapters.Gemini.ask({ key: 'k' }, ask), trouble('Busy'))
+    assert.equal(asked, 1)
+  } finally {
+    globalThis.fetch = native
+  }
+})
+
+test('Only Gemini models that write text are offered', async () => {
+  const names = ['gemini-3.8-flash', 'gemini-omni-1.2-flash', 'gemini-nano-banana-3']
+  const models = [...names, 'gemini-transcribe-1', 'gemini-3.8-flash-tts'].map((x) => ({
+    name: 'models/' + x,
+    supportedGenerationMethods: ['generateContent'],
+  }))
+  const { result } = await answering({ models }, () => aiAdapters.Gemini.models({ key: 'k' }))
+  assert.deepEqual(result, [{ id: 'gemini-3.8-flash', name: 'gemini-3.8-flash' }])
 })
 
 test('A custom provider works with or without support for a schema', async () => {

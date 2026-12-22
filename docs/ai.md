@@ -40,5 +40,7 @@ One person can send 30 requests in ten minutes. Migration 051 adds the settings 
 ## Limits
 
 - The adapters are tested with simulated providers. Try each real key once before teachers depend on it.
+- A provider that is overloaded is asked again up to three times. After 100 seconds the teacher is asked to try later.
+- Google uses what is sent on Gemini's free tier to improve its products. A paid key does not have this rule.
 - AI can be wrong. The form asks teachers to check each answer.
 - There is no AI for students. That needs a decision on consent and on what children may send to a provider.
