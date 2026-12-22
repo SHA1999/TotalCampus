@@ -342,7 +342,8 @@ export class AuthController {
     if (!loginName.safeParse(login).success)
       throw new HttpException('Record not found for this school.', 404)
     const parsed = accountChange.safeParse(body)
-    if (!parsed.success) throw new HttpException('Check the submitted fields.', 400)
+    if (!parsed.success)
+      throw new HttpException('This account change is not available. Refresh and try again.', 400)
     if (identityMode() === 'keycloak') return secureMember(auth, login, parsed.data.change)
     return run(auth, (tx) => secureAccount(tx, login, parsed.data.change))
   }

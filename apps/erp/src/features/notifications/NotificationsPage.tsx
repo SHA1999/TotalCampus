@@ -257,6 +257,7 @@ function TemplateDialog({
             name="providerTemplate"
             maxLength={100}
             pattern="[A-Za-z0-9_\-]*"
+            data-pattern-message="A template name has only letters, numbers, - and _."
             defaultValue={template.providerTemplate}
           />
           {msg91 && sms && <small className="muted">MSG91 sends only approved templates.</small>}

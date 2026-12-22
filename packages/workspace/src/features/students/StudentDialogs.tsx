@@ -17,7 +17,13 @@ type Actions = {
   done: (message: string) => Promise<void>
 }
 
-export function CreateSection({ token, grade, year, close, done }: Actions & { grade: string; year?: number }) {
+export function CreateSection({
+  token,
+  grade,
+  year,
+  close,
+  done,
+}: Actions & { grade: string; year?: number }) {
   const [id] = useState(() => crypto.randomUUID())
   const [name, setName] = useState('')
   const [error, setError] = useState('')
@@ -36,13 +42,9 @@ export function CreateSection({ token, grade, year, close, done }: Actions & { g
           event.preventDefault()
           if (saving) return
           const form = new FormData(event.currentTarget)
-          if (!selectedGrade) {
-            setError('Select a class for this section.')
-            return
-          }
           const normalizedName = name.trim().toUpperCase()
           if (!/^[A-Z0-9]{1,12}$/.test(normalizedName)) {
-            setError('Enter a section name of 1–12 letters or numbers.')
+            setError('Section name can only have letters and numbers, up to 12.')
             return
           }
           setSaving(true)
@@ -158,11 +160,15 @@ export function EditPlacement({
     sectionId ? 'erp/sections/' + sectionId + '/rolls' : undefined,
   )
   const currentYear = sections.find((section) => section.id === previous?.sectionId)?.year
-  const eligible = sections.filter((s) => s.grade === student.grade && (!previous || s.year === currentYear))
+  const eligible = sections.filter(
+    (s) => s.grade === student.grade && (!previous || s.year === currentYear),
+  )
   const selected = eligible.find((s) => s.id === sectionId)
   const current = previous?.sectionId === sectionId
   const full = selected && availableSeats(selected) <= 0 && !current
-  const taken = (rolls ?? []).some((record) => record.id !== student.id && record.roll === Number(roll))
+  const taken = (rolls ?? []).some(
+    (record) => record.id !== student.id && record.roll === Number(roll),
+  )
   const title = previous ? 'Edit placement' : 'Assign placement'
 
   return (
@@ -176,18 +182,8 @@ export function EditPlacement({
         onSubmit={async (event) => {
           event.preventDefault()
           if (saving) return
-          if (!selected) {
-            setError('Choose a section for this student’s class.')
-            return
-          }
-          if (full || taken) {
-            setError(
-              full
-                ? 'This section is full. Choose another section.'
-                : 'This roll number is already in use. Choose another number.',
-            )
-            return
-          }
+          // The message for a full section or a used roll number is already beside its field.
+          if (!selected || full || taken) return
           setSaving(true)
           setError('')
           try {
@@ -234,10 +230,14 @@ export function EditPlacement({
                       }
                     })}
                   />
-                  <small>{previous && currentYear ? `Placement corrections stay in Class ${student.grade}, ${academicYear(currentYear)}. Use annual history for a new year.` : `Available sections are limited to Class ${student.grade}.`}</small>
+                  <small>
+                    {previous && currentYear
+                      ? `Placement corrections stay in Class ${student.grade}, ${academicYear(currentYear)}. Use annual history for a new year.`
+                      : `Available sections are limited to Class ${student.grade}.`}
+                  </small>
                 </label>
                 {full && (
-                  <p className="full student-inline-warning">
+                  <p className="full" role="alert">
                     This section is full. Choose another section or{' '}
                     <button type="button" onClick={createSection} disabled={saving}>
                       create a new one
@@ -264,14 +264,16 @@ export function EditPlacement({
                   <small>Unique within the selected section, from 1 to 999.</small>
                 </label>
                 {taken && (
-                  <p className="full student-inline-warning">
-                    This roll number is already in use within the selected section.
+                  <p className="full" role="alert">
+                    This roll number is already in use in the section. Choose another number.
                   </p>
                 )}
               </>
             ) : (
               <p className="full student-dialog-copy">
-                There are no sections for Class {student.grade}{currentYear ? ` in ${academicYear(currentYear)}` : ''} yet. Create a section before assigning this student.
+                There are no sections for Class {student.grade}
+                {currentYear ? ` in ${academicYear(currentYear)}` : ''} yet. Create a section before
+                assigning this student.
               </p>
             )}
           </div>
@@ -305,7 +307,9 @@ export function EditPlacement({
               Create section
             </Button>
           ) : (
-            <Button disabled={saving}>{saving ? 'Saving…' : 'Save placement'}</Button>
+            <Button disabled={saving || full || taken}>
+              {saving ? 'Saving…' : 'Save placement'}
+            </Button>
           )}
         </footer>
       </Form>

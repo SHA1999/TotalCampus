@@ -33,6 +33,7 @@ export function ContactFields({ model }: { model: EditorModel }) {
               name="phone"
               readOnly={!!person?.lead}
               pattern="[6-9][0-9]{9}"
+              data-pattern-message="Enter a 10-digit mobile number that starts with 6, 7, 8 or 9."
               defaultValue={person?.phone}
             />
           </label>

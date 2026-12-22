@@ -243,14 +243,14 @@ export function WeekDialog({
             <input
               type="time"
               required
-              aria-label="Starts"
+              aria-label="Start time"
               value={row.starts}
               onChange={(event) => change(row.key, { starts: event.target.value })}
             />
             <input
               type="time"
               required
-              aria-label="Ends"
+              aria-label="End time"
               value={row.ends}
               onChange={(event) => change(row.key, { ends: event.target.value })}
             />

@@ -311,6 +311,58 @@ svg {
   padding: 17px 23px;
   border-bottom: 1px solid var(--edge);
 }
+/* In a dialog every message sits just above the buttons, and both stay in view while the form scrolls. */
+.modal {
+  scroll-padding: 24px 0 140px;
+}
+.modal form:has(> footer) {
+  display: flex;
+  flex-direction: column;
+}
+.modal:not(.confirmation) footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  order: 2;
+  background: var(--surface);
+}
+.modal [role='alert'] {
+  margin: 12px 24px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.modal .grid [role='alert'] {
+  margin: 0;
+}
+.modal form:has(> footer) > [role='alert'] {
+  position: sticky;
+  bottom: 82px;
+  z-index: 1;
+  margin: 0 24px 14px;
+  /* Fields scroll behind it, so the tint needs a solid colour below. */
+  background: linear-gradient(var(--danger-bg), var(--danger-bg)) var(--surface);
+  /* Covers the gap above the buttons. */
+  box-shadow: 0 12px 0 var(--surface);
+}
+.modal form > .form-error {
+  order: 1;
+}
+.modal form > .form-error ~ [role='alert'] {
+  display: none;
+}
+.modal [aria-invalid='true']:is(input, textarea, .select-trigger, .checkbox):is(*, :focus-visible) {
+  border-color: var(--danger);
+  outline-color: color-mix(in srgb, var(--danger) 24%, transparent);
+}
+@media (max-width: 650px) {
+  .modal [role='alert'],
+  .modal form:has(> footer) > [role='alert'] {
+    margin-inline: 15px;
+  }
+  .modal:not(.confirmation) :is(header, footer) {
+    padding-inline: 15px;
+  }
+}
 
 /* A tinted track holds the choices and the current one is filled, so it stands out on any panel. */
 .tabs {

@@ -184,6 +184,7 @@ export function PlanDialog({
                 inputMode="decimal"
                 required
                 pattern="\d{1,3}(\.\d{1,2})?"
+                data-pattern-message="Enter a share as a number, such as 25 or 33.33."
                 placeholder="25"
                 value={part.percent}
                 onChange={(event) => changePart(part.key, { percent: event.target.value })}

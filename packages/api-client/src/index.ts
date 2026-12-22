@@ -14,13 +14,20 @@ export function signInUrl(
   return '/api/auth/oidc/login?' + query
 }
 
+const unavailable = 'The server cannot be reached. Check your connection and try again.'
+// A dropped connection rejects with the browser's own words, such as "Failed to fetch".
+const reach = (url: string, options: RequestInit) =>
+  fetch(url, options).catch(() => {
+    throw Error(unavailable)
+  })
+
 export async function request<T>(
   url: string,
   token?: string,
   data?: unknown,
   method?: string,
 ): Promise<T> {
-  const response = await fetch('/api/' + url, {
+  const response = await reach('/api/' + url, {
     method: method ?? (data ? 'POST' : 'GET'),
     cache: 'no-store',
     headers: {
@@ -32,7 +39,7 @@ export async function request<T>(
   })
   if (!response.ok) {
     const info = await response.json().catch(() => null)
-    const message = info?.message || 'The demo API is unavailable. Check that it is running.'
+    const message = info?.message || unavailable
     if (!token && (response.status === 401 || /membership is inactive/.test(message)))
       globalThis.dispatchEvent?.(new Event(sessionEnded))
     throw Error(message)
@@ -81,7 +88,7 @@ export async function upload(
 
 // Photos travel as plain bytes, with the same session as every other request.
 async function photo(path: string, token: string, body?: Blob) {
-  const response = await fetch('/api/photos/' + path, {
+  const response = await reach('/api/photos/' + path, {
     method: body ? 'POST' : 'GET',
     cache: 'no-store',
     headers: {

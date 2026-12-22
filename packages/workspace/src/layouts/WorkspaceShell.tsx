@@ -165,7 +165,9 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           setRequireLogin(true)
         else void load(sessionStorage.getItem('tc-school') === 'cedar' ? 'cedar' : 'maple')
       })
-      .catch(() => setError('The demo API is unavailable.'))
+      .catch(() =>
+        setError('The server cannot be reached. Check your connection and refresh the page.'),
+      )
     const onkey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setDrawer(false)

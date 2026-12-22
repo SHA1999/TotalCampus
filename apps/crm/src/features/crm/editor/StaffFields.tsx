@@ -20,6 +20,7 @@ export function StaffFields({ model }: { model: EditorModel }) {
               required
               name="login"
               pattern="[a-z][a-z0-9_\-]{1,39}"
+              data-pattern-message="A username starts with a small letter and has only small letters, numbers, - and _."
               readOnly={!!staff}
               defaultValue={staff?.login}
             />

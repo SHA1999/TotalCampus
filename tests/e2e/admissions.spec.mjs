@@ -46,7 +46,7 @@ export default function admissionUseCases(useCase) {
       await alert('Place needs at least 2 characters.')
       await dialog.getByLabel('Place').fill('Room 4')
       await press('Add slot')
-      await alert('Fill in Date.')
+      await alert('Date is required.')
       await press('Choose date')
       await press('Today')
       await dialog.getByRole('alert').waitFor({ state: 'detached' })

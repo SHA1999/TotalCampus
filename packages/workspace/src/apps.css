@@ -87,9 +87,12 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
   gap: 10px;
   min-width: 0;
+  padding: 8px 13px 13px;
 }
 .role-grid legend {
-  padding: 4px 6px;
+  padding: 0 6px;
+  margin-left: -6px;
+  font-size: 12px;
   font-weight: 600;
 }
 @media (max-width: 600px) {

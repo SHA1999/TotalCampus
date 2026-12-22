@@ -10,7 +10,7 @@ import {
   type OnboardingSettings,
   type RequirementCommand,
 } from '@campus/contracts'
-import { Button, Dialog, Form, Select } from '@campus/ui'
+import { Button, Checkbox, Dialog, Form, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
@@ -149,11 +149,10 @@ export function OnboardingSettingsDialog({
                     <legend>File types</legend>
                     {documentFormats.map((f) => (
                       <label key={f}>
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           name={'format-' + f}
                           defaultChecked={editing.formats.includes(f)}
-                        />{' '}
+                        />
                         {f.toUpperCase()}
                       </label>
                     ))}
@@ -208,12 +207,11 @@ export function OnboardingSettingsDialog({
                     <legend>Only for classes (none ticked means every class)</legend>
                     {grades.map((g, i) => (
                       <label key={g}>
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           name="grades"
-                          value={i + 1}
+                          value={String(i + 1)}
                           defaultChecked={editing.grades.includes(i + 1)}
-                        />{' '}
+                        />
                         {i + 1}
                       </label>
                     ))}
@@ -221,19 +219,15 @@ export function OnboardingSettingsDialog({
                   <fieldset className="full onboarding-checks">
                     <legend>Rules</legend>
                     <label>
-                      <input type="checkbox" name="mandatory" defaultChecked={editing.mandatory} />{' '}
+                      <Checkbox name="mandatory" defaultChecked={editing.mandatory} />
                       Required
                     </label>
                     <label>
-                      <input
-                        type="checkbox"
-                        name="needsExpiry"
-                        defaultChecked={editing.needsExpiry}
-                      />{' '}
+                      <Checkbox name="needsExpiry" defaultChecked={editing.needsExpiry} />
                       Has an expiry date
                     </label>
                     <label>
-                      <input type="checkbox" name="active" defaultChecked={editing.active} /> In use
+                      <Checkbox name="active" defaultChecked={editing.active} /> In use
                     </label>
                   </fieldset>
                 </div>
@@ -294,6 +288,7 @@ export function OnboardingSettingsDialog({
                     name="idPrefix"
                     required
                     pattern="[A-Za-z][A-Za-z0-9]{1,7}"
+                    data-pattern-message="A prefix has 2 to 8 letters or numbers and starts with a letter, such as SCH."
                     defaultValue={s.idPrefix}
                   />
                   <small>Next: {s.nextStudentId}. Issued IDs never change.</small>
@@ -315,6 +310,7 @@ export function OnboardingSettingsDialog({
                     name="referencePrefix"
                     required
                     pattern="[A-Za-z][A-Za-z0-9]{1,7}"
+                    data-pattern-message="A prefix has 2 to 8 letters or numbers and starts with a letter, such as SCH."
                     defaultValue={s.referencePrefix}
                   />
                 </label>
@@ -334,6 +330,7 @@ export function OnboardingSettingsDialog({
                   <input
                     name="reminderDays"
                     pattern="\s*\d{1,2}(\s*,\s*\d{1,2}){0,4}\s*"
+                    data-pattern-message="Enter up to five numbers of days with commas between them, such as 2, 5."
                     defaultValue={s.reminderDays.join(', ')}
                   />
                 </label>
@@ -358,7 +355,7 @@ export function OnboardingSettingsDialog({
                   />
                 </label>
                 <label>
-                  Remove personal data of closed cases after (days)
+                  Clear closed cases after (days)
                   <input
                     name="retentionDays"
                     type="number"
@@ -367,9 +364,10 @@ export function OnboardingSettingsDialog({
                     required
                     defaultValue={s.retentionDays}
                   />
+                  <small>Removes the personal data of children who did not join.</small>
                 </label>
                 <label>
-                  Delete document files after admission (days)
+                  Delete documents after (days)
                   <input
                     name="documentRetentionDays"
                     type="number"
@@ -378,21 +376,21 @@ export function OnboardingSettingsDialog({
                     required
                     defaultValue={s.documentRetentionDays}
                   />
+                  <small>Counted from the day of admission.</small>
                 </label>
                 <fieldset className="full onboarding-checks">
                   <legend>Rules</legend>
                   <label>
-                    <input type="checkbox" name="identityCode" defaultChecked={s.identityCode} />{' '}
+                    <Checkbox name="identityCode" defaultChecked={s.identityCode} />
                     Text a code to the guardian’s mobile before the form opens
                   </label>
                   <label>
-                    <input type="checkbox" name="alwaysReview" defaultChecked={s.alwaysReview} />{' '}
+                    <Checkbox name="alwaysReview" defaultChecked={s.alwaysReview} />
                     Staff review every case, even when all checks pass
                   </label>
                   <label>
-                    <input type="checkbox" name="autoInvite" defaultChecked={s.autoInvite} /> Send
-                    the form link to the family when a deal is won (otherwise staff copy or send it
-                    from the case)
+                    <Checkbox name="autoInvite" defaultChecked={s.autoInvite} /> Send the form link
+                    to the family when a deal is won (otherwise staff copy or send it from the case)
                   </label>
                 </fieldset>
                 <label className="full">

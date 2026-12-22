@@ -53,10 +53,10 @@ export async function schoolDayJourney({ page, button, snap, dialog, choose }) {
   // The journey runs on any weekday, so every day becomes a working day.
   await dialog.getByRole('checkbox', { name: 'Sunday' }).check()
   const second = dialog.getByRole('group', { name: 'Period 2' })
-  await second.getByLabel('Starts').fill('09:30')
+  await second.getByLabel('Start time').fill('09:30')
   await button('Save school day').click()
   await dialog.getByRole('alert').filter({ hasText: 'Period 2 must start' }).waitFor()
-  await second.getByLabel('Starts').fill('09:45')
+  await second.getByLabel('Start time').fill('09:45')
   await snap('timetable-school-day')
   await button('Save school day').click()
   await closed()

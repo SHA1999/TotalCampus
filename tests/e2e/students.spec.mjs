@@ -69,6 +69,13 @@ export default function studentUseCases(useCase) {
   useCase('STU-04', 'Create a class section with a seat limit', async ({ openTab }) => {
     const { dialog, press, choose, closed, alert, page } = await students(openTab)
     await press('Create section')
+    // The hint under one field must not push the field beside it down.
+    const year = await dialog.getByLabel('Academic year').boundingBox()
+    const grade = await dialog.getByRole('combobox', { name: 'Class' }).boundingBox()
+    assert.ok(Math.abs(year.y - grade.y) < 1, 'Fields in one row start at different heights')
+    await dialog.getByLabel('Academic year').fill('99')
+    await dialog.getByRole('button', { name: 'Create section' }).click()
+    await alert('Academic year must be between 2000 and 2100.')
     await dialog.getByLabel('Academic year').fill('2026')
     await choose(dialog, 'Class', 'Class 5')
     await dialog.getByLabel('Capacity').fill('2')

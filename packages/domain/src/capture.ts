@@ -65,7 +65,11 @@ export async function submitEnquiry(tx: Tx, school: string, input: unknown) {
   if (!input || typeof input !== 'object') throw invalid('Complete the form.')
   const body = input as Record<string, unknown>
   const parsed = capturedLead.safeParse({ ...body, source: 'Website' })
-  if (!parsed.success) throw invalid(parsed.error.issues[0]?.message ?? 'Check the form.')
+  if (!parsed.success) {
+    // Only messages written for families end in a full stop.
+    const issue = parsed.error.issues.find((i) => /^[A-Z].*\.$/.test(i.message))
+    throw invalid(issue?.message ?? 'Check your details and try again.')
+  }
   if (!parsed.data.grade) throw invalid('Choose a class.')
   await captureLead(tx, school, parsed.data, 'Form')
   return { received: true }

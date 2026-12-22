@@ -27,12 +27,6 @@
   justify-content: flex-start;
   gap: 9px;
 }
-.finance-grid label.check {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 9px;
-}
 .finance-heading {
   display: flex;
   flex-wrap: wrap;
@@ -51,14 +45,6 @@
 }
 .finance-heading p {
   margin-top: 4px;
-}
-.finance-grid label {
-  align-content: start;
-}
-.finance-grid label small {
-  color: var(--sub);
-  font-size: 11.5px;
-  font-weight: 430;
 }
 .finance-table tbody tr {
   cursor: default;
@@ -141,6 +127,10 @@
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 32px;
   gap: 8px;
   align-items: end;
+}
+/* Centres the remove button on the field beside it. */
+:is(.finance-line, .grade-line, .purchase-line) > .icon {
+  margin-bottom: 5px;
 }
 .finance-total {
   display: flex;
@@ -321,11 +311,6 @@
     margin: 0;
     font-weight: 600;
   }
-}
-/* Keeps a time field the same height as the text fields beside it. */
-.finance-line input::-webkit-calendar-picker-indicator {
-  height: 1em;
-  padding: 0;
 }
 /* Picking several open bills for one receipt. */
 .finance-pick {

@@ -676,6 +676,35 @@ fieldset {
   font-size: 12px;
   font-weight: 600;
   min-width: 0;
+  /* A hint under one field must not stretch the field beside it. */
+  align-content: start;
+}
+.grid label small {
+  color: var(--sub);
+  font-size: 11.5px;
+  font-weight: 430;
+}
+.grid label.check {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  font-weight: 450;
+}
+/* Keeps a time field the same height as the text fields beside it. */
+.grid input::-webkit-calendar-picker-indicator {
+  height: 1em;
+  padding: 0;
+}
+.grid input::-webkit-datetime-edit,
+.grid input::-webkit-datetime-edit-fields-wrapper,
+.grid
+  input:is(
+    ::-webkit-datetime-edit-hour-field,
+    ::-webkit-datetime-edit-minute-field,
+    ::-webkit-datetime-edit-ampm-field
+  ) {
+  padding-block: 0;
 }
 .lesson input,
 .grid input:not([type='checkbox'], [type='hidden']),

@@ -1,5 +1,6 @@
 import { connectorFields } from '@campus/contracts'
 import { useState } from 'react'
+import { Checkbox } from '@campus/ui'
 import type { EditorModel } from './useEditor'
 
 export function PreferenceFields({ model }: { model: EditorModel }) {
@@ -42,11 +43,10 @@ export function PreferenceFields({ model }: { model: EditorModel }) {
           </p>
           {pref.canConfigure ? (
             <label className="check full">
-              <input
+              <Checkbox
                 name="replaceAccount"
-                type="checkbox"
                 checked={replace}
-                onChange={(e) => setReplace(e.target.checked)}
+                onCheckedChange={(on) => setReplace(on === true)}
               />
               {pref.configured ? 'Replace credentials' : 'Set up account'}
             </label>

@@ -60,15 +60,26 @@ export function readChallenge(value: string) {
   return { school: school as 'maple' | 'cedar', user, revision: Number(revision) }
 }
 
+// Names the fields a person can fix, such as "guardian phone". Record IDs and versions mean nothing to them.
+function fieldsToCheck(issues: { path?: PropertyKey[] }[] = []) {
+  const names = issues
+    .map((issue) => issue.path?.filter((part) => typeof part === 'string').at(-1) ?? '')
+    .filter((name) => /^[a-z]+([A-Z][a-z]+)*$/.test(name) && !/^(id|version)$|Ids?$/.test(name))
+    .map((name) => name.replace(/[A-Z]/g, (letter) => ' ' + letter.toLowerCase()))
+  const unique = [...new Set(names)].slice(0, 3)
+  return unique.length
+    ? `Check these details and try again: ${unique.join(', ')}.`
+    : 'Some details are missing or not valid. Check the form and try again.'
+}
+
 export function failure(err: unknown): never {
   if (err instanceof HttpException) throw err
   if (err instanceof Problem) throw new HttpException(err.message, err.status)
   if (err instanceof Error && err.name === 'ZodError') {
     // Show the first field message written for people, such as a mobile number hint.
-    const issue = (err as unknown as { issues?: { message?: string }[] }).issues?.find((i) =>
-      /^[A-Z].*\.$/.test(i.message ?? ''),
-    )
-    throw new HttpException(issue?.message ?? 'Check the submitted fields.', 400)
+    const { issues } = err as unknown as { issues?: { message?: string; path?: PropertyKey[] }[] }
+    const issue = issues?.find((i) => /^[A-Z].*\.$/.test(i.message ?? ''))
+    throw new HttpException(issue?.message ?? fieldsToCheck(issues), 400)
   }
   if ((err as { cause?: { code?: string } }).cause?.code === '23505')
     throw new HttpException('That entry already exists.', 409)

@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { paymentMethods, type OpenBill, type ReceiptCommand } from '@campus/contracts'
-import { DatePicker, Select } from '@campus/ui'
+import { Checkbox, DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
@@ -110,7 +110,7 @@ export function CollectDialog({
             return (
               <div className="finance-pick-row" key={bill.id}>
                 <label className="check">
-                  <input type="checkbox" checked={!!row} onChange={() => toggle(bill)} />
+                  <Checkbox checked={!!row} onCheckedChange={() => toggle(bill)} />
                   <span>
                     <strong>{bill.student}</strong> · {bill.label}
                     <small>
