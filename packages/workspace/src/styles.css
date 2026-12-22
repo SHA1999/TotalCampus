@@ -558,7 +558,7 @@ kbd {
 }
 /* Signing in to the family phone app, in its green. */
 .loading.phone,
-body:has(.m-app) .modal {
+body:has(.m-app, .loading.phone) .modal {
   color-scheme: light;
   --brand: #0f6b4d;
   --on-brand: #fff;
