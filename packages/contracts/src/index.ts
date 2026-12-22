@@ -1,4 +1,5 @@
 export * from './crm'
+export * from './reports'
 export * from './students'
 export * from './finance'
 export * from './schoolDay'

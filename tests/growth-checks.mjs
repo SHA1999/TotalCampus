@@ -279,4 +279,186 @@ export async function growthTests({ t, call, read, a, b, worker }) {
       globalThis.fetch = real
     }
   })
+
+  await t.test('Reports count the leads, deals and spend a person may see', async () => {
+    const year = 'Report test'
+    const get = async (query = '', token = a) => await ok(call('crm/reports?' + query, token))
+    const tested = 'period=' + encodeURIComponent('year:' + year)
+    const add = (fields = {}) => {
+      const { campaign = '', temperature = 'Unrated', ...rest } = fields
+      const profile = {
+        birthDate: '',
+        previousSchool: '',
+        academicYear: year,
+        relationship: '',
+        alternatePhone: '',
+        city: '',
+        address: '',
+        temperature,
+        campaign,
+        interests: '',
+      }
+      return lead({ source: 'Website', ...rest, profile })
+    }
+    const step = async (e, ...stages) => {
+      for (const [stage, extra] of stages) {
+        await ok(move(e, stage, extra))
+        e = (await read(a)).enquiries.find((x) => x.id === e.id)
+      }
+      return e
+    }
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const month = (offset) => {
+      const [y, m] = today.split('-').map(Number)
+      return new Date(Date.UTC(y, m - 1 + offset, 15)).toISOString().slice(0, 10)
+    }
+
+    // One lost lead got as far as Applied, one never moved and one was lost in bulk.
+    await step(
+      await add(),
+      ['Contacted'],
+      ['Applied'],
+      ['Contacted'],
+      ['Lost', { lostReason: 'Fees too high' }],
+    )
+    const early = await add()
+    await ok(
+      crm(a, { action: 'bulkStage', leads: [early.id], stage: 'Lost', lostReason: 'Moved away' }),
+    )
+    const hot = await add({ source: 'Referral', temperature: 'Hot', referredBy: 'Asha Nair' })
+    const joined = await add({ source: 'Facebook ads', campaign: ' report FAIR ' })
+    const deal = (e, stage, amount, due, probability) => ({
+      action: 'deal',
+      lead: e.id,
+      title: 'Report deal',
+      amount,
+      due,
+      probability,
+      reason: '',
+      stage,
+    })
+    await ok(crm(a, deal(joined, 'Proposal', 4500000, '2030-01-31', 40)))
+    await ok(crm(a, deal(hot, 'Qualified', 2000000, month(-3), 25)))
+    let r = await get(tested)
+    assert.equal(r.total, 4)
+    assert.deepEqual(
+      r.funnel.map((f) => [f.count, f.lost]),
+      [
+        [4, 1],
+        [1, 0],
+        [1, 0],
+        [1, 1],
+        [0, 0],
+      ],
+    )
+    assert.deepEqual(r.lostReasons, [
+      { name: 'Fees too high', leads: 1 },
+      { name: 'Moved away', leads: 1 },
+    ])
+    // A deal past its closing date counts this month, and one years away counts as later.
+    assert.deepEqual(r.money, {
+      won: 0,
+      open: 6500000,
+      likely: 2300000,
+      later: 4500000,
+      laterDeals: 1,
+    })
+    assert.equal(r.months[2].key, today.slice(0, 7))
+    assert.deepEqual([r.months[2].open, r.months[2].likely, r.months[2].late], [2000000, 500000, 1])
+    assert.ok(r.years.includes(year))
+
+    // The win counts today although the deal was due to close in 2030.
+    const saved = (await read(a)).crm.deals.find((d) => d.lead === joined.id)
+    await ok(
+      crm(a, {
+        ...deal(joined, 'Won', 4500000, '2030-01-31', 100),
+        id: saved.id,
+        revision: saved.revision,
+      }),
+    )
+    r = await get(tested)
+    assert.equal(r.money.won, 4500000)
+    assert.equal(r.months[2].won, 4500000)
+    assert.deepEqual(
+      r.dealStages.filter((d) => d.deals).map((d) => [d.stage, d.likely]),
+      [
+        ['Qualified', 500000],
+        ['Won', 4500000],
+      ],
+    )
+
+    // Admission makes the referral reward due.
+    await step(hot, ['Admitted'])
+    r = await get(tested)
+    assert.equal(r.admitted, 1)
+    assert.deepEqual(r.referrals, [{ name: 'Asha Nair', leads: 1, due: 1 }])
+    assert.equal(r.rewardsDue, 1)
+
+    // Spend belongs to a whole campaign, so only the full report shows it.
+    await ok(
+      crm(a, {
+        action: 'campaign',
+        id: randomUUID(),
+        version: 0,
+        name: 'Report fair',
+        source: 'facebook ADS',
+        starts: today,
+        ends: null,
+        spend: 25000,
+        active: true,
+      }),
+    )
+    r = await get(tested)
+    assert.equal(r.spend, null)
+    assert.ok([...r.sources, ...r.campaigns].every((x) => x.spend === null))
+    assert.equal(r.campaigns.find((c) => c.name === 'Report fair').leads, 1)
+    r = await get()
+    assert.equal(r.campaigns.find((c) => c.name === 'Report fair').spend, 2500000)
+    assert.ok(r.sources.find((s) => s.name === 'Facebook ads').spend >= 2500000)
+    const { enquiries, crm: all } = await read(a)
+    const kept = enquiries.filter(
+      (e) => !(e.stage === 'Lost' && e.lostReason?.startsWith('Duplicate of ')),
+    )
+    assert.equal(r.total, kept.length)
+    assert.equal(
+      r.sources.reduce((n, s) => n + s.leads, 0),
+      kept.length,
+    )
+
+    // The SQL score gives the same points as the score on the lead.
+    const { leadScore } = await import('../apps/crm/src/features/crm/score.ts')
+    const scores = kept
+      .flatMap((e) => leadScore(e, { enquiries, crm: all })?.score ?? [])
+      .sort((x, y) => y - x)
+    assert.ok(r.prospects.length)
+    assert.deepEqual(
+      r.prospects.map((p) => p.score),
+      scores.slice(0, 5),
+    )
+    for (const p of r.prospects)
+      assert.equal(
+        p.score,
+        leadScore(
+          enquiries.find((e) => e.id === p.id),
+          { enquiries, crm: all },
+        ).score,
+      )
+
+    // Another school, a CRM User and people outside the CRM.
+    assert.equal((await get(tested, b)).total, 0)
+    const own = await member('report-user', 'CRM User')
+    assert.equal((await get('', own)).total, 0)
+    await ok(crm(a, { action: 'reassign', leads: [early.id], owner: 'report-user', note: '' }))
+    assert.equal((await get('', own)).total, 1)
+    assert.equal((await get(tested + '&owner=report-user')).total, 1)
+    const rows = await ok(call('crm/reports/leads?' + tested + '&owner=report-user', a))
+    assert.deepEqual(
+      rows.map((x) => [x.student, x.stage, x.owner, x.deals, x.openTasks]),
+      [['Growth Student', 'Lost', 'report-user', 0, 0]],
+    )
+    await fails(403, call('crm/reports/leads', own))
+    await fails(403, call('crm/reports', await member('report-hr', 'HR User')))
+    await fails(400, call('crm/reports?period=week', a))
+    await fails(400, call('crm/reports?owner=' + encodeURIComponent("x' OR 1=1"), a))
+  })
 }

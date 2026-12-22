@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Headers, Param, Post } from '@nestjs/common'
+import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common'
 import { crmCommand } from '@campus/contracts'
-import { readFile, command, identityMode } from '@campus/domain'
+import { readFile, command, identityMode, crmReport, reportLeads } from '@campus/domain'
 import { run } from './session'
 import { saveMember } from './accounts'
 
@@ -12,6 +12,12 @@ export class CRMController {
     if (saved.data?.action === 'staff' && identityMode() === 'keycloak')
       await saveMember(auth, saved.data.login, saved.data.password)
     return result
+  }
+  @Get('crm/reports') report(@Headers('authorization') auth: string, @Query() query: unknown) {
+    return run(auth, (tx) => crmReport(tx, query))
+  }
+  @Get('crm/reports/leads') leads(@Headers('authorization') auth: string, @Query() query: unknown) {
+    return run(auth, (tx) => reportLeads(tx, query))
   }
   @Get('media/:id') media(@Headers('authorization') auth: string, @Param('id') id: string) {
     return run(auth, (tx) => readFile(tx, id))
