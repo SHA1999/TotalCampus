@@ -144,7 +144,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### CRM-17 Count response deadlines in office hours and check alerts
 
 **Who:** CRM Admin. **Where:** CRM → **CRM settings** → **Rules** → **Response hours**, and the **Alerts** button.
-**Example:** The office is open Monday to Saturday, 9:00 to 17:00. The admissions head turns on office hours, so a Saturday evening enquiry is due on Monday morning, not at midnight. They open Alerts to see leads assigned to them and families who replied, then turn office hours off again.
+**Example:** The office is open Monday to Saturday, 9:00 to 17:00. The admissions head turns on office hours, so a Saturday evening enquiry is due on Monday morning, not at midnight. They open Alerts to see leads assigned to them and families who replied, scroll the list, close it with Escape or a click elsewhere, then turn office hours off again.
 
 ### CRM-18 Take enquiries from the school website and ads
 

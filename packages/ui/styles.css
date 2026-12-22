@@ -446,6 +446,20 @@ textarea:focus-visible {
   overflow: auto;
   padding: 12px;
 }
+.popover {
+  z-index: 60;
+  max-width: calc(100vw - 20px);
+  max-height: min(420px, var(--radix-popover-content-available-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  box-shadow:
+    0 4px 8px #0001,
+    0 10px 24px #0002;
+}
 .calendar .rdp-months {
   position: relative;
 }
