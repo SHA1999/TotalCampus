@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { lead, student, sibling } from './data.mjs'
+import { lead, student, sibling, portrait } from './data.mjs'
 
 async function students(openTab, options) {
   const tab = await openTab(options)
@@ -111,5 +111,24 @@ export default function studentUseCases(useCase) {
     await press('Confirm payment')
     await row('Fernandes').getByText('Paid').waitFor()
     await page.getByText('₹2,500', { exact: true }).first().waitFor()
+  })
+
+  useCase('STU-07', 'Add a photo to a student record', async ({ openTab }) => {
+    const tab = await students(openTab)
+    const { page, dialog, press, open, closed, savePhoto } = tab
+    await record(tab, student)
+    await dialog.getByRole('button', { name: 'Add a photo of ' + student }).click()
+    await savePhoto(await portrait(page, '#7c3aed'))
+    await dialog.getByRole('button', { name: 'Change photo of ' + student }).waitFor()
+    await press('Done')
+    await closed()
+    await tab.row(student).locator('.avatar img').waitFor()
+    await page.reload()
+    await tab.row(student).locator('.avatar img').waitFor()
+    await open('Certificates')
+    await tab.row(student).locator('.avatar img').waitFor()
+    await press('ID cards')
+    await tab.choose(page, 'Class', 'Class 5 A')
+    await page.locator('.id-photo img').first().waitFor()
   })
 }

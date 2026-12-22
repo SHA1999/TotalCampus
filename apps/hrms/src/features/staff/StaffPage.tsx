@@ -1,4 +1,5 @@
 'use client'
+import { EditablePhoto } from '@campus/workspace/features/photos/Photos'
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { Plus, Upload } from 'lucide-react'
@@ -74,8 +75,17 @@ export function StaffPage() {
                 {shown.map((s) => (
                   <tr key={s.id}>
                     <td>
-                      <strong>{s.name}</strong>
-                      <small>{s.code}</small>
+                      <span className="with-photo">
+                        <EditablePhoto
+                          name={s.name}
+                          who={'employee:' + s.id}
+                          edit={permissions.hrManage}
+                        />
+                        <span>
+                          <strong>{s.name}</strong>
+                          <small>{s.code}</small>
+                        </span>
+                      </span>
                     </td>
                     <td data-label="Role">{s.designation}</td>
                     <td data-label="Department">{s.department}</td>

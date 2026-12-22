@@ -8,6 +8,7 @@ import { useSearchParams } from 'next/navigation'
 import { Button } from '@campus/ui'
 import { RecordsPage } from '@campus/workspace/features/records/RecordsPage'
 import { Editor } from '@campus/workspace/features/admissions/EnquiryEditor'
+import { EditablePhoto } from '@campus/workspace/features/photos/Photos'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { CRMEditor } from './editor/CRMEditor'
 import { useCRM } from './useCRM'
@@ -177,6 +178,11 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
       {back}
       <header className="heading">
         <div className="lead-title">
+          <EditablePhoto
+            name={e.student}
+            who={'lead:' + e.id}
+            edit={write && (!admitted || data.permissions.manageAcademics)}
+          />
           <h1>{e.student}</h1>
           <StageBadge stage={e.stage} />
         </div>

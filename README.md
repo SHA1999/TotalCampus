@@ -76,6 +76,7 @@ pnpm verify
 ## Further development
 
 - [Current workflows, design differences and release priorities](docs/first-workflows.md)
+- [Profile photos: where they show, who can change and see them](docs/profile-photos.md)
 - [Object storage: settings, moving existing files, production on OCI and limits](docs/object-storage.md)
 - [Keycloak sign-in: design, settings, production deployment and limits](docs/keycloak.md)
 - [Target architecture and production controls](docs/architecture.md)

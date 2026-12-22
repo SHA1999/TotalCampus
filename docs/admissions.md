@@ -52,7 +52,7 @@ Open **ERP → Certificates** as Admin or ERP Admin. On the **Students** tab cho
 
 ## Print ID cards
 
-The **ID cards** tab picks a class section and previews the cards. **Print** lays out credit-card sized cards with the school, name, admission number, class and roll, birth date and a guardian's phone. There is no photo yet; the card shows initials until uploads are available.
+The **ID cards** tab picks a class section and previews the cards. **Print** lays out credit-card sized cards with the school, name, admission number, class and roll, birth date and a guardian's phone. The card shows the student's [profile photo](profile-photos.md), or their initials when there is none.
 
 ## Import students and staff from CSV
 
@@ -85,6 +85,6 @@ Frappe Education's Student Applicant (statuses Applied, Approved, Rejected, Admi
 ## Not done yet
 
 - Online payment of the application fee and automatic receipts (online fee collection).
-- Document uploads, applicant photos on ID cards (shared uploads).
+- Document uploads on the public application form. ID cards show the [profile photo](profile-photos.md) when there is one.
 - Email or SMS to families when the status changes (notifications).
 - Readmitting a returning student under the same permanent student record. Today a returning student is admitted as a new student and the earlier record is shown for review.

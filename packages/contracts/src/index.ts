@@ -169,8 +169,10 @@ export type Workspace = {
   enquiries: Enquiry[]
   students: Enrollment[]
   sections: Section[]
+  photos: import('./photos').Photos
 }
 export const id = z.uuid()
 export type Lesson = { title: string; text: string; question: string }
 export const zLessonAnswer = z.strictObject({ answer: z.number().int() })
 export * from './notifications'
+export * from './photos'

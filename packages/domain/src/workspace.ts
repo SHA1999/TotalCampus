@@ -2,6 +2,7 @@ import { sql, type Tx } from '@campus/database'
 import { type Workspace } from '@campus/contracts'
 import { member } from './base'
 import { dashboard } from './dashboard'
+import { photoLinks } from './photos'
 
 export async function workspace(tx: Tx): Promise<Workspace> {
   const [meta] = (
@@ -76,5 +77,6 @@ export async function workspace(tx: Tx): Promise<Workspace> {
       }),
     ),
     crm,
+    photos: await photoLinks(tx),
   } as unknown as Workspace
 }

@@ -1,4 +1,4 @@
-import { Avatar } from '@campus/ui'
+import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
 import { StageBadge } from '@campus/workspace/features/admissions/EnquiryDetails'
 import { Props } from './types'
 import { Thread } from './Thread'
@@ -23,12 +23,13 @@ export function Inbox(
     .sort((a, b) =>
       (recent.get(b.id)?.created || '').localeCompare(recent.get(a.id)?.created || ''),
     )
+  const contacts = new Map(data.crm.contacts.map((c) => [c.lead, 'contact:' + c.id]))
   return (
     <div className="inbox-grid panel">
       <div className="thread-list">
         {list.map((e) => (
           <button key={e.id} aria-pressed={lead === e.id} onClick={() => select(e.id)}>
-            <Avatar name={e.guardian} />
+            <PersonAvatar name={e.guardian} who={contacts.get(e.id)} />
             <span>
               <b>{e.guardian}</b>
               <small>

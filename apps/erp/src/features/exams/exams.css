@@ -36,12 +36,13 @@
 }
 .marks-student {
   display: flex;
+  align-items: center;
   gap: 14px;
   font-size: 13px;
   font-weight: 560;
   overflow-wrap: anywhere;
 }
-.marks-student > span {
+.marks-student > span:first-child {
   min-width: 24px;
   color: var(--sub);
   font-weight: 430;

@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { type App, type School, type Workspace } from '@campus/contracts'
 import { useRouter, usePathname } from 'next/navigation'
-import { Button, short, Dialog, ThemeSelector, Tooltip } from '@campus/ui'
+import { Button, Dialog, ThemeSelector, Tooltip } from '@campus/ui'
 import { request, sessionEnded, signInUrl } from '@campus/api-client'
 import { day, pretty } from '../lib/format'
 import { Page, paths, allowed, owner, settingsPages, isSetting } from './navigation'
@@ -24,6 +24,7 @@ import { WorkspaceContext } from './workspace'
 import { Logo } from './Logo'
 import { Sidebar } from './Sidebar'
 import { usePreload } from './usePreload'
+import { AccountCard, OwnAvatar } from '../features/photos/Photos'
 import dynamic from 'next/dynamic'
 import { LoadingPanel } from './Loading'
 
@@ -258,6 +259,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
       Security and sessions
     </button>
   )
+  const accountCard = <AccountCard data={data} token={token} refresh={() => load()} />
   const accountMenu = () => {
     if (sso) setAccount(true)
     else if (data.crm.staffOnly || sessionStorage.getItem('tc-staff')) setLogin(true)
@@ -287,7 +289,9 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           aria-label="Close navigation"
         />
       )}
-      {!bare && <Sidebar {...{ app, data, section, pending, open, accountMenu, setDrawer, sso }} />}
+      {!bare && (
+        <Sidebar {...{ app, data, token, section, pending, open, accountMenu, setDrawer, sso }} />
+      )}
       <main>
         <div className="bar">
           {bare ? (
@@ -360,11 +364,11 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
               </button>
             </Tooltip>
             <button
-              className="avatar tone0"
+              className="own-photo"
               aria-label={sso ? 'Your account' : 'Change demo school'}
               onClick={accountMenu}
             >
-              {short(data.operator)}
+              <OwnAvatar data={data} token={token} />
             </button>
           </div>
         </div>
@@ -424,14 +428,8 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
       </main>
       {account && (
         <Dialog title="Your account" close={() => !signingOut && setAccount(false)}>
-          <div className="switcher">
-            <p>
-              <strong>{data.operator}</strong> · {data.crm.login}@{data.school}
-              <br />
-              {data.name}
-            </p>
-            {security(() => setAccount(false))}
-          </div>
+          {accountCard}
+          <div className="switcher">{security(() => setAccount(false))}</div>
           <footer>
             <Button
               disabled={signingOut}
@@ -460,6 +458,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
       )}
       {login && (
         <Dialog title="Sign in" close={() => setLogin(false)}>
+          {accountCard}
           <StaffLogin submit={(t) => load(undefined, t)} close={() => setLogin(false)} />
           {(data.crm.staffOnly || sessionStorage.getItem('tc-staff')) && (
             <footer>
@@ -473,6 +472,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
       )}
       {schoolMenu && (
         <Dialog title="Switch demo school" close={() => setSchoolMenu(false)}>
+          {accountCard}
           <div className="switcher">
             <p>Each fictional school has its own records. Use sample data only.</p>
             {(['maple', 'cedar'] as const).map((key) => (

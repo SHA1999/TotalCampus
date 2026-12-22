@@ -1,3 +1,4 @@
+import { Person } from '../photos/Photos'
 import { stages } from '@campus/contracts'
 import { StageBadge, DateText } from '../admissions/EnquiryDetails'
 import type { RecordsModel } from './useRecords'
@@ -18,7 +19,9 @@ export function EnquiryBoard({ model }: { model: RecordsModel }) {
               </div>
               {col.map((e) => (
                 <button key={e.id} onClick={() => setEditing(e)}>
-                  <b>{e.student}</b>
+                  <Person name={e.student} who={'lead:' + e.id}>
+                    <b>{e.student}</b>
+                  </Person>
                   <small>
                     Class {e.grade} · {e.source}
                   </small>

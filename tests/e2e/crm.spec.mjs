@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { lead } from './data.mjs'
+import { lead, portrait } from './data.mjs'
 
 // Opens CRM on one section as the Maple Grove administrator.
 async function crm(openTab, section, options) {
@@ -540,5 +540,22 @@ export default function crmUseCases(useCase) {
       assert.equal(res.status(), 200, icon.src)
     }
     assert.ok(manifest.icons.some((i) => i.sizes === '512x512'))
+  })
+
+  useCase('CRM-25', 'Add photos of a child and a guardian to a lead', async ({ openTab }) => {
+    const { page, savePhoto, open } = await crm(openTab, 'Leads')
+    const row = page.locator('tbody tr').filter({ hasNotText: 'Admitted' }).first()
+    const child = (await row.locator('.person').innerText()).split('\n').at(-1).trim()
+    await row.locator('.person').click()
+    await page.locator('.lead-title .photo-button').click()
+    await savePhoto(await portrait(page, '#0f766e'))
+    await page.locator('.lead-title img').waitFor()
+    await page.locator('.thread-head .photo-button').click()
+    await savePhoto(await portrait(page, '#9a3412'))
+    await page.locator('.thread-head img').waitFor()
+    await open('Leads')
+    await page.locator('tr').filter({ hasText: child }).locator('.avatar img').first().waitFor()
+    await open('Contacts')
+    await page.locator('.entry .avatar img').first().waitFor()
   })
 }

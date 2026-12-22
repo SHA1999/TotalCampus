@@ -1,7 +1,8 @@
 import { useEffect, useState, useRef } from 'react'
 import { Plus, Phone, MessageCircle, SquarePen, Mail, NotebookText, History } from 'lucide-react'
 import { channels } from '@campus/contracts'
-import { Button, Avatar } from '@campus/ui'
+import { Button } from '@campus/ui'
+import { EditablePhoto } from '@campus/workspace/features/photos/Photos'
 import { request } from '@campus/api-client'
 import { stamp, operator, deadline } from '../format'
 import { Props } from './types'
@@ -45,7 +46,14 @@ export function Thread({
     <div className="thread">
       <div className="thread-head">
         <div className="flex">
-          <Avatar name={e.guardian} />
+          <EditablePhoto
+            name={e.guardian}
+            who={'contact:' + person.id}
+            edit={
+              data.permissions.crmWrite &&
+              (e.stage !== 'Admitted' || data.permissions.manageAcademics)
+            }
+          />
           <div>
             <b>{e.guardian}</b>
             <small>

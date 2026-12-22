@@ -1,3 +1,4 @@
+import { Person } from '@campus/workspace/features/photos/Photos'
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import NextLink from 'next/link'
@@ -124,7 +125,9 @@ export function WorkView({ id }: { id: string }) {
             return {
               key: x.enrolmentId,
               cells: [
-                x.student,
+                <Person key="who" name={x.student} who={'enrolment:' + x.enrolmentId}>
+                  {x.student}
+                </Person>,
                 x.roll,
                 s ? (
                   <span key="when">

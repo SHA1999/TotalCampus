@@ -1,4 +1,5 @@
 'use client'
+import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
 import { useState } from 'react'
 import type { Exam, ExamPaper, MarkSheet, MarkSheetCommand } from '@campus/contracts'
 import { Button, Checkbox, Form, useConfirmation } from '@campus/ui'
@@ -109,6 +110,7 @@ export function MarksView({
                 <div key={s.enrolmentId} role="group" aria-label={s.student}>
                   <span className="marks-student">
                     <span>{s.roll ?? '–'}</span>
+                    <PersonAvatar name={s.student} who={'enrolment:' + s.enrolmentId} />
                     {s.student}
                   </span>
                   <input

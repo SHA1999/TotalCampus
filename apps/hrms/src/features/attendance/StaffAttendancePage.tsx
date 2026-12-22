@@ -1,4 +1,5 @@
 'use client'
+import { Person } from '@campus/workspace/features/photos/Photos'
 import { useState } from 'react'
 import { staffStatuses, type StaffRegister, type StaffRegisterCommand } from '@campus/contracts'
 import { Button, DatePicker, Select } from '@campus/ui'
@@ -93,8 +94,10 @@ function Register({ day, saved }: { day: string; saved: () => void }) {
             {data.staff.map((s) => (
               <tr key={s.employeeId}>
                 <td>
-                  <strong>{s.name}</strong>
-                  <small>{s.code}</small>
+                  <Person name={s.name} who={'employee:' + s.employeeId}>
+                    <strong>{s.name}</strong>
+                    <small>{s.code}</small>
+                  </Person>
                 </td>
                 <td data-label="Approved leave">{s.leave ?? '–'}</td>
                 <td data-label="Attendance" className="staff-mark">

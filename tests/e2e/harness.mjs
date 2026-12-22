@@ -139,6 +139,12 @@ export function ui(page) {
     else await menu.getByRole('option').first().click()
     await menu.waitFor({ state: 'hidden' })
   }
+  // Chooses a file in the open photo dialog and saves it.
+  const savePhoto = async (file) => {
+    await dialog.getByLabel('Photo file').last().setInputFiles(file)
+    await press('Save photo')
+    await button('Save photo').waitFor({ state: 'detached' })
+  }
   const app = async (name) => {
     await button('Open ' + name).click()
     await heading(name)
@@ -201,6 +207,7 @@ export function ui(page) {
     closed,
     alert,
     choose,
+    savePhoto,
     app,
     switchApp,
     open,

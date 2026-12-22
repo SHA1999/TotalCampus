@@ -181,6 +181,11 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** Any staff member or family. **Where:** the browser's **Install app** or **Add to Home Screen**.
 **Example:** The admissions head installs CampusWeave on her phone. It opens in its own window with the CampusWeave icon, starting at the workspace.
 
+### CRM-25 Add photos of a child and a guardian to a lead
+
+**Who:** CRM User, Manager or Admin. **Where:** a lead → the round photo beside the child's or guardian's name.
+**Example:** The counsellor adds a photo of the child and one of the guardian. They replace the initials in the lead list, the inbox and **Contacts**, and follow the child into the student record on admission.
+
 ## ERP: students and guardians
 
 ### STU-01 Correct a student’s name and date of birth
@@ -213,6 +218,11 @@ See [App access and school roles](app-access.md) for the full permission table.
 
 **Who:** ERP Admin or Accounts Manager. **Where:** ERP → **Fees** → **Record payment**.
 **Example:** Lina pays the ₹2,500 admission fee at the counter. The office records it and Tejas's row shows **Paid**. The payment is simulated.
+
+### STU-07 Add a photo to a student record
+
+**Who:** ERP Admin. **Where:** ERP → **Students** → a student → the round photo beside the name.
+**Example:** The office adds Tejas's photo. It shows in the roster, on the **Certificates** page and on his ID card.
 
 ## ERP: fees and accounting
 
@@ -733,6 +743,12 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 **Who:** Administrator. **Where:** the **School settings** (gear) button in the header.
 **Example:** While working in CRM Leads, the administrator presses **School settings** and lands on **Team access**, which opens in the main shell with no CRM sidebar. The **Audit log** and **Security** tabs move between the three settings pages, and **Apps** returns to My apps.
 **Checks:** settings pages have no app sidebar, and the header shows the school settings tabs instead.
+
+### ACC-06 Add your own profile photo
+
+**Who:** Any signed-in member. **Where:** the round photo at the top right → the photo beside your name.
+**Example:** The administrator chooses a photo, moves it with the arrow keys and saves it. It shows in the header and the sidebar of every app. **Remove photo** brings the initials back.
+**Checks:** a text file renamed to .jpg is refused, and the photo window fits a phone.
 
 ## Not covered by browser tests yet
 

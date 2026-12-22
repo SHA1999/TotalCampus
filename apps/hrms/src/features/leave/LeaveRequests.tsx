@@ -1,4 +1,5 @@
 'use client'
+import { Person } from '@campus/workspace/features/photos/Photos'
 import { useState } from 'react'
 import type { LeaveType, StaffLeave, StaffLeaveCommand } from '@campus/contracts'
 import { Checkbox, DatePicker, Select } from '@campus/ui'
@@ -71,7 +72,9 @@ export function LeaveRequests({
                 <tr key={row.id}>
                   {showNames && (
                     <td>
-                      <strong>{row.employee}</strong>
+                      <Person name={row.employee} who={'employee:' + row.employeeId}>
+                        <strong>{row.employee}</strong>
+                      </Person>
                     </td>
                   )}
                   <td data-label="Leave">{row.type}</td>

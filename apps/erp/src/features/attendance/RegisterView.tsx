@@ -1,4 +1,5 @@
 'use client'
+import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
 import { useState } from 'react'
 import {
   attendanceStatuses,
@@ -111,6 +112,7 @@ export function RegisterView({
           <fieldset key={s.enrolmentId} disabled={locked}>
             <legend>
               <span>{s.roll ?? '–'}</span>
+              <PersonAvatar name={s.student} who={'enrolment:' + s.enrolmentId} />
               <span>
                 {s.student}
                 {s.onLeave && <small>Approved leave</small>}

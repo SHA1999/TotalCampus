@@ -121,6 +121,12 @@ svg {
   letter-spacing: 0.1px;
   font-weight: 650;
 }
+.avatar > img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
 .tone0 {
   background: var(--shade);
   color: var(--brand);

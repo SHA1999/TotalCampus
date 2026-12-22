@@ -1,4 +1,5 @@
 'use client'
+import { EditablePhoto } from '@campus/workspace/features/photos/Photos'
 import { useState } from 'react'
 import type { Family, FamilyChild, FamilyInbox, FamilyRecord, Messages } from '@campus/contracts'
 import { Select, Tabs } from '@campus/ui'
@@ -38,11 +39,14 @@ export function PortalPage() {
   return (
     <div className="finance-page">
       <header className="heading">
-        <div>
-          <h1>Portal</h1>
-          <p className="portal-child">
-            {child ? describe(child) : 'Attendance, timetable, results and fees.'}
-          </p>
+        <div className="portal-person">
+          {child && <EditablePhoto name={child.name} who={'student:' + child.id} edit />}
+          <div>
+            <h1>Portal</h1>
+            <p className="portal-child">
+              {child ? describe(child) : 'Attendance, timetable, results and fees.'}
+            </p>
+          </div>
         </div>
         {data.children.length > 1 && (
           <Select

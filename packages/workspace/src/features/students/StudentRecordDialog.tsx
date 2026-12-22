@@ -5,8 +5,9 @@ import {
   type StudentRecord,
   type StudentRecordCommand,
 } from '@campus/contracts'
-import { Avatar, Button, Dialog } from '@campus/ui'
+import { Button, Dialog } from '@campus/ui'
 import { request } from '@campus/api-client'
+import { EditablePhoto } from '../photos/Photos'
 import { pretty } from '../../lib/format'
 import { CopyIdentifier } from './CopyIdentifier'
 import {
@@ -43,7 +44,7 @@ function GuardianCard({
   return (
     <article className="record-guardian" aria-label={'Guardian ' + guardian.name}>
       <div className="record-guardian-heading">
-        <Avatar name={guardian.name} />
+        <EditablePhoto name={guardian.name} who={'guardian:' + guardian.id} edit />
         <div>
           <strong>{guardian.name}</strong>
           <small>{guardian.relationship}</small>
@@ -300,7 +301,7 @@ export function StudentRecordDialog({
                 <div className="record-overview">
                   <section className="record-profile" aria-label="Student details">
                     <div className="record-profile-heading">
-                      <Avatar name={record.name} />
+                      <EditablePhoto name={record.name} who={'student:' + record.id} edit />
                       <div>
                         <small>Permanent student</small>
                         <strong>{record.name}</strong>

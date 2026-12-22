@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Clock3, GraduationCap, LayoutGrid, Plus, Search, X } from 'lucide-react'
 import { type Enrollment, type Section, grades } from '@campus/contracts'
-import { Avatar, Button, Pagination, Select } from '@campus/ui'
+import { Button, Pagination, Select } from '@campus/ui'
+import { PersonAvatar } from '../photos/Photos'
 import { pretty } from '../../lib/format'
 import { useWorkspace } from '../../layouts/workspace'
 import { CreateSection, EditPlacement } from './StudentDialogs'
@@ -229,7 +230,7 @@ export function StudentRoster() {
                     const section = s.placement && byId.get(s.placement.sectionId)
                     const person = (
                       <>
-                        <Avatar name={s.student} />
+                        <PersonAvatar name={s.student} who={'enrolment:' + s.id} />
                         <span>
                           {s.student}
                           <small>{s.admissionNo}</small>

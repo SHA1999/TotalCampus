@@ -1,5 +1,5 @@
 import { Building2, Phone, MessageCircle } from 'lucide-react'
-import { Avatar } from '@campus/ui'
+import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
 import { deadline, contains } from './format'
 import type { CRMModel } from './useCRM'
 
@@ -53,7 +53,7 @@ export function ContactsView({ model }: { model: CRMModel }) {
           )
           .map((p) => (
             <div className="entry" key={p.id}>
-              <Avatar name={p.name} />
+              <PersonAvatar name={p.name} who={'contact:' + p.id} />
               <div className="cell">
                 <b>{p.name}</b>
                 <small>

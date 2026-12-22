@@ -1,4 +1,7 @@
 import { grades, type CertificateStudent } from '@campus/contracts'
+import { short } from '@campus/ui'
+import { usePhoto } from '@campus/workspace/features/photos/usePhoto'
+import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { pretty } from '@campus/workspace/lib/format'
 
 export const classOf = (s: Pick<CertificateStudent, 'grade' | 'section'>) =>
@@ -13,6 +16,8 @@ export function IdCard({
   school: string
   year: string
 }) {
+  const { data, token } = useWorkspace()
+  const photo = usePhoto(data.photos['student:' + student.id], token)
   return (
     <article className="id-card">
       <header>
@@ -20,11 +25,7 @@ export function IdCard({
         <small>Student identity card {year}</small>
       </header>
       <div className="id-photo" aria-hidden>
-        {student.name
-          .split(' ')
-          .map((w) => w[0])
-          .slice(0, 2)
-          .join('')}
+        {photo ? <img src={photo} alt="" /> : short(student.name)}
       </div>
       <dl>
         <dt>Name</dt>
