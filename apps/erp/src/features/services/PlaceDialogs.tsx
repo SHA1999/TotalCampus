@@ -8,10 +8,12 @@ import type {
   ServiceKind,
   ServicePlace,
   Services,
+  StudentOption,
 } from '@campus/contracts'
 import { DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { SearchSelect } from '@campus/workspace/features/forms/SearchSelect'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
 import { exactMoney } from '@campus/workspace/lib/format'
 import { groupName, words } from './words'
@@ -21,7 +23,6 @@ const transportFees = '4020'
 export function PlaceDialog({
   kind,
   groups,
-  students,
   today,
   close,
   done,
@@ -29,7 +30,6 @@ export function PlaceDialog({
   kind: ServiceKind
   // Only those with a free place.
   groups: ServiceGroup[]
-  students: Services['students']
   today: string
   close: () => void
   done: () => void
@@ -43,7 +43,7 @@ export function PlaceDialog({
       title="Add student"
       action="Add student"
       close={close}
-      disabled={!groups.length || !students.length}
+      disabled={!groups.length}
       submit={async (form, id) => {
         const body = {
           id,
@@ -55,26 +55,20 @@ export function PlaceDialog({
         done()
       }}
     >
-      {(!groups.length || !students.length) && (
-        <p className="full finance-copy">
-          {groups.length
-            ? 'Every enrolled student already has a place.'
-            : `Every ${word.group} is full. Add another one first.`}
-        </p>
+      {!groups.length && (
+        <p className="full finance-copy">Every {word.group} is full. Add another one first.</p>
       )}
-      <label className="full">
-        Student
-        <Select
-          name="student"
-          label="Student"
-          required
-          placeholder="Choose a student"
-          options={students.map((s) => ({
-            value: s.id,
-            label: `${s.name}, Class ${s.grade} (${s.admissionNo})`,
-          }))}
-        />
-      </label>
+      <SearchSelect<StudentOption>
+        path={`erp/services/${kind}/students`}
+        name="student"
+        label="Student"
+        find="Find a student"
+        empty="Every enrolled student already has a place."
+        choice={(s) => ({
+          value: s.id,
+          label: `${s.name}, Class ${s.grade} (${s.admissionNo})`,
+        })}
+      />
       <label className={kind === 'Hostel' ? undefined : 'full'}>
         {kind === 'Transport' ? 'Route' : 'Room'}
         <Select

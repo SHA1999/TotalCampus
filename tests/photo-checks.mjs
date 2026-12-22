@@ -46,7 +46,23 @@ export async function photoTests({
     }
   }
   const remove = (token, who) => call('photos/' + who + '/remove', token, {})
-  const photos = async (token) => (await read(token)).photos
+  // Everyone in the school, so a member who asks about people they may not see gets no answer.
+  const everyone = async () =>
+    (
+      await scoped(db, { school: 'maple', user: 'staff-maple' }, (tx) =>
+        tx.execute(sql`SELECT 'student:'||id AS who FROM campus.students
+          UNION ALL SELECT 'enrolment:'||id FROM campus.annual_enrolments UNION ALL SELECT 'guardian:'||id FROM campus.guardians
+          UNION ALL SELECT 'lead:'||id FROM campus.enquiries UNION ALL SELECT 'contact:'||id FROM campus.contacts
+          UNION ALL SELECT 'employee:'||id FROM campus.employees UNION ALL SELECT 'login:'||login FROM campus.directory()`),
+      )
+    ).rows.map((row) => row.who)
+  const photos = async (token) => {
+    const names = await everyone()
+    const found = {}
+    for (let i = 0; i < names.length; i += 300)
+      Object.assign(found, await ok(call('photos/find', token, { who: names.slice(i, i + 300) })))
+    return found
+  }
   const signIn = async (login, role) => {
     const password = randomUUID()
     await ok(

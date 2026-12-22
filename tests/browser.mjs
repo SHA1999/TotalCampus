@@ -35,6 +35,9 @@ const db = (cmd) =>
   execFileSync(process.execPath, ['tools/database.mjs', cmd], { stdio: 'inherit' })
 const errors = []
 const origin = 'http://127.0.0.1:3190'
+// Lists come from the server. Wait until the rows match the search and filters on screen.
+const settled = (tab) =>
+  tab.waitForFunction(() => !document.querySelector('section[aria-busy=true]'))
 async function checkBrand(tab) {
   assert.equal(await tab.title(), 'CampusWeave · School workspace')
   const brand = tab.locator('.brand')
@@ -190,6 +193,7 @@ try {
     if (option) await menu.getByRole('option', { name: option, exact: true }).click()
     else await menu.getByRole('option').first().click()
     await menu.waitFor({ state: 'hidden' })
+    await settled(page)
   }
   const dialog = page.getByRole('dialog')
   const snap = async (name) => {

@@ -1,17 +1,19 @@
 'use client'
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
-import type { LeaveCommand, LeaveList, LeaveRequest } from '@campus/contracts'
-import { Button, DatePicker, Select } from '@campus/ui'
+import type { LeaveCommand, LeaveList, LeaveRequest, StudentOption } from '@campus/contracts'
+import { Button, DatePicker, Pagination } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { pretty } from '@campus/workspace/lib/format'
+import { SearchSelect } from '@campus/workspace/features/forms/SearchSelect'
 import { ActionDialog, useReport } from '@campus/workspace/features/forms/shared'
 
 export function LeaveView({ notify }: { notify: (message: string) => void }) {
   const { token } = useWorkspace()
-  const { data, error, reload } = useReport<LeaveList>('erp/leave')
+  const [page, setPage] = useState(0)
+  const { data, error, reload } = useReport<LeaveList>('erp/leave?page=' + page)
   const [adding, setAdding] = useState(false)
   const [busy, setBusy] = useState<string>()
   const [problem, setProblem] = useState('')
@@ -38,7 +40,7 @@ export function LeaveView({ notify }: { notify: (message: string) => void }) {
             Approved leave fills in the register for those days. It does not change saved registers.
           </p>
         </div>
-        {!!data.students.length && (
+        {data.canAdd && (
           <Button variant="secondary" onClick={() => setAdding(true)}>
             <Plus size={16} /> Record leave
           </Button>
@@ -112,10 +114,20 @@ export function LeaveView({ notify }: { notify: (message: string) => void }) {
               ))}
             </tbody>
           </table>
+          {data.total > 50 && (
+            <Pagination
+              start={page * 50}
+              count={50}
+              page={page}
+              last={Math.ceil(data.total / 50) - 1}
+              total={data.total}
+              setPage={setPage}
+            />
+          )}
         </div>
       ) : (
         <p className="finance-empty">
-          {data.students.length
+          {data.canAdd
             ? 'No leave recorded yet.'
             : 'No placed students to record leave for. Class teachers see their own section.'}
         </p>
@@ -139,19 +151,14 @@ export function LeaveView({ notify }: { notify: (message: string) => void }) {
             await reload()
           }}
         >
-          <label className="full">
-            Student
-            <Select
-              name="student"
-              label="Student"
-              required
-              placeholder="Choose a student"
-              options={data.students.map((s) => ({
-                value: s.enrolmentId,
-                label: `${s.student} · Class ${s.grade} ${s.section}`,
-              }))}
-            />
-          </label>
+          <SearchSelect<StudentOption>
+            path="erp/leave/students"
+            name="student"
+            label="Student"
+            find="Find a student"
+            empty="No placed students."
+            choice={(s) => ({ value: s.id, label: `${s.name} · Class ${s.grade} ${s.section}` })}
+          />
           <DatePicker
             label="First day"
             name="from"

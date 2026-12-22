@@ -13,6 +13,7 @@ export * from './ai'
 export * from './security'
 export * from './admissions'
 export * from './leads'
+export * from './lists'
 export * from './capture'
 export * from './leadImport'
 export * from './messaging'
@@ -111,6 +112,8 @@ export const progressEnrolment = z.strictObject({
   kind: z.enum(['Promotion', 'Repeat']),
 })
 export type Section = z.infer<typeof createSection>
+// Seats taken in a section, closed enrolments included.
+export type SectionSeats = Section & { enrolled: number; archived: number }
 export type SectionDraft = z.input<typeof createSection>
 export type Placement = z.infer<typeof changePlacement>
 export type PlacementEdit = z.input<typeof changePlacement>
@@ -174,10 +177,11 @@ export type Workspace = {
   school: School
   name: string
   operator: string
-  enquiries: Enquiry[]
-  students: Enrollment[]
-  sections: Section[]
-  photos: import('./photos').Photos
+  sections: SectionSeats[]
+  // The signed-in person's own photo.
+  photo?: string
+  // Work waiting for this person, shown beside the page names.
+  waiting: { followUps: number; tasks: number }
 }
 export const id = z.uuid()
 export type Lesson = { title: string; text: string; question: string }

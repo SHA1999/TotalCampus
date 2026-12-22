@@ -14,6 +14,29 @@ Use Next.js for the portals and one TypeScript application for the school workfl
 
 This design assumes you want to own the backend and can implement a focused set of school workflows. If a contract requires ERPNext itself, use the Frappe option below. A fee module alone does not deliver an ERP accounting system.
 
+### Long lists
+
+`GET /workspace` carries what every screen needs: the school, the caller's permissions, sections, CRM settings, the team and two counts for the sidebar. It never carries leads, students or conversations. Those come one page at a time from their own routes, and the server filters, sorts and counts them.
+
+| Route | Returns |
+| --- | --- |
+| GET /leads, /leads/summary, /leads/options and POST /leads/twin | A page of leads or the board, totals by stage, the first matches for a form, and a check for a child who is already a lead |
+| GET /crm/records?view= | One CRM screen (inbox, people, organisations, duplicates, deals, tasks, calls) with only the records linked to its rows |
+| GET /students, /students/summary and /erp/sections/{id}/rolls | A page of current students, totals, and roll numbers in use |
+| GET /erp/certificates, /erp/services/{kind} and /erp/leave | A page of students or certificates, places and leave requests |
+| GET /erp/messages/students, /erp/services/{kind}/students, /erp/leave/students and /erp/portal-logins | The first 20 matches for a form |
+| POST /photos/find | Photo links for the people on screen |
+
+Rules for a new list:
+
+1. Put its query in `packages/contracts/src/lists.ts` with a default and a largest page size.
+2. Order by a column with an index and end the order with the ID, so rows neither repeat nor go missing between pages.
+3. Pick the rows of the page first and join the rest to those rows only.
+4. `campus.enquiries` has no row policy for the CRM User role. Join `campus.contacts` or use `own` from `leadLists.ts` in every query on leads, including counts.
+5. In the browser use `useQuery` and `useSettled` from `packages/workspace/src/lib/useQuery.ts`, and `SearchSelect` to choose one record in a form. Set `aria-busy` on the section while its rows are on the way.
+
+`tests/list-checks.mjs` covers paging, totals and access for both schools.
+
 ## 1. Decide what must be shared
 
 | Decision | Single PostgreSQL product | Keep the Frappe applications |

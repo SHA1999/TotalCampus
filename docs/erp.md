@@ -17,7 +17,7 @@ Migration 008 backfills a distinct student and guardian for each existing enrolm
 
 | Operation | Boundary |
 | --- | --- |
-| GET /workspace | Roster readers receive the permanent student ID alongside the enrolment ID. Student rows exclude birth dates and guardian records. |
+| GET /students | One page of current students. Roster readers receive the permanent student ID alongside the enrolment ID. Student rows exclude birth dates and guardian records. |
 | GET /erp/students/:id | Admin and ERP Admin can load a student by permanent ID, including guardian contacts, shared link counts and verification state. |
 | POST /erp/students/:id | The same roles can correct a profile, create or link a guardian, update a contact, or change a relationship. The session supplies the school and actor. |
 
@@ -50,7 +50,7 @@ Migration `007_academic_placements.sql` adds sections, current placements and ap
 
 | API | Contract |
 | --- | --- |
-| GET /workspace | Roster readers receive sections and optional placement per enrolment. Absence means pending. |
+| GET /workspace and GET /students | Roster readers receive sections with the seats taken, and optional placement per enrolment. Absence means pending. |
 | POST /erp/sections | Supply a stable UUID, starting year (2000–2100), class (1–12), alphanumeric name (1–12 characters) and capacity (1–999). Names normalize to uppercase. Reusing a name within a school, year and class with a different ID conflicts. |
 | POST /students/:id/placement | The path identifies an enrolment. Supply sectionId, roll (1–999) and the last observed version, initially zero. Roll numbers are unique within a section. Capacity counts occupied seats independently of roll values. |
 

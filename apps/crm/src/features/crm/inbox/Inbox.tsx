@@ -1,29 +1,32 @@
 import { classLabel } from '@campus/contracts'
 import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
 import { StageBadge } from '@campus/workspace/features/admissions/EnquiryDetails'
+import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { Props } from './types'
 import { Thread } from './Thread'
 
 export function Inbox(
-  props: Props & { lead: string; select: (lead: string) => void; initial?: 'Call'; query: string },
+  props: Props & {
+    lead: string
+    // The conversations to list, latest first.
+    ids: string[]
+    total: number
+    more?: () => void
+    // Whether the chosen conversation has loaded.
+    opened: boolean
+    select: (lead: string) => void
+    initial?: 'Call'
+  },
 ) {
-  const { data, lead, select, query } = props
+  const { data, lead, select, ids, total, more, opened } = props
   const recent = new Map(
     data.crm.log
       .slice()
       .reverse()
       .map((i) => [i.lead, i]),
   )
-  const list = data.enquiries
-    .filter((e) =>
-      [e.student, e.guardian, e.phone, e.email, recent.get(e.id)?.body]
-        .join(' ')
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-    )
-    .sort((a, b) =>
-      (recent.get(b.id)?.created || '').localeCompare(recent.get(a.id)?.created || ''),
-    )
+  const leads = new Map(data.enquiries.map((e) => [e.id, e]))
+  const list = ids.flatMap((id) => leads.get(id) ?? [])
   const contacts = new Map(data.crm.contacts.map((c) => [c.lead, 'contact:' + c.id]))
   return (
     <div className="inbox-grid panel">
@@ -45,8 +48,16 @@ export function Inbox(
           </button>
         ))}
         {!list.length && <p className="blank">No matching leads</p>}
+        {total > list.length &&
+          (more ? (
+            <button className="text-action more" onClick={more}>
+              Show more of {total}
+            </button>
+          ) : (
+            <p className="blank">Search to find older conversations.</p>
+          ))}
       </div>
-      {lead && <Thread key={lead} {...props} />}
+      {lead && (opened ? <Thread key={lead} {...props} /> : <LoadingPanel />)}
     </div>
   )
 }

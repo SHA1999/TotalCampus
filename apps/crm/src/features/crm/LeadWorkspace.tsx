@@ -6,6 +6,7 @@ import { CallPopup } from './inbox/CallPopup'
 import { pretty } from '@campus/workspace/lib/format'
 import { useSearchParams } from 'next/navigation'
 import { Button } from '@campus/ui'
+import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { RecordsPage } from '@campus/workspace/features/records/RecordsPage'
 import { Editor } from '@campus/workspace/features/admissions/EnquiryEditor'
 import { EditablePhoto } from '@campus/workspace/features/photos/Photos'
@@ -27,7 +28,9 @@ export function LeadWorkspace({ section }: { section: 'Leads' | 'Follow-ups' }) 
 
 // The lead table, with stage, owner and message actions for ticked leads.
 function LeadList({ section }: { section: 'Leads' | 'Follow-ups' }) {
-  const { data, modal, setModal, send, notice, write } = useCRM('Inbox')
+  const [first, setFirst] = useState('')
+  // Loads the ticked lead, so the forms can name it.
+  const { data, modal, setModal, send, notice, write } = useCRM('Inbox', false, first)
   const [clear, setClear] = useState<() => void>()
   const manager =
     data.permissions.crmAdmin ||
@@ -51,6 +54,7 @@ function LeadList({ section }: { section: 'Leads' | 'Follow-ups' }) {
                     variant="secondary"
                     onClick={() => {
                       setClear(() => done)
+                      setFirst(leads[0])
                       setModal({ kind: 'bulkStage', leads })
                     }}
                   >
@@ -61,6 +65,7 @@ function LeadList({ section }: { section: 'Leads' | 'Follow-ups' }) {
                       variant="secondary"
                       onClick={() => {
                         setClear(() => done)
+                        setFirst(leads[0])
                         setModal({ kind: 'reassign', leads })
                       }}
                     >
@@ -71,6 +76,7 @@ function LeadList({ section }: { section: 'Leads' | 'Follow-ups' }) {
                     variant="secondary"
                     onClick={() => {
                       setClear(() => done)
+                      setFirst(leads[0])
                       setModal({ kind: 'broadcast', leads })
                     }}
                   >
@@ -121,7 +127,9 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
     write,
     action,
     failure,
-  } = useCRM('Inbox')
+    opened,
+    loadError,
+  } = useCRM('Inbox', false, lead)
   const e = data.enquiries.find((x) => x.id === lead),
     person = crm.contacts.find((x) => x.lead === lead)
   const close = () => window.history.replaceState(null, '', window.location.pathname)
@@ -134,7 +142,11 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
     return (
       <>
         {back}
-        <p role="alert">Lead unavailable for this account.</p>
+        {opened || loadError ? (
+          <p role="alert">{loadError || 'Lead unavailable for this account.'}</p>
+        ) : (
+          <LoadingPanel />
+        )}
       </>
     )
   const deals = crm.deals.filter((x) => x.lead === lead),

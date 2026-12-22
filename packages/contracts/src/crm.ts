@@ -432,30 +432,26 @@ export type Media = {
   expires: string | null
   created: string
 }
-type Row<A> = Omit<Extract<Command, { action: A }>, 'action' | 'id' | 'revision'> & { id: string }
+export type Row<A> = Omit<Extract<Command, { action: A }>, 'action' | 'id' | 'revision'> & {
+  id: string
+}
+// Settings and the team. Leads and the records linked to them load a page at a time, see lists.ts.
 export type CRM = {
   login: string
   role: Role
   staffOnly: boolean
   team: Member[]
-  contacts: Contact[]
   orgs: Row<'org'>[]
   fields: string[]
-  deals: (Row<'deal'> & { revision: number })[]
-  tasks: (Row<'task'> & { done: boolean })[]
   templates: Row<'template'>[]
   rules: AssignmentRule[]
   stageTasks: StageTask[]
   availability: Availability[]
-  assignments: Assignment[]
   alerts: StaffAlert[]
-  duplicates: Duplicate[]
   hours: ResponseHours
   capture: CaptureSettings
   campaigns: Campaign[]
   sequences: Sequence[]
-  runs: SequenceRun[]
-  visits: Visit[]
   views: SavedView[]
   messaging: Messaging
   connections: (Omit<Row<'preference'>, 'id' | 'account'> & {
@@ -463,8 +459,6 @@ export type CRM = {
     configured: boolean
     canConfigure: boolean
   })[]
-  log: Interaction[]
-  media: Media[]
 }
 export type AssignmentRule = Omit<Extract<Command, { action: 'rule' }>, 'action'> & {
   lastAssigned: string | null

@@ -46,8 +46,7 @@ import {
 import { type App, type Workspace } from '@campus/contracts'
 import { Tooltip } from '@campus/ui'
 import { OwnAvatar } from '../features/photos/Photos'
-import { day } from '../lib/format'
-import { navGroups, sections, settingsPages, allowed, Page, todayOrLate } from './navigation'
+import { navGroups, sections, settingsPages, allowed, Page } from './navigation'
 import { Logo } from './Logo'
 
 const icons: Record<
@@ -112,7 +111,7 @@ export function Sidebar({
   setDrawer: (v: boolean) => void
   sso: boolean
 }) {
-  const waiting = data.enquiries.filter(todayOrLate)
+  const { waiting } = data
   const pms = data.permissions
   return (
     <aside>
@@ -184,7 +183,6 @@ export function Sidebar({
               (p) => (!app || sections[app].includes(p)) && allowed(p, pms),
             ) as (keyof typeof icons)[]
             if (!shown.length) return null
-            const todo = data.crm.tasks.filter((t) => !t.done && t.due <= day()).length
             return (
               <div key={label ?? pages[0]}>
                 {label && <small className="group">{label}</small>}
@@ -203,10 +201,12 @@ export function Sidebar({
                     >
                       {loading ? <LoaderCircle className="spin" size={17} /> : <Icon size={17} />}
                       {p}
-                      {p === 'Tasks' && todo > 0 && <span className="pill">{todo}</span>}
-                      {p === 'Follow-ups' && waiting.length > 0 && (
+                      {p === 'Tasks' && waiting.tasks > 0 && (
+                        <span className="pill">{waiting.tasks}</span>
+                      )}
+                      {p === 'Follow-ups' && waiting.followUps > 0 && (
                         <Tooltip label="Due or overdue">
-                          <span className="pill">{waiting.length}</span>
+                          <span className="pill">{waiting.followUps}</span>
                         </Tooltip>
                       )}
                     </button>

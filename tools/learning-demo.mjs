@@ -79,8 +79,8 @@ export async function addLearningDemo(call, school = 'maple') {
     const fields = { ...lead, followUp: null, note: '' }
     await send('enquiries', admin, { ...fields, id })
     await send('enquiries/' + id, admin, { ...fields, stage: 'Admitted', version: 1 }, 'PATCH')
-    const { students } = await send('workspace', admin)
-    const enrolment = students.find((s) => s.enquiryId === id)
+    const students = await send('students?q=' + encodeURIComponent(name), admin)
+    const enrolment = students.rows.find((s) => s.enquiryId === id)
     const place = { sectionId: room.id, roll, version: 0 }
     await send(`students/${enrolment.id}/placement`, admin, place)
     return enrolment.studentId

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post } from '@nestjs/common'
+import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common'
 import {
   familyContacts,
   familyInbox,
@@ -47,8 +47,11 @@ export class NotificationsController {
   ) {
     return run(auth, (tx) => familyContacts(tx, id))
   }
-  @Get('erp/messages/students') students(@Headers('authorization') auth: string) {
-    return run(auth, messageStudents)
+  @Get('erp/messages/students') students(
+    @Headers('authorization') auth: string,
+    @Query() query: unknown,
+  ) {
+    return run(auth, (tx) => messageStudents(tx, query))
   }
   @Get('erp/messages/students/:id/guardians') guardians(
     @Headers('authorization') auth: string,

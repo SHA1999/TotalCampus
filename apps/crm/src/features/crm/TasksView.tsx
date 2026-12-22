@@ -1,27 +1,15 @@
 import { Check, RotateCcw } from 'lucide-react'
 import { Button } from '@campus/ui'
 import { day, pretty } from '@campus/workspace/lib/format'
-import { contains } from './format'
 import { NeedsSending } from './NeedsSending'
 import type { CRMModel } from './useCRM'
 
 export function TasksView({ model }: { model: CRMModel }) {
-  const { crm, write, query, tab, busy, action, name, owner, who, edit, open, group, setTab } =
-    model
+  const { crm, write, tab, busy, action, name, owner, edit, open, paged, rows, setTab } = model
   const waiting = crm.messaging.waiting
-  const taskRows = crm.tasks.filter(
-    (t) =>
-      who(t.owner) &&
-      contains(t.title + ' ' + name(t.lead) + ' ' + owner(t.owner), query) &&
-      (tab === 'All' ||
-        (tab === 'Completed'
-          ? t.done
-          : !t.done && (tab === 'Open' || (tab === 'Overdue' ? t.due < day() : t.due === day())))),
-  )
-
   if (tab === 'Needs sending') return <NeedsSending model={model} />
-  const list = group(
-    taskRows.map((t) => (
+  const list = paged(
+    rows(crm.tasks).map((t) => (
       <div className="entry" key={t.id}>
         <span className={'badge ' + (t.done ? 's4' : 's1')}>{t.done ? 'Completed' : 'Open'}</span>
         <div className="cell">

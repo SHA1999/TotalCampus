@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post } from '@nestjs/common'
+import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common'
 import {
   billService,
   currentNotices,
@@ -7,6 +7,7 @@ import {
   noticeList,
   saveNotice,
   saveService,
+  servicePupils,
   services,
 } from '@campus/domain'
 import { run } from './session'
@@ -16,8 +17,16 @@ export class ServicesController {
   @Get('erp/services/:kind') list(
     @Headers('authorization') auth: string,
     @Param('kind') kind: string,
+    @Query() query: unknown,
   ) {
-    return run(auth, (tx) => services(tx, kind))
+    return run(auth, (tx) => services(tx, kind, query))
+  }
+  @Get('erp/services/:kind/students') pupils(
+    @Headers('authorization') auth: string,
+    @Param('kind') kind: string,
+    @Query() query: unknown,
+  ) {
+    return run(auth, (tx) => servicePupils(tx, kind, query))
   }
   @Post('erp/services') save(@Headers('authorization') auth: string, @Body() body: unknown) {
     return run(auth, (tx) => saveService(tx, body))

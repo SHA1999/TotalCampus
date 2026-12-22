@@ -11,6 +11,7 @@ const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
 export async function onboardingTests({
   t,
   call,
+  read,
   a,
   b,
   url,
@@ -246,7 +247,7 @@ export async function onboardingTests({
       await ok(call('enquiries', a, anaya))
       await win(anaya.id)
       // Saving the deal as Won again raises nothing new.
-      const deal = (await ok(call('workspace', a))).crm.deals.find((d) => d.lead === anaya.id)
+      const deal = (await read(a)).crm.deals.find((d) => d.lead === anaya.id)
       await ok(
         call('crm', a, {
           action: 'deal',
@@ -310,6 +311,8 @@ export async function onboardingTests({
     assert.equal(view.editable, true)
     await settle()
     assert.equal((await caseOf(anaya.id)).state, 'Collecting')
+    // The background step does not make the form on the family's screen out of date.
+    assert.equal((await ok(as('case'))).version, view.version)
   })
 
   await t.test(
@@ -514,7 +517,7 @@ export async function onboardingTests({
     assert.equal(c.idCard.studentNumber, c.studentNumber)
     assert.ok(c.messages.some((m) => m.purpose === 'Confirmation'))
     // The lead is admitted, and the student has one bill paid from the advance after the concession.
-    const workspace = await ok(call('workspace', a))
+    const workspace = await read(a)
     assert.equal(workspace.enquiries.find((e) => e.id === anaya.id).stage, 'Admitted')
     const student = workspace.students.find((s) => s.admissionNo === c.admissionNo)
     assert.deepEqual(
@@ -647,7 +650,7 @@ export async function onboardingTests({
     ).rows
     assert.deepEqual(instance, { state: 'Invited', status: 'Failed', attempts: 1 })
     // Staff fix the lead and start again, which retries the failed step.
-    const e = (await ok(call('workspace', a))).enquiries.find((x) => x.id === noPhone.id)
+    const e = (await read(a)).enquiries.find((x) => x.id === noPhone.id)
     const { id: unused, ...fields } = noPhone
     await ok(
       call(
@@ -920,9 +923,7 @@ export async function onboardingTests({
           bill_method: 'UPI',
         },
       ])
-      const student = (await ok(call('workspace', a))).students.find(
-        (s) => s.admissionNo === c.admissionNo,
-      )
+      const student = (await read(a)).students.find((s) => s.admissionNo === c.admissionNo)
       assert.deepEqual([student.student, student.paid], ['Ishaan Rao', true])
     },
   )
@@ -944,7 +945,7 @@ export async function onboardingTests({
     )
     assert.deepEqual(hidden.rows, [{ documents: 0, checks: 0, messages: 0 }])
     // The case opens once its lead is theirs.
-    const { crm } = await ok(call('workspace', a))
+    const { crm } = await read(a)
     const {
       id: contact,
       revision,

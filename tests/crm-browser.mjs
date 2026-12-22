@@ -39,6 +39,7 @@ export async function crmJourney(page, button, snap, dialog, choose) {
   await click('People')
   await click('Dark theme')
   await page.getByLabel('Search CRM').fill('Aarav Sharma')
+  await page.waitForFunction(() => !document.querySelector('section[aria-busy=true]'))
   await click('Edit')
   await label('Email address').fill('guardian@example.org')
   await label('Previous school').fill('Hill School')

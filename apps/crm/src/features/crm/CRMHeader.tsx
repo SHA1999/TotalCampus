@@ -1,4 +1,3 @@
-import { availableLeads } from './format'
 import { Download } from 'lucide-react'
 import { Button, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
@@ -56,13 +55,7 @@ export function CRMHeader({ model }: { model: CRMModel }) {
           tab !== 'Duplicates' &&
           (tab === 'People' ? add('contact', 'New contact') : add('org', 'New organisation'))}
         {write && sub === 'Tasks' && add('task', 'New task')}
-        {write &&
-          sub === 'Deals' &&
-          (availableLeads(data).length ? (
-            add('deal', 'New deal')
-          ) : (
-            <small>All eligible leads already have deals.</small>
-          ))}
+        {write && sub === 'Deals' && add('deal', 'New deal')}
         {sub === 'Reports' && (
           <div className="report-filters">
             <Select
@@ -129,7 +122,7 @@ export function CRMHeader({ model }: { model: CRMModel }) {
         {extra && tab === 'Fields' && add('field', 'New field')}
         {data.permissions.schoolAdmin && extra && tab === 'Team' && add('staff', 'New member')}
       </header>
-      {failure && <div role="alert">{failure}</div>}
+      {(failure || model.loadError) && <div role="alert">{failure || model.loadError}</div>}
     </>
   )
 }

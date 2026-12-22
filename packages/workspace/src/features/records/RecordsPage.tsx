@@ -78,7 +78,7 @@ export function RecordsPage({
   } = model
   return (
     <>
-      {error && <div role="alert">{error}</div>}
+      {(error || model.failure) && <div role="alert">{error || model.failure}</div>}
       <header className="heading">
         <div>
           <h1>{section}</h1>
@@ -95,9 +95,9 @@ export function RecordsPage({
         </div>
       </header>
       <RecordSummary model={model} />
-      {admissions && (model.ready.length > 0 || model.queued) && (
+      {admissions && (model.ready > 0 || model.queued) && (
         <div className="panel won-queue">
-          <strong>Won deals · {model.ready.length} awaiting admission</strong>
+          <strong>Won deals · {model.ready} awaiting admission</strong>
           <Button
             variant="secondary"
             onClick={() => {
@@ -109,7 +109,7 @@ export function RecordsPage({
           </Button>
         </div>
       )}
-      <section className="panel">
+      <section className="panel" aria-busy={model.loading}>
         <RecordToolbar model={model} />
         {bulk && ids.size > 0 && (
           <div className="bulk-bar" role="region" aria-label="Selected leads">
@@ -120,7 +120,9 @@ export function RecordsPage({
             </button>
           </div>
         )}
-        {total === 0 ? (
+        {!model.loaded ? (
+          !model.failure && <LoadingPanel />
+        ) : total === 0 ? (
           <div className="empty">
             <Search />
             <b>No matching records</b>

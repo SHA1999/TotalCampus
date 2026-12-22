@@ -687,8 +687,11 @@ async function escalate(ctx: JobContext) {
 export function registerOnboarding() {
   registerWorkflow(onboardingDefinition, {
     onState: async (tx, instance, to) => {
+      // A case starts collecting because the family saved something. The worker notes that a moment
+      // later, and a new version then would refuse the form the family is about to send.
+      const step = to === 'Collecting' ? 0 : 1
       await tx.execute(
-        sql`UPDATE campus.onboardings SET state=${to},version=version+1,updated=now() WHERE id=${instance.subjectId}`,
+        sql`UPDATE campus.onboardings SET state=${to},version=version+${step},updated=now() WHERE id=${instance.subjectId}`,
       )
     },
   })

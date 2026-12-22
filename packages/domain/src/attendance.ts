@@ -1,9 +1,11 @@
 import {
   attendanceStatuses,
   dayQuery,
+  findQuery,
   id as validId,
   leaveCommand,
   leaveDecision,
+  leaveQuery,
   rangeQuery,
   registerCommand,
   registerDay,
@@ -13,6 +15,7 @@ import {
   type AttendanceSummary,
   type LeaveList,
   type Register,
+  type StudentOption,
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { denied, invalid, member, missing, Problem, requireAccess } from './base'
@@ -194,14 +197,19 @@ export async function attendanceSummary(
   }
 }
 
-export async function leaveList(tx: Tx): Promise<LeaveList> {
+// Students in the sections this person runs.
+const pupils = sql`campus.annual_enrolments a JOIN campus.students s ON (s.school_id,s.id)=(a.school_id,a.student_id)
+  JOIN campus.placements p ON (p.school_id,p.enrolment_id)=(a.school_id,a.id)
+  JOIN campus.sections c ON (c.school_id,c.id)=(p.school_id,p.section_id)
+  WHERE a.active AND p.section_id=ANY(ARRAY(SELECT id FROM campus.sections WHERE campus.runs_section(id)))`
+
+export async function leaveList(tx: Tx, input: unknown): Promise<LeaveList> {
   await requireAccess(tx, 'roster')
-  const { rows: students } =
-    await tx.execute(sql`SELECT a.id AS "enrolmentId",s.name AS student,a.grade,c.name AS section
-      FROM campus.annual_enrolments a JOIN campus.students s ON (s.school_id,s.id)=(a.school_id,a.student_id)
-      JOIN campus.placements p ON (p.school_id,p.enrolment_id)=(a.school_id,a.id)
-      JOIN campus.sections c ON (c.school_id,c.id)=(p.school_id,p.section_id)
-      WHERE a.active AND p.section_id=ANY(ARRAY(SELECT id FROM campus.sections WHERE campus.runs_section(id))) ORDER BY a.grade,c.name,s.name,a.id`)
+  const f = leaveQuery.parse(input)
+  const [counts] = (
+    await tx.execute(sql`SELECT EXISTS(SELECT FROM ${pupils}) AS "canAdd",
+      (SELECT count(*)::int FROM campus.student_leave) AS total`)
+  ).rows
   const { rows: requests } =
     await tx.execute(sql`SELECT l.id,l.enrolment_id AS "enrolmentId",s.name AS student,a.grade,c.name AS section,
         l.from_day::text AS "from",l.to_day::text AS "to",l.reason,l.status,l.version
@@ -209,8 +217,16 @@ export async function leaveList(tx: Tx): Promise<LeaveList> {
       JOIN campus.students s ON (s.school_id,s.id)=(a.school_id,a.student_id)
       LEFT JOIN campus.placements p ON (p.school_id,p.enrolment_id)=(a.school_id,a.id)
       LEFT JOIN campus.sections c ON (c.school_id,c.id)=(p.school_id,p.section_id)
-      ORDER BY l.status='Pending' DESC,l.from_day DESC,l.created DESC,l.id LIMIT 200`)
-  return { today: await schoolToday(tx), students, requests } as unknown as LeaveList
+      ORDER BY l.status='Pending' DESC,l.from_day DESC,l.created DESC,l.id LIMIT ${f.size} OFFSET ${f.page * f.size}`)
+  return { today: await schoolToday(tx), ...counts, requests } as unknown as LeaveList
+}
+
+export async function leavePupils(tx: Tx, input: unknown) {
+  await requireAccess(tx, 'roster')
+  const { q } = findQuery.parse(input)
+  const { rows } = await tx.execute(sql`SELECT a.id,s.name,a.grade,c.name AS section FROM ${pupils}
+    AND strpos(lower(s.name),${q.toLowerCase()})>0 ORDER BY a.grade,c.name,s.name,a.id LIMIT 20`)
+  return rows as unknown as StudentOption[]
 }
 
 export const lockLeave = (tx: Tx) =>

@@ -3,11 +3,17 @@ import { Person } from '@campus/workspace/features/photos/Photos'
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { Printer, Search, X } from 'lucide-react'
-import { type Certificate, type CertificateDesk, type CertificateStudent } from '@campus/contracts'
-import { Button, DatePicker, Select, Tabs } from '@campus/ui'
+import {
+  toQuery,
+  type Certificate,
+  type CertificateDesk,
+  type CertificateStudent,
+} from '@campus/contracts'
+import { Button, DatePicker, Pagination, Select, Tabs } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
+import { useSettled } from '@campus/workspace/lib/useQuery'
 import { money, pretty } from '@campus/workspace/lib/format'
 import { ActionDialog, useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { IdCard, classOf } from './IdCard'
@@ -23,12 +29,22 @@ type Dialog =
 type Printing = { certificates: Certificate[] } | { cards: CertificateStudent[] }
 
 export function CertificatesPage() {
-  const { data, error, reload } = useReport<CertificateDesk>('erp/certificates')
   const [view, setView] = useState('Students')
   const [q, setQ] = useState('')
+  const [group, setGroup] = useState('')
+  const [page, setPage] = useState(0)
+  const { token } = useWorkspace()
+  const search = useSettled(q)
+  const cardView = view === 'ID cards'
+  const query = (at: number, size: number) =>
+    'erp/certificates' +
+    toQuery({ view, q: cardView ? '' : search, group: cardView ? group : '', page: at, size })
+  // The preview shows six cards. Printing loads the rest of the class.
+  const size = cardView ? 6 : 25
+  const { data, error, reload, loading } = useReport<CertificateDesk>(query(page, size))
   const [dialog, setDialog] = useState<Dialog>()
   const [printing, setPrinting] = useState<Printing>()
-  const [group, setGroup] = useState('')
+  const [failure, setFailure] = useState('')
   const { setNotice, toast } = useNotice()
   if (!data)
     return error ? (
@@ -38,22 +54,27 @@ export function CertificatesPage() {
     ) : (
       <LoadingPanel label="certificates" />
     )
-  const term = q.trim().toLowerCase()
-  const students = data.students.filter(
-    (s) => !term || (s.name + ' ' + s.admissionNo).toLowerCase().includes(term),
-  )
-  const certificates = data.certificates.filter((c) => {
-    const s = data.students.find((x) => x.id === c.studentId)
-    return !term || (c.serial + ' ' + (s?.name ?? '') + ' ' + c.kind).toLowerCase().includes(term)
-  })
-  const current = data.students.filter((s) => !s.leftOn)
-  const groups = [
-    ...new Map(
-      current.filter((s) => s.grade).map((s) => [`${s.grade}:${s.sectionId ?? ''}`, classOf(s)]),
-    ),
-  ].map(([value, label]) => ({ value, label }))
+  const { students, certificates } = data
+  const groups = data.groups.map((g) => ({
+    value: `${g.grade}:${g.sectionId ?? ''}`,
+    label: classOf(g),
+  }))
   const chosenGroup = group || groups[0]?.value || ''
-  const cards = current.filter((s) => `${s.grade}:${s.sectionId ?? ''}` === chosenGroup)
+  const show = (next: string) => {
+    setView(next)
+    setPage(0)
+  }
+  async function printCards() {
+    setFailure('')
+    try {
+      const cards: CertificateStudent[] = []
+      for (let at = 0; at * 200 < data!.total; at++)
+        cards.push(...(await request<CertificateDesk>(query(at, 200), token)).students)
+      setPrinting({ cards })
+    } catch (err) {
+      setFailure((err as Error).message)
+    }
+  }
   const done = (message: string) => {
     setDialog(undefined)
     setNotice(message)
@@ -70,11 +91,11 @@ export function CertificatesPage() {
           </p>
         </div>
       </header>
-      {error && <div role="alert">{error}</div>}
-      <section className="panel" aria-label={view}>
+      {(failure || error) && <div role="alert">{failure || error}</div>}
+      <section className="panel" aria-label={view} aria-busy={loading || q.trim() !== search}>
         <div className="toolbar">
-          <Tabs values={['Students', 'Issued', 'ID cards']} value={view} select={setView} />
-          {view !== 'ID cards' ? (
+          <Tabs values={['Students', 'Issued', 'ID cards']} value={view} select={show} />
+          {!cardView ? (
             <label className="search">
               <Search size={17} />
               <input
@@ -86,10 +107,20 @@ export function CertificatesPage() {
                 }
                 maxLength={80}
                 value={q}
-                onChange={(event) => setQ(event.target.value)}
+                onChange={(event) => {
+                  setQ(event.target.value)
+                  setPage(0)
+                }}
               />
               {q && (
-                <button type="button" aria-label="Clear search" onClick={() => setQ('')}>
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    setQ('')
+                    setPage(0)
+                  }}
+                >
                   <X size={16} />
                 </button>
               )}
@@ -99,11 +130,10 @@ export function CertificatesPage() {
               <Select label="Class" value={chosenGroup} options={groups} onChange={setGroup} />
               <Button
                 variant="secondary"
-                disabled={!cards.length}
-                onClick={() => setPrinting({ cards })}
+                disabled={!data.total || loading}
+                onClick={() => void printCards()}
               >
-                <Printer size={16} /> Print {cards.length} ID{' '}
-                {cards.length === 1 ? 'card' : 'cards'}
+                <Printer size={16} /> Print {data.total} ID {data.total === 1 ? 'card' : 'cards'}
               </Button>
             </div>
           )}
@@ -182,7 +212,11 @@ export function CertificatesPage() {
             </div>
           ) : (
             <p className="finance-empty">
-              {term ? 'No students match this search.' : 'No students yet.'}
+              {loading
+                ? 'Loading…'
+                : search
+                  ? 'No students match this search.'
+                  : 'No students yet.'}
             </p>
           ))}
         {view === 'Issued' &&
@@ -242,20 +276,34 @@ export function CertificatesPage() {
             </div>
           ) : (
             <p className="finance-empty">
-              {term ? 'No certificates match this search.' : 'No certificates issued yet.'}
+              {loading
+                ? 'Loading…'
+                : search
+                  ? 'No certificates match this search.'
+                  : 'No certificates issued yet.'}
             </p>
           ))}
-        {view === 'ID cards' &&
-          (cards.length ? (
+        {!cardView && data.total > 25 && (
+          <Pagination
+            start={page * 25}
+            count={25}
+            page={page}
+            last={Math.ceil(data.total / 25) - 1}
+            total={data.total}
+            setPage={setPage}
+          />
+        )}
+        {cardView &&
+          (students.length ? (
             <div className="id-preview" aria-label="ID card preview">
-              {cards.slice(0, 6).map((s) => (
+              {students.map((s) => (
                 <IdCard key={s.id} student={s} school={data.school} year={data.today.slice(0, 4)} />
               ))}
-              {cards.length > 6 && <p className="finance-empty">And {cards.length - 6} more.</p>}
+              {data.total > 6 && <p className="finance-empty">And {data.total - 6} more.</p>}
             </div>
           ) : (
             <p className="finance-empty">
-              Place students in a class section to print their ID cards.
+              {loading ? 'Loading…' : 'Place students in a class section to print their ID cards.'}
             </p>
           ))}
       </section>

@@ -2,6 +2,7 @@ import { sql, type Tx } from '@campus/database'
 import {
   cancelCertificate,
   certificateCommand,
+  certificateQuery,
   id as validId,
   withdrawalCommand,
   type CertificateDesk,
@@ -34,22 +35,60 @@ const studentRows = sql`SELECT s.id,s.name,${admissionNo} AS "admissionNo",a.gra
   LEFT JOIN campus.student_withdrawals w ON (w.school_id,w.student_id)=(s.school_id,s.id)`
 const serial = sql`CASE c.kind WHEN 'Transfer' THEN 'TC/' ELSE 'BC/' END||extract(year FROM c.issued)||'/'||lpad(c.number::text,4,'0')`
 
-export async function certificateDesk(tx: Tx): Promise<CertificateDesk> {
+const enrolled = sql`campus.students s JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)
+  LEFT JOIN campus.student_withdrawals w ON (w.school_id,w.student_id)=(s.school_id,s.id)
+  LEFT JOIN campus.annual_enrolments a ON (a.school_id,a.student_id)=(s.school_id,s.id) AND a.active
+  LEFT JOIN campus.placements q ON (q.school_id,q.enrolment_id)=(a.school_id,a.id)
+  LEFT JOIN campus.sections c ON (c.school_id,c.id)=(q.school_id,q.section_id)`
+
+export async function certificateDesk(tx: Tx, input: unknown): Promise<CertificateDesk> {
   await requireAccess(tx, 'manageAcademics')
-  const { rows: students } = await tx.execute(
-    sql`SELECT * FROM (${studentRows}) s ORDER BY "leftOn" IS NOT NULL,grade NULLS LAST,section NULLS LAST,roll NULLS LAST,name,id`,
-  )
-  const { rows: certificates } =
-    await tx.execute(sql`SELECT c.id,c.student_id AS "studentId",c.kind,${serial} AS serial,c.purpose,c.issued::text,
-      c.details,c.cancelled,c.cancel_reason AS "cancelReason",c.version
-    FROM campus.certificates c ORDER BY c.issued DESC,c.kind,c.number DESC LIMIT 500`)
-  const [school] = (await tx.execute(sql`SELECT name FROM campus.schools`)).rows
-  return {
-    today: await schoolToday(tx),
-    school: String(school?.name ?? ''),
-    students,
-    certificates,
-  } as unknown as CertificateDesk
+  const f = certificateQuery.parse(input)
+  const get = async (query: ReturnType<typeof sql>) => (await tx.execute(query)).rows
+  const text = f.q.toLowerCase()
+  const at = sql`LIMIT ${f.size} OFFSET ${f.page * f.size}`
+  const [school] = await get(sql`SELECT name FROM campus.schools`)
+  const desk = { total: 0, students: [], certificates: [], groups: [] } as Pick<
+    CertificateDesk,
+    'total' | 'students' | 'certificates' | 'groups'
+  >
+  if (f.view === 'Issued') {
+    const from = sql`campus.certificates c JOIN campus.students s ON (s.school_id,s.id)=(c.school_id,c.student_id)
+      WHERE strpos(lower(${serial}||' '||s.name||' '||c.kind),${text})>0`
+    desk.total = Number((await get(sql`SELECT count(*)::int AS n FROM ${from}`))[0].n)
+    desk.certificates =
+      (await get(sql`SELECT c.id,c.student_id AS "studentId",c.kind,${serial} AS serial,c.purpose,c.issued::text,
+        c.details,c.cancelled,c.cancel_reason AS "cancelReason",c.version
+      FROM ${from} ORDER BY c.issued DESC,c.kind,c.number DESC ${at}`)) as unknown as CertificateDesk['certificates']
+  } else {
+    let where = sql`strpos(lower(s.name||' '||${admissionNo}),${text})>0`
+    if (f.view === 'ID cards') {
+      desk.groups =
+        (await get(sql`SELECT a.grade,c.name AS section,c.id AS "sectionId" FROM ${enrolled}
+        WHERE w.student_id IS NULL AND a.grade IS NOT NULL GROUP BY 1,2,3
+        ORDER BY 1,2 NULLS LAST`)) as unknown as CertificateDesk['groups']
+      const [first] = desk.groups
+      const [grade, section] = (f.group ?? `${first?.grade ?? 0}:${first?.sectionId ?? ''}`).split(
+        ':',
+      )
+      where = sql`w.student_id IS NULL AND a.grade=${Number(grade)} AND c.id IS NOT DISTINCT FROM ${section || null}::uuid`
+    }
+    desk.total = Number(
+      (await get(sql`SELECT count(*)::int AS n FROM ${enrolled} WHERE ${where}`))[0].n,
+    )
+    // Pick the page first. Guardians and dues are then read for those students only.
+    const order = sql`w.student_id IS NOT NULL,a.grade NULLS LAST,c.name NULLS LAST,q.roll NULLS LAST,s.name,s.id`
+    const ids = (
+      await get(sql`SELECT s.id FROM ${enrolled} WHERE ${where} ORDER BY ${order} ${at}`)
+    ).map((row) => String(row.id))
+    const rows = await get(
+      sql`SELECT * FROM (${studentRows} WHERE s.id=ANY(${sql.param(ids)}::uuid[])) s`,
+    )
+    desk.students = ids.map((id) =>
+      rows.find((row) => row.id === id),
+    ) as unknown as CertificateDesk['students']
+  }
+  return { today: await schoolToday(tx), school: String(school?.name ?? ''), ...desk }
 }
 
 async function readStudent(tx: Tx, id: string) {

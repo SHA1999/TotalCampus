@@ -16,3 +16,7 @@ export const photoOwner = z.union([
 ])
 // Photo IDs by record, such as "student:<id>", "enrolment:<id>", "lead:<id>" or "login:<name>".
 export type Photos = Record<string, string>
+// Asks which of these records have a photo.
+export const photoLookup = z.strictObject({
+  who: z.array(z.string().max(120)).min(1).max(300),
+})

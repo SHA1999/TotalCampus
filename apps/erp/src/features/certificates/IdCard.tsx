@@ -1,5 +1,6 @@
 import { grades, type CertificateStudent } from '@campus/contracts'
 import { short } from '@campus/ui'
+import { usePhotoId } from '@campus/workspace/features/photos/links'
 import { usePhoto } from '@campus/workspace/features/photos/usePhoto'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { pretty } from '@campus/workspace/lib/format'
@@ -16,8 +17,8 @@ export function IdCard({
   school: string
   year: string
 }) {
-  const { data, token } = useWorkspace()
-  const photo = usePhoto(data.photos['student:' + student.id], token)
+  const { token } = useWorkspace()
+  const photo = usePhoto(usePhotoId('student:' + student.id, token), token)
   return (
     <article className="id-card">
       <header>

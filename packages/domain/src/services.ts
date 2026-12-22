@@ -1,11 +1,14 @@
 import {
   endPlaceCommand,
+  findQuery,
   id as validId,
   placeCommand,
+  placeQuery,
   serviceBillCommand,
   serviceCommand,
   serviceKind,
   type Services,
+  type StudentOption,
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { denied, invalid, member, missing, Problem, requireAccess } from './base'
@@ -18,30 +21,31 @@ const lockPlaces = (tx: Tx) =>
   tx.execute(sql`SELECT pg_advisory_xact_lock(15,hashtext(campus.school_ctx()))`)
 const admissionNo = sql`'TC-'||lpad(x.admission_no::text,greatest(4,length(x.admission_no::text)),'0')`
 
-export async function services(tx: Tx, input: unknown): Promise<Services> {
+export async function services(tx: Tx, input: unknown, query: unknown): Promise<Services> {
   const { permissions: p } = await member(tx)
   if (!p.roster && !p.fees) throw denied()
   const kind = serviceKind.parse(input)
+  const f = placeQuery.parse(query)
   const { rows: groups } =
     await tx.execute(sql`SELECT g.id,g.name,g.place,g.contact,g.phone,g.capacity,g.fee,g.stops,g.active,g.version,
       (SELECT count(*)::int FROM campus.service_members m WHERE (m.school_id,m.group_id)=(g.school_id,g.id) AND m.ends IS NULL) AS used
     FROM campus.service_groups g WHERE g.kind=${kind} ORDER BY g.active DESC,g.place,g.name,g.id`)
+  const from = sql`campus.service_members m JOIN campus.students s ON (s.school_id,s.id)=(m.school_id,m.student_id)
+    JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)`
+  const where = sql`m.kind=${kind} AND ${f.view === 'Past' ? sql`m.ends IS NOT NULL` : sql`m.ends IS NULL`}
+    ${f.group ? sql`AND m.group_id=${f.group}` : sql``}
+    ${f.q ? sql`AND strpos(lower(s.name||' '||${admissionNo}),${f.q.toLowerCase()})>0` : sql``}`
+  const [{ total }] = (
+    await tx.execute(sql`SELECT count(*)::int AS total FROM ${from} WHERE ${where}`)
+  ).rows
   const { rows: places } =
     await tx.execute(sql`SELECT m.id,m.group_id AS "groupId",s.id AS "studentId",s.name AS student,
       ${admissionNo} AS "admissionNo",a.grade,c.name AS section,m.stop,m.starts::text,m.ends::text,m.version
-    FROM campus.service_members m JOIN campus.students s ON (s.school_id,s.id)=(m.school_id,m.student_id)
-    JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)
+    FROM ${from}
     LEFT JOIN campus.annual_enrolments a ON (a.school_id,a.student_id)=(s.school_id,s.id) AND a.active
     LEFT JOIN campus.placements q ON (q.school_id,q.enrolment_id)=(a.school_id,a.id)
     LEFT JOIN campus.sections c ON (c.school_id,c.id)=(q.school_id,q.section_id)
-    WHERE m.kind=${kind} ORDER BY m.ends IS NOT NULL,m.ends DESC,s.name,m.id LIMIT 1000`)
-  const { rows: students } =
-    await tx.execute(sql`SELECT s.id,s.name,${admissionNo} AS "admissionNo",a.grade
-    FROM campus.students s JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)
-    JOIN campus.annual_enrolments a ON (a.school_id,a.student_id)=(s.school_id,s.id) AND a.active
-    WHERE ${p.manageAcademics} AND NOT EXISTS(SELECT FROM campus.service_members m
-      WHERE (m.school_id,m.student_id)=(s.school_id,s.id) AND m.kind=${kind} AND m.ends IS NULL)
-    ORDER BY s.name,x.admission_no`)
+    WHERE ${where} ORDER BY m.ends DESC,s.name,m.id LIMIT ${f.size} OFFSET ${f.page * f.size}`)
   const { rows: accounts } = p.payment
     ? await tx.execute(
         sql`SELECT code,name FROM campus.accounts WHERE active AND type='Income' ORDER BY code`,
@@ -51,9 +55,24 @@ export async function services(tx: Tx, input: unknown): Promise<Services> {
     today: await schoolToday(tx),
     groups,
     places,
-    students,
+    total,
     accounts,
   } as unknown as Services
+}
+
+// Students without a place, for the form.
+export async function servicePupils(tx: Tx, input: unknown, query: unknown) {
+  await requireAccess(tx, 'manageAcademics')
+  const kind = serviceKind.parse(input)
+  const { q } = findQuery.parse(query)
+  const { rows } = await tx.execute(sql`SELECT s.id,s.name,${admissionNo} AS "admissionNo",a.grade
+    FROM campus.students s JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)
+    JOIN campus.annual_enrolments a ON (a.school_id,a.student_id)=(s.school_id,s.id) AND a.active
+    WHERE NOT EXISTS(SELECT FROM campus.service_members m
+      WHERE (m.school_id,m.student_id)=(s.school_id,s.id) AND m.kind=${kind} AND m.ends IS NULL)
+      AND strpos(lower(s.name||' '||${admissionNo}),${q.toLowerCase()})>0
+    ORDER BY s.name,x.admission_no LIMIT 20`)
+  return rows as unknown as StudentOption[]
 }
 
 export async function saveService(tx: Tx, input: unknown) {

@@ -29,7 +29,7 @@ function filterOf({ current, queued }: RecordsModel): LeadDownload['filter'] {
 }
 
 export function LeadTools({ model, ids }: { model: RecordsModel; ids: string[] }) {
-  const { data, token, load, list } = model
+  const { data, token, load, total } = model
   const [uploading, setUploading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -91,7 +91,7 @@ export function LeadTools({ model, ids }: { model: RecordsModel; ids: string[] }
         </Button>
       )}
       {crmAdmin && (
-        <Button variant="secondary" disabled={busy || !list.length} onClick={() => void download()}>
+        <Button variant="secondary" disabled={busy || !total} onClick={() => void download()}>
           <Download size={16} />
           {ids.length ? `Download ${ids.length} selected` : 'Download'}
         </Button>

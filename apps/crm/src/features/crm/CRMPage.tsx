@@ -51,7 +51,6 @@ export function CRMPage({
     setModal,
     focus,
     setFocus,
-    query,
     linked,
     modal,
     inbound,
@@ -61,7 +60,7 @@ export function CRMPage({
     notice,
   } = model
   return (
-    <section className="crm">
+    <section className="crm" aria-busy={model.loading}>
       {model.confirmation}
       {team ? (
         <header className="heading">
@@ -77,7 +76,8 @@ export function CRMPage({
           <CRMFilters model={model} />
         </>
       )}
-      {sub === 'Inbox' && (
+      {sub === 'Inbox' && !model.loaded && !model.loadError && <LoadingPanel />}
+      {sub === 'Inbox' && model.loaded && (
         <ConversationInbox
           {...{
             data,
@@ -86,7 +86,10 @@ export function CRMPage({
             edit: setModal,
             lead: focus,
             select: setFocus,
-            query,
+            ids: model.ids,
+            total: model.total,
+            more: model.more,
+            opened: model.opened,
             initial: linked === 'Call' ? 'Call' : undefined,
           }}
         />

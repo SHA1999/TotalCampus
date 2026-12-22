@@ -1,6 +1,6 @@
+import type { CRMData } from '../records'
 import { Select, Checkbox } from '@campus/ui'
 import { useState, type FormEvent } from 'react'
-import { type Workspace } from '@campus/contracts'
 import { Modal, Send } from './types'
 import { toCommand } from './toCommand'
 
@@ -28,7 +28,7 @@ export function useEditor({
   send,
   close,
 }: {
-  data: Workspace
+  data: CRMData
   modal: Modal
   send: Send
   close: () => void

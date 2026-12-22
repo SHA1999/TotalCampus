@@ -38,6 +38,7 @@ These apply in both sign-in modes. `apps/api/src/limits.ts` holds the request li
 | Public forms and family links | A few attempts for each address in ten minutes, set for each step | |
 | Size of a request | 1 MB. CRM files, imports, photos, onboarding documents and course file parts may be larger | `large` in `limits.ts` |
 | Database query | 20 seconds, then 503 | `TC_DB_STATEMENT_MS` |
+| Deadlock | A transaction that PostgreSQL cancels to end a deadlock is tried again, three times at most | |
 | Database connections of one API process | 10. A request waits up to 10 seconds for one, then gets 503 | `TC_DB_CONNECTIONS` |
 
 The sender's address is read from the end of `X-Forwarded-For`, skipping our own proxies, so an address that the sender adds is ignored. By default proxies on the same machine or a private network are trusted. Set `TC_TRUSTED_PROXIES` to a comma-separated list of addresses or ranges for anything else, such as a load balancer with a public address. The API itself must never be reachable from the internet.

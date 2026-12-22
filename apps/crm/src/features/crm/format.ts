@@ -1,4 +1,5 @@
-import { type Workspace, type Contact } from '@campus/contracts'
+import type { CRM, Contact, Workspace } from '@campus/contracts'
+import type { CRMData } from './records'
 
 export function stamp(d: string) {
   return new Date(d).toLocaleString('en-IN', {
@@ -9,9 +10,9 @@ export function stamp(d: string) {
     timeZone: 'Asia/Kolkata',
   })
 }
-export const leadName = (data: Workspace, id: string) =>
+export const leadName = (data: CRMData, id: string) =>
   data.enquiries.find((e) => e.id === id)?.student || 'Unknown'
-export const operator = (data: Workspace, login: string) =>
+export const operator = (data: Pick<Workspace, 'crm'>, login: string) =>
   data.crm.team.find((t) => t.login === login)?.name || login
 export function deadline(c: Pick<Contact, 'deadline' | 'responded'>) {
   if (!c.deadline) return 'No deadline'
@@ -25,15 +26,10 @@ export const price = (amount: number) =>
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   }).format(amount / 100)
-export const contains = (s: string, q: string) => s.toLowerCase().includes(q.trim().toLowerCase())
-
-export function availableLeads(data: Workspace) {
-  const converted = new Set(data.crm.deals.map((d) => d.lead))
-  return data.enquiries.filter((e) => e.stage !== 'Admitted' && !converted.has(e.id))
-}
 
 // Email goes through Outlook only when it is live and Gmail is not.
-export function mailProvider(crm: Workspace['crm']): 'Gmail' | 'Outlook' {
+export function mailProvider(crm: CRM): 'Gmail' | 'Outlook' {
   const live = (p: string) => crm.connections.some((c) => c.provider === p && c.live && c.enabled)
   return live('Outlook') && !live('Gmail') ? 'Outlook' : 'Gmail'
 }
+export const contains = (s: string, q: string) => s.toLowerCase().includes(q.trim().toLowerCase())

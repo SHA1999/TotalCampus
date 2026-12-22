@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post } from '@nestjs/common'
+import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common'
 import {
   cancelFamilyLeave,
   family,
@@ -34,7 +34,10 @@ export class PortalController {
   ) {
     return run(auth, (tx) => cancelFamilyLeave(tx, id, leave, body))
   }
-  @Get('erp/portal-logins') logins(@Headers('authorization') auth: string) {
-    return run(auth, portalLogins)
+  @Get('erp/portal-logins') logins(
+    @Headers('authorization') auth: string,
+    @Query() query: unknown,
+  ) {
+    return run(auth, (tx) => portalLogins(tx, query))
   }
 }

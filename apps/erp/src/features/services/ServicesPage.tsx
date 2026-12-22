@@ -1,13 +1,20 @@
 'use client'
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
 import { groupName, words } from './words'
-import type { ServiceGroup, ServiceKind, ServicePlace, Services } from '@campus/contracts'
-import { Button, Select, Tabs } from '@campus/ui'
+import {
+  toQuery,
+  type ServiceGroup,
+  type ServiceKind,
+  type ServicePlace,
+  type Services,
+} from '@campus/contracts'
+import { Button, Pagination, Select, Tabs } from '@campus/ui'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
+import { useSettled } from '@campus/workspace/lib/useQuery'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 
 const loading = () => <LoadingOverlay />
@@ -20,9 +27,20 @@ const BillDialog = dynamic(() => import('./PlaceDialogs').then((m) => m.BillDial
 export function ServicesPage({ kind }: { kind: ServiceKind }) {
   const { permissions } = useWorkspace().data
   const word = words[kind]
-  const { data, error, reload } = useReport<Services>('erp/services/' + kind)
   const [view, setView] = useState('Students')
   const [only, setOnly] = useState('')
+  const [q, setQ] = useState('')
+  const [page, setPage] = useState(0)
+  const search = useSettled(q)
+  const {
+    data,
+    error,
+    reload,
+    loading: waiting,
+  } = useReport<Services>(
+    `erp/services/${kind}` +
+      toQuery({ view: view === 'Past' ? view : 'Students', group: only, q: search, page }),
+  )
   const [editing, setEditing] = useState<ServiceGroup | 'new'>()
   const [adding, setAdding] = useState(false)
   const [ending, setEnding] = useState<ServicePlace>()
@@ -39,9 +57,8 @@ export function ServicesPage({ kind }: { kind: ServiceKind }) {
   const { manageAcademics: canManage, payment: canBill } = permissions
   const groups = new Map(data.groups.map((group) => [group.id, group]))
   const open = data.groups.filter((group) => group.active && group.used < group.capacity)
-  const places = data.places.filter(
-    (place) => !!place.ends === (view === 'Past') && (!only || place.groupId === only),
-  )
+  // Rows of the last view stay until the next one arrives, except between current and past places.
+  const places = data.places.filter((place) => !!place.ends === (view === 'Past'))
   const close = () => {
     setEditing(undefined)
     setAdding(false)
@@ -79,9 +96,16 @@ export function ServicesPage({ kind }: { kind: ServiceKind }) {
         </div>
       </header>
       {error && <div role="alert">{error}</div>}
-      <section className="panel" aria-label={view}>
+      <section className="panel" aria-label={view} aria-busy={waiting || q.trim() !== search}>
         <div className="toolbar">
-          <Tabs values={['Students', word.groups, 'Past']} value={view} select={setView} />
+          <Tabs
+            values={['Students', word.groups, 'Past']}
+            value={view}
+            select={(next) => {
+              setView(next)
+              setPage(0)
+            }}
+          />
           <div className="tools">
             {view === word.groups
               ? canManage &&
@@ -90,16 +114,36 @@ export function ServicesPage({ kind }: { kind: ServiceKind }) {
                     <Plus size={16} /> New {word.group}
                   </Button>
                 )
-              : data.groups.length > 1 && (
-                  <Select
-                    label={'Filter ' + word.group}
-                    value={only || 'all'}
-                    options={[
-                      { value: 'all', label: 'All ' + word.groups.toLowerCase() },
-                      ...data.groups.map((g) => ({ value: g.id, label: groupName(kind, g) })),
-                    ]}
-                    onChange={(value) => setOnly(value === 'all' ? '' : value)}
-                  />
+              : data.groups.length > 0 && (
+                  <>
+                    <label className="search">
+                      <Search size={17} />
+                      <input
+                        aria-label="Search"
+                        placeholder="Search student or admission number…"
+                        maxLength={80}
+                        value={q}
+                        onChange={(event) => {
+                          setQ(event.target.value)
+                          setPage(0)
+                        }}
+                      />
+                    </label>
+                    {data.groups.length > 1 && (
+                      <Select
+                        label={'Filter ' + word.group}
+                        value={only || 'all'}
+                        options={[
+                          { value: 'all', label: 'All ' + word.groups.toLowerCase() },
+                          ...data.groups.map((g) => ({ value: g.id, label: groupName(kind, g) })),
+                        ]}
+                        onChange={(value) => {
+                          setOnly(value === 'all' ? '' : value)
+                          setPage(0)
+                        }}
+                      />
+                    )}
+                  </>
                 )}
           </div>
         </div>
@@ -209,14 +253,28 @@ export function ServicesPage({ kind }: { kind: ServiceKind }) {
                 ))}
               </tbody>
             </table>
+            {data.total > 50 && (
+              <Pagination
+                start={page * 50}
+                count={50}
+                page={page}
+                last={Math.ceil(data.total / 50) - 1}
+                total={data.total}
+                setPage={setPage}
+              />
+            )}
           </div>
         ) : (
           <p className="finance-empty">
-            {view === 'Past'
-              ? 'No past places.'
-              : data.groups.length
-                ? 'No students here yet.'
-                : `Add a ${word.group} first, then add its students.`}
+            {waiting
+              ? 'Loading…'
+              : search || only
+                ? 'No students match.'
+                : view === 'Past'
+                  ? 'No past places.'
+                  : data.groups.length
+                    ? 'No students here yet.'
+                    : `Add a ${word.group} first, then add its students.`}
           </p>
         )}
       </section>
@@ -232,7 +290,6 @@ export function ServicesPage({ kind }: { kind: ServiceKind }) {
         <PlaceDialog
           kind={kind}
           groups={open}
-          students={data.students}
           today={data.today}
           close={close}
           done={() => done('Student added')}

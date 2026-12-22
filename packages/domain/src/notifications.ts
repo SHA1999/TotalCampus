@@ -13,7 +13,8 @@ import {
   type MessageContact,
   type MessageGuardian,
   type Messages,
-  type MessageStudent,
+  type StudentOption,
+  findQuery,
   type MessageThread,
   type NotificationCentre,
   type NotificationChannel,
@@ -233,10 +234,12 @@ export async function familyContacts(tx: Tx, key: string) {
   return (await tx.execute(sql`SELECT * FROM campus.family_contacts(${student})`))
     .rows as unknown as MessageContact[]
 }
-export async function messageStudents(tx: Tx) {
+export async function messageStudents(tx: Tx, input: unknown) {
   await requireAccess(tx, 'roster')
-  return (await tx.execute(sql`SELECT * FROM campus.messageable_students()`))
-    .rows as unknown as MessageStudent[]
+  const { q } = findQuery.parse(input)
+  const { rows } = await tx.execute(sql`SELECT * FROM campus.messageable_students()
+    WHERE strpos(lower(name),${q.toLowerCase()})>0 ORDER BY grade,section,name,id LIMIT 20`)
+  return rows as unknown as StudentOption[]
 }
 export async function messageGuardians(tx: Tx, key: string) {
   await requireAccess(tx, 'roster')

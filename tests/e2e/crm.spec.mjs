@@ -39,7 +39,7 @@ export default function crmUseCases(useCase) {
     'CRM-02',
     'Find enquiries with search, filters, pages and the board',
     async ({ openTab }) => {
-      const { page, press, choose, row } = await crm(openTab, 'Leads')
+      const { page, press, choose, row, settled } = await crm(openTab, 'Leads')
       await page.getByText(/Showing 1–8 of \d+/).waitFor()
       await press('Next page')
       await page.getByText(/Showing 9–16 of \d+/).waitFor()
@@ -52,6 +52,7 @@ export default function crmUseCases(useCase) {
       await choose(page, 'Filter class', 'Class 5')
       await row(lead.student).waitFor()
       await page.getByLabel('Search', { exact: true }).fill('Fernandes')
+      await settled()
       assert.equal(await page.locator('tbody tr').count(), 1)
       await press('Board view')
       await page.locator('.lane').first().waitFor()

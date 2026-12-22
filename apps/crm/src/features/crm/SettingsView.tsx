@@ -109,9 +109,7 @@ export function SettingsView({ model }: { model: CRMModel }) {
       {tab === 'Campaigns' &&
         group(
           crm.campaigns.map((c) => {
-            const leads = data.enquiries.filter(
-              (e) => (e.profile?.campaign ?? '').trim().toLowerCase() === c.name.toLowerCase(),
-            ).length
+            const leads = model.counts[c.id] ?? 0
             return (
               <div key={c.id} className="entry">
                 <div className="cell">
@@ -150,8 +148,7 @@ export function SettingsView({ model }: { model: CRMModel }) {
                     {q.steps
                       .map((st) => 'day ' + st.days + ' ' + st.channel.toLowerCase())
                       .join(', ')}{' '}
-                    · {crm.runs.filter((r) => r.sequence === q.id && r.status === 'Active').length}{' '}
-                    running
+                    · {model.counts[q.id] ?? 0} running
                   </small>
                 </div>
                 <span className={'badge ' + (q.active ? 's4' : 's3')}>

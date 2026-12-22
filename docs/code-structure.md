@@ -76,7 +76,7 @@ The web layout imports the shared stylesheet once before app styles. Avatar, Sel
 
 ## Example change
 
-To add a deal field, update the schema and response type in contracts, the form in `editor/PipelineFields.tsx`, the request mapping in `editor/toCommand.ts` and the display in `DealsView.tsx`. The CRM controller passes the command to the domain. The command entry point validates authority and school scope before `managePipeline.ts` runs. Update `dashboard.ts` for the read path and add a numbered migration for persisted data. Cover invalid input, stale edits and access from a second school.
+To add a deal field, update the schema and response type in contracts, the form in `editor/PipelineFields.tsx`, the request mapping in `editor/toCommand.ts` and the display in `DealsView.tsx`. The CRM controller passes the command to the domain. The command entry point validates authority and school scope before `managePipeline.ts` runs. Update `leadLists.ts` for the read path and add a numbered migration for persisted data. Cover invalid input, stale edits and access from a second school.
 
 For delivery changes, the worker delegates to the domain. Provider-specific HTTP code resides in integrations. Account lookup, opt-in, permissions and storage policy stay on the server. Use mock HTTP for tests.
 

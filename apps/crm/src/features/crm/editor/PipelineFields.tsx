@@ -1,6 +1,6 @@
-import { availableLeads } from '../format'
+import { LeadPicker } from './LeadPicker'
 import { Select, DatePicker } from '@campus/ui'
-import { classLabel, dealStages } from '@campus/contracts'
+import { dealStages } from '@campus/contracts'
 import { day } from '@campus/workspace/lib/format'
 import type { EditorModel } from './useEditor'
 
@@ -10,22 +10,7 @@ export function PipelineFields({ model }: { model: EditorModel }) {
     <>
       {(kind === 'task' || kind === 'deal') && (
         <>
-          <label className="full">
-            Lead
-            <Select
-              name="lead"
-              required
-              disabled={!!lead}
-              defaultValue={lead}
-              placeholder="Choose a student"
-              options={(kind === 'deal' && !lead ? availableLeads(data) : data.enquiries).map(
-                (e) => ({
-                  value: e.id,
-                  label: e.student + ' · ' + classLabel(e.grade) + ' · ' + e.guardian,
-                }),
-              )}
-            />
-          </label>
+          <LeadPicker lead={data.enquiries.find((e) => e.id === lead)} free={kind === 'deal'} />
           <label className="full">
             {kind === 'deal' ? 'Deal name' : 'Task title'}
             <input name="title" required defaultValue={deal?.title || task?.title} />

@@ -162,6 +162,5 @@ export type ThreadMessage = {
   created: string
 }
 export type MessageContact = { login: string; name: string; subjects: string }
-export type MessageStudent = { id: string; name: string; grade: number; section: string | null }
 export type MessageGuardian = { id: string; name: string; relationship: string; portal: boolean }
 export type Messages = { threads: MessageThread[]; unread: number }

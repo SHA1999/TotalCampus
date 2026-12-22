@@ -3,7 +3,7 @@ import { Tabs, Select } from '@campus/ui'
 import type { CRMModel } from './useCRM'
 
 export function CRMFilters({ model }: { model: CRMModel }) {
-  const { data, crm, query, setQuery, tab, setTab, filter, setFilter, sub, count } = model
+  const { data, crm, query, setQuery, tab, setTab, filter, setFilter, sub, counts } = model
   return (
     <>
       {sub !== 'Reports' && (
@@ -70,7 +70,7 @@ export function CRMFilters({ model }: { model: CRMModel }) {
           )}
           {sub === 'Inbox' && (
             <small className="push">
-              {count} overdue responses · {data.enquiries.length} leads
+              {counts.overdue ?? 0} overdue responses · {counts.leads ?? 0} leads
             </small>
           )}
         </div>

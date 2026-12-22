@@ -82,3 +82,26 @@ test('Large bodies are read only where files are sent', async (t) => {
   assert.equal(bodyLimitFor('/public/enquiries/:school'), 1_000_000)
   assert.equal(bodyLimitFor('/public/onboarding/:school/documents'), 7_100_000)
 })
+
+test('Work that lost a deadlock starts again, and other failures do not', async () => {
+  const { undoable, onRollback } = await import('../packages/database/dist/index.js')
+  const db = { transaction: (op) => op({}) }
+  const failing = (code, times) => {
+    const seen = { runs: 0, undone: 0 }
+    const op = async (tx) => {
+      onRollback(tx, async () => void seen.undone++)
+      if (++seen.runs <= times) throw Object.assign(Error('Failed query'), { cause: { code } })
+      return 'saved'
+    }
+    return { seen, run: () => undoable(db, op) }
+  }
+  const once = failing('40P01', 1)
+  assert.equal(await once.run(), 'saved')
+  assert.deepEqual(once.seen, { runs: 2, undone: 1 })
+  const always = failing('40P01', 9)
+  await assert.rejects(always.run())
+  assert.deepEqual(always.seen, { runs: 3, undone: 3 })
+  const other = failing('23505', 1)
+  await assert.rejects(other.run())
+  assert.deepEqual(other.seen, { runs: 1, undone: 1 })
+})

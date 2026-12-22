@@ -83,9 +83,9 @@ export type ServicePlace = {
 export type Services = {
   today: string
   groups: ServiceGroup[]
+  // One page of the places, and how many there are in all.
   places: ServicePlace[]
-  // Students without a place, for the form.
-  students: { id: string; name: string; admissionNo: string; grade: number }[]
+  total: number
   accounts: { code: string; name: string }[]
 }
 export type Notice = {

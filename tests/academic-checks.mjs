@@ -55,7 +55,7 @@ export async function academicTests({ t, call, read, a, b, form, db, scoped, sql
     assert.equal((await create(admin)).status, 201)
     assert.equal((await create(admin, { capacity: 3 })).status, 409)
     assert.equal((await create(admin, { id: randomUUID() })).status, 409)
-    assert.deepEqual((await read(a)).sections, [section])
+    assert.deepEqual((await read(a)).sections, [{ ...section, enrolled: 0, archived: 0 }])
     assert.deepEqual((await read(b)).sections, [])
   })
   const first = await admit(a, 'First Pupil')

@@ -17,7 +17,6 @@ export type PortalLogin = {
   login: string
   name: string
   role: 'Parent' | 'Student'
-  linked: boolean
 }
 
 export type FamilyChild = {

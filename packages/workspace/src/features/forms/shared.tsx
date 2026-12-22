@@ -1,39 +1,16 @@
 'use client'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { Button, Dialog, Form } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '../../layouts/workspace'
+import { useQuery } from '../../lib/useQuery'
 import './finance.css'
 
 export const academicLabel = (year: number) =>
   year + '–' + String((year + 1) % 100).padStart(2, '0')
 
-// Loads a finance report and ignores an answer that arrives after a newer request.
-export function useReport<T>(path: string) {
-  const { token } = useWorkspace()
-  const [data, setData] = useState<T>()
-  const [error, setError] = useState('')
-  const step = useRef(0)
-  const reload = useCallback(async () => {
-    const current = ++step.current
-    try {
-      const result = await request<T>(path, token)
-      if (current !== step.current) return
-      setData(result)
-      setError('')
-    } catch (err) {
-      if (current === step.current) setError((err as Error).message)
-    }
-  }, [path, token])
-  useEffect(() => {
-    void reload()
-    return () => {
-      step.current++
-    }
-  }, [reload])
-  return { data, error, reload }
-}
+export const useReport = <T,>(path: string) => useQuery<T>(path)
 
 export function useNotice() {
   const [notice, setNotice] = useState('')

@@ -170,6 +170,8 @@ export type LeaveRequest = {
 }
 export type LeaveList = {
   today: string
-  students: { enrolmentId: string; student: string; grade: number; section: string }[]
+  // Whether there are students this person can record leave for.
+  canAdd: boolean
   requests: LeaveRequest[]
+  total: number
 }

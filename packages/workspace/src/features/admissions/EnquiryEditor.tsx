@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Clock3, GraduationCap, Check } from 'lucide-react'
 import {
+  type LeadTwin,
   classLabel,
   stages,
   contactPhone,
@@ -32,6 +33,7 @@ export function Editor({
   close: () => void
   done: (msg: string) => void
 }) {
+  const { data } = useWorkspace()
   const [key] = useState(() => entry?.id || crypto.randomUUID())
   const [phone, setPhone] = useState(entry?.phone ?? '')
   const [stage, setStage] = useState<Stage>(entry?.stage || 'New')
@@ -39,7 +41,6 @@ export function Editor({
     [error, setError] = useState('')
   const [history, setHistory] = useState<{ summary: string; created: string }[]>([])
   const [duplicate, setDuplicate] = useState('')
-  const { data } = useWorkspace()
   const locked = readonly || entry?.stage === 'Admitted'
   useEffect(() => {
     if (entry)
@@ -78,13 +79,15 @@ export function Editor({
           }
           if (!entry && !duplicate) {
             const mobile = contactPhone.parse(field('phone'))
-            const email = field('email').toLowerCase()
-            const twin = data.enquiries.find(
-              (e) =>
-                e.stage !== 'Lost' &&
-                e.student.toLowerCase() === field('student').toLowerCase() &&
-                ((mobile && e.phone === mobile) || (email && e.email?.toLowerCase() === email)),
-            )
+            const email = field('email')
+            // The server checks again when it saves, so a failed lookup does not stop the lead.
+            setSaving(true)
+            const { twin } = await request<{ twin: LeadTwin | null }>('leads/twin', token, {
+              student: field('student'),
+              phone: mobile,
+              email,
+            }).catch(() => ({ twin: null }))
+            setSaving(false)
             if (twin) {
               setDuplicate(
                 `${twin.student} is already a lead (${twin.stage}, added ${twin.created.slice(0, 10)}). Select Add lead again to add a second lead anyway.`,

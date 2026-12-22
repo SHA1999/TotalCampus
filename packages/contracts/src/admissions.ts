@@ -284,6 +284,10 @@ export type CertificateStudent = {
 export type CertificateDesk = {
   today: string
   school: string
+  // One page of the chosen view, and how many rows it has in all.
   students: CertificateStudent[]
   certificates: Certificate[]
+  total: number
+  // Classes and sections with current students. Only sent for ID cards.
+  groups: { grade: number; section: string | null; sectionId: string | null }[]
 }

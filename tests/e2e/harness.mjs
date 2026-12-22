@@ -136,19 +136,26 @@ export function ui(page) {
   const dialog = page.getByRole('dialog')
   const confirm = page.getByRole('alertdialog')
   const button = (name) => page.getByRole('button', { name, exact: true })
-  const press = (name) => button(name).click()
   const row = (text) => page.locator('tr').filter({ hasText: text })
   const see = (text, scope = page) => scope.getByText(text, { exact: true }).first().waitFor()
   const heading = (name) => page.getByRole('heading', { name, exact: true }).waitFor()
   const closed = () => dialog.waitFor({ state: 'hidden' })
   const alert = (text, scope = dialog) =>
     scope.getByRole('alert').filter({ hasText: text }).first().waitFor()
+  // Lists come from the server. Wait until the rows match the search and filters on screen.
+  const settled = () =>
+    page.waitForFunction(() => !document.querySelector('section[aria-busy=true]'))
+  const press = async (name) => {
+    await settled()
+    await button(name).click()
+  }
   const choose = async (scope, name, option) => {
     await scope.getByRole('combobox', { name, exact: true }).click()
     const menu = page.getByRole('listbox')
     if (option) await menu.getByRole('option', { name: option, exact: true }).click()
     else await menu.getByRole('option').first().click()
     await menu.waitFor({ state: 'hidden' })
+    await settled()
   }
   // Chooses a file in the open photo dialog and saves it.
   const savePhoto = async (file) => {
@@ -218,6 +225,7 @@ export function ui(page) {
     closed,
     alert,
     choose,
+    settled,
     savePhoto,
     app,
     switchApp,

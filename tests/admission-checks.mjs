@@ -252,7 +252,11 @@ export async function admissionTests({ t, call, read, a, b }) {
   })
 
   await t.test('Certificates, withdrawal and returning students', async () => {
-    const certs = () => ok(call('erp/certificates', a))
+    const certs = async () => {
+      const issued = await ok(call('erp/certificates?view=Issued&size=200', a))
+      const found = await ok(call('erp/certificates?size=200&q=ira+menon', a))
+      return { ...found, certificates: issued.certificates }
+    }
     await fails(403, call('erp/certificates', counsellor))
     let desk1 = await certs()
     const me = desk1.students.find((s) => s.id === admitted.studentId)
@@ -329,7 +333,7 @@ export async function admissionTests({ t, call, read, a, b }) {
     await ok(call('erp/certificates', a, { ...tc, id: randomUUID() }))
     // Same IDs in the other school find nothing.
     await fails(404, call('erp/certificates', b, { ...tc, id: randomUUID() }))
-    assert.equal((await ok(call('erp/certificates', b))).certificates.length, 0)
+    assert.equal((await ok(call('erp/certificates?view=Issued', b))).certificates.length, 0)
     // The student comes back and applies again.
     const again = form({
       student: 'Ira Menon',

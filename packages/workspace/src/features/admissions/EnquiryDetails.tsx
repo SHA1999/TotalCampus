@@ -52,13 +52,9 @@ export function DateText({ entry: e }: { entry: Enquiry }) {
     </span>
   )
 }
-export function Sparkline({ list, idx }: { list: Enquiry[]; idx: number }) {
-  const counts = Array<number>(16).fill(0)
-  const today = Date.parse(day())
-  for (const row of list) {
-    const age = Math.floor((today - Date.parse(day(new Date(row.created)))) / 86400000)
-    if (age >= 0 && age < 16) counts[15 - age]++
-  }
+// Leads added on each of the last 16 days, oldest first.
+export function Sparkline({ days, idx }: { days: number[]; idx: number }) {
+  const counts = Array.from({ length: 16 }, (_, i) => days[i] ?? 0)
   const series = counts.slice(2).map((_, i) => counts.slice(i, i + 3).reduce((a, b) => a + b, 0))
   const peak = Math.max(1, ...series)
   let path = 'M1 ' + (34 - (28 * series[0]) / peak)

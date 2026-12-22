@@ -7,6 +7,7 @@ import { Avatar } from '@campus/ui'
 import { useWorkspace } from '../../layouts/workspace'
 import { LoadingOverlay } from '../../layouts/Loading'
 import { usePhoto } from './usePhoto'
+import { checkPhotosAgain, usePhotoId } from './links'
 import './photos.css'
 
 const PhotoDialog = dynamic(() => import('./PhotoDialog').then((m) => m.PhotoDialog), {
@@ -15,8 +16,8 @@ const PhotoDialog = dynamic(() => import('./PhotoDialog').then((m) => m.PhotoDia
 
 // "who" names the record, such as "lead:<id>". Someone without a photo shows their initials.
 export function PersonAvatar({ name, who }: { name: string; who?: string }) {
-  const { data, token } = useWorkspace()
-  return <Avatar name={name} src={usePhoto(who && data.photos[who], token)} />
+  const { token } = useWorkspace()
+  return <Avatar name={name} src={usePhoto(usePhotoId(who, token), token)} />
 }
 
 // A name beside a photo, for table cells and lists.
@@ -58,7 +59,11 @@ export function PhotoButton({ name, who, photo, token, refresh }: Change & { who
       </button>
       {open && (
         <PhotoDialog
-          {...{ name, who, token, refresh }}
+          {...{ name, who, token }}
+          refresh={async () => {
+            checkPhotosAgain()
+            return refresh()
+          }}
           current={src}
           saved={!!photo}
           close={() => setOpen(false)}
@@ -68,15 +73,15 @@ export function PhotoButton({ name, who, photo, token, refresh }: Change & { who
   )
 }
 export function EditablePhoto({ name, who, edit }: { name: string; who: string; edit: boolean }) {
-  const { data, token, refresh } = useWorkspace()
+  const { token, refresh } = useWorkspace()
+  const photo = usePhotoId(who, token)
   if (!edit) return <PersonAvatar name={name} who={who} />
-  return <PhotoButton {...{ name, who, token, refresh }} photo={data.photos[who]} />
+  return <PhotoButton {...{ name, who, token, refresh, photo }} />
 }
 
-const own = (data: Workspace) => data.photos['login:' + data.crm.login]
 // The signed-in person. The shell shows these outside the workspace context.
 export function OwnAvatar({ data, token }: { data: Workspace; token: string }) {
-  return <Avatar name={data.operator} src={usePhoto(own(data), token)} />
+  return <Avatar name={data.operator} src={usePhoto(data.photo, token)} />
 }
 export function AccountCard({
   data,
@@ -89,7 +94,7 @@ export function AccountCard({
 }) {
   return (
     <div className="account-card">
-      <PhotoButton name={data.operator} who="me" photo={own(data)} {...{ token, refresh }} />
+      <PhotoButton name={data.operator} who="me" photo={data.photo} {...{ token, refresh }} />
       <div>
         <strong>{data.operator}</strong>
         <small>

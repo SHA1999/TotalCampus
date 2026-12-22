@@ -1,5 +1,5 @@
 import type { Page } from './navigation'
-import { type Workspace } from '@campus/contracts'
+import { type App, type Workspace } from '@campus/contracts'
 import { createContext, useContext } from 'react'
 
 type Session = {
@@ -10,6 +10,10 @@ type Session = {
   // Keycloak keeps the sign-in.
   sso: boolean
   refresh: () => Promise<boolean>
+  // Goes up after every refresh, so lists on the page load again too.
+  version: number
+  // The app when it is opened on its own address, without the others.
+  standalone?: App
   // Replaces the session token, for example after a password change.
   renew: (token: string) => Promise<boolean>
   inboxLead?: string

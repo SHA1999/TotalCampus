@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import {
   type Enrollment,
-  type Section,
+  type SectionSeats,
   type SectionDraft,
   type PlacementEdit,
   grades,
 } from '@campus/contracts'
 import { Button, Dialog, Form, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
-import { academicYear, availableSeats, sectionEnrolments } from './AcademicSections'
+import { useQuery } from '../../lib/useQuery'
+import { academicYear, availableSeats } from './AcademicSections'
 
 type Actions = {
   token: string
@@ -135,7 +136,6 @@ export function CreateSection({ token, grade, year, close, done }: Actions & { g
 
 export function EditPlacement({
   student,
-  students,
   sections,
   token,
   close,
@@ -144,8 +144,7 @@ export function EditPlacement({
   createSection,
 }: Actions & {
   student: Enrollment
-  students: Enrollment[]
-  sections: Section[]
+  sections: SectionSeats[]
   reload: () => Promise<void>
   createSection: () => void
 }) {
@@ -154,12 +153,16 @@ export function EditPlacement({
   const [roll, setRoll] = useState(previous ? String(previous.roll) : '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  // Warns while typing. The server checks the number again when it saves.
+  const { data: rolls } = useQuery<{ id: string; roll: number }[]>(
+    sectionId ? 'erp/sections/' + sectionId + '/rolls' : undefined,
+  )
   const currentYear = sections.find((section) => section.id === previous?.sectionId)?.year
   const eligible = sections.filter((s) => s.grade === student.grade && (!previous || s.year === currentYear))
   const selected = eligible.find((s) => s.id === sectionId)
   const current = previous?.sectionId === sectionId
-  const full = selected && availableSeats(selected, students) <= 0 && !current
-  const taken = sectionEnrolments(sectionId, students).some((record) => record.id !== student.id && record.roll === Number(roll))
+  const full = selected && availableSeats(selected) <= 0 && !current
+  const taken = (rolls ?? []).some((record) => record.id !== student.id && record.roll === Number(roll))
   const title = previous ? 'Edit placement' : 'Assign placement'
 
   return (
@@ -224,7 +227,7 @@ export function EditPlacement({
                     }}
                     disabled={saving}
                     options={eligible.map((s) => {
-                      const seats = availableSeats(s, students)
+                      const seats = availableSeats(s)
                       return {
                         value: s.id,
                         label: `${s.name} · ${academicYear(s.year)} · ${seats} ${seats === 1 ? 'seat' : 'seats'} available`,

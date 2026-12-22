@@ -1,14 +1,20 @@
 import { randomUUID } from 'node:crypto'
-import { id as validId, photoLimit, photoOwner, type Photos } from '@campus/contracts'
+import { id as validId, photoLimit, photoLookup, photoOwner, type Photos } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { invalid, missing, Problem } from './base'
 import { formatOf } from './media'
 import { readObject, saveObject } from './objects'
 
 // The database functions return only photos of people this member may see. See migration 043.
-export async function photoLinks(tx: Tx): Promise<Photos> {
-  const { rows } = await tx.execute(sql`SELECT key,photo FROM campus.photo_links()`)
+export async function photoLinks(tx: Tx, who: string[]): Promise<Photos> {
+  const { rows } = await tx.execute(
+    sql`SELECT key,photo FROM campus.photo_links() WHERE key=ANY(${sql.param(who)}::text[])`,
+  )
   return Object.fromEntries(rows.map((x) => [String(x.key), String(x.photo)]))
+}
+
+export function findPhotos(tx: Tx, input: unknown) {
+  return photoLinks(tx, photoLookup.parse(input).who)
 }
 
 async function changeable(tx: Tx, input: unknown) {

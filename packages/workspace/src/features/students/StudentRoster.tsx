@@ -1,11 +1,20 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Clock3, GraduationCap, LayoutGrid, Plus, Search, X } from 'lucide-react'
-import { type Enrollment, type Section, grades } from '@campus/contracts'
+import {
+  grades,
+  toQuery,
+  type Enrollment,
+  type Section,
+  type StudentPage,
+  type StudentSummary,
+} from '@campus/contracts'
 import { Button, Pagination, Select } from '@campus/ui'
 import { PersonAvatar } from '../photos/Photos'
 import { pretty } from '../../lib/format'
 import { useWorkspace } from '../../layouts/workspace'
+import { LoadingPanel } from '../../layouts/Loading'
+import { useQuery, useSettled } from '../../lib/useQuery'
 import { CreateSection, EditPlacement } from './StudentDialogs'
 import { AcademicSections, academicYear, availableSeats, sectionLabel } from './AcademicSections'
 import { StudentRecordDialog } from './StudentRecordDialog'
@@ -16,8 +25,8 @@ const all = 'all'
 const pending = 'pending'
 
 export function StudentRoster() {
-  const { data, token, refresh, busy } = useWorkspace()
-  const { permissions, students } = data
+  const { data, token, refresh, version, busy } = useWorkspace()
+  const { permissions } = data
   const sections = [...data.sections].sort(
     (a, b) => b.year - a.year || a.grade - b.grade || a.name.localeCompare(b.name),
   )
@@ -35,27 +44,40 @@ export function StudentRoster() {
   const filteredSections = sections.filter(
     (s) => grade === 'All classes' || grade === 'Class ' + s.grade,
   )
-  const search = q.trim().toLowerCase()
-  const people = students.filter((s) => {
-    if (grade !== 'All classes' && grade !== 'Class ' + s.grade) return false
-    if (![s.student, s.admissionNo, s.course, s.studentId].join(' ').toLowerCase().includes(search))
-      return false
-    if (filter === pending) return !s.placement
-    return filter === all || s.placement?.sectionId === filter
-  })
   const count = 8
-  const total = people.length
+  const search = useSettled(q)
+  const {
+    data: found,
+    error,
+    loading,
+  } = useQuery<StudentPage>(
+    'students' +
+      toQuery({
+        q: search,
+        grade: grade === 'All classes' ? undefined : grade.slice(6),
+        section: filter === all ? undefined : filter,
+        page: requestedPage,
+        size: count,
+      }),
+    version,
+  )
+  const { data: totals } = useQuery<StudentSummary>('students/summary', version)
+  const people = found?.rows ?? []
+  const total = found?.total ?? 0
   const last = Math.max(0, Math.ceil(total / count) - 1)
   const page = Math.min(requestedPage, last)
   const start = page * count
-  const placed = students.filter((s) => !!s.placement).length
+  // Fewer rows than before can leave the page number past the end.
+  useEffect(() => {
+    if (found && requestedPage > last) setPage(last)
+  }, [found, requestedPage, last])
   const metrics = [
-    { label: 'Enrolled students', value: students.length, Icon: GraduationCap },
-    { label: 'Placed students', value: placed, Icon: Check },
-    { label: 'Awaiting placement', value: students.length - placed, Icon: Clock3 },
+    { label: 'Enrolled students', value: totals?.students, Icon: GraduationCap },
+    { label: 'Placed students', value: totals?.placed, Icon: Check },
+    { label: 'Awaiting placement', value: totals && totals.students - totals.placed, Icon: Clock3 },
     {
       label: 'Available seats',
-      value: sections.reduce((sum, s) => sum + availableSeats(s, students), 0),
+      value: sections.reduce((sum, s) => sum + availableSeats(s), 0),
       Icon: LayoutGrid,
     },
   ]
@@ -121,13 +143,19 @@ export function StudentRoster() {
               {label}
             </div>
             <div>
-              <b>{value}</b>
+              <b>{value ?? '…'}</b>
             </div>
           </div>
         ))}
       </div>
 
-      <section className="panel" aria-labelledby="student-roster-title" ref={roster} tabIndex={-1}>
+      <section
+        className="panel"
+        aria-labelledby="student-roster-title"
+        aria-busy={loading || q.trim() !== search}
+        ref={roster}
+        tabIndex={-1}
+      >
         <div className="student-panel-header">
           <div>
             <h2 id="student-roster-title">Student roster</h2>
@@ -199,7 +227,10 @@ export function StudentRoster() {
             />
           </div>
         </div>
-        {total ? (
+        {error && <div role="alert">{error}</div>}
+        {!found ? (
+          !error && <LoadingPanel label="students" />
+        ) : total ? (
           <>
             <div className="table-wrap student-table">
               <table>
@@ -226,7 +257,7 @@ export function StudentRoster() {
                   </tr>
                 </thead>
                 <tbody>
-                  {people.slice(start, start + count).map((s) => {
+                  {people.map((s) => {
                     const section = s.placement && byId.get(s.placement.sectionId)
                     const person = (
                       <>
@@ -311,13 +342,13 @@ export function StudentRoster() {
         ) : (
           <div className="empty student-empty">
             <Search size={24} />
-            <b>{students.length ? 'No matching records' : 'No enrolled students'}</b>
+            <b>{totals?.students ? 'No matching records' : 'No enrolled students'}</b>
             <p>
-              {students.length
+              {totals?.students
                 ? 'Try another search or change the filters.'
                 : 'Students will appear here when their admission is confirmed.'}
             </p>
-            {students.length > 0 && (
+            {!!totals?.students && (
               <Button variant="secondary" onClick={clearFilters}>
                 Clear all filters
               </Button>
@@ -326,12 +357,7 @@ export function StudentRoster() {
         )}
       </section>
 
-      <AcademicSections
-        sections={sections}
-        students={students}
-        selected={filter}
-        view={filterSection}
-      />
+      <AcademicSections sections={sections} selected={filter} view={filterSection} />
       {creating && (
         <CreateSection token={token} grade={grade} close={() => setCreating(false)} done={done} />
       )}
@@ -339,7 +365,6 @@ export function StudentRoster() {
         <EditPlacement
           student={placing}
           sections={sections}
-          students={students}
           token={token}
           close={() => setPlacing(null)}
           done={done}

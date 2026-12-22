@@ -1,5 +1,5 @@
+import type { CRMData } from '../records'
 import {
-  type Workspace,
   type Command,
   dealStages,
   roles,
@@ -18,7 +18,7 @@ import { Modal } from './types'
 export function toCommand(
   f: FormData,
   modal: Modal,
-  crm: Workspace['crm'],
+  crm: CRMData['crm'],
   dealStage: string,
 ): Command {
   const { kind, key } = modal

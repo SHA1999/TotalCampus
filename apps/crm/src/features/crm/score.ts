@@ -1,7 +1,8 @@
-import type { Enquiry, Workspace } from '@campus/contracts'
+import type { CRMData } from './records'
+import type { Enquiry } from '@campus/contracts'
 
 // How likely an open lead is to join, from 0 to 100, with the reasons. Admitted and lost leads have none.
-export function leadScore(e: Enquiry, data: Workspace) {
+export function leadScore(e: Enquiry, data: CRMData) {
   if (e.stage === 'Admitted' || e.stage === 'Lost') return null
   const { crm } = data
   const reasons: [string, number][] = []

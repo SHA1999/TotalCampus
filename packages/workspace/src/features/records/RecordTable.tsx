@@ -16,14 +16,13 @@ export function RecordTable({ model, selection }: { model: RecordsModel; selecti
     list,
     learning,
     setLesson,
-    entry,
     setPaying,
-    start,
-    count,
     people,
+    leadOf,
+    openLead,
   } = model
   const sel = roster ? undefined : selection
-  const page = list.slice(start, start + count)
+  const page = list
   return (
     <div className="table-wrap">
       <table className={roster ? 'roster' : undefined}>
@@ -60,13 +59,13 @@ export function RecordTable({ model, selection }: { model: RecordsModel; selecti
         </thead>
         <tbody>
           {roster
-            ? people.slice(start, start + count).map((s) => (
+            ? people.map((s) => (
                 <tr
                   key={s.id}
-                  onClick={() => (learning ? setLesson(s) : s.enquiryId && setEditing(entry(s)))}
+                  onClick={() => (learning ? setLesson(s) : leadOf(s) && openLead(leadOf(s)!))}
                 >
                   <td>
-                    <button className="person" disabled={!learning && !s.enquiryId}>
+                    <button className="person" disabled={!learning && !leadOf(s)}>
                       <PersonAvatar name={s.student} who={'enrolment:' + s.id} />
                       <span>
                         {s.student}
@@ -116,7 +115,7 @@ export function RecordTable({ model, selection }: { model: RecordsModel; selecti
                         Record payment
                       </button>
                     ) : (
-                      s.enquiryId && <ChevronRight size={17} />
+                      leadOf(s) && <ChevronRight size={17} />
                     )}
                   </td>
                 </tr>

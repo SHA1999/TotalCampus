@@ -37,7 +37,7 @@ export function onRollback(tx: Tx, step: () => Promise<void>) {
 }
 // Runs a transaction whose onRollback steps run if the work inside it throws. A failed COMMIT does not
 // run them, because the server may have committed before the connection dropped.
-export async function undoable<T>(db: DB, op: (tx: Tx) => Promise<T>) {
+async function attempt<T>(db: DB, op: (tx: Tx) => Promise<T>) {
   return db.transaction(async (tx) => {
     const steps: (() => Promise<void>)[] = []
     undo.set(tx, steps)
@@ -48,6 +48,18 @@ export async function undoable<T>(db: DB, op: (tx: Tx) => Promise<T>) {
       throw err
     }
   })
+}
+// When two transactions wait for each other, PostgreSQL cancels one and undoes all of it (40P01).
+// That one starts again, so a person never has to press the button twice.
+export async function undoable<T>(db: DB, op: (tx: Tx) => Promise<T>) {
+  for (let tries = 1; ; tries++)
+    try {
+      return await attempt(db, op)
+    } catch (err) {
+      const { code, cause } = err as { code?: string; cause?: { code?: string } }
+      if ((cause?.code ?? code) !== '40P01' || tries === 3) throw err
+      await new Promise((done) => setTimeout(done, 50 * tries + Math.random() * 50))
+    }
 }
 export async function scoped<T>(db: DB, actor: Actor, op: (tx: Tx) => Promise<T>) {
   return undoable(db, async (tx) => {

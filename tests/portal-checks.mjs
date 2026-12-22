@@ -107,18 +107,13 @@ export async function portalTests({ t, call, read, a, b, db, scoped, sql }) {
       await ok(open(s.parent, s.child))
       await fails(404, open(s.parent, s.other))
       await fails(404, open(s.pupil, s.other))
-      const logins = await ok(call('erp/portal-logins', s.token))
-      assert.deepEqual(
-        logins.map((x) => [x.login, x.role, x.linked]),
-        [
-          ['familyparent', 'Parent', true],
-          ['familystudent', 'Student', true],
-        ],
-      )
+      // Both sign-ins are linked, so neither is offered again.
+      for (const role of ['Parent', 'Student'])
+        assert.deepEqual(await ok(call('erp/portal-logins?role=' + role, s.token)), [])
     }
     await fails(404, open(maple.parent, cedar.child))
     await fails(403, call('portal', a))
-    await fails(403, call('erp/portal-logins', maple.parent))
+    await fails(403, call('erp/portal-logins?role=Parent', maple.parent))
     await fails(403, change(maple, link(null, null, 'familystudent'), maple.child, maple.parent))
   })
 
@@ -303,10 +298,10 @@ export async function portalTests({ t, call, read, a, b, db, scoped, sql }) {
     await member(a, 'maple', 'familyparent', 'Parent', [], false)
     const path = 'portal/students/' + child.studentId
     assert.notEqual((await call(path, both)).status, 200)
-    const candidates = await ok(call('erp/portal-logins', a))
-    assert.deepEqual(
-      candidates.map((x) => [x.login, x.linked]),
-      [['familystudent', false]],
-    )
+    const free = async (role, q = '') =>
+      (await ok(call(`erp/portal-logins?role=${role}&q=${q}`, a))).map((x) => x.login)
+    assert.deepEqual(await free('Student'), ['familystudent'])
+    assert.deepEqual(await free('Student', 'nobody'), [])
+    assert.deepEqual(await free('Parent'), [])
   })
 }

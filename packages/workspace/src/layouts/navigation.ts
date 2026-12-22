@@ -1,5 +1,4 @@
-import { type Enquiry, type Permissions, type App } from '@campus/contracts'
-import { day } from '../lib/format'
+import { type Permissions, type App } from '@campus/contracts'
 
 export const pages = [
   'Leads',
@@ -94,8 +93,6 @@ export const paths = {
   Reports: '/crm/reports',
   'CRM settings': '/crm/settings',
 } as const
-export const todayOrLate = (e: Enquiry) =>
-  e.stage !== 'Admitted' && e.followUp && e.followUp <= day()
 
 // Core ERP pages come before school pages, the way ERPNext puts accounts,
 // buying and stock ahead of its Education module.

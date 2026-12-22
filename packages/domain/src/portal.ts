@@ -2,6 +2,7 @@ import {
   familyLeaveCancel,
   familyLeaveCommand,
   id as validId,
+  loginQuery,
   type Family,
   type FamilyChild,
   type FamilyRecord,
@@ -97,9 +98,13 @@ export async function cancelFamilyLeave(tx: Tx, key: string, leaveKey: string, i
   return { id }
 }
 
-export async function portalLogins(tx: Tx): Promise<PortalLogin[]> {
+// Sign-ins that are free to link, for the form.
+export async function portalLogins(tx: Tx, input: unknown): Promise<PortalLogin[]> {
   await requireAccess(tx, 'manageAcademics')
-  const { rows } = await tx.execute(sql`SELECT c.login,c.name,c.role,p.login IS NOT NULL AS linked
-    FROM campus.portal_candidates() c LEFT JOIN campus.portal_logins p ON p.login=c.login ORDER BY c.name,c.login,c.role`)
+  const f = loginQuery.parse(input)
+  const { rows } =
+    await tx.execute(sql`SELECT c.login,c.name,c.role FROM campus.portal_candidates() c
+    WHERE c.role=${f.role} AND NOT EXISTS(SELECT FROM campus.portal_logins p WHERE p.login=c.login)
+      AND strpos(lower(c.name||' '||c.login),${f.q.toLowerCase()})>0 ORDER BY c.name,c.login LIMIT 20`)
   return rows as unknown as PortalLogin[]
 }

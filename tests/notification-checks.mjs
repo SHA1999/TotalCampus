@@ -273,7 +273,9 @@ export async function notificationTests({ t, call, read, a, b, worker, processEv
   })
 
   await t.test('Staff write to a verified guardian of a student they may see', async () => {
-    const students = await ok(call('erp/messages/students', a))
+    const students = await ok(
+      call('erp/messages/students?q=' + encodeURIComponent(maple.child.student), a),
+    )
     assert.ok(students.some((x) => x.id === maple.child.studentId))
     await fails(403, call('erp/messages/students', maple.parent))
     const guardians = await ok(call(`erp/messages/students/${maple.child.studentId}/guardians`, a))

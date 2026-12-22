@@ -68,6 +68,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   const sequence = useRef(0)
+  const [version, setVersion] = useState(0)
   const [navigating, startNavigation] = useTransition()
   const [destination, setDestination] = useState<Page>()
   // Another app loads as a new document. Until it answers, the browser keeps showing this page.
@@ -100,8 +101,8 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
       const payload = await request<Workspace>('workspace', ticket)
       if (sequence.current !== step) return false
       setToken(ticket)
-      if (standalone === 'ERP') payload.students.forEach((student) => delete student.enquiryId)
       setData(payload)
+      setVersion((n) => n + 1)
       if (which || (auth && !resume)) {
         setLogin(false)
         if (auth) {
@@ -281,6 +282,8 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     sso,
     busy,
     refresh: () => load(),
+    version,
+    standalone,
     renew,
     inboxLead,
     openInbox: (lead: string) => open('Inbox', lead),

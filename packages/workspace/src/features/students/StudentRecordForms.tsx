@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import {
   type GuardianRecord,
   type PortalLogin,
@@ -8,9 +8,9 @@ import {
   contactPhone,
   id,
 } from '@campus/contracts'
-import { Button, DatePicker, Form, Select } from '@campus/ui'
-import { request } from '@campus/api-client'
+import { Button, DatePicker, Form } from '@campus/ui'
 import { day } from '../../lib/format'
+import { SearchSelect } from '../forms/SearchSelect'
 
 type WithoutRequestId<C> = C extends { requestId: string } ? Omit<C, 'requestId'> : never
 export type RecordChange = WithoutRequestId<StudentRecordCommand>
@@ -317,25 +317,10 @@ export function LinkPortal({
   save,
   reportError,
 }: Actions & { token: string; student: StudentRecord; guardian?: GuardianRecord }) {
-  const [logins, setLogins] = useState<PortalLogin[]>()
   const role = guardian ? 'Parent' : 'Student'
-  useEffect(() => {
-    let current = true
-    request<PortalLogin[]>('erp/portal-logins', token)
-      .then((all) => {
-        if (current) setLogins(all.filter((x) => x.role === role && !x.linked))
-      })
-      .catch((err: Error) => {
-        if (current) reportError(err.message)
-      })
-    return () => {
-      current = false
-    }
-  }, [])
   return (
     <RecordForm
       busy={busy}
-      disabled={!logins?.length}
       cancel={cancel}
       action="Link sign-in"
       submit={(form) => {
@@ -353,26 +338,14 @@ export function LinkPortal({
           ? 'This sign-in will show every student whose link to this guardian is verified.'
           : 'This sign-in will show only this student’s own record.'}
       </p>
-      {logins?.length === 0 ? (
-        <p className="full student-dialog-copy">
-          No free sign-ins. A school administrator can create one with the {role} role in Team
-          access.
-        </p>
-      ) : (
-        <label className="full">
-          Sign-in
-          <Select
-            name="login"
-            label="Sign-in"
-            required
-            placeholder={logins ? 'Choose a sign-in' : 'Loading…'}
-            options={(logins ?? []).map((x) => ({
-              value: x.login,
-              label: `${x.name} (${x.login})`,
-            }))}
-          />
-        </label>
-      )}
+      <SearchSelect<PortalLogin>
+        path={'erp/portal-logins?role=' + role}
+        name="login"
+        label="Sign-in"
+        find="Find a sign-in"
+        empty={`No free sign-ins. A school administrator can create one with the ${role} role in Team access.`}
+        choice={(x) => ({ value: x.login, label: `${x.name} (${x.login})` })}
+      />
     </RecordForm>
   )
 }

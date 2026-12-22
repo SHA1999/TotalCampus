@@ -1,19 +1,12 @@
+import type { CRMData } from '../records'
 import { useEffect, useState } from 'react'
-import { type Workspace, type Interaction } from '@campus/contracts'
+import { type Interaction } from '@campus/contracts'
 import { Phone, PhoneOff } from 'lucide-react'
 import { Button, Dialog } from '@campus/ui'
 import { Send } from '../editor/types'
 import { leadName } from '../format'
 
-export function CallPopup({
-  item,
-  data,
-  send,
-}: {
-  item: Interaction
-  data: Workspace
-  send: Send
-}) {
+export function CallPopup({ item, data, send }: { item: Interaction; data: CRMData; send: Send }) {
   const [error, setError] = useState(''),
     [elapsed, setElapsed] = useState(0),
     [busy, setBusy] = useState(false)

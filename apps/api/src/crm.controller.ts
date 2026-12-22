@@ -3,6 +3,7 @@ import { crmCommand } from '@campus/contracts'
 import {
   readFile,
   command,
+  crmRecords,
   identityMode,
   crmReport,
   reportLeads,
@@ -19,6 +20,9 @@ export class CRMController {
     if (saved.data?.action === 'staff' && identityMode() === 'keycloak')
       await saveMember(auth, saved.data.login, saved.data.password)
     return result
+  }
+  @Get('crm/records') records(@Headers('authorization') auth: string, @Query() query: unknown) {
+    return run(auth, (tx) => crmRecords(tx, query))
   }
   @Get('crm/reports') report(@Headers('authorization') auth: string, @Query() query: unknown) {
     return run(auth, (tx) => crmReport(tx, query))

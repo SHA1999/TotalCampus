@@ -1,4 +1,5 @@
-import { messageCatalogue, type Workspace } from '@campus/contracts'
+import type { CRMData } from '../records'
+import { messageCatalogue } from '@campus/contracts'
 import { Button, Dialog, Form } from '@campus/ui'
 import { Modal, Send } from './types'
 import { useEditor } from './useEditor'
@@ -42,7 +43,7 @@ export function CRMEditor({
   close,
   send,
 }: {
-  data: Workspace
+  data: CRMData
   modal: Modal
   close: () => void
   send: Send

@@ -3,6 +3,7 @@ import { createHmac } from 'node:crypto'
 import { globSync, readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import pg from 'pg'
+import { readAll } from '../records.mjs'
 import { accessSeconds, bearer, visitor } from './stack.mjs'
 
 export const password = 'Sample-passphrase-123'
@@ -227,7 +228,7 @@ export async function apiChecks(t, stack) {
     const read = async (school) => {
       const username = 'admissions@' + school
       const { access_token } = await visitor(stack).tokens(username, accounts[username])
-      return (await call('workspace', access_token)).data
+      return readAll(call, access_token)
     }
     const [a, b] = [await read('maple'), await read('cedar')]
     assert.deepEqual([a.school, b.school], ['maple', 'cedar'])

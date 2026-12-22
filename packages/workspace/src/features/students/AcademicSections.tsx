@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { LayoutGrid } from 'lucide-react'
-import type { AnnualRecord, Enrollment, Section } from '@campus/contracts'
+import type { Section, SectionSeats } from '@campus/contracts'
 import { Pagination } from '@campus/ui'
 
 export function academicYear(year: number) {
@@ -11,34 +11,14 @@ export function sectionLabel(section: Section) {
   return `Class ${section.grade} · ${section.name} · ${academicYear(section.year)}`
 }
 
-export function annualRecords(student: Enrollment): AnnualRecord[] {
-  return student.history?.length ? student.history : [{
-    id: student.id,
-    year: null,
-    grade: student.grade,
-    kind: 'Admission',
-    active: true,
-    sectionId: student.placement?.sectionId ?? null,
-    roll: student.placement?.roll ?? null,
-  }]
-}
-
-export function sectionEnrolments(sectionId: string, students: Enrollment[]) {
-  return students.flatMap(annualRecords).filter((record) => record.sectionId === sectionId)
-}
-
-export function availableSeats(section: Section, students: Enrollment[]) {
-  return section.capacity - sectionEnrolments(section.id, students).length
-}
+export const availableSeats = (section: SectionSeats) => section.capacity - section.enrolled
 
 export function AcademicSections({
   sections,
-  students,
   selected,
   view,
 }: {
-  sections: Section[]
-  students: Enrollment[]
+  sections: SectionSeats[]
   selected: string
   view: (section: Section) => void
 }) {
@@ -74,10 +54,8 @@ export function AcademicSections({
         <>
           <div className="academic-grid">
             {sections.slice(start, start + count).map((section) => {
-              const records = sectionEnrolments(section.id, students)
-              const occupied = records.length
-              const archived = records.filter((record) => !record.active).length
-              const seats = section.capacity - occupied
+              const { enrolled: occupied, archived } = section
+              const seats = availableSeats(section)
               return (
                 <button
                   key={section.id}

@@ -21,6 +21,8 @@ import { onboardingTests } from './onboarding-checks.mjs'
 import { leadImportTests } from './lead-import-checks.mjs'
 import { messagingTests } from './messaging-checks.mjs'
 import { photoTests } from './photo-checks.mjs'
+import { listTests } from './list-checks.mjs'
+import { readAll } from './records.mjs'
 import { storageTests } from './storage-checks.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -91,7 +93,7 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   const login = async (school) => (await call('demo', null, { school })).data.token
   const a = await login('maple'),
     b = await login('cedar')
-  const read = async (token) => (await call('workspace', token)).data
+  const read = (token) => readAll(call, token)
   const original = await read(a)
   const form = {
     student: 'Demo Student',
@@ -384,7 +386,19 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await assignmentTests({ t, call, read, a, b, db: api.db, scoped, sql, worker })
   await captureTests({ t, call, read, a, b, url, db: api.db, scoped, sql })
   await growthTests({ t, call, read, a, b, worker })
-  await onboardingTests({ t, call, a, b, url, worker, api: api.db, processEvents, scoped, sql })
+  await onboardingTests({
+    t,
+    call,
+    read,
+    a,
+    b,
+    url,
+    worker,
+    api: api.db,
+    processEvents,
+    scoped,
+    sql,
+  })
   await leadImportTests({ t, call, read, a, b })
   await photoTests({
     t,
@@ -399,6 +413,7 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     scoped,
     sql,
   })
+  await listTests({ t, call, read, a, b })
   await storageTests({ t, call, read, a, b, url, worker, api: api.db, processEvents, scoped, sql })
   await messagingTests({
     t,

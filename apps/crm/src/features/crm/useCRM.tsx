@@ -1,18 +1,32 @@
-import { useEffect, useState, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from 'react'
 import { Plus, MessageCircle } from 'lucide-react'
-import { type Command } from '@campus/contracts'
-import { Button, useConfirmation } from '@campus/ui'
+import { toQuery, type Command, type CRMRecords } from '@campus/contracts'
+import { Button, Pagination, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { Modal } from './editor/types'
-import { leadName, operator, deadline } from './format'
+import { leadName, operator } from './format'
+import { combine } from './records'
+import { LoadingPanel } from '@campus/workspace/layouts/Loading'
+import { useQuery, useSettled } from '@campus/workspace/lib/useQuery'
 import { crmPages } from '@campus/workspace/layouts/navigation'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 
-export function useCRM(page: (typeof crmPages)[number], team = false) {
-  const { data, token, refresh, inboxLead: initial } = useWorkspace()
-  const { crm } = data
-  const admin = data.permissions.crmAdmin,
-    write = crm.role !== 'Viewer'
+const views = {
+  Inbox: 'inbox',
+  Contacts: 'people',
+  Deals: 'deals',
+  Tasks: 'tasks',
+  Calls: 'calls',
+  Reports: 'settings',
+  'CRM settings': 'settings',
+} as const
+const every = 'All owners'
+
+// "record" is the lead a page is about. Such a page has no list of its own.
+export function useCRM(page: (typeof crmPages)[number], team = false, record?: string) {
+  const { data: workspace, token, refresh, version, inboxLead: initial } = useWorkspace()
+  const admin = workspace.permissions.crmAdmin,
+    write = workspace.crm.role !== 'Viewer'
   const [modal, setModal] = useState<Modal>(),
     [query, setQuery] = useState(''),
     [notice, setNotice] = useState(''),
@@ -28,9 +42,54 @@ export function useCRM(page: (typeof crmPages)[number], team = false) {
             ? 'Open'
             : 'All',
   )
-  const [focus, setFocus] = useState(initial || crm.log[0]?.lead || data.enquiries[0]?.id || '')
+  const [chosen, setFocus] = useState(initial || '')
   const [linked, setLinked] = useState<'Call' | 'Email' | undefined>()
-  const [filter, setFilter] = useState('All owners')
+  const [filter, setFilter] = useState(every)
+  const sub = linked ? 'Inbox' : page
+  const search = useSettled(query)
+  const [at, setAt] = useState(0)
+  // Lists without page numbers grow instead.
+  const [size, setSize] = useState(50)
+  useEffect(() => {
+    setAt(0)
+    setSize(50)
+  }, [sub, tab, search, filter])
+  const view =
+    sub !== 'Contacts' || tab === 'People'
+      ? views[sub]
+      : tab === 'Organisations'
+        ? 'organisations'
+        : 'duplicates'
+  const list = useQuery<CRMRecords>(
+    record === undefined
+      ? 'crm/records' +
+          toQuery({
+            view,
+            q: search,
+            // Messages that need sending have their own list.
+            tab: (sub === 'Tasks' && tab !== 'Needs sending') || sub === 'Calls' ? tab : undefined,
+            owner: filter === every || view === 'inbox' || view === 'settings' ? undefined : filter,
+            page: at,
+            size,
+          })
+      : undefined,
+    version,
+  )
+  // While another list loads, the rows of the last one do not belong on the screen.
+  const found = list.data?.view === view ? list.data : undefined
+  // The inbox opens on the latest conversation.
+  const focus = record ?? (chosen || (sub === 'Inbox' ? (found?.ids[0] ?? '') : ''))
+  const lead = useQuery<CRMRecords>(
+    focus && (record || sub === 'Inbox') ? 'crm/records?view=leads&leads=' + focus : undefined,
+    version,
+  )
+  const opened = lead.data?.ids[0] === focus ? lead.data : undefined
+  const data = useMemo(() => combine(workspace, found, opened), [workspace, found, opened])
+  const { crm } = data
+  const reload = useCallback(
+    () => Promise.all([list.reload(), lead.reload()]),
+    [list.reload, lead.reload],
+  )
   const [period, setPeriod] = useState('all')
   // Academic years found on leads, offered as report periods.
   const [years, setYears] = useState<string[]>([])
@@ -44,6 +103,8 @@ export function useCRM(page: (typeof crmPages)[number], team = false) {
     try {
       const result = await request('crm', token, cmd)
       await refresh()
+      // The dialog closes on the saved records, not on the ones from before.
+      await reload()
       if (msg) setNotice(typeof msg === 'function' ? msg(result) : msg)
       return true
     } finally {
@@ -63,10 +124,10 @@ export function useCRM(page: (typeof crmPages)[number], team = false) {
   useEffect(() => {
     if (!polling) return
     const poll = setInterval(() => {
-      if (!document.hidden && !pending.current) void refresh()
+      if (!document.hidden && !pending.current) void reload()
     }, 10000)
     return () => clearInterval(poll)
-  }, [polling, refresh])
+  }, [polling, reload])
   const name = (lead: string) => leadName(data, lead)
   const owner = (id: string) => operator(data, id)
   const go = (id: string, call = false) => {
@@ -74,7 +135,6 @@ export function useCRM(page: (typeof crmPages)[number], team = false) {
     setLinked(call ? 'Call' : 'Email')
     setQuery('')
   }
-  const who = (id: string) => filter === 'All owners' || filter === id
   const add = (kind: Modal['kind'], label: string) => (
     <Button onClick={() => setModal({ kind })}>
       <Plus size={16} />
@@ -135,6 +195,35 @@ export function useCRM(page: (typeof crmPages)[number], team = false) {
       )}
     </section>
   )
+  // Rows of the list the server sent, in its order.
+  const rows = useCallback(
+    <T extends { id: string }>(from: T[]) => {
+      const byId = new Map(from.map((row) => [row.id, row]))
+      return (found?.ids ?? []).flatMap((id) => byId.get(id) ?? [])
+    },
+    [found],
+  )
+  const total = found?.total ?? 0
+  const last = Math.max(0, Math.ceil(total / size) - 1)
+  useEffect(() => {
+    if (found && at > last) setAt(last)
+  }, [found, at, last])
+  const paged = (items: ReactNode[], empty?: string) =>
+    !found ? (
+      !list.error && <LoadingPanel />
+    ) : (
+      <section className="panel stack">
+        {items.length ? items : <div className="blank">{empty ?? 'No matching records'}</div>}
+        {total > size && (
+          <Pagination
+            {...{ total, last, count: size, start: Math.min(at, last) * size }}
+            page={at}
+            setPage={setAt}
+          />
+        )}
+      </section>
+    )
+  const more = size < 500 ? () => setSize((n) => Math.min(500, n + 50)) : undefined
   const inbound = crm.log.find(
     (i) => i.status === 'Incoming' && Date.now() - Date.parse(i.created) < 120000,
   )
@@ -143,8 +232,6 @@ export function useCRM(page: (typeof crmPages)[number], team = false) {
       l.channel === 'Call' && ['Connected', 'Ringing'].includes(l.status) && l.actor === crm.login,
   )
   const extra = page === 'CRM settings' && admin
-  const sub = linked ? 'Inbox' : page
-  const count = crm.contacts.filter((c) => c.lead && deadline(c).startsWith('Overdue')).length
 
   return {
     page,
@@ -180,7 +267,6 @@ export function useCRM(page: (typeof crmPages)[number], team = false) {
     name,
     owner,
     go,
-    who,
     add,
     edit,
     open,
@@ -191,7 +277,17 @@ export function useCRM(page: (typeof crmPages)[number], team = false) {
     call,
     extra,
     sub,
-    count,
+    counts: found?.counts ?? {},
+    amounts: found?.amounts ?? {},
+    loaded: !!found,
+    loading: list.loading || query.trim() !== search,
+    ids: found?.ids ?? [],
+    total,
+    opened: !!opened,
+    loadError: list.error || lead.error,
+    rows,
+    paged,
+    more,
   }
 }
 export type CRMModel = ReturnType<typeof useCRM>

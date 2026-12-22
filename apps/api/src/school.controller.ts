@@ -1,6 +1,9 @@
-import { Body, Controller, Get, Headers, Param, Post } from '@nestjs/common'
+import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common'
 import {
   addSection,
+  listStudents,
+  studentSummary,
+  sectionRolls,
   placeStudent,
   receipt,
   previewLesson,
@@ -13,6 +16,18 @@ import { run } from './session'
 
 @Controller()
 export class SchoolController {
+  @Get('students') students(@Headers('authorization') auth: string, @Query() query: unknown) {
+    return run(auth, (tx) => listStudents(tx, query))
+  }
+  @Get('students/summary') summary(@Headers('authorization') auth: string) {
+    return run(auth, studentSummary)
+  }
+  @Get('erp/sections/:id/rolls') rolls(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+  ) {
+    return run(auth, (tx) => sectionRolls(tx, id))
+  }
   @Get('erp/students/:id') student(
     @Headers('authorization') auth: string,
     @Param('id') id: string,

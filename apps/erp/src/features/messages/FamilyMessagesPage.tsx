@@ -1,7 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
-import type { MessageGuardian, Messages, MessageStudent, ThreadCommand } from '@campus/contracts'
+import { SearchSelect } from '@campus/workspace/features/forms/SearchSelect'
+import type { MessageGuardian, Messages, StudentOption, ThreadCommand } from '@campus/contracts'
 import { Button, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -75,7 +76,6 @@ export function FamilyMessagesPage() {
 
 function NewThreadDialog({ close, done }: { close: () => void; done: (id: string) => void }) {
   const { token } = useWorkspace()
-  const { data: students, error } = useReport<MessageStudent[]>('erp/messages/students')
   const [student, setStudent] = useState('')
   const [guardians, setGuardians] = useState<MessageGuardian[]>()
   const [guardian, setGuardian] = useState('')
@@ -116,20 +116,18 @@ function NewThreadDialog({ close, done }: { close: () => void; done: (id: string
         done(id)
       }}
     >
-      {error && <div role="alert">{error}</div>}
-      <label className="full">
-        Student
-        <Select
-          label="Student"
-          placeholder={students ? 'Choose a student' : 'Loading students…'}
-          value={student}
-          onChange={setStudent}
-          options={(students ?? []).map((s) => ({
-            value: s.id,
-            label: `${s.name} · Class ${s.grade}${s.section ? ' ' + s.section : ''}`,
-          }))}
-        />
-      </label>
+      <SearchSelect<StudentOption>
+        path="erp/messages/students"
+        label="Student"
+        find="Find a student"
+        empty="There are no students you can write about."
+        value={student}
+        onChange={setStudent}
+        choice={(s) => ({
+          value: s.id,
+          label: `${s.name} · Class ${s.grade}${s.section ? ' ' + s.section : ''}`,
+        })}
+      />
       <label className="full">
         Parent or guardian
         <Select

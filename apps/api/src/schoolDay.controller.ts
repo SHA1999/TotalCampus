@@ -6,6 +6,7 @@ import {
   changeLesson,
   decideLeave,
   leaveList,
+  leavePupils,
   readRegister,
   requestLeave,
   saveRegister,
@@ -77,8 +78,11 @@ export class SchoolDayController {
   ) {
     return run(auth, (tx) => saveRegister(tx, section, day, body))
   }
-  @Get('leave') leave(@Headers('authorization') auth: string) {
-    return run(auth, (tx) => leaveList(tx))
+  @Get('leave') leave(@Headers('authorization') auth: string, @Query() query: unknown) {
+    return run(auth, (tx) => leaveList(tx, query))
+  }
+  @Get('leave/students') pupils(@Headers('authorization') auth: string, @Query() query: unknown) {
+    return run(auth, (tx) => leavePupils(tx, query))
   }
   @Post('leave') ask(@Headers('authorization') auth: string, @Body() body: unknown) {
     return run(auth, (tx) => requestLeave(tx, body))

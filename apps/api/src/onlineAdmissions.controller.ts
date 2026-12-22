@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Req } from '@nestjs/common'
+import { Body, Controller, Get, Headers, Param, Post, Query, Req } from '@nestjs/common'
 import {
   admissionForm,
   answerApplication,
@@ -74,8 +74,11 @@ export class OnlineAdmissionsController {
     return run(auth, (tx) => importRecords(tx, body))
   }
 
-  @Get('erp/certificates') certificates(@Headers('authorization') auth: string) {
-    return run(auth, certificateDesk)
+  @Get('erp/certificates') certificates(
+    @Headers('authorization') auth: string,
+    @Query() query: unknown,
+  ) {
+    return run(auth, (tx) => certificateDesk(tx, query))
   }
   @Post('erp/certificates') issue(@Headers('authorization') auth: string, @Body() body: unknown) {
     return run(auth, (tx) => issueCertificate(tx, body))

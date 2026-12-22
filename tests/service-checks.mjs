@@ -67,7 +67,7 @@ export async function serviceTests({ t, call, a, b, db, scoped, sql }) {
         /has this name/,
       )
       await fails(409, call('erp/services', token, { ...route, fee: 1 }), /changed/)
-      const { students } = await list(token)
+      const students = await ok(call('erp/services/Transport/students', token))
       assert.ok(students.length >= 2)
       const [one, two] = students
       const place = (studentId, fields = {}) => ({
@@ -157,7 +157,10 @@ export async function serviceTests({ t, call, a, b, db, scoped, sql }) {
         starts: today,
       }
       await ok(call(`erp/services/${route.id}/places`, token, next))
-      const { places: rows } = await list(token)
+      const rows = [
+        ...(await list(token)).places,
+        ...(await list(token, 'Transport?view=Past')).places,
+      ]
       assert.equal(rows.filter((x) => x.groupId === route.id && !x.ends).length, 1)
       assert.equal(rows.find((x) => x.id === won.id).ends, at(-1))
     }

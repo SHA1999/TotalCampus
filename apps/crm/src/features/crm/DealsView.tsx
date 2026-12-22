@@ -1,27 +1,25 @@
 import { dealStages } from '@campus/contracts'
 import { MessageCircle } from 'lucide-react'
 import { pretty } from '@campus/workspace/lib/format'
-import { price, contains } from './format'
+import { LoadingPanel } from '@campus/workspace/layouts/Loading'
+import { price } from './format'
 import type { CRMModel } from './useCRM'
 
 export function DealsView({ model }: { model: CRMModel }) {
-  const { crm, query, name, go, who, edit } = model
+  const { crm, name, go, edit, rows, counts, amounts, more, loaded, loadError } = model
+  if (!loaded) return loadError ? null : <LoadingPanel />
+  const deals = rows(crm.deals)
   return (
     <div className="pipeline">
       {dealStages.map((stage, i) => {
-        const list = crm.deals.filter(
-          (d) =>
-            d.stage === stage &&
-            who(crm.contacts.find((c) => c.lead === d.lead)?.owner || '') &&
-            contains(d.title + ' ' + name(d.lead), query),
-        )
+        const list = deals.filter((d) => d.stage === stage)
         return (
           <section key={stage}>
             <div className="flex">
               <span className={'badge s' + [0, 1, 2, 4, 3][i]}>{stage}</span>
-              <small className="push">{list.length}</small>
+              <small className="push">{counts[stage] ?? 0}</small>
             </div>
-            <strong>{price(list.reduce((v, d) => v + d.amount, 0))}</strong>
+            <strong>{price(amounts[stage] ?? 0)}</strong>
             {list.map((d) => (
               <article className="panel" key={d.id}>
                 <b>{d.title}</b>
@@ -50,6 +48,14 @@ export function DealsView({ model }: { model: CRMModel }) {
               </article>
             ))}
             {!list.length && <small>No deals</small>}
+            {(counts[stage] ?? 0) > list.length &&
+              (more ? (
+                <button className="text-action" onClick={more}>
+                  Show more of {counts[stage]}
+                </button>
+              ) : (
+                <small>Search to find the rest.</small>
+              ))}
           </section>
         )
       })}
