@@ -646,17 +646,8 @@ label.check {
   margin-top: 6px;
   color: var(--sub);
 }
-.alerts {
-  position: relative;
-}
 .alerts-panel {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  z-index: 30;
-  width: min(380px, 90vw);
-  max-height: 420px;
-  overflow: auto;
+  width: 380px;
   padding: 14px;
   display: grid;
   gap: 10px;
