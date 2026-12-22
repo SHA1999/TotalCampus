@@ -33,6 +33,7 @@ export async function mergeLeads(tx: Tx, c: Extract<Command, { action: 'merge' }
     await tx.execute(
       sql`UPDATE ${sql.identifier('campus')}.${sql.identifier(table)} SET lead=${keep} WHERE lead=${remove}`,
     )
+  await tx.execute(sql`SELECT campus.merge_lead_photos(${remove}::uuid,${keep}::uuid)`)
   const samePhone = !!kept.phone && kept.phone === gone.phone
   await tx.execute(sql`UPDATE campus.contacts SET
       email=CASE WHEN email='' THEN ${String(gone.email)} ELSE email END,

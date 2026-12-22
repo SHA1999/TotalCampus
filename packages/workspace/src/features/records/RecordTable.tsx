@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react'
-import { Avatar, Checkbox } from '@campus/ui'
+import { Checkbox } from '@campus/ui'
+import { PersonAvatar } from '../photos/Photos'
 import { pretty, money } from '../../lib/format'
 import { StageBadge, Source, DateText } from '../admissions/EnquiryDetails'
 import type { RecordsModel } from './useRecords'
@@ -65,7 +66,7 @@ export function RecordTable({ model, selection }: { model: RecordsModel; selecti
                 >
                   <td>
                     <button className="person" disabled={!learning && !s.enquiryId}>
-                      <Avatar name={s.student} />
+                      <PersonAvatar name={s.student} who={'enrolment:' + s.id} />
                       <span>
                         {s.student}
                         <small>{s.admissionNo}</small>
@@ -131,7 +132,7 @@ export function RecordTable({ model, selection }: { model: RecordsModel; selecti
                       />
                     )}
                     <button className="person">
-                      <Avatar name={e.student} />
+                      <PersonAvatar name={e.student} who={'lead:' + e.id} />
                       {e.student}
                     </button>
                   </td>

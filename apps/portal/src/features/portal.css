@@ -59,6 +59,12 @@
   text-align: left;
 }
 /* Phones hide page descriptions, but a parent must see whose record this is. */
+.heading .portal-person {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
 .heading p.portal-child {
   display: block;
 }

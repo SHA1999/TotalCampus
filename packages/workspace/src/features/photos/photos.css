@@ -1,0 +1,108 @@
+.with-photo {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.with-photo > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.photo-button {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.photo-button > .avatar {
+  width: 48px;
+  height: 48px;
+  font-size: 15px;
+}
+.photo-button:hover > .avatar {
+  opacity: 0.85;
+}
+.photo-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--brand);
+  color: var(--surface);
+}
+.account-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 24px 4px;
+}
+.account-card > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.account-card strong {
+  font-size: 15px;
+}
+.account-card small {
+  color: var(--sub);
+}
+.account-card .photo-button > .avatar {
+  width: 60px;
+  height: 60px;
+  font-size: 19px;
+}
+.photo-editor {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 18px 24px;
+  font-size: 13px;
+  text-align: center;
+}
+.photo-editor p {
+  max-width: 340px;
+  margin: 0;
+  color: var(--sub);
+}
+.photo-editor > .avatar {
+  width: 120px;
+  height: 120px;
+  font-size: 36px;
+}
+.photo-crop {
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--shade);
+  cursor: grab;
+  touch-action: none;
+}
+.photo-crop:active {
+  cursor: grabbing;
+}
+.photo-crop img {
+  display: block;
+  max-width: none;
+  transform-origin: 0 0;
+  user-select: none;
+}
+.photo-zoom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 240px;
+}
+.photo-zoom input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  accent-color: var(--brand);
+}

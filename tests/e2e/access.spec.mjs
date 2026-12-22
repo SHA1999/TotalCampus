@@ -1,3 +1,4 @@
+import { portrait } from './data.mjs'
 import assert from 'node:assert/strict'
 import { origin, password } from './harness.mjs'
 
@@ -142,5 +143,43 @@ export default function accessUseCases(useCase) {
     assert.equal(await page.locator('aside').count(), 0)
     await press('Apps')
     await button('Open CRM').waitFor()
+  })
+
+  useCase('ACC-06', 'Add your own profile photo', async ({ openTab }) => {
+    const { page, dialog, press, app, alert, savePhoto, fits } = await openTab()
+    await press('Change demo school')
+    await page.getByRole('button', { name: /^Add a photo of / }).click()
+    const input = dialog.getByLabel('Photo file')
+    await input.setInputFiles({
+      name: 'notes.jpg',
+      mimeType: 'image/jpeg',
+      buffer: Buffer.from('Not a photo'),
+    })
+    await alert('could not be opened', page)
+    // The arrow keys and the zoom place the photo without a mouse.
+    await input.setInputFiles(await portrait(page, '#1b3f9e'))
+    const place = page.getByRole('group', { name: /^Photo position/ })
+    const image = place.locator('img')
+    const before = await image.getAttribute('style')
+    await place.press('ArrowUp')
+    assert.notEqual(await image.getAttribute('style'), before)
+    await page.getByLabel('Zoom').fill('2')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await fits('Photo editor')
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await savePhoto(await portrait(page, '#1b3f9e'))
+    await dialog.getByRole('button', { name: /^Change photo of / }).waitFor()
+    await page.keyboard.press('Escape')
+    await page.locator('.own-photo img').waitFor()
+    await app('CRM')
+    await page.locator('aside .profile img').waitFor()
+    await page.locator('.own-photo img').waitFor()
+
+    await press('Change demo school')
+    await page.getByRole('button', { name: /^Change photo of / }).click()
+    await press('Remove photo')
+    await dialog.getByRole('button', { name: /^Add a photo of / }).waitFor()
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('.own-photo img').count(), 0)
   })
 }

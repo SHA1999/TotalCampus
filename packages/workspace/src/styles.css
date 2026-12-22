@@ -192,6 +192,9 @@ aside nav button:hover {
   height: 32px;
   border-radius: 7px;
 }
+.own-photo {
+  border-radius: 50%;
+}
 .bar > .icon {
   margin-left: -7px;
 }

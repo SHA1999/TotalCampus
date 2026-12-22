@@ -1,4 +1,5 @@
 'use client'
+import { Person } from '@campus/workspace/features/photos/Photos'
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { Printer, Search, X } from 'lucide-react'
@@ -124,8 +125,10 @@ export function CertificatesPage() {
                   {students.map((s) => (
                     <tr key={s.id}>
                       <td className="wrap">
-                        <strong>{s.name}</strong>
-                        <small>{s.admissionNo}</small>
+                        <Person name={s.name} who={'student:' + s.id}>
+                          <strong>{s.name}</strong>
+                          <small>{s.admissionNo}</small>
+                        </Person>
                       </td>
                       <td data-label="Class">{classOf(s)}</td>
                       <td data-label="Status">

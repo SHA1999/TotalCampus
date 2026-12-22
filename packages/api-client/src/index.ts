@@ -78,3 +78,24 @@ export async function upload(
     progress(Math.min(1, (at + size) / file.size))
   }
 }
+
+// Photos travel as plain bytes, with the same session as every other request.
+async function photo(path: string, token: string, body?: Blob) {
+  const response = await fetch('/api/photos/' + path, {
+    method: body ? 'POST' : 'GET',
+    cache: 'no-store',
+    headers: {
+      ...own,
+      ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      ...(body ? { 'Content-Type': 'application/octet-stream' } : {}),
+    },
+    body,
+  })
+  if (response.ok) return response
+  const info = await response.json().catch(() => null)
+  throw Error(info?.message || 'The photo could not be saved or opened. Try again.')
+}
+export const openPhoto = async (id: string, token: string) => (await photo(id, token)).blob()
+export const sendPhoto = async (who: string, token: string, file: Blob) => {
+  await photo(who, token, file)
+}

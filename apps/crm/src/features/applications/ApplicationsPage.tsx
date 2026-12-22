@@ -1,5 +1,6 @@
 'use client'
 import dynamic from 'next/dynamic'
+import { Person } from '@campus/workspace/features/photos/Photos'
 import { useState } from 'react'
 import { CalendarClock, Copy, Search, Settings2, Upload, X } from 'lucide-react'
 import {
@@ -153,14 +154,16 @@ export function ApplicationsPage() {
                 {shown.map((a) => (
                   <tr key={a.id}>
                     <td className="wrap">
-                      <button
-                        className="text-action"
-                        aria-label={`Open application of ${a.student}`}
-                        onClick={() => setOpen(a.id)}
-                      >
-                        {a.student}
-                      </button>
-                      <small>{a.reference}</small>
+                      <Person name={a.student} who={'lead:' + a.id}>
+                        <button
+                          className="text-action"
+                          aria-label={`Open application of ${a.student}`}
+                          onClick={() => setOpen(a.id)}
+                        >
+                          {a.student}
+                        </button>
+                        <small>{a.reference}</small>
+                      </Person>
                     </td>
                     <td data-label="Class">{grades[a.grade - 1]}</td>
                     <td data-label="Guardian">

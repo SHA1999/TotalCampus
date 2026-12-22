@@ -1,5 +1,6 @@
 'use client'
 import dynamic from 'next/dynamic'
+import { Person } from '@campus/workspace/features/photos/Photos'
 import { useEffect, useState } from 'react'
 import { Play, Search, Settings2, X } from 'lucide-react'
 import {
@@ -197,14 +198,16 @@ export function OnboardingPage() {
                 {shown.map((r) => (
                   <tr key={r.id}>
                     <td className="wrap">
-                      <button
-                        className="text-action"
-                        aria-label={`Open onboarding of ${r.student}`}
-                        onClick={() => setOpen(r.id)}
-                      >
-                        {r.student}
-                      </button>
-                      <small>{r.studentNumber ?? r.reference}</small>
+                      <Person name={r.student} who={'lead:' + r.id}>
+                        <button
+                          className="text-action"
+                          aria-label={`Open onboarding of ${r.student}`}
+                          onClick={() => setOpen(r.id)}
+                        >
+                          {r.student}
+                        </button>
+                        <small>{r.studentNumber ?? r.reference}</small>
+                      </Person>
                     </td>
                     <td data-label="Class">
                       {grades[r.grade - 1]}

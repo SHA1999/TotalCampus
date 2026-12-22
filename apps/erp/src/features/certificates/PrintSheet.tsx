@@ -81,8 +81,16 @@ export function PrintSheet({
 }) {
   useEffect(() => {
     window.addEventListener('afterprint', done, { once: true })
-    window.print()
-    return () => window.removeEventListener('afterprint', done)
+    let open = true
+    // A photo that is still being read would print as an empty box.
+    const photos = [...document.querySelectorAll<HTMLImageElement>('.id-sheet img')]
+    void Promise.allSettled(photos.map((photo) => photo.decode())).then(() => {
+      if (open) window.print()
+    })
+    return () => {
+      open = false
+      window.removeEventListener('afterprint', done)
+    }
   }, [])
   return createPortal(
     <section className="receipt-sheet" aria-label="Printable certificates">

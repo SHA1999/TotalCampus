@@ -1,5 +1,5 @@
 import { Phone, MessageCircle, Mail, Settings2 } from 'lucide-react'
-import { Avatar } from '@campus/ui'
+import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
 import type { CRMModel } from './useCRM'
 import { RulesTab } from './RulesTab'
 import { CaptureTab } from './CaptureTab'
@@ -199,7 +199,7 @@ export function SettingsView({ model }: { model: CRMModel }) {
         group(
           crm.team.map((t) => (
             <div className="entry" key={t.login}>
-              <Avatar name={t.name} />
+              <PersonAvatar name={t.name} who={'login:' + t.login} />
               <div className="cell">
                 <b>{t.name}</b>
                 <small>{t.login}</small>

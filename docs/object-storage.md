@@ -86,7 +86,7 @@ Because files are encrypted by the app, a signed address would give the browser 
 | Lesson, lecture, classwork and answer files | `campus.learning_file_parts` | `payload bytea` |
 | Admission and KYC documents | `campus.onboarding_documents` | `payload bytea` |
 
-`campus.onboardings.identity_sealed` is an encrypted identity number, not a file, so it stays. CSV imports are read in the browser and never stored. Student, staff, guardian and user photos, school logos, and attachments on expenses, assets, notices and messages do not exist in the product yet.
+`campus.onboardings.identity_sealed` is an encrypted identity number, not a file, so it stays. CSV imports are read in the browser and never stored. [Profile photos](profile-photos.md) were added later and have always been in object storage. School logos and attachments on expenses, assets, notices and messages do not exist in the product yet.
 
 ### Moving an existing database
 

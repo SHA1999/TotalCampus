@@ -72,6 +72,8 @@ const tables = [
   { name: 'learning_file_parts', area: 'learning', record: 'file_id', keys: ['file_id', 'part'] },
   { name: 'onboarding_documents', area: 'onboarding', record: 'id', keys: ['id'] },
 ]
+// Tables added after the move to object storage, so there is nothing to move.
+const neverInDatabase = ['photos']
 async function withStores(work) {
   const { connectStorage } = await import('../packages/domain/dist/index.js')
   const store = await connectStorage()
@@ -146,8 +148,8 @@ async function check(store, client, remove) {
   for (const { id } of schools)
     for await (const item of store.list(id + '/')) objects.set(item.key, item)
   const { rows } = await client.query(
-    tables
-      .map((t) => `SELECT object_key FROM campus.${t.name} WHERE object_key IS NOT NULL`)
+    [...tables.map((t) => t.name), ...neverInDatabase]
+      .map((name) => `SELECT object_key FROM campus.${name} WHERE object_key IS NOT NULL`)
       .join(' UNION ALL '),
   )
   const used = new Set(rows.map((r) => r.object_key))

@@ -43,7 +43,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { type App, type Workspace } from '@campus/contracts'
-import { short, Tooltip } from '@campus/ui'
+import { Tooltip } from '@campus/ui'
+import { OwnAvatar } from '../features/photos/Photos'
 import { day } from '../lib/format'
 import { navGroups, sections, allowed, Page, todayOrLate } from './navigation'
 import { Logo } from './Logo'
@@ -92,6 +93,7 @@ const icons: Record<
 export function Sidebar({
   app,
   data,
+  token,
   section,
   pending,
   open,
@@ -101,6 +103,7 @@ export function Sidebar({
 }: {
   app?: App
   data: Workspace
+  token: string
   section: Page
   pending?: Page
   open: (page: Page) => void
@@ -230,7 +233,7 @@ export function Sidebar({
           </svg>
         </div>
         <div className="profile">
-          <span className="avatar tone0">{short(data.operator)}</span>
+          <OwnAvatar data={data} token={token} />
           <span className="info">
             <strong>{data.operator}</strong>
             <small>{pms.schoolAdmin ? 'School administrator' : pms.profiles.join(' · ')}</small>

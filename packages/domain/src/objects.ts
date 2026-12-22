@@ -53,7 +53,7 @@ async function attempt<T>(op: () => Promise<T>) {
   }
 }
 
-export type Area = 'crm' | 'learning' | 'onboarding'
+export type Area = 'crm' | 'learning' | 'onboarding' | 'photos'
 // Encrypts bytes, stores them and returns the key for the metadata row. The key is new every time, so
 // nothing is overwritten, and the object is removed again if the transaction fails.
 export async function saveObject(
