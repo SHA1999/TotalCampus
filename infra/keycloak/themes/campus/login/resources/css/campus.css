@@ -1,26 +1,329 @@
-/* Matches the CampusWeave workspace. Colours and shapes only, so Keycloak upgrades keep their layout. */
+/* The CampusWeave sign-in, matching the signed-out page in packages/workspace. Keycloak's form parts
+   keep their own markup, so only colours, type and shapes change here. */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(../fonts/inter-latin-wght-normal.woff2) format('woff2-variations');
+}
 :root {
-  --campus-ink: #09090b;
-  --pf-v5-global--primary-color--100: #09090b;
-  --pf-v5-global--primary-color--200: #27272a;
-  --pf-v5-global--link--Color: #3f3f46;
-  --pf-v5-global--link--Color--hover: #09090b;
+  --cw-ink: #09090b;
+  --cw-secondary: #3f3f46;
+  --cw-sub: #66666f;
+  --cw-edge: #e4e4e7;
+  --cw-surface: #fff;
+  --cw-field: #fff;
+  --cw-brand: #08163f;
+  --cw-ring: #71717a;
+  --cw-mark: #174bff;
+  --cw-mark-bg: #e0e8ff;
+  --cw-danger: #b91c1c;
+  --cw-danger-bg: #fee2e2;
+  --cw-success: #047857;
+  --cw-success-bg: #d1fae5;
+  --cw-warning: #92400e;
+  --cw-warning-bg: #fef3c7;
+  --cw-page: linear-gradient(160deg, #eaf1f8, #e7f4f3 55%, #f5f8fb);
+  --cw-picture: linear-gradient(105deg, #eaf1f8, #e7f4f3);
+  --cw-shadow: 0 18px 50px #243c541f;
+  --keycloak-card-top-color: transparent;
+  --pf-v5-global--FontFamily--text: 'Inter Variable', Arial, sans-serif;
+  --pf-v5-global--FontFamily--heading: 'Inter Variable', Arial, sans-serif;
+  --pf-v5-global--primary-color--100: var(--cw-ink);
+  --pf-v5-global--primary-color--200: var(--cw-secondary);
+  --pf-v5-global--link--Color: var(--cw-ink);
+  --pf-v5-global--link--Color--hover: var(--cw-secondary);
 }
-.login-pf body {
-  background: #f4f4f5;
+.pf-v5-theme-dark {
+  --cw-ink: #fafafa;
+  --cw-secondary: #d4d4d8;
+  --cw-sub: #a1a1aa;
+  --cw-edge: #303034;
+  --cw-surface: #18181b;
+  --cw-field: #09090b;
+  --cw-brand: #f1f6ff;
+  --cw-ring: #a1a1aa;
+  --cw-mark: #8fb0ff;
+  --cw-mark-bg: #14275c;
+  --cw-danger: #fca5a5;
+  --cw-danger-bg: #451a1a;
+  --cw-success: #6ee7b7;
+  --cw-success-bg: #073b30;
+  --cw-warning: #fcd34d;
+  --cw-warning-bg: #422b0b;
+  --cw-page: linear-gradient(160deg, #162334, #18312f 55%, #162334);
+  --cw-picture: linear-gradient(105deg, #2c4158, #203c46);
+  --cw-shadow: 0 18px 50px #0006;
 }
-.pf-v5-c-login__main {
-  border: 1px solid #e4e4e7;
-  border-radius: 12px;
+
+.login-pf body.campus {
+  margin: 0;
+  height: auto;
+  min-height: 100dvh;
+  background: var(--cw-page);
+  color: var(--cw-ink);
+  font:
+    14px/1.5 'Inter Variable',
+    Arial,
+    sans-serif;
+  font-synthesis: none;
 }
-.pf-v5-c-button.pf-m-primary {
-  background-color: var(--campus-ink);
-  color: #fff;
-  border-radius: 8px;
+.campus-page {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
 }
-.login-pf #kc-header #kc-header-wrapper {
-  color: var(--campus-ink) !important;
-  font-size: 24px;
-  letter-spacing: 0;
+.campus-center {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding-bottom: 8vh;
+}
+.campus-bar {
+  justify-self: stretch;
+  padding: 18px clamp(16px, 4vw, 40px);
+}
+.login-pf #kc-header-wrapper.campus-brand {
+  color: var(--cw-brand) !important;
+  font-size: 20px;
+  letter-spacing: -0.055em;
   text-transform: none;
+  text-align: left;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.campus-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--cw-brand);
+  font-size: 20px;
+  font-weight: 780;
+  letter-spacing: -0.055em;
+}
+.campus-card {
+  align-self: center;
+  display: grid;
+  width: min(440px, calc(100% - 32px));
+  margin: 16px 0 24px;
+  padding: 0 32px 30px;
+  overflow: hidden;
+  border: 1px solid var(--cw-edge);
+  border-radius: 18px;
+  background: var(--cw-surface);
+  box-shadow: var(--cw-shadow);
+}
+.campus-picture {
+  margin: 0 -32px;
+  padding-top: 22px;
+  background: var(--cw-picture);
+}
+.campus-picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.campus-mark {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 58px;
+  height: 58px;
+  margin-top: -41px;
+  border: 5px solid var(--cw-surface);
+  border-radius: 50%;
+  color: var(--cw-mark);
+  background: var(--cw-mark-bg);
+  position: relative;
+}
+[data-page-id='login-error'] .campus-mark {
+  color: var(--cw-warning);
+  background: var(--cw-warning-bg);
+}
+.campus-heading.pf-v5-c-login__main-header {
+  display: block;
+  border: 0;
+  padding: 14px 0 6px;
+  text-align: center;
+}
+.campus-card #kc-page-title {
+  color: var(--cw-ink);
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.campus-card .pf-v5-c-login__main-body,
+.campus-card .pf-v5-c-login__main-footer {
+  padding: 0;
+}
+.campus-card .pf-v5-c-login__main-footer-band {
+  margin-top: 16px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--cw-edge);
+  background: none;
+  color: var(--cw-sub);
+}
+.campus-note {
+  width: min(440px, calc(100% - 32px));
+  margin: 0;
+  color: var(--cw-sub);
+  font-size: 13px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Form parts */
+.campus-card .pf-v5-c-form {
+  gap: 16px;
+}
+.campus-card .pf-v5-c-form__label,
+.campus-card .pf-v5-c-form__label-text {
+  color: var(--cw-ink);
+  font-size: 13px;
+  font-weight: 560;
+}
+.campus-card .pf-v5-c-form-control {
+  --pf-v5-c-form-control--BackgroundColor: var(--cw-field);
+  min-height: 42px;
+  border-radius: 8px;
+  color: var(--cw-ink);
+  font-size: 14px;
+}
+.campus-card .pf-v5-c-form-control::before {
+  border: 1px solid var(--cw-edge);
+  border-radius: inherit;
+}
+.campus-card .pf-v5-c-form-control::after {
+  border: 0;
+}
+/* The ring around the whole field shows focus, so the field inside draws none of its own. */
+.campus-card .pf-v5-c-form-control > :is(input, textarea, select):focus {
+  outline: 0;
+}
+.campus-card .pf-v5-c-form-control:hover::before {
+  border-color: var(--cw-ring);
+}
+.campus-card .pf-v5-c-form-control:focus-within::before {
+  border-color: var(--cw-ink);
+  box-shadow: 0 0 0 1px var(--cw-ink);
+}
+.campus-card .pf-v5-c-form-control.pf-m-error::before {
+  border-color: var(--cw-danger);
+  box-shadow: 0 0 0 1px var(--cw-danger);
+}
+.campus-card .pf-v5-c-form-control.pf-m-readonly {
+  --pf-v5-c-form-control--BackgroundColor: var(--cw-picture);
+}
+.campus-card .pf-v5-c-input-group__item:has(+ .pf-v5-c-input-group__item) .pf-v5-c-form-control {
+  border-radius: 8px 0 0 8px;
+}
+.campus-card .pf-v5-c-form-control input::placeholder {
+  color: var(--cw-sub);
+}
+.campus-card .pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
+  --pf-v5-c-button--m-control--BackgroundColor: var(--cw-field);
+  --pf-v5-c-button--m-control--after--BorderColor: var(--cw-edge);
+  --pf-v5-c-button--m-control--hover--after--BorderBottomColor: var(--cw-ring);
+  --pf-v5-c-button--m-control--focus--after--BorderBottomColor: var(--cw-ink);
+  --pf-v5-c-button--m-control--active--after--BorderBottomColor: var(--cw-ink);
+  border-radius: 0 8px 8px 0;
+  color: var(--cw-sub);
+}
+.campus-card .pf-v5-c-input-group .pf-v5-c-button.pf-m-control::after {
+  border-radius: inherit;
+  border-bottom-color: var(--cw-edge);
+}
+.campus-card .pf-v5-c-helper-text__item-text.pf-m-error,
+.campus-card .kc-feedback-text.pf-m-error {
+  color: var(--cw-danger);
+}
+.campus-card .pf-v5-c-button {
+  border-radius: 8px;
+  font-weight: 600;
+}
+.campus-card .pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--cw-ink);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--cw-secondary);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--cw-secondary);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--cw-secondary);
+  --pf-v5-c-button--m-primary--Color: var(--cw-surface);
+  --pf-v5-c-button--m-primary--hover--Color: var(--cw-surface);
+  --pf-v5-c-button--m-primary--focus--Color: var(--cw-surface);
+  --pf-v5-c-button--m-primary--active--Color: var(--cw-surface);
+  min-height: 44px;
+}
+.campus-card .pf-v5-c-button.pf-m-secondary {
+  --pf-v5-c-button--m-secondary--Color: var(--cw-ink);
+  --pf-v5-c-button--m-secondary--hover--Color: var(--cw-ink);
+  --pf-v5-c-button--m-secondary--after--BorderColor: var(--cw-edge);
+  --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--cw-ring);
+  min-height: 42px;
+}
+.campus-card .pf-v5-c-button:focus-visible,
+.campus-card a:focus-visible {
+  outline: 2px solid var(--cw-ring);
+  outline-offset: 2px;
+}
+.campus-card a {
+  color: var(--cw-ink);
+  font-weight: 560;
+}
+.campus-card .pf-v5-c-form__actions {
+  margin-top: 4px;
+}
+.campus-card .pf-v5-c-alert {
+  --pf-v5-c-alert--BoxShadow: none;
+  --pf-v5-c-alert--BackgroundColor: var(--cw-danger-bg);
+  --pf-v5-c-alert--BorderTopWidth: 0;
+  --pf-v5-c-alert__title--Color: var(--cw-danger);
+  --pf-v5-c-alert__icon--Color: var(--cw-danger);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+.campus-card .pf-v5-c-alert.pf-m-success {
+  --pf-v5-c-alert--BackgroundColor: var(--cw-success-bg);
+  --pf-v5-c-alert__title--Color: var(--cw-success);
+  --pf-v5-c-alert__icon--Color: var(--cw-success);
+}
+.campus-card .pf-v5-c-alert.pf-m-warning,
+.campus-card .pf-v5-c-alert.pf-m-info {
+  --pf-v5-c-alert--BackgroundColor: var(--cw-warning-bg);
+  --pf-v5-c-alert__title--Color: var(--cw-warning);
+  --pf-v5-c-alert__icon--Color: var(--cw-warning);
+}
+.campus-card .pf-v5-c-alert__title {
+  font-weight: 560;
+}
+.campus-card .pf-v5-c-check__label,
+.campus-card .pf-v5-c-list,
+.campus-card p,
+.campus-card li {
+  color: var(--cw-secondary);
+}
+/* Two-step setup: the code to scan sits on white so every phone camera reads it. */
+.campus-card #kc-totp-secret-qr-code {
+  display: block;
+  margin: 8px auto;
+  padding: 8px;
+  border-radius: 8px;
+  background: #fff;
+}
+.campus-card #kc-totp-secret-key {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .campus-card {
+    padding: 0 20px 24px;
+  }
+  .campus-picture {
+    margin: 0 -20px;
+  }
+  .campus-card #kc-page-title {
+    font-size: 21px;
+  }
 }

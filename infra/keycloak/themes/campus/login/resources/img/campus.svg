@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 410 120">
+  <defs>
+    <g id="tree">
+      <ellipse cy="-2" rx="13" ry="24" fill="#88bcb2"/>
+      <path d="M0-11V25M0 4l-6-7M0 10l6-7" stroke="#43867f" fill="none"/>
+    </g>
+    <pattern id="windows" width="16" height="17" patternUnits="userSpaceOnUse">
+      <path d="M8 4v11" stroke="#86a6be" stroke-width="6"/>
+    </pattern>
+  </defs>
+  <circle cx="315" cy="43" r="29" fill="#ebc4a6" opacity=".65"/>
+  <path d="M0 119Q82 38 190 87T410 52V120Z" fill="#75afa7" opacity=".2"/>
+  <path d="M0 120Q110 77 236 89T410 69V120Z" fill="#6696b6" opacity=".25"/>
+  <path d="M80 36q5 0 7 5 2-5 7-5m-1-11q4 0 6 4 2-4 6-4m21 17q4 0 6 4 2-4 6-4m218-15q4 0 6 4 2-4 6-4" fill="none" stroke="#6891ad" stroke-width="1.5"/>
+  <path d="M111 64H321V108H111Z" fill="#d6e5ef"/>
+  <path d="M115 69H317V102H115Z" fill="url(#windows)"/>
+  <path d="M104 66l11-13h202l11 13Z" fill="#7395b4"/>
+  <path d="M196 60V39L216 22l20 17v21Z" fill="#f5f9fc"/>
+  <path d="M216 25V5m-24 35 24-17 24 17" fill="none" stroke="#597f9e" stroke-width="2"/>
+  <path d="M217 5q9-4 18 1v9q-9-5-18-1Z" fill="#328580"/>
+  <circle cx="216" cy="40" r="7" fill="#edf5fb" stroke="#527da4"/>
+  <path d="M216 35v5l4 1" stroke="#527da4" fill="none"/>
+  <path d="M174 68h84v41h-84Z" fill="#f5f9fc"/>
+  <path d="M168 68l48-20 48 20Z" fill="#edf5fb" stroke="#527da4" stroke-width="2"/>
+  <path d="M181 72v34m14-34v34m42-34v34m14-34v34M174 72h84M172 106h88m-93 5h98" stroke="#88a7c1" stroke-width="4"/>
+  <path d="M206 104V88a10 10 0 1 1 20 0v16Z" fill="#7395b4"/>
+  <use href="#tree" transform="translate(49 88) scale(.66)"/>
+  <use href="#tree" transform="translate(71 85) scale(.9)"/>
+  <use href="#tree" transform="translate(101 95) scale(.58)"/>
+  <use href="#tree" transform="translate(337 81)"/>
+  <use href="#tree" transform="translate(360 88) scale(.78)"/>
+  <use href="#tree" transform="translate(384 84) scale(1.1)"/>
+  <path d="M3 120Q56 97 101 106q32-16 73 5l-30 9ZM264 120q16-22 44-15 29-14 102 4v11Z" fill="#75afa7" opacity=".8"/>
+</svg>
