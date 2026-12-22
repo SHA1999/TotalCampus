@@ -83,7 +83,7 @@ export function Thread({
           {deadline(person)}
         </span>
       </div>
-      <div className="convo-tabs" role="group" aria-label="Communication and activity">
+      <div className="tabs convo-tabs" role="group" aria-label="Communication and activity">
         {editable ? (
           channels.map((ch) => {
             const Icon = { Email: Mail, WhatsApp: MessageCircle, Call: Phone, Note: NotebookText }[

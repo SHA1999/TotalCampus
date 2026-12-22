@@ -493,7 +493,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
             </div>
           )}
           {settings && (
-            <nav className="settings-tabs" aria-label="School settings">
+            <nav className="tabs settings-tabs" aria-label="School settings">
               {settingLinks.map((page) => (
                 <button
                   key={page}

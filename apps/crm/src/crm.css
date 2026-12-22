@@ -74,21 +74,7 @@ aside nav button {
   min-width: 180px;
 }
 .convo-tabs button {
-  display: inline-flex;
-  align-items: center;
   gap: 6px;
-  font-size: 12.5px;
-  color: var(--sub);
-  font-weight: 560;
-  padding: 8px 12px;
-  border-radius: 8px;
-}
-.convo-tabs button:hover {
-  background: var(--shade);
-}
-.convo-tabs button[aria-pressed='true'] {
-  background: var(--shade);
-  color: var(--brand);
 }
 .crm .danger,
 .late,
@@ -259,10 +245,8 @@ label.check {
   font-size: 12px;
 }
 .convo-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  padding: 0 14px 10px;
-  gap: 3px;
+  margin: 0 20px 12px;
+  max-width: calc(100% - 40px);
 }
 .history-panel {
   flex: 1;
@@ -411,10 +395,6 @@ label.check {
   .compose textarea {
     font-size: 16px;
   }
-  .crm-bar .tabs button {
-    padding: 6px;
-    font-size: 12px;
-  }
   .convo-tabs button svg {
     display: none;
   }
@@ -422,13 +402,11 @@ label.check {
     max-width: 98%;
   }
   .convo-tabs {
-    padding: 4px 6px 10px;
-    gap: 0;
-    justify-content: space-between;
+    margin: 4px 8px 10px;
+    max-width: calc(100% - 16px);
   }
   .convo-tabs button {
-    padding: 8px 5px;
-    font-size: 12px;
+    padding: 6px 9px;
   }
   .crm-bar .search {
     max-width: none;

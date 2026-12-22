@@ -1169,27 +1169,7 @@ footer {
   }
 }
 .settings-tabs {
-  display: flex;
-  gap: 4px;
   margin-bottom: 22px;
-  border-bottom: 1px solid var(--edge);
-  overflow-x: auto;
-}
-.settings-tabs button {
-  padding: 9px 14px;
-  margin-bottom: -1px;
-  border-bottom: 2px solid transparent;
-  color: var(--sub);
-  font-size: 13px;
-  font-weight: 560;
-  white-space: nowrap;
-}
-.settings-tabs button:hover {
-  color: var(--ink);
-}
-.settings-tabs button[aria-current] {
-  color: var(--ink);
-  border-bottom-color: var(--brand);
 }
 /* Lead tables with bulk selection. */
 td.with-select,
