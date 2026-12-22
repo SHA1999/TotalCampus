@@ -13,7 +13,7 @@ Each account belongs to a school. There is no cross-school administrator in the 
 | School | School admin (Admin) | CRM, ERP, LMS, HRMS and Team access at this school |
 | CRM | CRM Admin | Manager capabilities plus settings, connector sync, export, [lead download](lead-import.md) and file deletion |
 | CRM | CRM Manager | School-wide enquiries, admissions, communications, files, deals, tasks, contacts and reports. Can [upload lists of leads](lead-import.md) |
-| CRM | CRM User | Own contacts and linked enquiries, deals, tasks, files and interactions. Shared organisations and templates. New enquiries belong to the creator. Can admit a student and trigger the normal invoice and course assignment |
+| CRM | CRM User | Own contacts and linked enquiries, deals, tasks, files, interactions and admission onboarding cases. Shared organisations and templates. New enquiries belong to the creator. Can admit a student and trigger the normal invoice and course assignment |
 | CRM | CRM Viewer (Viewer) | School-wide read access to CRM records and reports, excluding media, settings and mutations |
 | CRM | CRM Contractor | Only assigned task titles, due dates and completion states. No contact list or mutations |
 | ERP | ERP Admin | Manage student profiles, guardian contacts and per-child verification, create sections, set placements and rolls, view fees and record simulated receipts |

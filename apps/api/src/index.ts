@@ -5,6 +5,7 @@ import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify
 import { connectStorage } from '@campus/domain'
 import { db } from './session'
 import { checkIdentity, installGate } from './gate'
+import { installBodyLimits, installLimits, trustedProxies } from './limits'
 import { OidcController } from './oidc.controller'
 import { AuthController } from './auth.controller'
 import { CRMController } from './crm.controller'
@@ -64,7 +65,11 @@ export async function start(port = Number(process.env.TC_API_PORT || 4010)) {
   const server = await NestFactory.create<NestFastifyApplication>(
     ApiModule,
     // A signed file address is longer than the usual limit on one part of a path.
-    new FastifyAdapter({ bodyLimit: 7100000, routerOptions: { maxParamLength: 300 } }),
+    new FastifyAdapter({
+      bodyLimit: 1000000,
+      routerOptions: { maxParamLength: 300 },
+      trustProxy: trustedProxies(),
+    }),
     { rawBody: true, logger: ['error', 'warn'] },
   )
   // Uploaded files arrive in parts as plain bytes. Nest's own method would replace its JSON parser,
@@ -77,10 +82,14 @@ export async function start(port = Number(process.env.TC_API_PORT || 4010)) {
       { parseAs: 'buffer', bodyLimit: 5000000 },
       (_req, body, done) => done(null, body),
     )
+  installBodyLimits(server.getHttpAdapter().getInstance())
+  installLimits(server.getHttpAdapter().getInstance())
   installGate(server.getHttpAdapter().getInstance())
   server.use(
     (_req: unknown, res: { setHeader: (key: string, val: string) => void }, next: () => void) => {
       res.setHeader('Cache-Control', 'private, no-store')
+      res.setHeader('X-Content-Type-Options', 'nosniff')
+      res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
       next()
     },
   )

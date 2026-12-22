@@ -17,8 +17,8 @@ import {
   submitEnquiry,
   webhookLead,
 } from '@campus/domain'
+import { spend, type Visitor } from './limits'
 import { runPublic } from './session'
-import { spend, type Request } from './onlineAdmissions.controller'
 
 // Leads that arrive without a staff sign-in: the public enquiry form and ad lead webhooks.
 @Controller()
@@ -27,7 +27,7 @@ export class CaptureController {
     return runPublic(school, captureForm)
   }
   @Post('public/enquiries/:school') submit(
-    @Req() req: Request,
+    @Req() req: Visitor,
     @Param('school') school: string,
     @Body() body: unknown,
   ) {
@@ -36,7 +36,7 @@ export class CaptureController {
   }
   // For websites, landing pages and tools such as Zapier or Make. The key goes in a header.
   @Post('hooks/:school/leads') @HttpCode(200) lead(
-    @Req() req: Request,
+    @Req() req: Visitor,
     @Param('school') school: string,
     @Headers('x-lead-key') key: string,
     @Body() body: unknown,
@@ -47,7 +47,7 @@ export class CaptureController {
   }
   // Google Ads lead form extensions send the key inside the body.
   @Post('hooks/:school/google-ads') @HttpCode(200) google(
-    @Req() req: Request,
+    @Req() req: Visitor,
     @Param('school') school: string,
     @Body() body: Record<string, unknown>,
   ) {

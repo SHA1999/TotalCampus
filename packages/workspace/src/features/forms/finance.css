@@ -24,6 +24,7 @@
 }
 .heading > .finance-actions {
   display: flex;
+  justify-content: flex-start;
   gap: 9px;
 }
 .finance-grid label.check {

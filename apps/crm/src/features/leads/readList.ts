@@ -15,7 +15,7 @@ const names: [Use, RegExp][] = [
   ['phone', /mobile|phone|whats\s*app|contact\s*(no|num)|^contact$|^cell|^number$|^tel/i],
   ['grade', /class|grade|standard|^std/i],
   ['student', /student|child|\b(kid|ward|son|daughter)\b/i],
-  ['guardian', /parent|guardian|father|mother|name/i],
+  ['guardian', /parent|guardian|father|mother|contact person|name/i],
   ['note', /note|remark|comment|message|query/i],
 ]
 
@@ -61,17 +61,24 @@ export function toList(name: string, all: string[][]): List {
   return { name, headers: Array.from({ length: width }, (_, i) => headers[i] ?? ''), rows }
 }
 
-// Pasted from Excel (tabs), a CSV, or lines such as "Ramesh Kumar 98765 43210".
+// Pasted from Excel (tabs), a CSV, or typed lines such as "Ramesh Kumar 98765 43210".
 export function readText(name: string, text: string) {
-  const line = text.split(/\r?\n/).find((l) => l.trim()) ?? ''
-  const count = (c: string) => line.split(c).length - 1
-  const delimiter = ['\t', ';', ','].sort((a, b) => count(b) - count(a))[0]
-  if (count(delimiter)) return toList(name, csvRows(text, delimiter))
+  const lines = text.split(/\r?\n/).filter((l) => l.trim())
+  const count = (line: string, c: string) => line.split(c).length - 1
+  const first = lines[0] ?? ''
+  const delimiter = ['\t', ';', ','].sort((a, b) => count(first, b) - count(first, a))[0]
+  const number = /\+?\d[\d\s().-]{8,}\d/
+  // Typed lines hold a name and a number, with or without a comma between them.
+  const typed =
+    number.test(first) && !text.includes('"') && lines.every((l) => count(l, delimiter) <= 1)
+  if (!typed) return toList(name, csvRows(text, delimiter))
   return toList(
     name,
-    text.split(/\r?\n/).map((l) => {
-      const found = /\+?\d[\d\s().-]{8,}\d/.exec(l)
-      return found ? [l.replace(found[0], ' ').replace(/^[\s:–-]+|[\s:–-]+$/g, ''), found[0]] : [l]
+    lines.map((l) => {
+      const found = number.exec(l)
+      return found
+        ? [l.replace(found[0], ' ').replace(/^[\s,;:–-]+|[\s,;:–-]+$/g, ''), found[0]]
+        : l.split(delimiter)
     }),
   )
 }

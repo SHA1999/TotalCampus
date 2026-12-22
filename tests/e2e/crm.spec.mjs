@@ -601,7 +601,7 @@ export default function crmUseCases(useCase) {
     await fits('Past uploads')
     await press('Undo')
     await confirm.getByRole('button', { name: 'Undo upload' }).click()
-    await dialog.getByText('2 removed').waitFor()
+    await dialog.getByText('2 removed', { exact: true }).waitFor()
     await row.waitFor({ state: 'detached' })
   })
 
