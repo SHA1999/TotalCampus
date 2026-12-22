@@ -1,7 +1,9 @@
 import { type Interaction } from '@campus/contracts'
 import { type Account, fetchFixed, basic } from './http'
 import { sendGmail } from './gmail'
+import { sendOutlook } from './outlook'
 import { sendWhatsApp } from './whatsapp'
+import { sendMsg91 } from './msg91'
 
 export type Outgoing = {
   id: string
@@ -9,13 +11,11 @@ export type Outgoing = {
   destination: string
   subject: string
   body: string
+  // Approved wording kept by the provider, and the values it needs by name.
+  template?: string
+  values?: Record<string, string>
 }
-// The connector each outside channel uses. SMS goes through the Twilio account saved for calls.
-export const notificationProviders = {
-  Email: 'Gmail',
-  SMS: 'Twilio',
-  WhatsApp: 'WhatsApp',
-} as const
+export type MessageProvider = 'Gmail' | 'Outlook' | 'WhatsApp' | 'MSG91' | 'Twilio'
 
 // Indian mobile numbers are stored as ten digits.
 const mobile = (n: string) => (/^\d{10}$/.test(n) ? '+91' + n : n)
@@ -32,23 +32,28 @@ export async function sendTwilioSms(item: Outgoing, c: Account) {
   return (await r.json()).sid as string
 }
 
-// Returns the provider's message ID. Throws when the provider refuses or the answer is unclear.
-export async function sendNotification(item: Outgoing, c: Account) {
+// Returns the provider's message ID. Throws Refused when the provider says no, Busy when it asks to
+// wait, and any other error when the answer is unclear.
+export async function sendNotification(item: Outgoing, provider: MessageProvider, c: Account) {
   const shaped = {
     ...item,
     lead: '',
     actor: 'worker',
     direction: 'Outbound',
   } as unknown as Interaction
-  switch (item.channel) {
-    case 'Email':
+  switch (provider) {
+    case 'Gmail':
       return sendGmail(shaped, c)
-    case 'SMS':
+    case 'Outlook':
+      return sendOutlook(shaped, c)
+    case 'MSG91':
+      return sendMsg91(item.destination, item.template ?? '', item.values ?? {}, c)
+    case 'Twilio':
       return sendTwilioSms(item, c)
     case 'WhatsApp':
-      // A plain text message. Outside the 24-hour window Meta requires an approved template instead.
-      return sendWhatsApp({ ...shaped, subject: '' }, c)
+      // Plain text reaches a family only within 24 hours of their last message. A template always can.
+      return sendWhatsApp({ ...shaped, subject: item.template ?? '' }, c, item.values)
     default:
-      throw Error('Unknown channel')
+      throw Error('Unknown provider')
   }
 }

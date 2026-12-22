@@ -1,9 +1,15 @@
 // The onboarding workflow's actions. Each runs as the school's automation member inside one transaction
 // with its job, and checks what is already done so that a retry is safe.
 import { randomUUID } from 'node:crypto'
-import type { FamilyApplication, FeeQuote } from '@campus/contracts'
+import {
+  fillMessage,
+  type FamilyApplication,
+  type FeeQuote,
+  type MessageKind,
+} from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { Problem } from '../base'
+import { channelsReady, messageRule, placeMessage } from '../messaging'
 import { chargeStudents, instalmentShare } from '../billing'
 import { concessions, digest, lockLedger, post, receivable, schoolToday } from '../ledger'
 import { feeAdvances, paymentGateway } from '../onlineFees'
@@ -14,7 +20,6 @@ import { admissionNumber, caseOf, leadEvent, pad, rupees, settingsOf, type CaseR
 import { onboardingDefinition } from './definition'
 import { identityMode, keycloakUsername } from '../identity'
 import { activationToken } from './links'
-import { notificationProviders } from '@campus/integrations'
 import { account } from '../accounts'
 
 const days = (n: number) => new Date(Date.now() + n * 86_400_000)
@@ -31,89 +36,53 @@ async function schoolName(tx: Tx) {
   return String(s?.name ?? 'the school')
 }
 
-type Purpose =
-  | 'Invitation'
-  | 'Reminder'
-  | 'Corrections'
-  | 'Payment'
-  | 'Payment failed'
-  | 'Confirmation'
-  | 'Cancelled'
 // Messages never carry the birth date, identity number or document contents. Links are rendered when sent.
-async function compose(tx: Tx, c: CaseRow, purpose: Purpose, extra: Record<string, string> = {}) {
-  const school = await schoolName(tx)
-  const child = c.student
-  const greet = `Dear ${c.guardian},`
-  const ref = `Reference ${c.reference}.`
-  switch (purpose) {
-    case 'Invitation':
-      return {
-        subject: `Complete ${firstName(child)}'s admission to ${school}`,
-        body: `${greet} ${child}'s place in Class ${c.grade} at ${school} is confirmed. Please complete the admission form and upload the documents at {link} . The link works until ${pretty(c.link_expires)}. ${ref}`,
-      }
-    case 'Reminder':
-      return {
-        subject: `Reminder: ${firstName(child)}'s admission form`,
-        body: `${greet} the admission form for ${child} is not finished yet. You can continue where you left off at {link} . ${ref}`,
-      }
-    case 'Corrections':
-      return {
-        subject: `Please update ${firstName(child)}'s documents`,
-        body: `${greet} some details for ${child} need attention: ${extra.items || 'see the form'}. Please update them at {link} . ${ref}`,
-      }
-    case 'Payment':
-      return {
-        subject: `Admission fee for ${firstName(child)}`,
-        body: `${greet} ${child}'s documents are verified. Please pay the admission fee of ${extra.amount} by ${extra.due} at {link} . ${ref}`,
-      }
-    case 'Payment failed':
-      return {
-        subject: `Payment not completed for ${firstName(child)}`,
-        body: `${greet} the payment for ${child} did not go through. Nothing was charged by the school. You can try again at {link} . ${ref}`,
-      }
-    case 'Confirmation':
-      return {
-        subject: `${firstName(child)} is admitted to ${school}`,
-        body: `${greet} ${child} is admitted to Class ${c.grade} at ${school}. Student ID ${extra.studentNumber}, admission number ${extra.admissionNo}.${extra.receipt ? ' Receipt ' + extra.receipt + '.' : ''} ${extra.parents} ${child} can set a password at {activation:${extra.login}} . ${ref}`,
-      }
-    case 'Cancelled':
-      return {
-        subject: `${firstName(child)}'s admission was not completed`,
-        body: `${greet} the admission for ${child} at ${school} was not completed${extra.reason ? ': ' + extra.reason : ''}. Please contact the school office. ${ref}`,
-      }
+async function facts(tx: Tx, c: CaseRow, extra: Record<string, string>) {
+  return {
+    guardian: c.guardian,
+    student: c.student,
+    first_name: firstName(c.student),
+    class: String(c.grade),
+    school: await schoolName(tx),
+    link: '{link}',
+    until: pretty(c.link_expires),
+    reference: c.reference,
+    ...extra,
   }
 }
-// The family channels this school has a connector for.
+// The channels that can carry messages for this school now.
 export async function connectedChannels(tx: Tx) {
-  const [{ school }] = (await tx.execute(sql`SELECT campus.school_ctx() AS school`)).rows as {
-    school: string
-  }[]
-  return (Object.keys(notificationProviders) as (keyof typeof notificationProviders)[]).filter(
-    (channel) => !!account(school, notificationProviders[channel]),
-  )
+  return channelsReady(tx, await currentSchool(tx))
 }
+async function currentSchool(tx: Tx) {
+  const [{ school }] = (await tx.execute(sql`SELECT campus.school_ctx() AS school`)).rows
+  return String(school)
+}
+// Follows the school's rule for this message. Returns whether a channel carries it. Otherwise the message
+// waits for staff under Tasks, or the school turned it off.
 export async function queueMessage(
   tx: Tx,
   c: CaseRow,
-  purpose: Purpose,
+  purpose: MessageKind,
   key: string,
   extra: Record<string, string> = {},
 ) {
-  const { subject, body } = await compose(tx, c, purpose, extra)
-  // Email and SMS are always recorded, so the case shows what was not delivered; WhatsApp only when it is set up.
-  // Returns how many of them can really go out. With none, staff copy the link and send it themselves.
-  const ready = await connectedChannels(tx)
-  const channels: [string, string][] = []
-  if (c.email) channels.push(['Email', c.email])
-  channels.push(['SMS', c.phone])
-  if (ready.includes('WhatsApp')) channels.push(['WhatsApp', c.phone])
-  for (const [channel, destination] of channels)
-    await tx.execute(sql`INSERT INTO campus.onboarding_messages(school_id,onboarding_id,key,purpose,channel,destination,subject,body)
-      VALUES(campus.school_ctx(),${c.id},${key},${purpose},${channel},${destination},${subject.slice(0, 160)},${body.slice(0, 2000)})
-      ON CONFLICT DO NOTHING`)
-  return channels.filter(([channel]) =>
-    ready.includes(channel as keyof typeof notificationProviders),
-  ).length
+  const rule = await messageRule(tx, purpose)
+  if (!rule.enabled) return false
+  const values = await facts(tx, c, extra)
+  const channel = await placeMessage(
+    tx,
+    await currentSchool(tx),
+    { kind: purpose, lead: c.lead_id, phone: c.phone, email: c.email },
+    {
+      key,
+      onboarding: c.id,
+      subject: fillMessage(rule.subject, values),
+      body: fillMessage(rule.body, values),
+      facts: values,
+    },
+  )
+  return !!channel
 }
 
 const academicYear = (value: unknown) => {
@@ -195,7 +164,7 @@ async function open(ctx: JobContext) {
   await scheduleReminders(ctx, s.reminderDays)
   return sent
     ? `Case ${c.reference} created and the link sent`
-    : `Case ${c.reference} created. No email, SMS or WhatsApp connector is set up, so copy the link and send it yourself.`
+    : `Case ${c.reference} created. No channel could send the link, so it waits under Tasks → Needs sending.`
 }
 
 export async function scheduleReminders(ctx: Pick<JobContext, 'schedule'>, reminderDays: number[]) {
@@ -209,7 +178,7 @@ export async function scheduleReminders(ctx: Pick<JobContext, 'schedule'>, remin
 
 async function message(ctx: JobContext) {
   const c = await caseOf(ctx.tx, ctx.instance.subjectId)
-  const purpose = String(ctx.args.purpose) as Purpose
+  const purpose = String(ctx.args.purpose) as MessageKind
   let extra: Record<string, string> = {}
   if (purpose === 'Corrections') {
     const { rows } = await ctx.tx
@@ -221,7 +190,10 @@ async function message(ctx: JobContext) {
       items: [...rows.map((r) => `${r.name} (${r.reason})`), ...(note ? [note] : [])].join('; '),
     }
   }
-  if (purpose === 'Cancelled') extra = { reason: String(ctx.instance.facts.endReason ?? '') }
+  if (purpose === 'Cancelled') {
+    const why = String(ctx.instance.facts.endReason ?? '').trim()
+    extra = { reason: why && `Reason: ${why.replace(/\.$/, '')}.` }
+  }
   const n = await queueMessage(ctx.tx, c, purpose, `${purpose}:${ctx.instance.entry}`, extra)
   if (n) await ctx.note('Message', `${purpose} message queued`, { purpose })
 }
@@ -544,8 +516,8 @@ async function billAdmission(tx: Tx, c: CaseRow, studentId: string, annual: stri
       VALUES(campus.school_ctx(),${randomUUID()},${bill.id},'Concession',NULL,'',${posted},${amount},${entry})`)
   }
   const [paid] = // The online payment, or the fee received at the office.
-  (
-    await tx.execute(sql`SELECT coalesce(o.gateway_payment,r.reference) AS gateway_payment,r.method,r.id AS receipt,
+    (
+      await tx.execute(sql`SELECT coalesce(o.gateway_payment,r.reference) AS gateway_payment,r.method,r.id AS receipt,
         r.advance::float8,r.advance_applied::float8,r.advance_refunded::float8,
         e.series||'/'||e.year||'/'||lpad(e.number::text,4,'0') AS voucher
       FROM campus.fee_receipts r
@@ -553,7 +525,7 @@ async function billAdmission(tx: Tx, c: CaseRow, studentId: string, annual: stri
       LEFT JOIN campus.payment_orders o ON (o.school_id,o.receipt_id)=(r.school_id,r.id)
       WHERE r.reversal_entry IS NULL AND ((o.onboarding_id=${c.id} AND o.status='Paid') OR r.id=${c.receipt_id ?? null}::uuid)
       ORDER BY r.posted DESC LIMIT 1 FOR UPDATE OF r`)
-  ).rows
+    ).rows
   if (!paid) return ''
   const [due] = (
     await tx.execute(
@@ -654,17 +626,17 @@ async function activate(ctx: JobContext) {
   await tx.execute(sql`UPDATE campus.onboardings SET id_card=${JSON.stringify(idCard)}::jsonb,version=version+1,updated=now()
     WHERE id=${c.id}`)
   await queueMessage(tx, c, 'Confirmation', 'confirmation', {
-    studentNumber: c.student_number,
-    admissionNo: idCard.admissionNo,
-    receipt: String(ctx.instance.facts.receipt ?? ''),
-    parents: !keycloak
+    student_id: c.student_number,
+    admission_number: idCard.admissionNo,
+    receipt: ctx.instance.facts.receipt ? `Receipt ${String(ctx.instance.facts.receipt)}.` : '',
+    sign_in: !keycloak
       ? `Parents sign in to the portal with mobile ${idCard.guardianPhone} and a one-time code.`
       : newParent
         ? `Parents can set a password at {activation:${parentLogin}} .`
         : parentLogin
           ? `Parents sign in to the portal as ${keycloakUsername(school, parentLogin)}.`
           : '',
-    login: studentLogin,
+    password_link: `{activation:${studentLogin}}`,
   })
   await ctx.raise(
     'accounts.activated',

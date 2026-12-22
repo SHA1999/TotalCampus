@@ -5,6 +5,7 @@ import { deliver, recording, type Account } from '@campus/integrations'
 import { markResponse } from './communicate'
 import { missing, event } from './base'
 import { formatOf, saveFile } from './media'
+import { reportDelivery } from './messaging'
 import { unknownNumber } from './capture'
 
 export async function dispatch(db: DB, school: string) {
@@ -71,10 +72,16 @@ export async function handleMeta(tx: Tx, c: Account, body: any) {
         const status = (
           { delivered: 'Delivered', read: 'Read', failed: 'Failed' } as Record<string, string>
         )[s.status]
-        if (typeof status === 'string')
-          await tx.execute(
-            sql`UPDATE campus.interactions SET status=${status} WHERE provider='WhatsApp' AND external_id=${s.id} AND direction='Outbound' AND (status='Sent' OR (status='Delivered' AND ${status}='Read'))`,
-          )
+        if (typeof status !== 'string') continue
+        if (status === 'Delivered' || status === 'Failed')
+          await reportDelivery(tx, await currentSchool(tx), 'WhatsApp', {
+            id: String(s.id),
+            status,
+            reason: String(s.errors?.[0]?.title ?? '').slice(0, 140),
+          })
+        await tx.execute(
+          sql`UPDATE campus.interactions SET status=${status} WHERE provider='WhatsApp' AND external_id=${s.id} AND direction='Outbound' AND (status='Sent' OR (status='Delivered' AND ${status}='Read'))`,
+        )
       }
     }
   return { ok: true }

@@ -125,7 +125,7 @@ export async function notificationTests({ t, call, read, a, b, worker, processEv
     const [named] = (await ok(call('portal', maple.parent))).children
     assert.equal(email.subject, 'Leave for ' + named.name)
     assert.equal(email.status, 'Skipped')
-    assert.match(email.detail, /No Gmail connector/)
+    assert.match(email.detail, /No Email connector/)
     const cedarLog = (await ok(call('erp/notifications', b))).log
     assert.ok(cedarLog.every((x) => x.channel === 'In-app' || x.status === 'Opted out'))
     assert.ok(!cedarLog.some((x) => x.destination === 'alert.guardian@example.test'))

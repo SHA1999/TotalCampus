@@ -651,3 +651,34 @@ label.check {
 .sequence-step .full {
   grid-column: 1 / -1;
 }
+
+/* A message for staff to send by hand: its wording, then the ways to send it. */
+.crm .waiting-message {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.crm .waiting-message .cell {
+  flex: 1 1 320px;
+}
+.crm .waiting-message .cell :is(b, small),
+.crm .waiting-message p {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.crm .waiting-message p {
+  margin: 6px 0 0;
+}
+.crm .waiting-message .flex {
+  flex-wrap: wrap;
+}
+.crm .message-title {
+  margin: 22px 0 10px;
+}
+.crm .waiting-message a {
+  text-decoration: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .crm .phone-only {
+    display: none;
+  }
+}

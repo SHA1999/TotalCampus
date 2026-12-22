@@ -67,6 +67,8 @@ All four provider adapters have mock HTTP tests. Live account behaviour, carrier
 
 1. Use staff mode. Provide a persistent random 32-byte hex `TC_CONNECTOR_KEY` via a secret manager. Keep the key outside the database directory. Sign in as the school administrator, open **CRM settings → Connectors → Configure**, select **Set up account** or **Replace credentials**, enter one complete provider account and save. Use the same private TC_HOME and key for the API and worker. Saving validates the fields and replaces just that account in the encrypted school file. Saved and Live describe configuration only. Verify delivery in the provider sandbox. For Gmail obtain the OAuth credentials separately. For WhatsApp enter the template language code too. The demo lists the required fields and cannot accept secrets.
 
+   Channels, the SMS service and message rules are set in the app under **CRM settings → Messaging**. See [messaging](messaging.md).
+
    Alternatively supply one JSON object per school using stdin, for example `node tools/connectors.mjs maple < /private/maple.json`. This replaces that school's complete encrypted configuration. Omit unused providers. Replace all examples below with approved sandbox account details. Keep plaintext files outside Git.
 
 2. Pass the same key and `TC_LIVE=1` to the API and worker only for an authorised integration test. Configured providers default to enabled. Disable or re-enable individual providers under CRM settings. The interface asks for confirmation before a live send. The worker checks the current destination, permission and consent before issuing a request.

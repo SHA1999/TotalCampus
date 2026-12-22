@@ -1,0 +1,70 @@
+# Messages to families
+
+A school decides which channels it uses, which service sends its SMS, and what each message says. Everything is set in the app under **CRM settings → Messaging** by an Admin or CRM Admin. Upstream references: Frappe Notification and SMS Settings. Use fictional data only.
+
+## Channels and SMS
+
+- **Order.** Pick up to three channels: WhatsApp, Email, SMS. Each message goes by the first one that works. Choose one to use only that channel. A channel left out is never used.
+- **SMS service.** None, MSG91 or Twilio. The default is None. A Twilio account saved for calls sends no SMS unless the school picks Twilio here.
+- **Monthly SMS limit.** Counts SMS parts sent this month, including ERP alerts. Sign-in codes are not counted or stopped.
+- **Review link.** The address families open to review the school, such as a Google review link.
+- **Hours.** Reminders and review requests wait for these hours, India time. Other messages go at once.
+
+## Messages
+
+| Message | Sent when |
+| --- | --- |
+| Admission form link | A deal is won |
+| Form reminder | The form is still unfinished |
+| Corrections needed | Staff ask for changes |
+| Fee payment link | The documents are approved |
+| Payment failed | An online payment does not go through |
+| Welcome | The admission is complete |
+| Admission cancelled | Staff cancel the case |
+| Review request | Days after the admission, off by default |
+
+Each can be turned off, reworded, or given its own channel order. **Send test** sends one with made-up details.
+
+The review request goes once per mobile number. SMS and WhatsApp need the guardian's opt-in on the contact; a new phone number clears the SMS one.
+
+## How a channel is chosen
+
+A channel works when it is allowed, its connector is live and on, and the family has that address. In addition:
+
+- **SMS by MSG91** needs the approved template ID on the message. Any SMS needs room in the monthly limit.
+- **WhatsApp** needs an approved template name, or a message from the family in the last 24 hours.
+
+After sending:
+
+| Outcome | What happens |
+| --- | --- |
+| Accepted | **Sent**, then **Delivered** when the provider reports it |
+| Refused, or reported as failed | The next channel is tried |
+| Provider busy | Tried again up to five times, with longer gaps |
+| Unclear answer | **Review**. It is never sent again by itself, so no family gets it twice |
+| No channel works | It waits under **Tasks → Needs sending** |
+
+**Needs sending** shows the finished message with links to open it in WhatsApp, SMS or email on the staff member's own device, a copy button and **Mark as sent**.
+
+## Set up MSG91
+
+1. Register the school and its wording on an Indian DLT portal. This is a legal requirement for SMS in India.
+2. In MSG91, add each approved wording as a template. Name its variables as in CampusWeave, such as `guardian` and `link`.
+3. In **CRM settings → Connectors → MSG91**, enter the auth key and a delivery report secret of at least 16 characters.
+4. In MSG91, add a webhook that posts JSON to `/api/hooks/<school>/MSG91` with the secret in an `x-report-secret` header.
+5. In **Messaging**, choose MSG91, add the template ID for sign-in codes (one variable, `code`), and paste each message's template ID.
+6. Use **Send test**.
+
+Connectors can be entered in the app only when the server runs in staff mode with `TC_CONNECTOR_KEY`, and send only with `TC_LIVE=1`. See [CRM](crm.md).
+
+## Data
+
+Migration 050 adds `message_settings` and `message_rules`, and turns the onboarding outbox into `lead_messages`, one row per channel tried. Links are filled in when a message is sent or shown, and are not stored. Rule and settings changes are in the audit log.
+
+Rules live in `packages/domain/src/messaging.ts`, sending in `onboarding/delivery.ts`, and MSG91 in `packages/integrations/src/msg91.ts`. ERP alerts keep their own switches under [Notifications](notifications.md) and follow the same allowed channels, SMS service and limit.
+
+## Limits
+
+- MSG91 was tested against a simulated API only.
+- The CRM composer, bulk messages and nurture sequences do not send SMS.
+- Review links are not tracked, so the app does not know who left a review.

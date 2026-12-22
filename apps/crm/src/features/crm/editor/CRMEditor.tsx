@@ -1,4 +1,4 @@
-import { type Workspace } from '@campus/contracts'
+import { messageCatalogue, type Workspace } from '@campus/contracts'
 import { Button, Dialog, Form } from '@campus/ui'
 import { Modal, Send } from './types'
 import { useEditor } from './useEditor'
@@ -7,6 +7,7 @@ import { ContactFields } from './ContactFields'
 import { PipelineFields } from './PipelineFields'
 import { AutomationFields } from './AutomationFields'
 import { PreferenceFields } from './PreferenceFields'
+import { MessagingFields } from './MessagingFields'
 import { BulkFields } from './BulkFields'
 import { GrowthFields } from './GrowthFields'
 
@@ -31,6 +32,9 @@ const titles = {
   template: 'template',
   staff: 'team member',
   preference: 'connector',
+  messaging: 'channels and SMS',
+  messageRule: 'message',
+  testMessage: 'test',
 }
 export function CRMEditor({
   data,
@@ -51,21 +55,27 @@ export function CRMEditor({
       title={
         kind === 'reassign'
           ? 'Change owner'
-          : kind === 'away'
-            ? 'Mark as away'
-            : kind === 'merge'
-              ? 'Merge duplicate leads'
-              : kind === 'hours'
-                ? 'Response hours'
-                : kind === 'capture'
-                  ? 'Enquiry form'
-                  : kind === 'bulkStage'
-                    ? 'Change stage'
-                    : kind === 'broadcast'
-                      ? 'Send a message'
-                      : kind === 'visit' && !key
-                        ? 'Book a visit'
-                        : (key ? 'Edit ' : 'New ') + titles[kind]
+          : kind === 'messaging'
+            ? 'Channels and SMS'
+            : kind === 'messageRule' || kind === 'testMessage'
+              ? kind === 'testMessage'
+                ? 'Send a test'
+                : ((model.messageRule && messageCatalogue[model.messageRule.kind].name) ?? '')
+              : kind === 'away'
+                ? 'Mark as away'
+                : kind === 'merge'
+                  ? 'Merge duplicate leads'
+                  : kind === 'hours'
+                    ? 'Response hours'
+                    : kind === 'capture'
+                      ? 'Enquiry form'
+                      : kind === 'bulkStage'
+                        ? 'Change stage'
+                        : kind === 'broadcast'
+                          ? 'Send a message'
+                          : kind === 'visit' && !key
+                            ? 'Book a visit'
+                            : (key ? 'Edit ' : 'New ') + titles[kind]
       }
       close={() => {
         if (!busy) close()
@@ -78,6 +88,7 @@ export function CRMEditor({
           <PipelineFields model={model} />
           <AutomationFields model={model} />
           <PreferenceFields model={model} />
+          <MessagingFields model={model} />
           <BulkFields model={model} />
           <GrowthFields model={model} />
         </div>
@@ -87,9 +98,11 @@ export function CRMEditor({
             Cancel
           </Button>
           <Button disabled={busy}>
-            {kind === 'broadcast'
-              ? 'Send to ' + (modal.leads?.length ?? 0) + ' leads'
-              : 'Save ' + titles[kind]}
+            {kind === 'testMessage'
+              ? 'Send test'
+              : kind === 'broadcast'
+                ? 'Send to ' + (modal.leads?.length ?? 0) + ' leads'
+                : 'Save ' + titles[kind]}
           </Button>
         </footer>
       </Form>

@@ -11,6 +11,7 @@ const keys = {
   Gmail: ['clientId', 'clientSecret', 'refreshToken'],
   WhatsApp: ['phoneId', 'token', 'appSecret', 'verifyToken', 'version'],
   Twilio: ['sid', 'token', 'agent', 'from', 'callback'],
+  MSG91: ['authKey', 'reportSecret'],
   Exotel: ['sid', 'key', 'token', 'agent', 'from', 'callback', 'secret', 'region'],
 }
 for (const [provider, c] of Object.entries(cfg)) {

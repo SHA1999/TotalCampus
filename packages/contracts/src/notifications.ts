@@ -32,6 +32,12 @@ export const templateCommand = z
     enabled: z.boolean(),
     subject: z.string().trim().min(3).max(120),
     body: z.string().trim().min(3).max(1000),
+    // The approved MSG91 or WhatsApp wording for this alert.
+    providerTemplate: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9_-]{0,100}$/, 'Copy only the template ID or name.')
+      .default(''),
     // 0 while the school still uses the built-in wording.
     version: z.number().int().min(0),
   })
@@ -47,6 +53,7 @@ export type NotificationTemplate = {
   enabled: boolean
   subject: string
   body: string
+  providerTemplate: string
   version: number
   custom: boolean
 }
@@ -56,6 +63,7 @@ export type DeliveryStatus =
   | 'Queued'
   | 'Sending'
   | 'Sent'
+  | 'Failed'
   | 'Review'
   | 'Skipped'
   | 'Blocked'
@@ -78,6 +86,8 @@ export type NotificationCentre = {
   log: Delivery[]
   // Outside channels that have a connector saved for this school.
   connected: NotificationChannel[]
+  // The service that carries SMS for this school.
+  smsProvider: 'None' | 'MSG91' | 'Twilio'
 }
 
 export type FamilyNotification = {

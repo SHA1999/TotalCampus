@@ -6,6 +6,9 @@ import {
   assignmentMethods,
   escalations,
   type Stage,
+  type MessageChannel,
+  type MessageKind,
+  type SmsProvider,
   sequenceChannels,
   visitKinds,
   visitStatuses,
@@ -32,6 +35,10 @@ export function toCommand(
     title = v('title'),
     owner = v('owner'),
     due = v('due')
+  const channels = f
+    .getAll('channels')
+    .map(String)
+    .filter((c) => c !== 'none') as MessageChannel[]
   let cmd: Command
   switch (kind) {
     case 'staff':
@@ -56,6 +63,7 @@ export function toCommand(
         org: v('org') || null,
         owner,
         opted: f.has('opted'),
+        smsOpted: f.has('smsOpted'),
         consent: f.has('consent'),
         fields: Object.fromEntries(crm.fields.map((field) => [field, v('cf-' + field)])),
       }
@@ -238,6 +246,41 @@ export function toCommand(
         channel: v('channel') as 'Email' | 'WhatsApp',
         subject: v('subject'),
         body: v('body'),
+      }
+      break
+    case 'messaging':
+      cmd = {
+        action: kind,
+        version: crm.messaging.settings.version,
+        channels,
+        smsProvider: v('smsProvider') as SmsProvider,
+        codeTemplate: v('codeTemplate'),
+        smsLimit: Number(v('smsLimit')),
+        reviewUrl: v('reviewUrl'),
+        opens: Number(v('opens')),
+        closes: Number(v('closes')),
+      }
+      break
+    case 'messageRule':
+      cmd = {
+        action: kind,
+        kind: key as MessageKind,
+        version: crm.messaging.rules.find((r) => r.kind === key)!.version,
+        enabled: f.has('enabled'),
+        channels,
+        delayDays: Number(v('delayDays')),
+        subject: v('subject'),
+        body: v('body'),
+        smsTemplate: v('smsTemplate'),
+        whatsappTemplate: v('whatsappTemplate'),
+      }
+      break
+    case 'testMessage':
+      cmd = {
+        action: kind,
+        kind: key as MessageKind,
+        channel: v('channel') as MessageChannel,
+        to: v('to'),
       }
       break
     case 'preference':

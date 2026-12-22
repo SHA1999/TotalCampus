@@ -18,6 +18,7 @@ import { assignmentTests } from './assignment-checks.mjs'
 import { captureTests } from './capture-checks.mjs'
 import { growthTests } from './growth-checks.mjs'
 import { onboardingTests } from './onboarding-checks.mjs'
+import { messagingTests } from './messaging-checks.mjs'
 import { photoTests } from './photo-checks.mjs'
 import { storageTests } from './storage-checks.mjs'
 import test from 'node:test'
@@ -397,4 +398,18 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     sql,
   })
   await storageTests({ t, call, read, a, b, url, worker, api: api.db, processEvents, scoped, sql })
+  await messagingTests({
+    t,
+    call,
+    read,
+    a,
+    b,
+    url,
+    temp,
+    worker,
+    api: api.db,
+    processEvents,
+    scoped,
+    sql,
+  })
 })

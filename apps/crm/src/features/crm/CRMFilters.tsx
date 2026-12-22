@@ -13,7 +13,7 @@ export function CRMFilters({ model }: { model: CRMModel }) {
           )}
           {sub === 'Tasks' && (
             <Tabs
-              values={['Open', 'Today', 'Overdue', 'Completed', 'All']}
+              values={['Open', 'Today', 'Overdue', 'Completed', 'All', 'Needs sending']}
               value={tab}
               select={setTab}
             />
@@ -29,6 +29,7 @@ export function CRMFilters({ model }: { model: CRMModel }) {
             <Tabs
               values={[
                 'Connectors',
+                'Messaging',
                 'Templates',
                 'Rules',
                 'Automation',
@@ -52,7 +53,9 @@ export function CRMFilters({ model }: { model: CRMModel }) {
               />
             </label>
           )}
-          {((sub === 'Contacts' && tab === 'People') || sub === 'Tasks' || sub === 'Deals') && (
+          {((sub === 'Contacts' && tab === 'People') ||
+            (sub === 'Tasks' && tab !== 'Needs sending') ||
+            sub === 'Deals') && (
             <Select
               label="Filter owner"
               value={filter}

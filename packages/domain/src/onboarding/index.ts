@@ -1,7 +1,7 @@
 import type { DB } from '@campus/database'
 import { runWorkflows } from '../workflow'
 import { registerOnboarding } from './actions'
-import { applyRetention, deliverOnboardingMessages } from './delivery'
+import { applyRetention, deliverOnboardingMessages, waitingMessages } from './delivery'
 
 registerOnboarding()
 
@@ -20,7 +20,7 @@ export {
   finishActivation,
 } from './family'
 export { useKycProvider } from './checks'
-export { applyRetention, deliverOnboardingMessages }
+export { applyRetention, deliverOnboardingMessages, waitingMessages }
 
 const retained = new Map<string, number>()
 // One pass of automation for a school, with the API's database role acting as the automation member.

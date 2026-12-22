@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { lead, portrait } from './data.mjs'
 
@@ -579,5 +580,90 @@ export default function crmUseCases(useCase) {
     await page.locator('tr').filter({ hasText: child }).locator('.avatar img').first().waitFor()
     await open('Contacts')
     await page.locator('.entry .avatar img').first().waitFor()
+  })
+
+  useCase('CRM-26', 'Choose how messages reach families', async ({ openTab }) => {
+    const { page, dialog, press, button, choose, closed, see, alert, fits } = await crm(
+      openTab,
+      'CRM settings',
+    )
+    await press('Messaging')
+    const channels = page.locator('.entry').filter({ hasText: 'Channels and SMS' })
+    await channels.getByText(/WhatsApp, then Email, then SMS/).waitFor()
+    await channels.getByRole('button', { name: 'Change' }).click()
+    await choose(dialog, 'First choice', 'Email')
+    await choose(dialog, 'Second choice', 'Email')
+    await choose(dialog, 'Third choice', 'None')
+    await press('Save channels and SMS')
+    await alert(/Choose each channel once/)
+    await choose(dialog, 'Second choice', 'SMS')
+    await choose(dialog, 'SMS service', 'MSG91 (about 25 paise each)')
+    await dialog.getByLabel('Review link').fill('https://example.org/maple-review')
+    await press('Save channels and SMS')
+    await closed()
+    await channels.getByText(/Email, then SMS/).waitFor()
+    await see('Never used for families')
+    // The review request is off until the school turns it on, and keeps its link placeholder.
+    const review = page.locator('.entry').filter({ hasText: 'Review request' })
+    await review.getByRole('button', { name: 'Edit' }).click()
+    await dialog.getByText('Send this message').click()
+    await dialog.getByLabel('Days after the admission').fill('5')
+    const wording = dialog.locator('textarea')
+    const text = await wording.inputValue()
+    await wording.fill('Dear {guardian}, please review us.')
+    await press('Save message')
+    await alert(/review_link/)
+    await wording.fill(text)
+    await choose(dialog, 'First choice', 'SMS')
+    await press('Save message')
+    await closed()
+    await review.getByText(/5 days after the admission is complete · SMS/).waitFor()
+    await review.getByText('SMS needs its MSG91 template ID.').waitFor()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await fits()
+    assert.ok(await button('Messaging').isVisible())
+  })
+
+  useCase('CRM-27', 'Send a message by hand when no channel can', async ({ openTab, call }) => {
+    const admin = (await call('demo', null, { school: 'maple' })).data.token
+    const id = randomUUID()
+    const made = await call('enquiries', admin, {
+      id,
+      student: 'Zoya Merchant',
+      guardian: 'Farah Merchant',
+      source: 'Referral',
+      phone: '9844400031',
+      email: '',
+      grade: 6,
+      followUp: null,
+      note: '',
+    })
+    assert.equal(made.status, 201, JSON.stringify(made.data))
+    const won = await call('crm', admin, {
+      action: 'deal',
+      lead: id,
+      stage: 'Won',
+      title: 'Admission',
+      amount: 0,
+      due: '2030-04-01',
+      probability: 100,
+      reason: '',
+    })
+    assert.equal(won.status, 201, JSON.stringify(won.data))
+    for (let i = 0; i < 40; i++) {
+      const { data } = await call('crm/messages', admin)
+      if (data.messages.some((m) => m.lead === id)) break
+      await new Promise((resolve) => setTimeout(resolve, 500))
+    }
+    const { page, press, fits } = await crm(openTab, 'Tasks')
+    await press('Send by hand')
+    const message = page.locator('.waiting-message').filter({ hasText: 'Zoya Merchant' })
+    await message.getByText(/Dear Farah Merchant, Zoya Merchant's place/).waitFor()
+    const link = await message.getByRole('link', { name: 'Open WhatsApp' }).getAttribute('href')
+    assert.match(link, /^https:\/\/wa\.me\/919844400031\?text=.*onboard/)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await fits()
+    await message.getByRole('button', { name: /Mark as sent/ }).click()
+    await message.waitFor({ state: 'detached' })
   })
 }

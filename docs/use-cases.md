@@ -186,6 +186,16 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** CRM User, Manager or Admin. **Where:** a lead → the round photo beside the child's or guardian's name.
 **Example:** The counsellor adds a photo of the child and one of the guardian. They replace the initials in the lead list, the inbox and **Contacts**, and follow the child into the student record on admission.
 
+### CRM-26 Choose how messages reach families
+
+**Who:** Admin or CRM Admin. **Where:** CRM → **CRM settings** → **Messaging**.
+**Example:** Maple Grove wants email first and SMS second, and no WhatsApp. The administrator sets that order, picks MSG91 for SMS and pastes the school's review link. They then turn on the **Review request** for five days after an admission, by SMS only. Wording that drops the review link is refused.
+
+### CRM-27 Send a message by hand when no channel can
+
+**Who:** CRM User, Manager or Admin. **Where:** CRM → **Tasks** → **Needs sending**.
+**Example:** Zoya Merchant's deal is won, and the school has no channel connected. The finished message with the form link waits in the list. The counsellor presses **Open WhatsApp**, sends it from the office phone and presses **Mark as sent**.
+
 ## ERP: students and guardians
 
 ### STU-01 Correct a student’s name and date of birth
@@ -722,7 +732,7 @@ Families open `/m` on a phone. It shows the same records as the portal and LMS, 
 ### ONB-02 Start onboarding when a deal is won
 
 **Who:** Admissions counsellor. **Where:** CRM → deal marked **Won**, then **Onboarding** → **With family**.
-**Example:** Kiara Menon's deal is won. A case with a reference like ADM-2027-000001 appears by itself. No email, SMS or WhatsApp connector is set up, so the desk warns that nothing reaches families and marks the case **Link not sent yet**. The counsellor presses **Copy link** in the case to send it on WhatsApp, and the warning goes away.
+**Example:** Kiara Menon's deal is won. A case with a reference like ADM-2027-000001 appears by itself. No channel can send the link, so the desk warns that nothing reaches families and marks the case **Link not sent yet**. The counsellor presses **Copy link** in the case to send it on WhatsApp, and the warning goes away.
 
 ### ONB-03 Fill in the admission form and upload documents as a family
 
@@ -792,6 +802,6 @@ Families open `/m` on a phone. It shows the same records as the portal and LMS, 
 | Promote a student or repeat a class                                                                | The API supports it but no screen opens the annual history dialog yet                                | `tests/progression-checks.mjs`                                             |
 | Close a financial year                                                                             | Needs an earlier financial year with postings, which the fresh demo does not have                    | `tests/finance-checks.mjs`                                                 |
 | CRM Viewer, Contractor and restricted HR roles                                                     | Role filtering is checked at the API (ACC-04 covers the ERP sidebar for accounts and teaching roles) | `tests/app-roles.test.mjs`, `tests/journey.test.mjs` and the module checks |
-| Live Gmail, WhatsApp, Twilio and Exotel connectors                                                 | The demo sends nothing outside the machine                                                           | `tests/crm-checks.mjs` with simulated providers                            |
+| Live Gmail, WhatsApp, MSG91, Twilio and Exotel connectors                                             | The demo sends nothing outside the machine                                                           | `tests/crm-checks.mjs` and `tests/messaging-checks.mjs` with simulated providers                            |
 | The Join button appearing 15 minutes before an online lecture, and the lecture now on for students | Depends on the time of day                                                                           | `tests/learning-browser.mjs` sets the page clock to check both             |
 | Live Razorpay payments and refunds                                                                 | The demo uses the sandbox gateway only                                                               | `tests/online-fee-checks.mjs`                                              |

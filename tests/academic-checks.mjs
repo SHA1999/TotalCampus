@@ -95,7 +95,17 @@ export async function academicTests({ t, call, read, a, b, form, db, scoped, sql
       const saved = (await read(a)).students.find((s) => s.id === winner.id)
       assert.deepEqual(saved, {
         ...winner,
-        history: [{id:winner.id,year:2026,grade:7,kind:'Admission',active:true,sectionId,roll:9}],
+        history: [
+          {
+            id: winner.id,
+            year: 2026,
+            grade: 7,
+            kind: 'Admission',
+            active: true,
+            sectionId,
+            roll: 9,
+          },
+        ],
         placement: { ...transfer, version: 2 },
       })
       const history = await scoped(db, { school: 'maple', user: 'staff-maple' }, (tx) =>
