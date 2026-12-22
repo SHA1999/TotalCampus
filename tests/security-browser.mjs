@@ -65,9 +65,11 @@ export async function securityJourney({ page, button, dialog, choose, snap, open
   await button('Continue').click()
   const key = (await dialog.getByLabel('Setup key').textContent()).replace(/\s/g, '')
   await dialog.getByLabel('Code from the app').fill(totp(key, step()))
-  const enabled = step()
   await dialog.getByRole('button', { name: 'Turn on', exact: true }).click()
   await dialog.getByRole('list', { name: 'Recovery codes' }).waitFor()
+  // Turning it on uses up the server's current code. Read the step afterwards, because the
+  // clock can pass into the next one while the request runs, and a code works only once.
+  const enabled = step()
   assert.equal(await dialog.locator('.recovery-codes li').count(), 8)
   await snap('security-codes')
   await button('I have saved them').click()
