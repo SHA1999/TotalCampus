@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import {
   BadgeCheck,
   LoaderCircle,
@@ -113,6 +114,27 @@ export function Sidebar({
 }) {
   const { waiting } = data
   const pms = data.permissions
+  const active = pending ?? section
+  const highlight = useRef<HTMLSpanElement>(null)
+  const previous = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    const marker = highlight.current
+    const from = previous.current
+    const to = marker?.parentElement
+    previous.current = to ?? null
+    if (!marker || !to || !from?.isConnected || from === to) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    marker.animate(
+      [{ transform: `translateY(${from.offsetTop - to.offsetTop}px)` }, { transform: 'none' }],
+      { duration: 190, easing: 'cubic-bezier(.22,.75,.25,1)' },
+    )
+  }, [active])
+  const marker = <span className="nav-highlight" ref={highlight} aria-hidden />
+  const workspace = sso
+    ? 'School workspace'
+    : data.crm.staffOnly
+      ? 'Staff workspace'
+      : 'Demo workspace'
   return (
     <aside>
       <div className="logo-row">
@@ -129,19 +151,15 @@ export function Sidebar({
         className="school-picker"
         onClick={accountMenu}
         aria-label={sso ? 'Your account' : 'Switch schools'}
+        title={`${data.name} · ${workspace}`}
       >
-        <span className="school-icon">
-          <Building2 size={18} />
-        </span>
+        <Building2 size={18} />
         <span className="info">
           <strong>{data.name}</strong>
-          <small>
-            {sso ? 'School workspace' : data.crm.staffOnly ? 'Staff workspace' : 'Demo workspace'}
-          </small>
         </span>
         <ChevronsUpDown size={15} />
       </button>
-      <nav>
+      <nav aria-label="Workspace">
         {((app ? [app] : ['Apps', ...pms.apps, ...settingsPages]) as Page[])
           .filter((x) => allowed(x, pms))
           .map((x) => {
@@ -168,10 +186,11 @@ export function Sidebar({
             return (
               <button
                 key={x}
-                aria-current={section === x ? 'page' : undefined}
+                aria-current={active === x ? 'page' : undefined}
                 aria-busy={pending === x || undefined}
                 onClick={() => open(x)}
               >
+                {active === x && marker}
                 {pending === x ? <LoaderCircle className="spin" size={17} /> : <Icon size={17} />}
                 {x}
               </button>
@@ -192,13 +211,14 @@ export function Sidebar({
                   return (
                     <button
                       key={p}
-                      aria-current={section === p ? 'page' : undefined}
+                      aria-current={active === p ? 'page' : undefined}
                       aria-busy={loading || undefined}
                       aria-disabled={loading || undefined}
                       onClick={() => {
                         if (!loading) open(p)
                       }}
                     >
+                      {active === p && marker}
                       {loading ? <LoaderCircle className="spin" size={17} /> : <Icon size={17} />}
                       {p}
                       {p === 'Tasks' && waiting.tasks > 0 && (
@@ -216,32 +236,12 @@ export function Sidebar({
             )
           })}
       </nav>
-      <div className="aside-bottom">
-        <div className="school-sketch" aria-hidden>
-          <svg
-            viewBox="0 0 216 94"
-            fill="none"
-            stroke="currentColor"
-            strokeLinejoin="round"
-            strokeWidth="1.45"
-          >
-            <path d="M0 91H216M32 91V48h43v43m66 0V48h43v43M28 48v-6h47m66 0h47v6h-4M75 91V37h66v54M64 37l44-23 44 23zM80 32l28-14 28 14M108 14V1l20 3-20 4M70 91v-5h76v5M81 86V52h7v34m40 0V52h7v34M98 86V69a10 10 0 0120 0v17M91 86V57m34 0v29M108 68v18" />
-            <circle cx="108" cy="46" r="6" />
-            <path d="M108 42v4h4M16 91V70m0 10l-4-5m4 2l5-6M197 91V61m0 16l5-7m-5 2l-4-6" />
-            <ellipse cx="16" cy="68" rx="9" ry="16" />
-            <ellipse cx="197" cy="64" rx="10" ry="19" />
-            {[40, 52, 64, 148, 160, 172].map((x) => (
-              <path key={x} d={'M' + x + ' 55h5v10h-5z m0 17h5v10h-5z'} />
-            ))}
-          </svg>
-        </div>
-        <div className="profile">
-          <OwnAvatar data={data} token={token} />
-          <span className="info">
-            <strong>{data.operator}</strong>
-            <small>{pms.schoolAdmin ? 'School administrator' : pms.profiles.join(' · ')}</small>
-          </span>
-        </div>
+      <div className="profile">
+        <OwnAvatar data={data} token={token} />
+        <span className="info">
+          <strong>{data.operator}</strong>
+          <small>{pms.schoolAdmin ? 'School administrator' : pms.profiles.join(' · ')}</small>
+        </span>
       </div>
     </aside>
   )

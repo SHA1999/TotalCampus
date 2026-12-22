@@ -1,5 +1,5 @@
 :root {
-  --nav: 236px;
+  --nav: 208px;
 }
 .shell {
   display: grid;
@@ -17,23 +17,27 @@
   max-width: 1140px;
 }
 aside {
+  --nav-inset: 11px;
+  --nav-active: light-dark(#09090b, #fff);
+  --nav-paper: light-dark(#fff, #09090b);
   display: flex;
   flex-direction: column;
-  background: var(--surface);
-  border-right: 1px solid var(--edge);
-  padding: 0 16px;
+  background: var(--nav-paper);
+  box-shadow: inset -1px 0 var(--edge);
+  padding: 0 var(--nav-inset);
   height: 100dvh;
   position: sticky;
   top: 0;
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 .logo-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 78px;
+  height: 67px;
   flex-shrink: 0;
-  padding: 0 9px;
+  padding: 0 6px;
 }
 .brand {
   color: light-dark(#08163f, #f1f6ff);
@@ -48,11 +52,14 @@ aside {
   flex: none;
 }
 .logo-row .brand {
+  color: var(--ink);
   font-size: 18px;
+  font-weight: 730;
+  gap: 6px;
 }
 .logo-row .brand img {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
 }
 .school-picker,
 .profile {
@@ -62,10 +69,15 @@ aside {
   gap: 10px;
 }
 .school-picker {
-  padding: 11px 9px;
+  padding: 10px 8px;
+  gap: 6px;
   border: 1px solid var(--edge);
-  border-radius: 11px;
-  background: var(--muted);
+  border-radius: 10px;
+  background: light-dark(var(--muted), var(--surface));
+}
+.school-picker .info strong {
+  font-size: 12px;
+  letter-spacing: -0.03em;
 }
 .school-picker:hover,
 .icon:hover,
@@ -74,7 +86,7 @@ aside {
   background: var(--shade);
   color: var(--brand);
 }
-.school-picker > svg {
+.school-picker > svg:last-child {
   margin-left: auto;
   color: var(--sub);
 }
@@ -96,7 +108,6 @@ aside {
   color: var(--sub);
   font-size: 11.5px;
 }
-.school-icon,
 .metric-icon {
   width: 34px;
   height: 34px;
@@ -108,40 +119,79 @@ aside {
   color: var(--brand);
   border-radius: 9px;
 }
-.school-icon {
-  width: 31px;
-  height: 32px;
+aside nav {
+  position: relative;
+  isolation: isolate;
+  margin: 10px calc(-1 * var(--nav-inset)) 18px 0;
 }
 aside nav .group {
   display: block;
   text-transform: uppercase;
-  letter-spacing: 1.35px;
+  letter-spacing: 0.105em;
   font-size: 10.5px;
-  font-weight: 660;
-  margin: 30px 13px 10px;
+  font-weight: 620;
+  margin: 18px 13px 6px;
   color: var(--sub);
 }
 aside nav button {
+  position: relative;
   display: flex;
   width: 100%;
   justify-content: flex-start;
-  gap: 12px;
-  border-radius: 8px;
-  padding: 11px 13px;
-  font-size: 13.5px;
-  font-weight: 510;
+  gap: 10px;
+  border-radius: 24px 0 0 24px;
+  min-height: 42px;
+  padding: 8px 18px 8px 13px;
+  font-size: 13px;
+  font-weight: 480;
   color: var(--secondary-ink);
-  margin: 4px 0;
+  margin: 2px 0;
+  outline-offset: -3px;
 }
-aside nav button[aria-current],
-aside nav button[aria-busy] {
+aside nav button:not([aria-current]):hover {
   background: var(--shade);
   color: var(--brand);
-  font-weight: 630;
 }
-aside nav button:hover {
-  color: var(--brand);
-  background: var(--shade);
+aside nav button[aria-current] {
+  color: var(--nav-paper);
+  font-weight: 620;
+}
+aside nav button[aria-current] > svg {
+  stroke-width: 2.1;
+}
+aside nav button[aria-current]::after {
+  content: '';
+  margin-left: auto;
+  width: 6px;
+  height: 6px;
+  border-top: 2px solid;
+  border-right: 2px solid;
+  transform: rotate(45deg);
+  flex: none;
+}
+.nav-highlight {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--nav-active);
+  pointer-events: none;
+}
+/* The two inverted corners meet the divider without covering adjacent links. */
+.nav-highlight::before,
+.nav-highlight::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  width: 18px;
+  height: 18px;
+  background: radial-gradient(circle at top left, transparent 17.25px, var(--nav-active) 18px);
+}
+.nav-highlight::after {
+  top: 100%;
+  bottom: auto;
+  transform: scaleY(-1);
 }
 .pill {
   margin-left: auto;
@@ -151,29 +201,24 @@ aside nav button:hover {
   font-size: 11px;
   font-weight: 650;
 }
-.aside-bottom {
-  margin-top: auto;
-}
-.school-sketch {
-  margin: 40px 0 0;
-  color: var(--faint);
-}
-/* Leave room for the longest menu and the signed-in name. */
-@media (max-height: 1060px) {
-  .school-sketch {
-    display: none;
-  }
-}
-.school-sketch svg {
-  display: block;
-  width: 100%;
+aside nav [aria-current] .pill {
+  background: color-mix(in srgb, currentColor 18%, transparent);
 }
 .profile {
+  margin-top: auto;
+  gap: 7px;
   border-top: 1px solid var(--edge);
-  padding: 20px 6px;
+  padding: 14px 3px;
+}
+.profile .avatar {
+  background: var(--nav-active);
+  color: var(--nav-paper);
 }
 .profile strong {
   font-size: 13px;
+}
+.profile small {
+  font-size: 11px;
 }
 .bar {
   background: var(--surface);
@@ -780,12 +825,6 @@ footer {
   }
 }
 @media (max-width: 1240px) {
-  :root {
-    --nav: 212px;
-  }
-  aside {
-    padding: 0 11px;
-  }
   .content {
     padding: 26px 2.4%;
   }
@@ -833,7 +872,9 @@ footer {
     left: 0;
     top: 0;
     z-index: 8;
-    padding: 0 16px;
+  }
+  aside nav button {
+    min-height: 44px;
   }
   .expanded .overlay {
     display: block;
