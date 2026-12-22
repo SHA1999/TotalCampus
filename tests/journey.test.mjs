@@ -140,7 +140,7 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     assert.deepEqual((await read(hr)).enquiries, [])
     assert.equal((await call('enquiries', hr, form)).status, 403)
     assert.equal((await call('enquiries/' + form.id + '/activity', hr)).status, 403)
-    assert.equal((await call('students/' + form.id + '/lesson', hr)).status, 403)
+    assert.equal((await call('library', hr)).status, 403)
     assert.equal((await call('students/' + form.id + '/demo-receipt', hr, {})).status, 403)
     assert.equal(
       (
@@ -160,7 +160,6 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     const view = await read(mixed)
     assert.deepEqual(view.permissions.apps, ['LMS', 'HRMS'])
     assert.ok(view.students.every((s) => !('amount' in s) && !('paid' in s) && !('enquiryId' in s)))
-    assert.equal((await call('students/' + form.id + '/lesson', mixed, { answer: 7 })).status, 403)
     const contractor = await grant('CRM Contractor')
     assert.deepEqual((await read(contractor)).enquiries, [])
     const task = {
@@ -263,28 +262,6 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   })
 
   await t.test(
-    'Assigned lesson is scoped and only a correct answer saves progress once',
-    async () => {
-      const path = 'students/' + enrolled.id + '/lesson'
-      assert.equal((await call(path, b)).status, 404)
-      assert.equal((await call(path, b, { answer: 80 })).status, 404)
-      const lesson = (await call(path, a)).data
-      assert.equal(lesson.title, 'Percentages and discounts')
-      assert.equal('answer' in lesson, false)
-      assert.equal((await call(path, a, { answer: 80, school: 'cedar' })).status, 400)
-      const completed = async () =>
-        (await read(a)).students.find((s) => s.id === enrolled.id).lessonComplete
-      assert.equal((await call(path, a, { answer: 40 })).data.correct, false)
-      assert.equal(await completed(), false)
-      const submit = () => call(path, a, { answer: 80 })
-      for (const r of await Promise.all([submit(), submit()])) assert.equal(r.data.correct, true)
-      assert.equal(await completed(), true)
-      await processEvents(worker)
-      const history = (await call('enquiries/' + id + '/activity', a)).data
-      assert.equal(history.filter((r) => r.summary === 'Demo lesson completed').length, 1)
-    },
-  )
-  await t.test(
     '500 more pupils per school with matching local UUIDs stay in the correct lists',
     async () => {
       const choose = (school) => ({ school, user: 'staff-' + school })
@@ -374,10 +351,8 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await supplyTests({ t, call, a, b, db: api.db, scoped, sql })
   await serviceTests({ t, call, a, b, db: api.db, scoped, sql })
   await portalTests({ t, call, read, a, b, db: api.db, scoped, sql })
-  const clean = () =>
-    scoped(worker, { school: 'maple', user: 'worker' }, (tx) =>
-      tx.execute(sql`SELECT campus.clean_files()`),
-    )
+  const clean = (school = 'maple') =>
+    scoped(worker, { school, user: 'worker' }, (tx) => tx.execute(sql`SELECT campus.clean_files()`))
   await learningTests({ t, call, read, a, b, db: api.db, scoped, sql, url, clean })
   await securityTests({ t, call, read, a, b, db: api.db, scoped, sql, totp })
   await onlineFeeTests({ t, call, read, a, b, url })

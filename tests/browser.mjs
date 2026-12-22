@@ -170,7 +170,7 @@ try {
           )
         }
         sidebars.set(product, await tab.locator('aside nav button').allTextContents())
-        const section = ['Inbox', 'Fees', 'Learning'][index]
+        const section = ['Inbox', 'Fees', 'Library'][index]
         if (section) {
           await tab.getByRole('button', { name: 'Open ' + section, exact: true }).click()
           await tab.getByRole('heading', { name: section, exact: true }).waitFor()
@@ -502,23 +502,12 @@ try {
   const { totp } = await import('../packages/domain/dist/index.js')
   await securityJourney({ page, button, dialog, choose, snap, openTab, totp })
   await switchProduct('LMS')
-  await button('Learning').click()
-  await page
-    .locator('tr')
-    .filter({ hasText: 'Test Learner' })
-    .getByText('Class 5 Foundations')
-    .waitFor()
-  const learner = page.locator('tr').filter({ hasText: 'Test Learner' })
-  await learner.getByRole('button', { name: 'Open lesson' }).click()
-  await dialog.getByLabel('Your answer').fill('8')
-  await button('Check answer').click()
-  await dialog.getByRole('alert').waitFor()
-  await dialog.getByLabel('Your answer').fill('7')
-  await button('Check answer').click()
-  await dialog.getByText('Lesson completed').waitFor()
-  await snap('lesson')
-  await button('Done').click()
-  await learner.getByText('Completed').waitFor()
+  await button('Library').click()
+  await page.getByText('The library is empty.', { exact: false }).waitFor()
+  // The address of the sample page that the library replaced.
+  await page.goto(origin + '/lms/learning')
+  await page.waitForURL(origin + '/lms/library')
+  await page.getByRole('heading', { name: 'Library', exact: true }).waitFor()
   await button('Switch schools').click()
   await dialog.getByText('Cedar Heights School').click()
   await button('Open CRM').click()
@@ -577,8 +566,8 @@ try {
       await page.getByText('₹2,500', { exact: true }).first().waitFor()
       await switchProduct('LMS')
       await button('Open navigation').click()
-      await button('Learning').click()
-      await page.getByText('Class 5 Foundations').first().waitFor()
+      await button('Library').click()
+      await page.getByRole('heading', { name: 'Library', exact: true }).waitFor()
       await switchProduct('CRM')
       await button('Open navigation').click()
       await button('Leads').click()
@@ -618,7 +607,7 @@ try {
       'My classes',
       'Classwork',
       'Courses',
-      'Learning',
+      'Library',
       'Staff',
       'Staff attendance',
       'Staff leave',

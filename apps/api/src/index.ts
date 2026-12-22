@@ -22,6 +22,7 @@ import { ServicesController } from './services.controller'
 import { PortalController } from './portal.controller'
 import { LearningController } from './learning.controller'
 import { LearningFilesController } from './files.controller'
+import { LibraryController } from './library.controller'
 import { OnlineLearningController } from './onlineLearning.controller'
 import { NotificationsController } from './notifications.controller'
 import { OnlineAdmissionsController } from './onlineAdmissions.controller'
@@ -51,6 +52,7 @@ import { AiController } from './ai.controller'
     LearningController,
     OnlineLearningController,
     LearningFilesController,
+    LibraryController,
     NotificationsController,
     OnlineAdmissionsController,
     OnboardingController,

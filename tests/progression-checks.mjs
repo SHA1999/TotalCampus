@@ -60,12 +60,6 @@ export async function progressionTests({ t, call, read, a, b, db, scoped, sql, w
   await t.test(
     'Concurrent last-seat competition preserves one active year and the admission invoice',
     async () => {
-      for (const student of [first, second]) {
-        assert.equal(
-          (await call('students/' + student.id + '/lesson', a, { answer: 80 })).data.correct,
-          true,
-        )
-      }
       const pair = [first, second]
       const ids = [requestId, randomUUID()]
       const results = await Promise.all(
@@ -80,7 +74,6 @@ export async function progressionTests({ t, call, read, a, b, db, scoped, sql, w
       assert.equal(after.admissionNo, before.admissionNo)
       assert.equal(after.grade, 8)
       assert.equal(after.amount, before.amount)
-      assert.equal(after.lessonComplete, false)
       assert.equal(after.course, 'Class 8 Foundations')
       assert.deepEqual(after.history, [
         {
@@ -100,8 +93,6 @@ export async function progressionTests({ t, call, read, a, b, db, scoped, sql, w
         (await call('students/' + before.id + '/placement', a, before.placement)).status,
         409,
       )
-      assert.equal((await call('students/' + before.id + '/lesson', a)).status, 404)
-      assert.equal((await call('students/' + before.id + '/lesson', a, { answer: 80 })).status, 404)
       assert.equal((await call('students/' + after.id + '/demo-receipt', a, {})).status, 201)
       assert.equal((await find(a, before)).paid, true)
       const repeat = await create(a, { year: 2029, grade: 8 })
@@ -117,11 +108,10 @@ export async function progressionTests({ t, call, read, a, b, db, scoped, sql, w
       assert.equal((await progress(a, waiting)).status, 409)
       const preserved = await scoped(db, { school: 'maple', user: 'staff-maple' }, (tx) =>
         tx.execute(sql`
-      SELECT (SELECT count(*)::int FROM campus.lesson_completions WHERE enrolment_id=${before.id}) AS lessons,
-      (SELECT count(*)::int FROM campus.invoices WHERE enrolment_id IN (${before.id},${after.id},${returned.id})) AS invoices,
+      SELECT (SELECT count(*)::int FROM campus.invoices WHERE enrolment_id IN (${before.id},${after.id},${returned.id})) AS invoices,
       (SELECT count(*)::int FROM campus.receipts WHERE enrolment_id=${before.id}) AS receipts`),
       )
-      assert.deepEqual(preserved.rows, [{ lessons: 1, invoices: 1, receipts: 1 }])
+      assert.deepEqual(preserved.rows, [{ invoices: 1, receipts: 1 }])
     },
   )
   await t.test('School-local identifiers and progression permissions are independent', async () => {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { addLearningDemo, logins } from '../../tools/learning-demo.mjs'
+import { addLearningDemo, logins, pdfOf } from '../../tools/learning-demo.mjs'
 import { password } from './harness.mjs'
 
 // Signs in to LMS in a new tab.
@@ -16,21 +16,23 @@ async function lms(openTab, login) {
 }
 
 export default function learningUseCases(useCase) {
-  useCase('LMS-01', 'Try the sample lesson for a newly admitted student', async ({ openTab }) => {
-    const { page, dialog, press, app, open, alert } = await openTab()
+  useCase('LMS-01', 'Write a library article as an administrator', async ({ openTab }) => {
+    const { page, dialog, press, app, open, choose, alert, heading, confirm } = await openTab()
     await app('LMS')
-    await open('Learning')
-    const learner = page.locator('tr').filter({ hasText: 'Fernandes' })
-    await learner.getByText('Class 5 Foundations').waitFor()
-    await learner.getByRole('button', { name: 'Open lesson' }).click()
-    await dialog.getByLabel('Your answer').fill('8')
-    await press('Check answer')
-    await alert('')
-    await dialog.getByLabel('Your answer').fill('7')
-    await press('Check answer')
-    await dialog.getByText('Lesson completed').waitFor()
-    await press('Done')
-    await learner.getByText('Completed').waitFor()
+    await open('Library')
+    await page.getByText('The library is empty.', { exact: false }).waitFor()
+    await press('Add to library')
+    await dialog.getByLabel('Title').fill('Welcome to the library')
+    await press('Add item')
+    await alert('Choose a file to upload')
+    await choose(dialog, 'Type', 'Article')
+    await dialog.getByLabel('Text', { exact: true }).fill('Books and films for every class.')
+    await press('Add item')
+    await heading('Welcome to the library')
+    await page.getByText('Books and films for every class.').waitFor()
+    await press('Delete')
+    await confirm.getByRole('button', { name: 'Delete item' }).click()
+    await page.getByText('The library is empty.', { exact: false }).waitFor()
   })
 
   useCase(
@@ -539,5 +541,114 @@ export default function learningUseCases(useCase) {
       /flat mirror at 30°/,
     )
     await press('Cancel')
+  })
+
+  useCase('LMS-24', 'Add a book and a film to the library as a teacher', async ({ openTab }) => {
+    const { page, dialog, press, open, choose, closed, alert, heading, follow } = await lms(
+      openTab,
+      logins.teacher,
+    )
+    await open('Library')
+    await press('Add to library')
+    await dialog.getByLabel('File', { exact: true }).setInputFiles({
+      name: 'Sound_basics.pdf',
+      mimeType: 'application/pdf',
+      buffer: pdfOf([
+        ['Sound basics', 'Sound is a wave.'],
+        ['Echoes', 'Sound comes back.'],
+      ]),
+    })
+    // The first page becomes the cover, and the name of the file becomes the title.
+    await dialog.getByRole('img', { name: 'Cover of the chosen file' }).waitFor()
+    assert.equal(await dialog.getByLabel('Title').inputValue(), 'Sound basics')
+    await choose(dialog, 'Subject', 'Science')
+    await choose(dialog, 'From class', 'Class 6')
+    await choose(dialog, 'To class', 'Class 8')
+    await press('Add item')
+    await heading('Sound basics')
+    await page.getByText('Book, PDF · Science · Classes 6 to 8').waitFor()
+    await follow('← Library')
+    const card = page.locator('.lms-shelf-card').filter({ hasText: 'Sound basics' })
+    assert.ok(
+      await card.locator('img').evaluate((x) => x.decode().then(() => x.naturalWidth > 100)),
+    )
+    await press('Add to library')
+    await choose(dialog, 'Type', 'Video')
+    await press('Use a link')
+    await dialog.getByLabel('Link').fill('example.com/film')
+    await dialog.getByLabel('Title').fill('How echoes work')
+    await press('Add item')
+    await alert('starts with https://')
+    await dialog.getByLabel('Link').fill('https://example.com/film')
+    await dialog.getByRole('checkbox', { name: 'Show this to students' }).click()
+    await press('Add item')
+    await heading('How echoes work')
+    await page.getByText('Draft, hidden from students', { exact: false }).waitFor()
+    await press('Edit')
+    await dialog.getByRole('checkbox', { name: 'Show this to students' }).click()
+    await press('Save item')
+    await closed()
+    await page.getByText('Item saved').waitFor()
+  })
+
+  useCase('LMS-25', 'Read a library book as a student', async ({ openTab }) => {
+    const { page, press, open, choose, heading, follow, fits, button } = await lms(
+      openTab,
+      logins.student,
+    )
+    await open('Library')
+    const cards = page.locator('.lms-shelf-card')
+    await cards.filter({ hasText: 'The Shadow Team' }).click()
+    await heading('The Shadow Team')
+    assert.equal(await button('Edit').count(), 0)
+    const reader = page.getByRole('region', { name: 'Read The Shadow Team' })
+    await reader.getByRole('heading', { name: 'The dark hall' }).waitFor()
+    await press('Contents')
+    await reader.getByRole('button', { name: 'The longest shadow' }).click()
+    await reader.getByText('Every shadow reached the far goal.', { exact: false }).waitFor()
+    await press('Larger text')
+    await press('Warm page')
+    await press('Save for later')
+    await button('Saved').waitFor()
+    await follow('← Library')
+    // The book waits where she stopped.
+    const started = page.getByRole('region', { name: 'Continue' })
+    await started.getByRole('link', { name: /The Shadow Team/ }).click()
+    await reader.getByRole('heading', { name: 'The longest shadow' }).waitFor()
+    await follow('← Library')
+
+    await page.getByLabel('Search the library').fill('sound')
+    await cards.filter({ hasText: 'The Shadow Team' }).waitFor({ state: 'detached' })
+    await cards.filter({ hasText: 'Sound basics' }).click()
+    const pdf = page.getByRole('region', { name: 'Read Sound basics' })
+    await pdf.getByText('of 2').waitFor()
+    await pdf.getByText('Sound is a wave.').waitFor({ state: 'attached' })
+    await pdf.getByRole('document').focus()
+    await page.keyboard.press('ArrowRight')
+    await pdf.getByText('Sound comes back.').waitFor({ state: 'attached' })
+    assert.equal(await pdf.getByLabel('Page', { exact: true }).inputValue(), '2')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await fits('PDF reader')
+    await follow('← Library')
+    // The search is still there. Clearing it shows every shelf again.
+    await press('Clear search')
+    await choose(page, 'Sort by', 'Title, A to Z')
+    await press('Saved')
+    await cards.filter({ hasText: 'Sound basics' }).waitFor({ state: 'detached' })
+    assert.equal(await cards.count(), 1)
+    await fits('Library')
+  })
+
+  useCase('LMS-26', 'Open the library for a child as a parent', async ({ openTab }) => {
+    const { page, press, open, heading, button } = await lms(openTab, logins.parent)
+    await open('Library')
+    await page.getByText('Tanvi Rao · Class 7 LMS').waitFor()
+    assert.equal(await button('Add to library').count(), 0)
+    // The place where Tanvi stopped is hers alone.
+    assert.equal(await page.getByRole('region', { name: 'Continue' }).count(), 0)
+    await press('Articles')
+    await page.getByRole('link', { name: /How to read a science chapter/ }).click()
+    await heading('How to read a science chapter')
+    await page.getByText('Draw what you read.').waitFor()
   })
 }

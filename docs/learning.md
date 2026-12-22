@@ -1,19 +1,18 @@
 # Learning platform
 
-Open **LMS** from My apps. Teachers, students and parents use the same four pages. Use fictional data only.
+Open **LMS** from My apps. Teachers, students and parents use the same five pages. Use fictional data only.
 
 | Page       | Teachers                                                                                                               | Students and parents                                                                                                |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | LMS        | What is waiting, the lecture that is on, today's lectures, work to mark, questions to answer, quiz results and classes | What to do next, lessons finished, the lecture that is on, today's lectures, work to do, announcements and subjects |
 | My classes | Lectures by week, lessons, classwork, student progress, discussion and the question bank for each class                | Lessons with progress, lectures by week, classwork and discussion for each subject                                  |
+| Library    | Add books, documents, videos, audio and articles for a range of classes, and read them                                 | Browse, search and sort what is for the student's class, read or watch it online, and save it for later             |
 | Classwork  | Assignments and quizzes, answers, marks and feedback                                                                   | Work to do, handing in, marks and feedback                                                                          |
 | Courses    | Self-paced courses, their final test and learners                                                                      | Courses for the student's class, progress and certificates                                                          |
 
-The sample **Learning** page from the first demo stays for the Admin, Moderator, Batch Evaluator and Course Creator roles. It is separate from the platform.
-
 ## Try it
 
-With the demo running, `pnpm demo:learning` adds Class 7 LMS to Maple Grove with lessons, a worksheet, classwork, a timed quiz, a course and sign-ins for a teacher, two students and a parent. `pnpm demo:learning cedar` does the same for Cedar Heights. The sample password is in [the script](../tools/learning-demo.mjs).
+With the demo running, `pnpm demo:learning` adds Class 7 LMS to Maple Grove with lessons, a worksheet, classwork, a timed quiz, a course, three library items and sign-ins for a teacher, two students and a parent. `pnpm demo:learning cedar` does the same for Cedar Heights. The sample password is in [the script](../tools/learning-demo.mjs).
 
 ## How the records fit together
 
@@ -31,6 +30,18 @@ With the demo running, `pnpm demo:learning` adds Class 7 LMS to Maple Grove with
 
 Students, sections, subjects, rooms, periods, holidays and teachers come from the ERP. See the [school day guide](school-day.md).
 
+## Library
+
+The library holds what students can open at any time, outside a subject's lessons. Quizzes stay in classwork and courses.
+
+- An item is a **book** (PDF or EPUB), a **document** (PDF, Office, text or a picture), a **video** (MP4 or WebM), **audio** (MP3 or WAV) or an **article** typed into the form. All except articles can be a link instead of a file. A YouTube link plays on the page. Other links open in a new tab.
+- Each item is for a range of classes and can name a subject. Students and parents see published items for the student's own class. Drafts are hidden from everyone who cannot edit them.
+- PDF and EPUB files open in a reader in the browser. The EPUB reader has contents, five text sizes and three page colours. The PDF reader has zoom and a page number. Both can read the text aloud.
+- The first page of a PDF, the cover of an EPUB or a frame of a video becomes the cover. It is made in the teacher's browser when the file is chosen.
+- The place where a person stopped, and what they saved for later, belong to their own sign-in. Teachers and parents do not see them.
+- An EPUB is shown from a list of allowed tags. Its scripts, styles and outside addresses are never used. A book with copy protection does not open.
+- Deleting an item removes it for everyone. Its file goes at the next daily cleaning.
+
 ## Rules
 
 - A student can change an assignment until the teacher marks it. Late work is accepted and flagged.
@@ -40,7 +51,7 @@ Students, sections, subjects, rooms, periods, holidays and teachers come from th
 - A lesson that a student finished or a lecture uses cannot be deleted. Unpublish it instead.
 - The server keeps the time rules in India time.
 - A timed quiz starts when the student presses Start. The server keeps the clock and the saved answers. When the time ends, the saved answers are handed in, even if the page is closed. It never runs past the end of the due date.
-- Staff can upload files up to 200 MB and students up to 25 MB, with ten in one place. PDF, PNG, JPEG, MP4, WebM, MP3, WAV, text and current Office files are accepted. The server checks the first bytes as well as the name.
+- Staff can upload files up to 200 MB and students up to 25 MB, with ten in one place. PDF, EPUB, PNG, JPEG, MP4, WebM, MP3, WAV, text and current Office files are accepted. The server checks the first bytes as well as the name.
 - An upload that is never attached is deleted after a day.
 - The Join button shows from 15 minutes before a lecture until it ends. A student receives the link only on that day. A parent sees that the lecture is online, without the link.
 - Everyone in the class and its teachers can read the discussion. Parents see announcements only. A removed post is hidden and stays in the database. A student can write 30 posts an hour.
@@ -49,20 +60,20 @@ Students, sections, subjects, rooms, periods, holidays and teachers come from th
 
 ## Who can do what
 
-| Role                        | Access                                                                                             |
-| --------------------------- | -------------------------------------------------------------------------------------------------- |
-| Admin, ERP Admin, Moderator | Every class                                                                                        |
-| Education User              | Classes the timetable gives them, and the courses they create                                      |
-| Course Creator              | Lessons and question banks for every class, and every course. No answers or marks                  |
-| Batch Evaluator             | Marks for every class. Cannot edit lessons or set work                                             |
-| Student                     | Their own lessons, progress and answers                                                            |
-| Parent                      | Reads the same pages for a child with a verified link. Cannot hand in work, post or join a lecture |
+| Role                        | Access                                                                                               |
+| --------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Admin, ERP Admin, Moderator | Every class and library item                                                                         |
+| Education User              | Classes the timetable gives them, and the courses and library items they create                      |
+| Course Creator              | Lessons and question banks for every class, every course and every library item. No answers or marks |
+| Batch Evaluator             | Marks for every class. Cannot edit lessons or library items, or set work                             |
+| Student                     | Their own lessons, progress and answers                                                              |
+| Parent                      | Reads the same pages for a child with a verified link. Cannot hand in work, post or join a lecture   |
 
 Student and parent sign-ins are linked in the ERP. See the [portal guide](portal.md). When the timetable gives a class to another teacher, the earlier teacher loses access on the next request.
 
 ## How access is enforced
 
-Migration 017 adds the tables with forced row security by school and class. Students and parents have no direct access to these tables. They use database functions that work out the caller's own students from the session. Migration 018 adds files, online classes, discussion, the question bank, timed quizzes and courses under the same rules.
+Migration 017 adds the tables with forced row security by school and class. Students and parents have no direct access to these tables. They use database functions that work out the caller's own students from the session. Migration 018 adds files, online classes, discussion, the question bank, timed quizzes and courses under the same rules. Migration 052 adds the library. Students and parents can read published library items for their own classes directly, under a row policy.
 
 A video player cannot send the session header. The API therefore gives a signed address that opens one file for four hours. It checks the person's access again on every request, so the address stops working when access ends. Anyone who receives the address can use it until then.
 
@@ -88,8 +99,12 @@ A video player cannot send the session header. The API therefore gives a signed 
 | POST /learning/copy                                                                                      | Copy last year's lessons                               |
 | GET, POST /learning/courses, GET /learning/courses/:id                                                   | Courses for staff                                      |
 | GET /learning/students/:id/courses, /courses/:course, POST /courses/:course/test                         | Courses for a student, and the final test              |
+| GET /library?q=&kind=&subject=&grade=&student=&shelf=&sort=&page=&size=                                  | One page of the library                                |
+| GET /library/subjects, /library/:id                                                                      | Subjects for the form, and one item                    |
+| POST /library, /library/:id/remove                                                                       | Add, change or delete an item                          |
+| POST /library/:id/place, /library/:id/saved                                                              | Keep the caller's place, and save for later            |
 
-Covered by [learning checks](../tests/learning-checks.mjs) and [online learning checks](../tests/online-learning-checks.mjs) in both schools and a [browser journey](../tests/learning-browser.mjs).
+Covered by [learning checks](../tests/learning-checks.mjs), [online learning checks](../tests/online-learning-checks.mjs) and [library checks](../tests/library-checks.mjs) in both schools and a [browser journey](../tests/learning-browser.mjs).
 
 Teachers can draft quizzes and lessons with [AI](ai.md).
 
@@ -97,7 +112,8 @@ Teachers can draft quizzes and lessons with [AI](ai.md).
 
 - Uploaded files are not scanned for viruses. A live school needs this before students share files.
 - Meetings run in Google Meet, Zoom or Teams. A teacher pastes the link. CampusWeave does not create meetings, import recordings or take attendance from them.
-- Pages need an internet connection. There is no offline copy of lessons.
+- Pages need an internet connection. There is no offline copy of lessons or books.
+- The phone app at /m does not have the library yet. Phones can open it in the LMS pages.
 - Private messages, a fixed start time for a test and typed quiz answers.
 
 Classwork marks do not change report cards. A class that leaves the timetable is no longer listed, although its records stay.

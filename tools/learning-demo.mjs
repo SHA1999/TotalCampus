@@ -2,6 +2,7 @@
 // Usage: pnpm demo:learning [maple|cedar]
 import { randomUUID } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
+import { crc32 } from 'node:zlib'
 
 // Sample sign-ins for the loopback demo only.
 export const password = 'samplepassphrase123'
@@ -16,20 +17,25 @@ const grade = 7
 const dates = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' })
 
 // A one-page worksheet, written by hand so that the demo needs no binary file.
-function worksheet() {
-  const lines = [
-    'Shadows worksheet',
-    '1. Name an opaque object.',
-    '2. When is your shadow longest?',
-  ]
-  const text = lines.map((x, i) => `BT /F1 ${i ? 14 : 22} Tf 60 ${760 - i * 40} Td (${x}) Tj ET`)
-  const stream = text.join('\n')
+const worksheet = () =>
+  pdfOf([['Shadows worksheet', '1. Name an opaque object.', '2. When is your shadow longest?']])
+// Each page is a heading and its lines.
+export function pdfOf(pages) {
+  const kids = pages.map((_, i) => `${4 + i * 2} 0 R`).join(' ')
   const objects = [
     '<</Type/Catalog/Pages 2 0 R>>',
-    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
-    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
-    `<</Length ${stream.length}>>\nstream\n${stream}\nendstream`,
+    `<</Type/Pages/Kids[${kids}]/Count ${pages.length}>>`,
     '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+    ...pages.flatMap((lines, page) => {
+      const text = lines.map(
+        (x, i) => `BT /F1 ${i ? 14 : 22} Tf 60 ${760 - i * 40} Td (${x}) Tj ET`,
+      )
+      const stream = text.join('\n')
+      return [
+        `<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents ${5 + page * 2} 0 R/Resources<</Font<</F1 3 0 R>>>>>>`,
+        `<</Length ${stream.length}>>\nstream\n${stream}\nendstream`,
+      ]
+    }),
   ]
   let pdf = '%PDF-1.4\n'
   const places = objects.map((x, i) => {
@@ -42,6 +48,61 @@ function worksheet() {
   return Buffer.from(
     `${pdf}${table}trailer\n<</Size ${size}/Root 1 0 R>>\nstartxref\n${pdf.length}\n%%EOF\n`,
   )
+}
+
+// A small EPUB book. Its zip file keeps every page as it is, without compression.
+export function epubOf(title, creator, chapters, extra = {}) {
+  const page = (name, body) =>
+    `<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>${name}</title></head><body>${body}</body></html>`
+  const files = {
+    mimetype: 'application/epub+zip',
+    'META-INF/container.xml':
+      '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
+    'book/book.opf': `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${title}</dc:title><dc:creator>${creator}</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>${chapters
+      .map((_, i) => `<item id="c${i}" href="c${i}.xhtml" media-type="application/xhtml+xml"/>`)
+      .join(
+        '',
+      )}</manifest><spine>${chapters.map((_, i) => `<itemref idref="c${i}"/>`).join('')}</spine></package>`,
+    'book/nav.xhtml': page(
+      'Contents',
+      `<nav epub:type="toc"><ol>${chapters.map(([name], i) => `<li><a href="c${i}.xhtml#start">${name}</a></li>`).join('')}</ol></nav>`,
+    ),
+    ...Object.fromEntries(
+      chapters.map(([name, body], i) => [
+        `book/c${i}.xhtml`,
+        page(name, `<h1 id="start">${name}</h1>${body}`),
+      ]),
+    ),
+    ...extra,
+  }
+  const entries = []
+  const index = []
+  let at = 0
+  for (const [path, contents] of Object.entries(files)) {
+    const name = Buffer.from(path)
+    const bytes = Buffer.from(contents)
+    // Version, flags, method, time and date, checksum, two sizes, then the length of the name.
+    const about = Buffer.alloc(26)
+    about.writeUInt16LE(20, 0)
+    about.writeUInt16LE(0x21, 8)
+    about.writeUInt32LE(crc32(bytes), 10)
+    about.writeUInt32LE(bytes.length, 14)
+    about.writeUInt32LE(bytes.length, 18)
+    about.writeUInt16LE(name.length, 22)
+    entries.push(Buffer.from('PK\x03\x04'), about, name, bytes)
+    const place = Buffer.alloc(14)
+    place.writeUInt32LE(at, 10)
+    index.push(Buffer.from('PK\x01\x02\x14\x00'), about, place, name)
+    at += 30 + name.length + bytes.length
+  }
+  const list = Buffer.concat(index)
+  const end = Buffer.alloc(22)
+  end.write('PK\x05\x06', 'latin1')
+  end.writeUInt16LE(Object.keys(files).length, 8)
+  end.writeUInt16LE(Object.keys(files).length, 10)
+  end.writeUInt32LE(list.length, 12)
+  end.writeUInt32LE(at, 16)
+  return Buffer.concat([...entries, list, end])
 }
 
 // `call` sends one API request and returns { status, data }. Plain bytes go as they are.
@@ -343,6 +404,70 @@ export async function addLearningDemo(call, school = 'maple') {
     ],
   ])
   await send('learning/courses', teacher, { ...skills, published: true, version: 1 })
+
+  const shelve = async (fields, file, bytes) => {
+    const fileId = file ? randomUUID() : null
+    if (file) {
+      await send('learning/files', teacher, { id: fileId, name: file, bytes: bytes.length })
+      await send(`learning/files/${fileId}/parts/0`, teacher, bytes)
+    }
+    await send('library', teacher, {
+      id: randomUUID(),
+      creator: '',
+      summary: '',
+      subjectId: science.subjectId,
+      firstGrade: 6,
+      lastGrade: 8,
+      fileId,
+      link: '',
+      body: '',
+      coverId: null,
+      published: true,
+      version: 0,
+      ...fields,
+    })
+  }
+  const story = [
+    [
+      'The dark hall',
+      '<p>The lights went out just as Meera reached the stage.</p><p>She held up her torch. On the wall behind her stood a giant with her own two plaits.</p><p>“Move closer,” said Kabir. She did, and the giant grew.</p>',
+    ],
+    [
+      'The longest shadow',
+      '<p>At five in the evening the whole team lined up on the field.</p><p>Every shadow reached the far goal. “The sun is low,” said Meera, “so the light comes from the side.”</p>',
+    ],
+    [
+      'Three circles',
+      '<p>For the school fair they hung three lamps: red, green and blue.</p><p>Where all three met, the wall was white.</p>',
+    ],
+  ]
+  await shelve(
+    {
+      kind: 'Book',
+      title: 'The Shadow Team',
+      creator: 'Leela Menon',
+      summary: 'A short story about light, in three chapters.',
+    },
+    'The Shadow Team.epub',
+    epubOf('The Shadow Team', 'Leela Menon', story),
+  )
+  await shelve(
+    { kind: 'Document', title: 'Light: notes to revise', creator: 'Leela Menon' },
+    'Light notes.pdf',
+    pdfOf([
+      ['Light', 'Light travels in straight lines.', 'It is the fastest thing we know.'],
+      ['Shadows', 'An object that blocks light makes a shadow.', 'A closer lamp makes it larger.'],
+      ['Mirrors', 'Light leaves a flat mirror at the angle it arrived.'],
+    ]),
+  )
+  await shelve({
+    kind: 'Article',
+    title: 'How to read a science chapter',
+    subjectId: null,
+    firstGrade: 1,
+    lastGrade: 12,
+    body: 'Look at the pictures and headings first. Then read one section at a time.\n\nAfter each section\n\n- Close the book and say the main idea aloud.\n- Write one question that you still have.\n- Draw what you read.',
+  })
   return { added: true, school }
 }
 

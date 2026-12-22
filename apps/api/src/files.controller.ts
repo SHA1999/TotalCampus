@@ -9,7 +9,8 @@ type Reply = {
   headers: (values: Record<string, string | number>) => Reply
   send: (body?: unknown) => void
 }
-const attachment = (kind: string) => kind.startsWith('application/vnd')
+const attachment = (kind: string) =>
+  kind.startsWith('application/vnd') || kind === 'application/epub+zip'
 
 @Controller('learning')
 export class LearningFilesController {
@@ -65,17 +66,24 @@ export class LearningFilesController {
           .code(416)
           .headers({ 'Content-Range': 'bytes */' + file.bytes })
           .send()
-      // One stored part at a time. The player asks for the next range itself.
-      const part = Math.floor(start / filePart)
-      const end = Math.min(last, file.bytes - 1, (part + 1) * filePart - 1)
-      const bytes = (await read(part)).subarray(start - part * filePart, end + 1 - part * filePart)
+      const first = Math.floor(start / filePart)
+      // A video player leaves the end open and asks for the next range itself, so it gets one stored
+      // part. A PDF reader names both ends and needs all of it.
+      const open = !asked[1] || !asked[2]
+      const end = Math.min(last, file.bytes - 1, open ? (first + 1) * filePart - 1 : Infinity)
+      async function* range() {
+        for (let part = first; part * filePart <= end; part++) {
+          const from = part * filePart
+          yield (await read(part)).subarray(Math.max(0, start - from), end + 1 - from)
+        }
+      }
       return reply
         .code(206)
         .headers({
           'Content-Range': `bytes ${start}-${end}/${file.bytes}`,
-          'Content-Length': bytes.length,
+          'Content-Length': end + 1 - start,
         })
-        .send(bytes)
+        .send(Readable.from(range()))
     }
     async function* whole() {
       for (let part = 0; part * filePart < file.bytes; part++) yield await read(part)

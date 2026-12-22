@@ -20,7 +20,6 @@ const help = [
   'Plan calls and visits for open leads.',
   'Review admitted students and their class placements.',
   'Track admission fees and record simulated payments.',
-  'Preview each student’s class lesson and check their progress.',
 ]
 export function RecordsPage({
   section,

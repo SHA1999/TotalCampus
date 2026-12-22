@@ -45,6 +45,11 @@ export function productConfig(name) {
     async rewrites() {
       return [api]
     },
+    // The library took the place of the sample Learning page.
+    async redirects() {
+      if (name !== 'lms') return []
+      return [{ source: '/lms/learning', destination: '/lms/library', permanent: false }]
+    },
   }
 }
 export const shellConfig = {

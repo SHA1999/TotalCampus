@@ -8,19 +8,8 @@ import type { RecordsModel } from './useRecords'
 
 export type Selection = { ids: Set<string>; toggle: (ids: string[], on: boolean) => void }
 export function RecordTable({ model, selection }: { model: RecordsModel; selection?: Selection }) {
-  const {
-    permissions,
-    section,
-    roster,
-    setEditing,
-    list,
-    learning,
-    setLesson,
-    setPaying,
-    people,
-    leadOf,
-    openLead,
-  } = model
+  const { permissions, section, roster, setEditing, list, setPaying, people, leadOf, openLead } =
+    model
   const sel = roster ? undefined : selection
   const page = list
   return (
@@ -34,7 +23,7 @@ export function RecordTable({ model, selection }: { model: RecordsModel; selecti
                   'Class',
                   'Enrolled',
                   section === 'Fees' ? 'Fee amount' : 'Course',
-                  section === 'Fees' ? 'Payment' : learning ? 'Progress' : 'Access',
+                  section === 'Fees' ? 'Payment' : 'Access',
                   '',
                 ]
               : ['Student', 'Class', 'Guardian', 'Source', 'Stage', 'Follow-up', '']
@@ -60,12 +49,9 @@ export function RecordTable({ model, selection }: { model: RecordsModel; selecti
         <tbody>
           {roster
             ? people.map((s) => (
-                <tr
-                  key={s.id}
-                  onClick={() => (learning ? setLesson(s) : leadOf(s) && openLead(leadOf(s)!))}
-                >
+                <tr key={s.id} onClick={() => leadOf(s) && openLead(leadOf(s)!)}>
                   <td>
-                    <button className="person" disabled={!learning && !leadOf(s)}>
+                    <button className="person" disabled={!leadOf(s)}>
                       <PersonAvatar name={s.student} who={'enrolment:' + s.id} />
                       <span>
                         {s.student}
@@ -77,34 +63,13 @@ export function RecordTable({ model, selection }: { model: RecordsModel; selecti
                   <td>{pretty(s.enrolled, true)}</td>
                   <td>{section === 'Fees' ? money(s.amount!) : s.course}</td>
                   <td>
-                    <span
-                      className={
-                        'badge ' +
-                        (section === 'Fees' && !s.paid
-                          ? 's2'
-                          : learning && !s.lessonComplete
-                            ? 's0'
-                            : 's4')
-                      }
-                    >
+                    <span className={'badge ' + (section === 'Fees' && !s.paid ? 's2' : 's4')}>
                       <i />
-                      {section === 'Fees'
-                        ? s.paid
-                          ? 'Paid'
-                          : 'Due'
-                        : learning
-                          ? s.lessonComplete
-                            ? 'Completed'
-                            : 'Assigned'
-                          : 'Active'}
+                      {section === 'Fees' ? (s.paid ? 'Paid' : 'Due') : 'Active'}
                     </span>
                   </td>
                   <td>
-                    {learning ? (
-                      <button className="text-action">
-                        {s.lessonComplete ? 'Review lesson' : 'Open lesson'}
-                      </button>
-                    ) : section === 'Fees' && permissions.payment && !s.paid ? (
+                    {section === 'Fees' && permissions.payment && !s.paid ? (
                       <button
                         className="text-action"
                         onClick={(ev) => {

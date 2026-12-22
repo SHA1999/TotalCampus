@@ -19,10 +19,10 @@ export function HomePage() {
         learner={(learner) => <LearnerHome key={learner.child.id} {...learner} />}
       />
       <NoticeBoard />
-      {allowed('Learning', data.permissions) && (
+      {allowed('Library', data.permissions) && (
         <section className="app-grid">
-          <button className="panel app-line app-link" onClick={() => open('Learning')}>
-            Open Learning
+          <button className="panel app-line app-link" onClick={() => open('Library')}>
+            Open Library
             <ArrowRight size={16} />
           </button>
         </section>

@@ -25,6 +25,7 @@ This design assumes you want to own the backend and can implement a focused set 
 | GET /students, /students/summary and /erp/sections/{id}/rolls | A page of current students, totals, and roll numbers in use |
 | GET /erp/certificates, /erp/services/{kind} and /erp/leave | A page of students or certificates, places and leave requests |
 | GET /erp/messages/students, /erp/services/{kind}/students, /erp/leave/students and /erp/portal-logins | The first 20 matches for a form |
+| GET /library | A page of library items, and the subjects they use |
 | POST /photos/find | Photo links for the people on screen |
 
 Rules for a new list:

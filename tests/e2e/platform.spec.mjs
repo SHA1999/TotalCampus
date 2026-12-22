@@ -47,7 +47,7 @@ export default function platform(useCase) {
     for (const [product, sections] of [
       ['CRM', ['Leads', 'Follow-ups', 'Contacts', 'Tasks']],
       ['ERP', ['Students', 'Fees', 'Attendance', 'Timetable']],
-      ['LMS', ['Learning']],
+      ['LMS', ['Library']],
       ['HRMS', ['Staff', 'Payroll']],
     ]) {
       if (product !== 'CRM') await switchApp(product)

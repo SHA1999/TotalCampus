@@ -24,7 +24,7 @@ export const pages = [
   'My classes',
   'Classwork',
   'Courses',
-  'Learning',
+  'Library',
   'Staff',
   'Staff attendance',
   'Staff leave',
@@ -79,7 +79,7 @@ export const paths = {
   'My classes': '/lms/classes',
   Classwork: '/lms/classwork',
   Courses: '/lms/courses',
-  Learning: '/lms/learning',
+  Library: '/lms/library',
   Staff: '/hrms/staff',
   'Staff attendance': '/hrms/attendance',
   'Staff leave': '/hrms/leave',
@@ -120,7 +120,7 @@ export const erpGroups = [
 export const sections: Record<App, Page[]> = {
   CRM: ['Leads', 'Follow-ups', 'Applications', 'Onboarding', ...crmPages],
   ERP: erpGroups.flatMap((g) => g.pages),
-  LMS: ['My classes', 'Classwork', 'Courses', 'Learning'],
+  LMS: ['My classes', 'Classwork', 'Courses', 'Library'],
   HRMS: ['Staff', 'Staff attendance', 'Staff leave', 'Payroll', 'My HR'],
   Portal: [],
 }
@@ -185,9 +185,8 @@ export function allowed(page: Page, p: Permissions) {
     case 'My classes':
     case 'Classwork':
     case 'Courses':
+    case 'Library':
       return p.teach || p.family
-    case 'Learning':
-      return p.lessons
     case 'Staff':
     case 'Staff attendance':
       return p.hrStaff

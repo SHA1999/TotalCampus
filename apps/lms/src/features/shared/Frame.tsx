@@ -14,6 +14,7 @@ export const paths = {
   classes: '/lms/classes',
   work: '/lms/classwork',
   courses: '/lms/courses',
+  library: '/lms/library',
 } as const
 export type Params = Record<string, string>
 export type Link = (to: keyof typeof paths, params?: Params) => string

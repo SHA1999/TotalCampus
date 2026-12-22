@@ -21,6 +21,7 @@ export const filesPerPlace = 10
 // File name endings that the server accepts. It checks the contents too.
 export const fileTypes = {
   pdf: 'application/pdf',
+  epub: 'application/epub+zip',
   png: 'image/png',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',

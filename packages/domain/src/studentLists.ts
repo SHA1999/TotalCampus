@@ -48,7 +48,6 @@ export async function listStudents(tx: Tx, input: unknown): Promise<StudentPage>
       CASE WHEN ${p.crmRead} THEN (SELECT e.id FROM campus.enquiries e JOIN campus.contacts k ON (k.school_id,k.lead)=(e.school_id,e.id)
         WHERE (e.school_id,e.id)=(a.school_id,a.enquiry_id)) END AS "enquiryId",
       coalesce(i.amount,o.amount,0)::float8 AS amount,coalesce(r.outstanding,o.outstanding,0)::float8 AS due,
-      l.completed_at IS NOT NULL AS "lessonComplete",
       CASE WHEN a.enrolment_id IS NOT NULL THEN jsonb_build_object('sectionId',a.section_id,'roll',a.roll,'version',a.version) END AS placement,
       CASE WHEN ${p.roster} THEN (
         SELECT jsonb_agg(jsonb_build_object('id',h.id,'year',h.year,'grade',h.grade,'kind',h.kind,'active',h.active,
@@ -63,20 +62,16 @@ export async function listStudents(tx: Tx, input: unknown): Promise<StudentPage>
     -- Students admitted through online onboarding have no demo invoice; their admission bill comes from a fee plan.
     LEFT JOIN LATERAL (SELECT sum(b.amount) AS amount,sum(b.outstanding) AS outstanding FROM campus.fee_balances b
       WHERE i.enrolment_id IS NULL AND (b.school_id,b.student_id)=(a.school_id,a.student_id) AND NOT b.cancelled OFFSET 0) o ON true
-    LEFT JOIN campus.lesson_completions l ON (l.school_id,l.enrolment_id)=(a.school_id,a.id)
     ORDER BY a.admission_no DESC`)
   return {
     total: Number(total),
-    rows: rows.map(
-      ({ amount, due, lessonComplete, enquiryId, placement, studentId, history, ...student }) => ({
-        ...student,
-        ...(enquiryId ? { enquiryId } : {}),
-        ...(p.fees ? { amount, due, paid: due === 0 } : {}),
-        ...(p.lessons ? { lessonComplete } : {}),
-        ...(p.roster && placement ? { placement } : {}),
-        ...(p.roster ? { studentId, history } : {}),
-      }),
-    ) as unknown as StudentPage['rows'],
+    rows: rows.map(({ amount, due, enquiryId, placement, studentId, history, ...student }) => ({
+      ...student,
+      ...(enquiryId ? { enquiryId } : {}),
+      ...(p.fees ? { amount, due, paid: due === 0 } : {}),
+      ...(p.roster && placement ? { placement } : {}),
+      ...(p.roster ? { studentId, history } : {}),
+    })) as unknown as StudentPage['rows'],
   }
 }
 

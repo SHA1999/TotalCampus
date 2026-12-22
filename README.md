@@ -31,7 +31,7 @@ Stop the app with Ctrl+C and run `pnpm db:stop`, `pnpm auth:stop` and `pnpm stor
 
 1. In Maple Grove School, open **CRM → Admissions** and use **New enquiry**. Enter two fictional names, a class, a ten-digit sample mobile number such as 9000000001 and a follow-up date. Siblings may share a number.
 2. Open **Follow-ups**. Select the student, set **Contacted** and save. On **Admissions**, switch to the board or search for the student. Reopen the record, set **Admitted** and confirm.
-3. Check **Students** for the admission number and **Learning** for the class course. Open the lesson, try its example and submit an answer. The server saves progress on a correct answer. The enquiry is locked. Admission creates a demo fee of ₹2,500.
+3. Check **Students** for the admission number for the class course. The enquiry is locked. Admission creates a demo fee of ₹2,500.
 4. On **Fees**, record the simulated payment and check its status. Open the student's details again to see recent activity once the worker has processed it.
 5. Sign out and sign in as `staff-cedar@cedar`, or switch schools in `pnpm dev:local`. Search for the new student and verify the record is absent. Switch back to see it again.
 

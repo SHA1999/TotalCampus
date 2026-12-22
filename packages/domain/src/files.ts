@@ -27,7 +27,11 @@ function kindOf(name: string, bytes: Buffer) {
           ? !bytes.includes(0)
           : kind.startsWith('application/vnd')
             ? bytes.toString('hex', 0, 4) === '504b0304'
-            : formatOf(bytes) === kind
+            : kind === 'application/epub+zip'
+              ? // An EPUB is a zip file that starts by naming its own type.
+                bytes.toString('hex', 0, 4) === '504b0304' &&
+                bytes.toString('latin1', 0, 200).includes(kind)
+              : formatOf(bytes) === kind
   return matches ? kind : ''
 }
 
@@ -79,7 +83,7 @@ export async function saveFilePart(tx: Tx, key: string, number: string, bytes: u
     const kind = kindOf(String(file.name), bytes)
     if (!kind)
       throw invalid(
-        'Upload a PDF, image, video, audio, text, Word, PowerPoint or Excel file. The name ending must match the contents.',
+        'Upload a PDF, EPUB, image, video, audio, text, Word, PowerPoint or Excel file. The name ending must match the contents.',
       )
     await tx.execute(sql`UPDATE campus.learning_files SET kind=${kind} WHERE id=${id}`)
   }

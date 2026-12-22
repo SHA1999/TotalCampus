@@ -556,10 +556,11 @@ See [App access and school roles](app-access.md) for the full permission table.
 
 LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teacher Leela Menon, students including Tanvi Rao and Rehan Gill, and Tanvi's parent Suresh Rao.
 
-### LMS-01 Try the sample lesson for a newly admitted student
+### LMS-01 Write a library article as an administrator
 
-**Who:** Administrator or Moderator. **Where:** LMS → **Learning**.
-**Example:** Tejas's row shows the Class 5 Foundations course from his admission. The administrator opens the lesson, answers 8 (wrong, with a message) and then 7. The lesson shows **Completed**.
+**Who:** Administrator, Moderator, Course Creator or Teacher. **Where:** LMS → **Library** → **Add to library**.
+**Example:** The administrator chooses **Article**, writes "Welcome to the library" and opens it. The item is then deleted and the library is empty again.
+**Checks:** a book, document, video or audio item needs a file or a link.
 
 ### LMS-02 See today’s lectures and work to mark as a teacher
 
@@ -676,6 +677,23 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 
 **Who:** Teacher. **Where:** LMS → **Quiz results**, or the class → **Lessons** → the quiz.
 **Example:** Leela sees that 1 of 3 students took Mirrors check, who has not, the average, highest and lowest marks, and that one student chose 60° where the answer is 30°. She asks AI what to teach again, and opens a practice quiz that starts from the missed question.
+
+### LMS-24 Add a book and a film to the library as a teacher
+
+**Who:** Teacher. **Where:** LMS → **Library** → **Add to library**.
+**Example:** Leela uploads the PDF Sound basics for Science, Classes 6 to 8. Its first page becomes the cover and its file name the title. She then adds a film by its link, keeps it as a draft, and shows it to students later.
+**Checks:** a link must start with https://. Students do not see a draft.
+
+### LMS-25 Read a library book as a student
+
+**Who:** Student. **Where:** LMS → **Library**.
+**Example:** Tanvi opens The Shadow Team, jumps to the second chapter from the contents, makes the text larger and saves the book for later. When she returns, **Continue** opens it where she stopped. She searches for "sound" and turns the pages of a PDF with the arrow keys.
+**Checks:** only items for her own class are listed, and the readers fit a phone.
+
+### LMS-26 Open the library for a child as a parent
+
+**Who:** Parent. **Where:** LMS → **Library**.
+**Example:** Suresh Rao reads an article from the shelf for Tanvi's class. He does not see how far she has read.
 
 ## Phone app: students and parents
 

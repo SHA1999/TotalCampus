@@ -30,7 +30,7 @@ Use the [local demo](../README.md#start) with fictional data. Open **ERP → Stu
 1. Pick a student's class from the roster. Select **Create section** and enter the academic start year, that class, a name such as A, and the seat limit.
 2. Choose **Assign placement** on the student's row. Pick the section, enter an unused roll and save. Refresh to verify the assignment.
 3. Create a second section in the same class. Use **Edit placement** to move the student. The previous seat becomes available. A conflicting roll, full destination or stale edit leaves the previous placement intact. Refresh after another staff member's change.
-4. Check **Fees** and **Learning**. The admission invoice, payment state and course stay the same. Switch schools to see a separate roster and independent sections.
+4. Check **Fees** and **Students**. The admission invoice, payment state and course stay the same. Switch schools to see a separate roster and independent sections.
 
 Education User can inspect the roster and section availability. Accounts profiles see fee information only. An account with several roles receives their combined access. See the [role matrix](app-access.md).
 

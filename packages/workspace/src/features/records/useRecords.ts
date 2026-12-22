@@ -41,12 +41,10 @@ export function useRecords(section: (typeof pages)[number]) {
     [rows, setRows] = useState(8)
   const [editing, setEditing] = useState<Enquiry | 'new' | null>(null),
     [paying, setPaying] = useState<Enrollment | null>(null)
-  const [lesson, setLesson] = useState<Enrollment | null>(null)
   const [notice, setNotice] = useState(''),
     [error, setError] = useState(''),
     [saving, setSaving] = useState(false)
   const busy = loading || saving
-  const learning = section === 'Learning'
   const admissions = section === 'Leads',
     follow = section === 'Follow-ups',
     roster = !admissions && !follow
@@ -179,8 +177,6 @@ export function useRecords(section: (typeof pages)[number]) {
     board,
     setBoard,
     list,
-    learning,
-    setLesson,
     setPaying,
     start,
     count,
@@ -193,7 +189,6 @@ export function useRecords(section: (typeof pages)[number]) {
     openInbox,
     token,
     done,
-    lesson,
     load,
     paying,
     setSaving,

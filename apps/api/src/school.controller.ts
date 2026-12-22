@@ -6,8 +6,6 @@ import {
   sectionRolls,
   placeStudent,
   receipt,
-  previewLesson,
-  submitLesson,
   studentRecord,
   changeStudentRecord,
   progressStudent,
@@ -57,19 +55,6 @@ export class SchoolController {
     @Body() body: unknown,
   ) {
     return run(auth, (tx) => progressStudent(tx, id, body))
-  }
-  @Get('students/:id/lesson') preview(
-    @Headers('authorization') auth: string,
-    @Param('id') id: string,
-  ) {
-    return run(auth, (tx) => previewLesson(tx, id))
-  }
-  @Post('students/:id/lesson') answer(
-    @Headers('authorization') auth: string,
-    @Param('id') id: string,
-    @Body() body: unknown,
-  ) {
-    return run(auth, (tx) => submitLesson(tx, id, body))
   }
   @Post('students/:id/demo-receipt') paid(
     @Headers('authorization') auth: string,

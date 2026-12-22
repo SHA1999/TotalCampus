@@ -9,6 +9,7 @@ export * from './supplies'
 export * from './services'
 export * from './portal'
 export * from './learning'
+export * from './library'
 export * from './ai'
 export * from './security'
 export * from './admissions'
@@ -142,7 +143,6 @@ export type Enrollment = {
   // Balance left on the admission charge after payments and concessions.
   due?: number
   paid?: boolean
-  lessonComplete?: boolean
 }
 export const apps = ['CRM', 'ERP', 'LMS', 'HRMS', 'Portal'] as const
 export type App = (typeof apps)[number]
@@ -185,6 +185,5 @@ export type Workspace = {
 }
 export const id = z.uuid()
 export type Lesson = { title: string; text: string; question: string }
-export const zLessonAnswer = z.strictObject({ answer: z.number().int() })
 export * from './notifications'
 export * from './photos'

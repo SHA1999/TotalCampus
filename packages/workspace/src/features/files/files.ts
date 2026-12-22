@@ -67,7 +67,7 @@ export function useOpenFile() {
     setProblem('')
     if (shown?.id === file.id) return setShown(undefined)
     const media = /^(video|audio|image)\//.test(file.kind)
-    const download = file.kind.startsWith('application/vnd')
+    const download = /^application\/(vnd|epub)/.test(file.kind)
     // Browsers allow a new tab only directly after the click.
     const tab = media || download ? null : window.open('', '_blank')
     if (tab) tab.opener = null
