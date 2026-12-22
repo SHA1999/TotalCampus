@@ -6,6 +6,7 @@ import { postTime } from '../discussion/Discussion'
 import { Pending, type Learner } from '../shared/Frame'
 import { DayList, learnerLabels, NowPanel } from '../shared/Lectures'
 import { useNewDay, useNow } from '../shared/time'
+import { LearnerHero } from './LearnerHero'
 import { DueBadge, waiting } from '../work/status'
 
 export function LearnerHome({ child, link }: Learner) {
@@ -22,6 +23,7 @@ export function LearnerHome({ child, link }: Learner) {
   return (
     <>
       {error && <div role="alert">{error}</div>}
+      <LearnerHero {...{ child, link, subjects, work, due, now }} />
       <NowPanel
         lectures={today}
         now={now}

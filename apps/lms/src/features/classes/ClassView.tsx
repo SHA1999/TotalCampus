@@ -16,6 +16,7 @@ import { teacherLabels } from '../shared/Lectures'
 import { className, count, nextLabel, useNow } from '../shared/time'
 import { Week } from '../shared/Week'
 import { BankTab } from '../work/BankTab'
+import type { NewQuiz } from '../work/WorkDialog'
 import { WorkTable } from '../work/WorkTable'
 import { LessonsTab } from './LessonsTab'
 
@@ -41,7 +42,7 @@ export function ClassView({ section, subject }: { section: string; subject: stri
   )
   const [view, setView] = useState(tab ?? 'Lectures')
   const [lecture, setLecture] = useState<Lecture>()
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState<boolean | NewQuiz>(false)
   const [online, setOnline] = useState(false)
   const { setNotice, toast } = useNotice()
   const now = useNow()
@@ -122,6 +123,13 @@ export function ClassView({ section, subject }: { section: string; subject: stri
           about={`Shared by every section of Class ${data.grade} that takes ${data.subject}.`}
           removal={`every section of Class ${data.grade}`}
           previous={data.previous}
+          work={data.work}
+          addQuiz={
+            data.teach
+              ? ({ id, title }) =>
+                  setCreating({ title: (title + ' quiz').slice(0, 120), lesson: { id, title } })
+              : undefined
+          }
           done={done}
         />
       )}
@@ -192,6 +200,7 @@ export function ClassView({ section, subject }: { section: string; subject: stri
       {creating && (
         <WorkDialog
           classes={[data]}
+          quiz={creating === true ? undefined : creating}
           today={data.week.today}
           close={() => setCreating(false)}
           done={(id) => router.push(link('work', { work: id }))}

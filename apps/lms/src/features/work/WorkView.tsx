@@ -3,7 +3,7 @@ import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import NextLink from 'next/link'
 import { useRouter } from 'next/navigation'
-import type { MarkCommand, WorkDetail } from '@campus/contracts'
+import type { MarkCommand, QuizResults, WorkDetail } from '@campus/contracts'
 import { Button, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { day, pretty } from '@campus/workspace/lib/format'
@@ -15,6 +15,7 @@ import { classLink, link, Pending } from '../shared/Frame'
 import { Files } from '../shared/Files'
 import { OutsideLink } from '../shared/LessonText'
 import { Questions } from '../shared/Questions'
+import { ClassResults, hardest } from './ClassResults'
 import { className, count } from '../shared/time'
 
 const WorkDialog = dynamic(() => import('./WorkDialog').then((m) => m.WorkDialog), {
@@ -27,6 +28,7 @@ export function WorkView({ id }: { id: string }) {
   const router = useRouter()
   const { data, error, reload } = useReport<WorkDetail>('learning/work/' + encodeURIComponent(id))
   const [editing, setEditing] = useState(false)
+  const [practising, setPractising] = useState(false)
   const [marking, setMarking] = useState<Pupil>()
   const [problem, setProblem] = useState('')
   const { setNotice, toast } = useNotice()
@@ -91,11 +93,19 @@ export function WorkView({ id }: { id: string }) {
           </NextLink>{' '}
           · Due {pretty(data.due, true)} · {count(data.maximum, 'mark')}
           {data.minutes && ` · ${count(data.minutes, 'minute')}`}
+          {data.lesson && ` · For the lesson “${data.lesson.title}”`}
           {!data.published && ' · Draft, hidden from students'}
         </p>
       </div>
       {error && <div role="alert">{error}</div>}
       {problem && <div role="alert">{problem}</div>}
+      {data.results && (
+        <ClassResults
+          work={data}
+          results={data.results}
+          practise={data.teach ? () => setPractising(true) : undefined}
+        />
+      )}
       {(data.instructions || data.files.length > 0 || data.questions.length > 0) && (
         <section className="panel lms-body" aria-label="Instructions">
           {data.instructions && <p className="lms-plain">{data.instructions}</p>}
@@ -161,6 +171,18 @@ export function WorkView({ id }: { id: string }) {
           done={() => finish('Classwork saved')}
         />
       )}
+      {practising && data.results && (
+        <WorkDialog
+          classes={[data]}
+          quiz={{
+            title: ('Practice: ' + data.title).slice(0, 120),
+            ai: { topic: mistakes(data, data.results), level: 'Easy' },
+          }}
+          today={day()}
+          close={() => setPractising(false)}
+          done={(next) => router.push(link('work', { work: next }))}
+        />
+      )}
       {marking?.submission && (
         <MarkDialog
           work={data}
@@ -177,6 +199,16 @@ export function WorkView({ id }: { id: string }) {
       {toast}
     </>
   )
+}
+
+// What a practice quiz is about: the questions that at least one student missed, hardest first.
+function mistakes(work: WorkDetail, results: QuizResults) {
+  const missed = hardest(work, results).filter((x) => x.percent < 100)
+  const list = (missed.length ? missed : hardest(work, results)).slice(0, 3)
+  return list
+    .map((x) => x.prompt)
+    .join(' / ')
+    .slice(0, 300)
 }
 
 function MarkDialog({

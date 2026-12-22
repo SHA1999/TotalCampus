@@ -1,6 +1,7 @@
 import { ExternalLink } from 'lucide-react'
 import type { FileRef } from '@campus/contracts'
 import { Files } from './Files'
+import { Prose } from './Prose'
 
 export function OutsideLink({ href, label }: { href: string; label?: string }) {
   return (
@@ -11,7 +12,7 @@ export function OutsideLink({ href, label }: { href: string; label?: string }) {
   )
 }
 
-// Plain text with the writer's line breaks, then an optional link and files.
+// The lesson, then an optional link and files.
 export function LessonText({
   body,
   link,
@@ -23,7 +24,7 @@ export function LessonText({
 }) {
   return (
     <div className="lms-text">
-      {body && <p>{body}</p>}
+      {body && <Prose text={body} />}
       {link && <OutsideLink href={link} />}
       <Files files={files} />
     </div>

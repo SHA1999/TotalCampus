@@ -214,6 +214,7 @@ export default function learningUseCases(useCase) {
     await press('Hand in')
     await confirm.getByText('1 question left blank').waitFor()
     await confirm.getByRole('button', { name: 'Cancel' }).click()
+    await press('Next question')
     await page.getByRole('radio', { name: 'A book' }).click()
     await press('Hand in')
     await confirm.getByRole('button', { name: 'Hand in' }).click()
@@ -400,6 +401,7 @@ export default function learningUseCases(useCase) {
     await page.getByText('1 of 2 answered, saved').waitFor()
     await page.reload()
     await page.getByRole('timer', { name: 'Time left' }).waitFor()
+    await press('Previous question')
     assert.ok(await page.getByRole('radio', { name: '3/4' }).isChecked())
     // Move the page clock past ten minutes: the quiz hands itself in.
     await page.evaluate(() => {
@@ -428,10 +430,12 @@ export default function learningUseCases(useCase) {
       await test.getByRole('radio', { name: 'Within a day' }).click()
       await press('Finish test')
       await test.getByRole('alert').filter({ hasText: 'Answer every question' }).waitFor()
+      await press('Next question')
       await test.getByRole('radio', { name: 'Six hours without a stop' }).click()
       await press('Finish test')
       await test.getByText('Best result so far: 50%.').waitFor()
       await test.getByRole('radio', { name: 'Within a day' }).click()
+      await press('Next question')
       await test.getByRole('radio', { name: 'Short sessions with breaks' }).click()
       await press('Finish test')
       await heading('Course completed')
@@ -456,5 +460,84 @@ export default function learningUseCases(useCase) {
     // Parents see announcements but not the students' discussion or the class link.
     assert.equal(await page.getByText('Why is my shadow longer').count(), 0)
     assert.equal(await page.getByRole('link', { name: /^Join / }).count(), 0)
+  })
+
+  useCase('LMS-21', 'Create a quiz for a lesson with AI as a teacher', async ({ openTab }) => {
+    const { page, dialog, press, view, heading, openClass } = await lms(openTab, logins.teacher)
+    await openClass('Science')
+    await heading('Science, Class 7 LMS')
+    await view('Lessons')
+    await press('Add a quiz to Echoes')
+    const writer = dialog.getByRole('group', { name: 'Create with AI' })
+    await writer.getByLabel('Topic (optional)').fill('Echoes in a hall')
+    await writer.getByLabel('Questions').fill('25')
+    await writer.getByRole('button', { name: 'Write 25 questions' }).click()
+    await writer.getByRole('alert').filter({ hasText: 'from 1 to 20' }).waitFor()
+    // Enter asks for the questions. It does not save the quiz.
+    await writer.getByLabel('Questions').fill('5')
+    await writer.getByLabel('Questions').press('Enter')
+    await writer.getByRole('status').filter({ hasText: '5 questions added' }).waitFor()
+    // Every question can be edited or removed before students see it.
+    await press('Remove question 5')
+    const first = dialog.getByRole('group', { name: 'Question 1' })
+    await first
+      .getByRole('textbox', { name: 'Question', exact: true })
+      .fill('An echo is sound that')
+    await first.getByLabel('Option 1', { exact: true }).fill('Bounces back')
+    await press('Save quiz')
+    await heading('Echoes quiz')
+    await page.getByText('For the lesson “Echoes”').waitFor()
+  })
+
+  useCase('LMS-22', 'Finish a lesson by taking its quiz as a student', async ({ openTab }) => {
+    const { page, button, press, view, follow, heading, confirm, openClass } = await lms(
+      openTab,
+      logins.student,
+    )
+    await openClass('Science')
+    await view('Lessons')
+    await page.getByRole('navigation', { name: 'Lessons' }).getByText('Echoes').click()
+    await heading('Echoes')
+    // Handing in the quiz finishes the lesson, so there is no other way to mark it done.
+    assert.equal(await button('Mark as done').count(), 0)
+    await follow('Take the quiz')
+    await page.getByRole('radio', { name: 'Bounces back' }).click()
+    for (const n of [2, 3, 4]) {
+      await press('Next question')
+      await page.getByText(`Question ${n} of 4`).waitFor()
+      await page.getByRole('radio').nth(1).click()
+    }
+    await press('Hand in')
+    await confirm.getByRole('button', { name: 'Hand in' }).click()
+    await page.getByRole('heading', { name: /^\d of 4 marks$/ }).waitFor()
+    // This teacher chose to show the answers at once.
+    await page
+      .getByText(/Correct answer/)
+      .first()
+      .waitFor()
+    await follow('Back to the lesson')
+    await heading('Echoes')
+    await page.getByText('2 of 4 lessons finished').waitFor()
+    assert.equal(await button('Mark as not done').count(), 0)
+  })
+
+  useCase('LMS-23', 'See how the class did in a quiz as a teacher', async ({ openTab }) => {
+    const { page, dialog, press, view, heading, openClass } = await lms(openTab, logins.teacher)
+    await page.getByRole('region', { name: 'Quiz results' }).getByText('Mirrors check').waitFor()
+    await openClass('Science')
+    await view('Lessons')
+    await page.getByRole('link', { name: 'Quiz for Mirrors and reflection: 1 of 3 taken' }).click()
+    await heading('1 of 3 took the quiz')
+    await page.getByText('Not yet: Tanvi Rao, Esha Pillai.').waitFor()
+    await page.getByText('1 student chose “60°”. The answer is “30°”.').waitFor()
+    await press('Suggest what to reteach')
+    await page.getByRole('button', { name: 'Suggest again' }).waitFor()
+    // A practice quiz starts from the questions the class missed.
+    await press('Make a practice quiz')
+    assert.match(
+      await dialog.getByLabel('Topic', { exact: true }).inputValue(),
+      /flat mirror at 30°/,
+    )
+    await press('Cancel')
   })
 }

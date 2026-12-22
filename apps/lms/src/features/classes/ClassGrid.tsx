@@ -1,6 +1,7 @@
 import NextLink from 'next/link'
 import type { ClassCard } from '@campus/contracts'
 import { classLink } from '../shared/Frame'
+import { SubjectCover } from '../shared/subject'
 import { className, count, nextLabel } from '../shared/time'
 
 export function ClassGrid({ classes, today }: { classes: ClassCard[]; today: string }) {
@@ -21,10 +22,7 @@ export function ClassGrid({ classes, today }: { classes: ClassCard[]; today: str
       <div className="lms-cards">
         {classes.map((x) => (
           <NextLink className="panel lms-card" key={x.sectionId + x.subjectId} href={classLink(x)}>
-            <span className={`avatar tone${x.grade % 6}`} aria-hidden>
-              {x.grade}
-              {x.section.slice(0, 1)}
-            </span>
+            <SubjectCover subject={x.subject} />
             <strong>{x.subject}</strong>
             <span>{className(x)}</span>
             <small>{x.teachers.join(', ') || 'Teacher not set'}</small>

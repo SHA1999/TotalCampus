@@ -2,12 +2,12 @@
 
 Open **LMS** from My apps. Teachers, students and parents use the same four pages. Use fictional data only.
 
-| Page | Teachers | Students and parents |
-| --- | --- | --- |
-| LMS | The lecture that is on, today's lectures, work to mark, questions to answer and classes | The lecture that is on, today's lectures, work to do, announcements and subjects |
-| My classes | Lectures by week, lessons, classwork, student progress, discussion and the question bank for each class | Lessons with progress, lectures by week, classwork and discussion for each subject |
-| Classwork | Assignments and quizzes, answers, marks and feedback | Work to do, handing in, marks and feedback |
-| Courses | Self-paced courses, their final test and learners | Courses for the student's class, progress and certificates |
+| Page       | Teachers                                                                                                               | Students and parents                                                                                                |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| LMS        | What is waiting, the lecture that is on, today's lectures, work to mark, questions to answer, quiz results and classes | What to do next, lessons finished, the lecture that is on, today's lectures, work to do, announcements and subjects |
+| My classes | Lectures by week, lessons, classwork, student progress, discussion and the question bank for each class                | Lessons with progress, lectures by week, classwork and discussion for each subject                                  |
+| Classwork  | Assignments and quizzes, answers, marks and feedback                                                                   | Work to do, handing in, marks and feedback                                                                          |
+| Courses    | Self-paced courses, their final test and learners                                                                      | Courses for the student's class, progress and certificates                                                          |
 
 The sample **Learning** page from the first demo stays for the Admin, Moderator, Batch Evaluator and Course Creator roles. It is separate from the platform.
 
@@ -21,6 +21,8 @@ With the demo running, `pnpm demo:learning` adds Class 7 LMS to Maple Grove with
 - A **lecture** is one timetable period on a real date. It skips weekly days off and holidays. A teacher can add a topic, a note and a lesson. A written lecture stays as it was when the weekly timetable changes later.
 - **Units and lessons** belong to a subject, class and academic year. All sections share them, so any teacher of that subject in that class can edit them. Drafts are hidden from students.
 - **Classwork** belongs to one class. An assignment takes text, a link or files. A quiz has questions with one correct option. It can have a time limit and a different question order for each student.
+- A quiz can belong to one **lesson**. It shows at the end of that lesson, and handing it in finishes the lesson. A lesson has one quiz in each class.
+- **Quiz results** are counted from the answers: who took it, the average, highest and lowest marks, how marks spread, and which wrong option was chosen most.
 - **Files** are stored once, in encrypted parts of 4 MB, and attached to lessons, lectures, classwork or answers. The parts are in [object storage](object-storage.md).
 - The **online class** settings hold one meeting link for a class and say whether its students may post. A lecture can have its own link and a recording link.
 - The **question bank** belongs to a subject and class, and carries over each year. A quiz copies its questions, so a later change in the bank does not alter it.
@@ -32,7 +34,8 @@ Students, sections, subjects, rooms, periods, holidays and teachers come from th
 ## Rules
 
 - A student can change an assignment until the teacher marks it. Late work is accepted and flagged.
-- A quiz can be answered once, up to the end of its due date. It is marked at once. The correct answers show after the due date, to students who answered.
+- A quiz can be answered once, up to the end of its due date. It is marked at once. The correct answers and the reasons show after the due date, or at once if the teacher chose that, and only to students who answered.
+- A lesson with an open quiz is finished by handing in the quiz, so the pages do not offer Mark as done for it.
 - After the first answer, the questions, maximum marks and publishing of that work cannot change.
 - A lesson that a student finished or a lecture uses cannot be deleted. Unpublish it instead.
 - The server keeps the time rules in India time.
@@ -46,14 +49,14 @@ Students, sections, subjects, rooms, periods, holidays and teachers come from th
 
 ## Who can do what
 
-| Role | Access |
-| --- | --- |
-| Admin, ERP Admin, Moderator | Every class |
-| Education User | Classes the timetable gives them, and the courses they create |
-| Course Creator | Lessons and question banks for every class, and every course. No answers or marks |
-| Batch Evaluator | Marks for every class. Cannot edit lessons or set work |
-| Student | Their own lessons, progress and answers |
-| Parent | Reads the same pages for a child with a verified link. Cannot hand in work, post or join a lecture |
+| Role                        | Access                                                                                             |
+| --------------------------- | -------------------------------------------------------------------------------------------------- |
+| Admin, ERP Admin, Moderator | Every class                                                                                        |
+| Education User              | Classes the timetable gives them, and the courses they create                                      |
+| Course Creator              | Lessons and question banks for every class, and every course. No answers or marks                  |
+| Batch Evaluator             | Marks for every class. Cannot edit lessons or set work                                             |
+| Student                     | Their own lessons, progress and answers                                                            |
+| Parent                      | Reads the same pages for a child with a verified link. Cannot hand in work, post or join a lecture |
 
 Student and parent sign-ins are linked in the ERP. See the [portal guide](portal.md). When the timetable gives a class to another teacher, the earlier teacher loses access on the next request.
 
@@ -63,30 +66,32 @@ Migration 017 adds the tables with forced row security by school and class. Stud
 
 A video player cannot send the session header. The API therefore gives a signed address that opens one file for four hours. It checks the person's access again on every request, so the address stops working when access ends. Anyone who receives the address can use it until then.
 
-| Endpoint | Use |
-| --- | --- |
-| GET /learning/teaching | Today's lectures, classes and work for staff |
-| GET /learning/classes/:section/:subject | One class and one week |
-| POST /learning/units, /lessons, /move, /remove | Change lessons, or delete unused content |
-| POST /learning/lectures | Write about one lecture |
-| POST /learning/work | Create or edit classwork |
-| GET /learning/work/:id, POST /learning/work/:id/marks | Read and mark answers |
-| GET /learning/students, /learning/students/:id | The caller's students, and one student's week |
-| GET /learning/students/:id/subjects/:subject | Published lessons |
-| POST /learning/students/:id/lessons/:lesson | Mark a lesson as done |
-| GET, POST /learning/students/:id/work/:work | Read or hand in work |
-| POST /learning/students/:id/work/:work/start, /answers | Start a timed quiz and save its answers |
-| POST /learning/files, /learning/files/:id/parts/:part | Upload a file in parts |
-| GET /learning/files/:id, /learning/media/:ticket | Get the signed address of a file, and read it |
-| POST /learning/rooms | Online link and discussion setting of a class |
-| GET /learning/classes/:section/:subject/posts, POST /learning/posts, /learning/posts/:id/remove | Discussion for teachers |
+| Endpoint                                                                                                 | Use                                                    |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| GET /learning/teaching                                                                                   | Today's lectures, classes and work for staff           |
+| GET /learning/classes/:section/:subject                                                                  | One class and one week                                 |
+| POST /learning/units, /lessons, /move, /remove                                                           | Change lessons, or delete unused content               |
+| POST /learning/lectures                                                                                  | Write about one lecture                                |
+| POST /learning/work                                                                                      | Create or edit classwork                               |
+| GET /learning/work/:id, POST /learning/work/:id/marks                                                    | Read and mark answers                                  |
+| GET /learning/students, /learning/students/:id                                                           | The caller's students, and one student's week          |
+| GET /learning/students/:id/subjects/:subject                                                             | Published lessons                                      |
+| POST /learning/students/:id/lessons/:lesson                                                              | Mark a lesson as done                                  |
+| GET, POST /learning/students/:id/work/:work                                                              | Read or hand in work                                   |
+| POST /learning/students/:id/work/:work/start, /answers                                                   | Start a timed quiz and save its answers                |
+| POST /learning/files, /learning/files/:id/parts/:part                                                    | Upload a file in parts                                 |
+| GET /learning/files/:id, /learning/media/:ticket                                                         | Get the signed address of a file, and read it          |
+| POST /learning/rooms                                                                                     | Online link and discussion setting of a class          |
+| GET /learning/classes/:section/:subject/posts, POST /learning/posts, /learning/posts/:id/remove          | Discussion for teachers                                |
 | GET, POST /learning/students/:id/subjects/:subject/posts, POST /learning/students/:id/posts/:post/remove | Discussion for students, and announcements for parents |
-| GET /learning/classes/:section/:subject/questions, POST /learning/questions | Question bank |
-| POST /learning/copy | Copy last year's lessons |
-| GET, POST /learning/courses, GET /learning/courses/:id | Courses for staff |
-| GET /learning/students/:id/courses, /courses/:course, POST /courses/:course/test | Courses for a student, and the final test |
+| GET /learning/classes/:section/:subject/questions, POST /learning/questions                              | Question bank                                          |
+| POST /learning/copy                                                                                      | Copy last year's lessons                               |
+| GET, POST /learning/courses, GET /learning/courses/:id                                                   | Courses for staff                                      |
+| GET /learning/students/:id/courses, /courses/:course, POST /courses/:course/test                         | Courses for a student, and the final test              |
 
 Covered by [learning checks](../tests/learning-checks.mjs) and [online learning checks](../tests/online-learning-checks.mjs) in both schools and a [browser journey](../tests/learning-browser.mjs).
+
+Teachers can draft quizzes and lessons with [AI](ai.md).
 
 ## Not included
 

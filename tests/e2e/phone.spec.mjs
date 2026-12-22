@@ -192,4 +192,28 @@ export default function phoneUseCases(useCase) {
       await fits('Alerts')
     },
   )
+
+  useCase('PHN-06', 'Finish a lesson with its quiz on the phone', async ({ openTab }) => {
+    const { page, title, tap, sheet, press, menu, fits } = await phone(openTab, logins.student)
+    await menu('Lessons')
+    await tap(/^S Science|^Science/)
+    await tap(/Mirrors and reflection/)
+    await page.getByRole('heading', { name: 'Mirrors and reflection', level: 2 }).waitFor()
+    await fits('Lesson with a quiz')
+    await press('Take the quiz')
+    await title('Mirrors check')
+    for (const [answer, next] of [
+      ['30°', 'Next question'],
+      ['A mirror is smooth', 'Next question'],
+      ['It stops', 'Finish'],
+    ]) {
+      await page.locator('label', { hasText: answer }).click()
+      await press(next)
+    }
+    await sheet.getByRole('button', { name: 'Hand in' }).click()
+    await sheet.getByRole('heading', { name: 'Handed in' }).waitFor()
+    await page.keyboard.press('Escape')
+    await page.getByText('Bouncing back is called reflection.').waitFor()
+    await fits('Quiz answers')
+  })
 }

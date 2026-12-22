@@ -7,6 +7,7 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { useReport } from '@campus/workspace/features/forms/shared'
 import { Pending } from '../shared/Frame'
 import { count } from '../shared/time'
+import { QuizWriter, type QuizStart } from '../ai/QuizWriter'
 import {
   blank,
   MarksField,
@@ -42,9 +43,16 @@ export function useQuestions(saved: QuizQuestion[], first = true) {
 export function QuizBuilder({
   quiz: { questions, setQuestions, add, addBlank },
   bank,
+  lesson,
+  start,
+  topic,
   optional = false,
 }: {
   quiz: ReturnType<typeof useQuestions>
+  // What AI should write about. The topic is reported back once it has written.
+  lesson?: { id: string; title: string }
+  start?: QuizStart
+  topic?: (topic: string) => void
   bank?: Pick<ClassCard, 'sectionId' | 'subjectId'>
   optional?: boolean
 }) {
@@ -52,6 +60,18 @@ export function QuizBuilder({
   const total = questions.reduce((sum, q) => sum + (Number(q.marks) || 0), 0)
   return (
     <div className="full lms-builder">
+      {bank && (
+        <QuizWriter
+          at={bank}
+          lesson={lesson}
+          start={start}
+          written={questions.map((q) => q.prompt.trim()).filter(Boolean)}
+          add={(list, about) => {
+            add(list)
+            topic?.(about)
+          }}
+        />
+      )}
       {questions.map((q, i) => {
         const change = (fields: Partial<Draft>) =>
           setQuestions(questions.map((x) => (x.key === q.key ? { ...x, ...fields } : x)))

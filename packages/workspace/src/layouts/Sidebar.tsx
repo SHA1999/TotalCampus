@@ -5,6 +5,7 @@ import {
   ShieldCheck,
   ScrollText,
   KeyRound,
+  Sparkles,
   BriefcaseBusiness,
   ChartColumn,
   ContactRound,
@@ -46,11 +47,11 @@ import { type App, type Workspace } from '@campus/contracts'
 import { Tooltip } from '@campus/ui'
 import { OwnAvatar } from '../features/photos/Photos'
 import { day } from '../lib/format'
-import { navGroups, sections, allowed, Page, todayOrLate } from './navigation'
+import { navGroups, sections, settingsPages, allowed, Page, todayOrLate } from './navigation'
 import { Logo } from './Logo'
 
 const icons: Record<
-  Exclude<Page, 'Apps' | App | 'Team access' | 'Audit log' | 'Security' | 'Phone app'>,
+  Exclude<Page, 'Apps' | App | 'Team access' | 'Audit log' | 'AI' | 'Security' | 'Phone app'>,
   LucideIcon
 > = {
   Leads: Inbox,
@@ -142,7 +143,7 @@ export function Sidebar({
         <ChevronsUpDown size={15} />
       </button>
       <nav>
-        {((app ? [app] : ['Apps', ...pms.apps, 'Team access', 'Audit log', 'Security']) as Page[])
+        {((app ? [app] : ['Apps', ...pms.apps, ...settingsPages]) as Page[])
           .filter((x) => allowed(x, pms))
           .map((x) => {
             const Icon =
@@ -152,17 +153,19 @@ export function Sidebar({
                   ? ShieldCheck
                   : x === 'Audit log'
                     ? ScrollText
-                    : x === 'Security'
-                      ? KeyRound
-                      : x === 'CRM'
-                        ? Handshake
-                        : x === 'ERP'
-                          ? Building2
-                          : x === 'LMS'
-                            ? BookOpen
-                            : x === 'Portal'
-                              ? House
-                              : BriefcaseBusiness
+                    : x === 'AI'
+                      ? Sparkles
+                      : x === 'Security'
+                        ? KeyRound
+                        : x === 'CRM'
+                          ? Handshake
+                          : x === 'ERP'
+                            ? Building2
+                            : x === 'LMS'
+                              ? BookOpen
+                              : x === 'Portal'
+                                ? House
+                                : BriefcaseBusiness
             return (
               <button
                 key={x}

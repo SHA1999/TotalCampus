@@ -182,4 +182,35 @@ export default function accessUseCases(useCase) {
     await page.keyboard.press('Escape')
     assert.equal(await page.locator('.own-photo img').count(), 0)
   })
+
+  useCase('ACC-07', 'Choose the AI provider for teachers', async ({ openTab, call }) => {
+    const { page, dialog, button, press, heading, fits } = await openTab()
+    await press('School settings')
+    await page
+      .getByRole('navigation', { name: 'School settings' })
+      .getByRole('button', { name: 'AI', exact: true })
+      .click()
+    await heading('AI')
+    await heading('Teachers see sample text')
+    for (const name of ['Claude', 'ChatGPT', 'Gemini', 'Custom provider'])
+      await page.getByRole('region', { name, exact: true }).getByText('Not connected').waitFor()
+    // The demo never contacts an outside service, so a key cannot be added here.
+    assert.ok(await button('Add key').first().isDisabled())
+    await page.getByLabel('Requests a day').fill('0')
+    await press('Save limit')
+    await page.getByRole('alert').first().waitFor()
+    await page.getByLabel('Requests a day').fill('40')
+    await press('Save limit')
+    await page.getByText('Daily limit saved').waitFor()
+    await page.getByText(/of 40 requests today/).waitFor()
+    await press('Turn AI off')
+    await heading('AI is off')
+    const { token } = (await call('demo', null, { school: 'maple' })).data
+    assert.equal((await call('ai/status', token)).data.ready, false)
+    await press('Use sample text')
+    await heading('Teachers see sample text')
+    assert.equal(await dialog.count(), 0)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await fits('AI settings')
+  })
 }

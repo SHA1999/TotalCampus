@@ -34,6 +34,8 @@ body:has(.m-app) {
   max-width: 480px;
   min-height: 100dvh;
   margin: 0 auto;
+  /* A page that slides in must not widen the screen. */
+  overflow-x: clip;
   background: var(--ground);
   font-size: 15px;
   line-height: 1.4;

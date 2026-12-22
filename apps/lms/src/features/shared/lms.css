@@ -234,10 +234,6 @@ a.lms-now:hover,
   font-size: 13px;
   transition: border-color 0.15s;
 }
-.lms-card .avatar {
-  margin-bottom: 9px;
-  border-radius: 10px;
-}
 .lms-card strong {
   font-size: 15px;
   font-weight: 620;
@@ -402,7 +398,6 @@ a.lms-now:hover,
   padding-top: 18px;
   border-top: 1px solid var(--edge);
 }
-.lms-text p,
 .lms-plain {
   max-width: 72ch;
   white-space: pre-wrap;
@@ -513,39 +508,6 @@ a.lms-now:hover,
 }
 .lms-form .grid {
   padding: 0;
-}
-.lms-ask {
-  display: grid;
-  gap: 7px;
-}
-.lms-ask legend {
-  margin-bottom: 8px;
-  padding: 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.lms-ask legend small {
-  margin-left: 6px;
-  color: var(--sub);
-  font-weight: 430;
-}
-.lms-ask label {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 11px 13px;
-  border: 1px solid var(--edge);
-  border-radius: 9px;
-  font-size: 13.5px;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
-.lms-ask label:hover,
-.lms-ask label:has(:checked) {
-  border-color: var(--ring);
-}
-.lms-ask label:has(:checked) {
-  background: var(--shade);
 }
 .finance-page input[type='radio'],
 .modal .grid .lms-option input[type='radio'] {

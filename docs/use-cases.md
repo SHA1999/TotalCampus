@@ -660,6 +660,23 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 **Who:** Parent. **Where:** LMS → **My classes** → the subject → **Announcements**.
 **Example:** Suresh Rao reads that the class should bring some thick card for the next lecture. Parents do not see the students' discussion or the Join link.
 
+### LMS-21 Create a quiz for a lesson with AI as a teacher
+
+**Who:** Teacher. **Where:** the class → **Lessons** → **Add quiz** beside a lesson, or LMS → **Create a quiz**.
+**Example:** Leela presses **Add quiz** beside Echoes, enters the topic "Echoes in a hall" and asks for 5 questions. They appear in the form with four options, the correct answer and the reason. She removes one, rewrites another and saves. The quiz now belongs to the lesson Echoes.
+**Checks:** 25 questions at once are refused. Enter in the AI box asks for questions and does not save the quiz. Students see nothing until the quiz is saved.
+
+### LMS-22 Finish a lesson by taking its quiz as a student
+
+**Who:** Student. **Where:** the subject → the lesson → **Take the quiz**.
+**Example:** Tanvi opens Echoes and takes the quiz at its end, one question at a time. Handing it in shows her marks, the correct answers and why each is right, and the lesson counts as finished.
+**Checks:** a lesson with an open quiz has no **Mark as done** button, and a lesson finished by a quiz cannot be marked as not done.
+
+### LMS-23 See how the class did in a quiz as a teacher
+
+**Who:** Teacher. **Where:** LMS → **Quiz results**, or the class → **Lessons** → the quiz.
+**Example:** Leela sees that 1 of 3 students took Mirrors check, who has not, the average, highest and lowest marks, and that one student chose 60° where the answer is 30°. She asks AI what to teach again, and opens a practice quiz that starts from the missed question.
+
 ## Phone app: students and parents
 
 Families open `/m` on a phone. It shows the same records as the portal and LMS, and follows the same rules. These use cases follow the learning demo family: **Tanvi Rao** in Class 7 LMS and her father **Suresh Rao**.
@@ -689,6 +706,11 @@ Families open `/m` on a phone. It shows the same records as the portal and LMS, 
 
 **Who:** Parent. **Where:** `/m` → **Messages** and **Alerts**.
 **Example:** Suresh asks the Science teacher which torch to buy, reads the answer and replies. He then marks every alert read and turns off in-app alerts for notices. SMS stays unavailable until the school sets it up.
+
+### PHN-06 Finish a lesson with its quiz on the phone
+
+**Who:** Student. **Where:** `/m` → **Lessons** → the subject → the lesson → **Take the quiz**.
+**Example:** Tanvi reads Mirrors and reflection, takes Mirrors check and hands it in. The answers appear with the reason for each, and the lesson is finished.
 
 ## Online admissions and certificates
 
@@ -796,7 +818,7 @@ Families open `/m` on a phone. It shows the same records as the portal and LMS, 
 ### ACC-05 Open school settings from any app
 
 **Who:** Administrator. **Where:** the **School settings** (gear) button in the header.
-**Example:** While working in CRM Leads, the administrator presses **School settings** and lands on **Team access**, which opens in the main shell with no CRM sidebar. The **Audit log** and **Security** tabs move between the three settings pages, and **Apps** returns to My apps.
+**Example:** While working in CRM Leads, the administrator presses **School settings** and lands on **Team access**, which opens in the main shell with no CRM sidebar. The **Audit log**, **AI** and **Security** tabs move between the four settings pages, and **Apps** returns to My apps.
 **Checks:** settings pages have no app sidebar, and the header shows the school settings tabs instead.
 
 ### ACC-06 Add your own profile photo
@@ -805,13 +827,20 @@ Families open `/m` on a phone. It shows the same records as the portal and LMS, 
 **Example:** The administrator chooses a photo, moves it with the arrow keys and saves it. It shows in the header and the sidebar of every app. **Remove photo** brings the initials back.
 **Checks:** a text file renamed to .jpg is refused, and the photo window fits a phone.
 
+### ACC-07 Choose the AI provider for teachers
+
+**Who:** Administrator. **Where:** **School settings** → **AI**.
+**Example:** The administrator sees Claude, ChatGPT, Gemini and a custom provider. On a live server they add an API key, choose a model and teachers can use it at once. The demo contacts no outside service, so it shows sample text and the key buttons are off. They set a limit of 40 requests a day, turn AI off and turn the sample text on again.
+**Checks:** a limit of 0 is refused, and while AI is off teachers are told that it is not set up.
+
 ## Not covered by browser tests yet
 
-| Capability                                                                                         | Why                                                                                                  | Where it is tested instead                                                 |
-| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Promote a student or repeat a class                                                                | The API supports it but no screen opens the annual history dialog yet                                | `tests/progression-checks.mjs`                                             |
-| Close a financial year                                                                             | Needs an earlier financial year with postings, which the fresh demo does not have                    | `tests/finance-checks.mjs`                                                 |
-| CRM Viewer, Contractor and restricted HR roles                                                     | Role filtering is checked at the API (ACC-04 covers the ERP sidebar for accounts and teaching roles) | `tests/app-roles.test.mjs`, `tests/journey.test.mjs` and the module checks |
-| Live Gmail, WhatsApp, MSG91, Twilio and Exotel connectors                                             | The demo sends nothing outside the machine                                                           | `tests/crm-checks.mjs` and `tests/messaging-checks.mjs` with simulated providers                            |
-| The Join button appearing 15 minutes before an online lecture, and the lecture now on for students | Depends on the time of day                                                                           | `tests/learning-browser.mjs` sets the page clock to check both             |
-| Live Razorpay payments and refunds                                                                 | The demo uses the sandbox gateway only                                                               | `tests/online-fee-checks.mjs`                                              |
+| Capability                                                                                         | Why                                                                                                  | Where it is tested instead                                                       |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Promote a student or repeat a class                                                                | The API supports it but no screen opens the annual history dialog yet                                | `tests/progression-checks.mjs`                                                   |
+| Close a financial year                                                                             | Needs an earlier financial year with postings, which the fresh demo does not have                    | `tests/finance-checks.mjs`                                                       |
+| CRM Viewer, Contractor and restricted HR roles                                                     | Role filtering is checked at the API (ACC-04 covers the ERP sidebar for accounts and teaching roles) | `tests/app-roles.test.mjs`, `tests/journey.test.mjs` and the module checks       |
+| Live Gmail, WhatsApp, MSG91, Twilio and Exotel connectors                                          | The demo sends nothing outside the machine                                                           | `tests/crm-checks.mjs` and `tests/messaging-checks.mjs` with simulated providers |
+| The Join button appearing 15 minutes before an online lecture, and the lecture now on for students | Depends on the time of day                                                                           | `tests/learning-browser.mjs` sets the page clock to check both                   |
+| Live Claude, ChatGPT, Gemini and custom AI providers                                               | The demo contacts no outside service                                                                 | `tests/ai.test.mjs` with simulated providers                                     |
+| Live Razorpay payments and refunds                                                                 | The demo uses the sandbox gateway only                                                               | `tests/online-fee-checks.mjs`                                                    |

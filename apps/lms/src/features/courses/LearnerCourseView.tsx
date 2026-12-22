@@ -74,6 +74,7 @@ export function LearnerCourseView({ id, child, link }: Learner & { id: string })
       <LessonReader
         child={child}
         course={course.data}
+        link={link}
         reload={reload}
         chosen={lesson}
         choose={(x) => router.push(link('courses', { course: id, lesson: x }))}

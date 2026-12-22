@@ -102,7 +102,7 @@ export function LessonsScreen() {
 }
 
 export function SubjectScreen() {
-  const { child, parent, route, toast } = usePhone()
+  const { child, parent, route, toast, go } = usePhone()
   const token = useToken()
   const base = 'learning/students/' + child.id
   const learning = useData<Learning>(base)
@@ -117,6 +117,9 @@ export function SubjectScreen() {
     lessons.find((x) => x.id === chosen) ?? lessons.find((x) => !x.finished) ?? lessons[0]
   const at = lessons.indexOf(lesson)
   const own = !parent && child.active
+  const quiz = lesson?.quiz
+  // An open quiz is what finishes its lesson, and an answer cannot be taken back.
+  const byQuiz = !!quiz && (!!quiz.submitted || !quiz.closed)
   const read = (x: LearnerLesson) => {
     setChosen(x.id)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -154,7 +157,28 @@ export function SubjectScreen() {
             )}
             <FileList files={lesson.files} />
             <Problem>{problem}</Problem>
-            {own && (
+            {quiz && (
+              <>
+                <p className="m-note">
+                  {quiz.submitted
+                    ? `${quiz.title}: ${quiz.marks === null ? 'handed in' : `${quiz.marks} of ${quiz.maximum} marks`}`
+                    : quiz.closed
+                      ? `${quiz.title} is closed.`
+                      : `${quiz.title}, ${count(quiz.count, 'question')}. Handing it in finishes this lesson.`}
+                </p>
+                <button
+                  className={'m-button' + (quiz.submitted || quiz.closed || !own ? ' soft' : '')}
+                  onClick={() => go('task', quiz.id)}
+                >
+                  {quiz.submitted
+                    ? 'See the answers'
+                    : quiz.closed || !own
+                      ? 'Open quiz'
+                      : 'Take the quiz'}
+                </button>
+              </>
+            )}
+            {own && !byQuiz && (
               <button
                 className={'m-button' + (lesson.finished ? ' soft' : '')}
                 disabled={busy}

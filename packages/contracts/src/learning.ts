@@ -267,6 +267,9 @@ export type WorkRow = {
   students: number
   submitted: number
   toMark: number
+  // The lesson a quiz finishes, and the average percentage of the marked answers.
+  lessonId: string | null
+  average: number | null
 }
 export type Teaching = {
   today: string

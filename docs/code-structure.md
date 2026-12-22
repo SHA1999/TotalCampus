@@ -4,52 +4,52 @@ This guide describes the runnable demo. [Architecture](architecture.md) covers t
 
 ## Where a change belongs
 
-| Change | Start here |
-| --- | --- |
-| Add a URL or rename a navigation item | The owning app’s `src/app/**/page.tsx`, `packages/workspace/zones.mjs` for new prefixes and `packages/workspace/src/layouts/{navigation.ts,Sidebar.tsx}` |
-| Change session loading or school switching | `packages/workspace/src/layouts/WorkspaceShell.tsx` and `layouts/workspace.ts` |
-| Change record lists, filters or pagination state | `packages/workspace/src/features/records` |
-| Change enquiry fields, stage labels or the lesson preview | `packages/workspace/src/features/admissions` or `apps/lms/src/features/learning` |
-| Change a CRM screen | `apps/crm/src/features/crm`, with forms in `editor` and conversations in `inbox` |
-| Change fee billing or accounting | `apps/erp/src/features` and `packages/domain/src/{ledger,accounting,billing}.ts` |
-| Change purchasing, stock or assets | `apps/erp/src/features/{purchasing,stock,assets}` and `packages/domain/src/{purchasing,stock,assets}.ts` |
-| Change classes, lessons or classwork | `apps/lms/src/features`, `packages/domain/src/teaching.ts`, `classwork.ts`, `learner.ts`, `lectures.ts` and migration 017 |
-| Change learning files, discussion, the question bank or self-paced courses | `apps/lms/src/features`, `packages/domain/src/files.ts`, `discussion.ts`, `questions.ts`, `openCourses.ts` and migration 018 |
-| Change the family portal | `apps/portal/src/features`, `packages/domain/src/portal.ts` and migration 016 |
-| Change the phone app for students and parents | `apps/portal/src/features/mobile`. Quiz answers, files and lecture times are shared with LMS in `packages/workspace/src/features/{work,files}` and `lib/lectures.ts` |
-| Change transport, hostel or notices | `apps/erp/src/features/{services,notices}` and `packages/domain/src/{services,notices}.ts` |
-| Change alerts or family messages | `apps/erp/src/features/{notifications,messages}`, `apps/portal/src/features/{AlertsView,MessagesView}.tsx`, `packages/domain/src/notifications.ts` and migration 021 |
-| Change the timetable or attendance | `apps/erp/src/features/{timetable,attendance}` and `packages/domain/src/{timetable,attendance}.ts` |
-| Change exams or report cards | `apps/erp/src/features/exams` and `packages/domain/src/exams.ts` |
-| Change staff, leave or payroll | `apps/hrms/src/features` and `packages/domain/src/{staff,payroll}.ts` |
-| Change a control used across screens | `packages/ui/src` and `packages/ui/styles.css` |
-| Change the HTTP transport | `packages/api-client/src/index.ts` and `apps/web/next.config.mjs` |
-| Change request validation or response types | `packages/contracts` |
-| Change an endpoint or authentication | `apps/api/src/*.controller.ts` and `session.ts` |
-| Change Keycloak sign-in, the realm or the page guard | `apps/api/src/{gate,oidc.controller,accounts}.ts`, `packages/domain/src/identity.ts`, `packages/integrations/src/keycloak*.ts`, `packages/workspace/src/guard.ts`, `infra/keycloak` and migration 040 |
-| Change the built-in sign-in, sessions or the audit log | `apps/api/src/auth.controller.ts`, `packages/domain/src/security.ts`, `apps/crm/src/features/security`, `packages/workspace/src/features/auth` and migration 019 |
-| Change a workflow or transaction | `packages/domain/src` and `packages/database` |
-| Change profile photos | `packages/workspace/src/features/photos`, `packages/domain/src/photos.ts` and migration 043. See the [guide](profile-photos.md) |
-| Change where files are stored | `packages/storage/src` for providers, `packages/domain/src/objects.ts` for keys, encryption and cleanup, `infra/storage` and migration 042 |
-| Change how an external service receives requests | `packages/integrations/src` |
+| Change                                                                     | Start here                                                                                                                                                                                            |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add a URL or rename a navigation item                                      | The owning app’s `src/app/**/page.tsx`, `packages/workspace/zones.mjs` for new prefixes and `packages/workspace/src/layouts/{navigation.ts,Sidebar.tsx}`                                              |
+| Change session loading or school switching                                 | `packages/workspace/src/layouts/WorkspaceShell.tsx` and `layouts/workspace.ts`                                                                                                                        |
+| Change record lists, filters or pagination state                           | `packages/workspace/src/features/records`                                                                                                                                                             |
+| Change enquiry fields, stage labels or the lesson preview                  | `packages/workspace/src/features/admissions` or `apps/lms/src/features/learning`                                                                                                                      |
+| Change a CRM screen                                                        | `apps/crm/src/features/crm`, with forms in `editor` and conversations in `inbox`                                                                                                                      |
+| Change fee billing or accounting                                           | `apps/erp/src/features` and `packages/domain/src/{ledger,accounting,billing}.ts`                                                                                                                      |
+| Change purchasing, stock or assets                                         | `apps/erp/src/features/{purchasing,stock,assets}` and `packages/domain/src/{purchasing,stock,assets}.ts`                                                                                              |
+| Change classes, lessons or classwork                                       | `apps/lms/src/features`, `packages/domain/src/teaching.ts`, `classwork.ts`, `learner.ts`, `lectures.ts` and migration 017                                                                             |
+| Change learning files, discussion, the question bank or self-paced courses | `apps/lms/src/features`, `packages/domain/src/files.ts`, `discussion.ts`, `questions.ts`, `openCourses.ts` and migration 018                                                                          |
+| Change the family portal                                                   | `apps/portal/src/features`, `packages/domain/src/portal.ts` and migration 016                                                                                                                         |
+| Change the phone app for students and parents                              | `apps/portal/src/features/mobile`. Quiz answers, files and lecture times are shared with LMS in `packages/workspace/src/features/{work,files}` and `lib/lectures.ts`                                  |
+| Change transport, hostel or notices                                        | `apps/erp/src/features/{services,notices}` and `packages/domain/src/{services,notices}.ts`                                                                                                            |
+| Change alerts or family messages                                           | `apps/erp/src/features/{notifications,messages}`, `apps/portal/src/features/{AlertsView,MessagesView}.tsx`, `packages/domain/src/notifications.ts` and migration 021                                  |
+| Change the timetable or attendance                                         | `apps/erp/src/features/{timetable,attendance}` and `packages/domain/src/{timetable,attendance}.ts`                                                                                                    |
+| Change exams or report cards                                               | `apps/erp/src/features/exams` and `packages/domain/src/exams.ts`                                                                                                                                      |
+| Change staff, leave or payroll                                             | `apps/hrms/src/features` and `packages/domain/src/{staff,payroll}.ts`                                                                                                                                 |
+| Change a control used across screens                                       | `packages/ui/src` and `packages/ui/styles.css`                                                                                                                                                        |
+| Change the HTTP transport                                                  | `packages/api-client/src/index.ts` and `apps/web/next.config.mjs`                                                                                                                                     |
+| Change request validation or response types                                | `packages/contracts`                                                                                                                                                                                  |
+| Change an endpoint or authentication                                       | `apps/api/src/*.controller.ts` and `session.ts`                                                                                                                                                       |
+| Change Keycloak sign-in, the realm or the page guard                       | `apps/api/src/{gate,oidc.controller,accounts}.ts`, `packages/domain/src/identity.ts`, `packages/integrations/src/keycloak*.ts`, `packages/workspace/src/guard.ts`, `infra/keycloak` and migration 040 |
+| Change the built-in sign-in, sessions or the audit log                     | `apps/api/src/auth.controller.ts`, `packages/domain/src/security.ts`, `apps/crm/src/features/security`, `packages/workspace/src/features/auth` and migration 019                                      |
+| Change a workflow or transaction                                           | `packages/domain/src` and `packages/database`                                                                                                                                                         |
+| Change profile photos                                                      | `packages/workspace/src/features/photos`, `packages/domain/src/photos.ts` and migration 043. See the [guide](profile-photos.md)                                                                       |
+| Change where files are stored                                              | `packages/storage/src` for providers, `packages/domain/src/objects.ts` for keys, encryption and cleanup, `infra/storage` and migration 042                                                            |
+| Change how an external service receives requests                           | `packages/integrations/src`                                                                                                                                                                           |
 
 ## Running individual apps
 
 Run **pnpm dev** from the project root to start all six frontends, the API and the worker. The shell on 3000 proxies product pages and assets to the other five servers. The shell contains no product pages or imports. Each product owns its routes and has a unique asset prefix. Each product uses its own sidebar on both direct and proxied URLs. On the shell origin, the Apps button in the header returns to the launcher. The commands below are for running just one product with an existing API, when the full dev stack is stopped.
 
-| Project | Command | Loopback port |
-| --- | --- | --- |
-| apps/crm | `pnpm --filter @campus/crm dev` | 3001 |
-| apps/erp | `pnpm --filter @campus/erp dev` | 3002 |
-| apps/lms | `pnpm --filter @campus/lms dev` | 3003 |
-| apps/hrms | `pnpm --filter @campus/hrms dev` | 3004 |
-| apps/portal | `pnpm --filter @campus/portal dev` | 3005 |
+| Project     | Command                            | Loopback port |
+| ----------- | ---------------------------------- | ------------- |
+| apps/crm    | `pnpm --filter @campus/crm dev`    | 3001          |
+| apps/erp    | `pnpm --filter @campus/erp dev`    | 3002          |
+| apps/lms    | `pnpm --filter @campus/lms dev`    | 3003          |
+| apps/hrms   | `pnpm --filter @campus/hrms dev`   | 3004          |
+| apps/portal | `pnpm --filter @campus/portal dev` | 3005          |
 
 Root **pnpm build** creates all six production bundles. **pnpm start** serves the whole stack. Use the same TC_API_PORT at build time and runtime. Each standalone origin has its own cookie, and Keycloak signs the same person in to all of them. Each app has a `src/proxy.ts` that checks the sign-in before it serves a page, and a `/signed-out` page. Configure product ports, path ownership and asset prefixes in `packages/workspace/zones.mjs` and keep individual app scripts in sync.
 
 ## Navigation and state
 
-My apps opens at `/`. App homes are `/crm`, `/erp`, `/lms`, `/hrms` and `/portal`. The phone app for families opens at `/m`. School administrators manage roles at `/access` and read the audit log at `/access/audit`. Everyone manages their own password, two-step sign-in and sessions at `/access/security`. Leads opens at `/admissions`. Append `?lead=<uuid>` to open a full record from either the list or follow-ups. Follow-ups uses `/admissions/follow-ups`. CRM screens use `/crm/inbox`, `/crm/contacts`, `/crm/deals`, `/crm/tasks`, `/crm/calls`, `/crm/reports` and `/crm/settings`. The school pages use `/erp/students`, `/erp/fees`, `/erp/billing`, `/erp/accounting`, `/erp/purchasing`, `/erp/stock`, `/erp/assets`, `/erp/attendance`, `/erp/timetable`, `/erp/exams`, `/erp/transport`, `/erp/hostel`, `/erp/notices`, `/erp/notifications`, `/erp/messages` and `/lms/learning`. The learning platform uses `/lms/classes`, `/lms/classwork` and `/lms/courses`. Their query strings select a class, subject, lesson, work item, course, tab or child. HR pages use `/hrms/staff`, `/hrms/attendance`, `/hrms/leave`, `/hrms/payroll` and `/hrms/me`.
+My apps opens at `/`. App homes are `/crm`, `/erp`, `/lms`, `/hrms` and `/portal`. The phone app for families opens at `/m`. School administrators manage roles at `/access` and read the audit log at `/access/audit`. They connect an AI provider at `/access/ai`. Everyone manages their own password, two-step sign-in and sessions at `/access/security`. Leads opens at `/admissions`. Append `?lead=<uuid>` to open a full record from either the list or follow-ups. Follow-ups uses `/admissions/follow-ups`. CRM screens use `/crm/inbox`, `/crm/contacts`, `/crm/deals`, `/crm/tasks`, `/crm/calls`, `/crm/reports` and `/crm/settings`. The school pages use `/erp/students`, `/erp/fees`, `/erp/billing`, `/erp/accounting`, `/erp/purchasing`, `/erp/stock`, `/erp/assets`, `/erp/attendance`, `/erp/timetable`, `/erp/exams`, `/erp/transport`, `/erp/hostel`, `/erp/notices`, `/erp/notifications`, `/erp/messages` and `/lms/learning`. The learning platform uses `/lms/classes`, `/lms/classwork` and `/lms/courses`. Their query strings select a class, subject, lesson, work item, course, tab or child. HR pages use `/hrms/staff`, `/hrms/attendance`, `/hrms/leave`, `/hrms/payroll` and `/hrms/me`.
 
 Navigation within a product uses the Next.js router. Switching products performs a full page navigation at the shell origin. Each route selects a feature screen. Hooks own filters, mutations and form state. Changing sessions remounts the feature tree so drafts cannot move between schools. URLs identify screens. Selected contacts, open forms and filters remain temporary. The domain filters the workspace using [app permissions](app-access.md). Search within that response runs in memory. Sessions are revalidated through the API on reload and when a hidden tab is shown again.
 

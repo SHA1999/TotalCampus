@@ -1,7 +1,7 @@
 import NextLink from 'next/link'
 import type { LearnerSubject } from '@campus/contracts'
-import { short } from '@campus/ui'
 import type { Link } from '../shared/Frame'
+import { SubjectCover } from '../shared/subject'
 import { nextLabel } from '../shared/time'
 
 export function Progress({
@@ -43,15 +43,13 @@ export function SubjectGrid({
         Subjects
       </h2>
       <div className="lms-cards">
-        {subjects.map((x, i) => (
+        {subjects.map((x) => (
           <NextLink
             className="panel lms-card"
             key={x.subjectId}
             href={link('classes', { subject: x.subjectId })}
           >
-            <span className={`avatar tone${i % 6}`} aria-hidden>
-              {short(x.subject)}
-            </span>
+            <SubjectCover subject={x.subject} />
             <strong>{x.subject}</strong>
             <span>{x.teachers.join(', ') || 'Teacher not set'}</span>
             <Progress subject={x} />

@@ -6,6 +6,7 @@ import { postTime } from '../discussion/Discussion'
 import { classLink, link, Pending } from '../shared/Frame'
 import { DayList, NowPanel, teacherLabels } from '../shared/Lectures'
 import { className, count, useNewDay, useNow } from '../shared/time'
+import { TeacherHero } from './TeacherHero'
 
 export function TeachingHome() {
   const { data, error, reload } = useReport<Teaching>('learning/teaching')
@@ -13,10 +14,13 @@ export function TeachingHome() {
   useNewDay(now.day, reload)
   if (!data) return <Pending error={error} reload={reload} label="your lectures" />
   const toMark = data.work.filter((x) => x.toMark)
+  // The work comes newest first.
+  const quizzes = data.work.filter((x) => x.kind === 'Quiz' && x.submitted > 0).slice(0, 6)
   const href = (x: Lecture) => classLink(x)
   return (
     <>
       {error && <div role="alert">{error}</div>}
+      <TeacherHero data={data} now={now} />
       <NowPanel
         lectures={data.lectures}
         now={now}
@@ -84,6 +88,34 @@ export function TeachingHome() {
                   <span className="lms-excerpt">{x.body}</span>
                   <small>{postTime(x.created)}</small>
                 </NextLink>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {quizzes.length > 0 && (
+        <section className="panel" aria-label="Quiz results">
+          <div className="finance-heading">
+            <h2>Quiz results</h2>
+          </div>
+          <ul className="lms-list lms-scores">
+            {quizzes.map((x) => (
+              <li key={x.id}>
+                <NextLink href={link('work', { work: x.id })}>
+                  <strong>{x.title}</strong>
+                  <small>
+                    {className(x)}, {x.subject} · {x.submitted} of {x.students} taken
+                  </small>
+                </NextLink>
+                <div>
+                  <progress
+                    value={x.average ?? 0}
+                    max={100}
+                    data-low={(x.average ?? 0) < 50 || undefined}
+                    aria-label={`${x.title}: class average`}
+                  />
+                  <span>{x.average ?? 0}% average</span>
+                </div>
               </li>
             ))}
           </ul>

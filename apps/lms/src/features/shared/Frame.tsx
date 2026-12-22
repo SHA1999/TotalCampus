@@ -7,6 +7,7 @@ import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { useReport } from '@campus/workspace/features/forms/shared'
 import './lms.css'
+import './look.css'
 
 export const paths = {
   home: '/lms',

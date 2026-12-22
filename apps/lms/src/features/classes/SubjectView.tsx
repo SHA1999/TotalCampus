@@ -9,6 +9,7 @@ import { useReport } from '@campus/workspace/features/forms/shared'
 import { Discussion } from '../discussion/Discussion'
 import { Pending, type Learner } from '../shared/Frame'
 import { nextLabel, useNow } from '../shared/time'
+import { SubjectCover } from '../shared/subject'
 import { Week } from '../shared/Week'
 import { LearnerWorkTable } from '../work/WorkTable'
 import { SubjectLessons } from './LessonReader'
@@ -53,7 +54,10 @@ export function SubjectView({ subjectId, child, link }: Learner & { subjectId: s
     <>
       <div className="lms-banner">
         {back}
-        <h2>{subject.subject}</h2>
+        <div className="lms-subject">
+          <SubjectCover subject={subject.subject} />
+          <h2>{subject.subject}</h2>
+        </div>
         <p>
           {subject.teachers.join(', ') || 'Teacher not set'} · Next:{' '}
           {nextLabel(subject.next, data.week.today)}
@@ -70,6 +74,7 @@ export function SubjectView({ subjectId, child, link }: Learner & { subjectId: s
           subjectId={subjectId}
           chosen={lesson}
           choose={read}
+          link={link}
           changed={() => void reload()}
         />
       )}

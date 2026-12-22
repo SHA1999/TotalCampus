@@ -4,6 +4,7 @@ import { Checkbox } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
+import { LessonWriter } from '../ai/LessonWriter'
 import { FilePicker, useUploads } from '../shared/FilePicker'
 
 // The server accepts the same addresses.
@@ -75,6 +76,8 @@ export function LessonDialog({
 }) {
   const { token } = useWorkspace()
   const [published, setPublished] = useState(lesson?.published ?? false)
+  const [title, setTitle] = useState(lesson?.title ?? '')
+  const [body, setBody] = useState(lesson?.body ?? '')
   const uploads = useUploads(lesson?.files)
   return (
     <ActionDialog
@@ -86,8 +89,8 @@ export function LessonDialog({
         await request('learning/lessons', token, {
           id: lesson?.id ?? id,
           unitId,
-          title: String(form.get('title')),
-          body: String(form.get('body')),
+          title,
+          body,
           link: String(form.get('link')),
           files: uploads.ids,
           published,
@@ -98,11 +101,23 @@ export function LessonDialog({
     >
       <label className="full">
         Lesson title
-        <input name="title" required minLength={2} maxLength={120} defaultValue={lesson?.title} />
+        <input
+          required
+          minLength={2}
+          maxLength={120}
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+        />
       </label>
+      <LessonWriter unitId={unitId} title={title} body={body} write={setBody} />
       <label className="full">
         Lesson text
-        <textarea name="body" rows={9} maxLength={20000} defaultValue={lesson?.body} />
+        <textarea
+          rows={9}
+          maxLength={20000}
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+        />
       </label>
       <label className="full">
         Video or page link (optional)

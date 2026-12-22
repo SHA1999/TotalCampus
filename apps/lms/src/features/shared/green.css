@@ -1,0 +1,7 @@
+/* The LMS is green, like the phone app. Buttons, tabs and dialogs follow the brand colour. */
+html:root {
+  --brand: light-dark(#0f6b4d, #7ccfa9);
+  --hover: light-dark(#0a4532, #aee3cb);
+  --tint: light-dark(#e2f5eb, #12372a);
+  --gold: light-dark(#efa51f, #f2b544);
+}

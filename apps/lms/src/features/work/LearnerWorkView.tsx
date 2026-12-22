@@ -15,6 +15,7 @@ import { Files } from '../shared/Files'
 import { OutsideLink } from '../shared/LessonText'
 import { Questions } from '../shared/Questions'
 import { count } from '../shared/time'
+import { Result } from './Result'
 import { LearnerStatus } from './status'
 
 export function LearnerWorkView({ id, child, today, link }: Learner & { id: string }) {
@@ -53,6 +54,7 @@ export function LearnerWorkView({ id, child, today, link }: Learner & { id: stri
           {data.kind} · {data.subject} · Due {pretty(data.due, true)} ·{' '}
           {count(data.maximum, 'mark')}
           {data.minutes && ` · ${count(data.minutes, 'minute')}`}
+          {data.lesson && ` · For the lesson “${data.lesson.title}”`}
         </p>
       </div>
       {error && <div role="alert">{error}</div>}
@@ -67,15 +69,7 @@ export function LearnerWorkView({ id, child, today, link }: Learner & { id: stri
           <Files files={data.files} />
         </section>
       )}
-      {s && s.marks !== null && (
-        <section className="panel lms-body" aria-label="Result">
-          <h2>
-            {s.marks} of {data.maximum} marks
-          </h2>
-          {s.feedback && <p className="lms-plain">{s.feedback}</p>}
-          {quiz && !data.closed && <p>The correct answers appear after the due date.</p>}
-        </section>
-      )}
+      <Result work={data} own={own} link={link} />
       {waiting ? (
         <StartQuiz work={data} path={path} started={reload} />
       ) : answering ? (
@@ -95,7 +89,7 @@ export function LearnerWorkView({ id, child, today, link }: Learner & { id: stri
         />
       ) : s || quiz ? (
         <section className="panel lms-body" aria-label="Answer">
-          <h2>{s ? 'Answer' : 'Questions'}</h2>
+          <h2>{!s ? 'Questions' : quiz ? 'Your answers' : 'Answer'}</h2>
           {!s && data.closed && <p>This quiz closed after its due date.</p>}
           {s?.body && <p className="lms-plain">{s.body}</p>}
           {!s && !data.closed && !data.questions.length && (

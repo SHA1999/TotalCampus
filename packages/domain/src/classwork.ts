@@ -20,11 +20,12 @@ export const finishAttempts = (tx: Tx) => tx.execute(sql`SELECT campus.finish_at
 export async function workRows(tx: Tx, where: ReturnType<typeof sql>) {
   const { rows } =
     await tx.execute(sql`SELECT w.id,w.section_id AS "sectionId",s.grade,s.name AS section,w.subject_id AS "subjectId",
-      u.name AS subject,w.kind,w.title,w.due::text,w.maximum,w.minutes,w.published,w.version,n.students,n.submitted,n."toMark"
+      u.name AS subject,w.kind,w.title,w.due::text,w.maximum,w.minutes,w.published,w.version,w.lesson_id AS "lessonId",
+      n.students,n.submitted,n."toMark",round(n.marks*100/w.maximum,1)::float8 AS average
     FROM campus.learning_work w JOIN campus.sections s ON (s.school_id,s.id)=(w.school_id,w.section_id)
     JOIN campus.subjects u ON (u.school_id,u.id)=(w.school_id,w.subject_id)
     CROSS JOIN LATERAL (SELECT count(*)::int AS students,count(x.work_id)::int AS submitted,
-        count(*) FILTER(WHERE x.work_id IS NOT NULL AND x.marks IS NULL)::int AS "toMark"
+        count(*) FILTER(WHERE x.work_id IS NOT NULL AND x.marks IS NULL)::int AS "toMark",avg(x.marks) AS marks
       FROM campus.placements p JOIN campus.annual_enrolments a ON (a.school_id,a.id)=(p.school_id,p.enrolment_id)
       LEFT JOIN campus.learning_submissions x ON (x.school_id,x.work_id,x.enrolment_id)=(w.school_id,w.id,a.id)
       WHERE (p.school_id,p.section_id)=(w.school_id,w.section_id) AND a.active) n

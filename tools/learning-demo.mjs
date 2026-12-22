@@ -206,10 +206,16 @@ export async function addLearningDemo(call, school = 'maple') {
   const meeting = 'https://meet.example.com/class-7-science'
   await send('learning/rooms', teacher, { ...science, meeting, discussion: true, version: 0 })
 
-  const work = async (at, kind, title, due, instructions, questions = [], minutes = null) => {
+  const work = async (at, kind, title, due, instructions, questions = [], minutes = null, more) => {
     const id = randomUUID()
     const body = { id, ...at, kind, title, instructions, due: shift(due), maximum: 10, questions }
-    await send('learning/work', teacher, { ...body, minutes, published: true, version: 0 })
+    await send('learning/work', teacher, {
+      ...body,
+      minutes,
+      published: true,
+      version: 0,
+      ...more,
+    })
     return id
   }
   const drawing = await work(
@@ -246,6 +252,40 @@ export async function addLearningDemo(call, school = 'maple') {
     body: 'Near the torch the shadow was as big as the wall. Further away it was smaller and sharper.',
   })
   await answer(classmate, rehan, quiz, { answers: [1, 0] })
+  // The quiz at the end of a lesson. Handing it in finishes the lesson and shows the answers.
+  const mirrors = [
+    {
+      prompt: 'Light hits a flat mirror at 30°. At what angle does it leave?',
+      options: ['15°', '30°', '60°', '90°'],
+      answer: 1,
+      marks: 1,
+      why: 'A flat mirror sends light back at the same angle it arrived.',
+    },
+    {
+      prompt: 'Why can you see your face in a mirror but not in a wall?',
+      options: [
+        'A mirror is smooth',
+        'A mirror is cold',
+        'A wall is taller',
+        'A wall has no light',
+      ],
+      answer: 0,
+      marks: 1,
+      why: 'A smooth surface sends the light back in order. A rough wall scatters it in every direction.',
+    },
+    {
+      prompt: 'What does light do when it meets a mirror?',
+      options: ['It stops', 'It bends around it', 'It bounces back', 'It passes through'],
+      answer: 2,
+      marks: 1,
+      why: 'Bouncing back is called reflection.',
+    },
+  ]
+  const check = await work(science, 'Quiz', 'Mirrors check', 6, '', mirrors, null, {
+    lessonId: lessons[2],
+    reveal: true,
+  })
+  await answer(classmate, rehan, check, { answers: [2, 0, 2] })
   for (const lesson of lessons.slice(0, 1))
     await send(`learning/students/${tanvi}/lessons/${lesson}`, student, { done: true })
 

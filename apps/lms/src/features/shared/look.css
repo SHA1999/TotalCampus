@@ -1,0 +1,653 @@
+.finance-page a.secondary {
+  display: inline-flex;
+  align-items: center;
+}
+progress[data-low]::-webkit-progress-value {
+  background: var(--gold);
+}
+progress[data-low]::-moz-progress-bar {
+  background: var(--gold);
+}
+
+/* The green panel that opens a page. */
+.lms-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px 40px;
+  padding: 30px 32px;
+  border-radius: 18px;
+  background: linear-gradient(120deg, #0f6b4d, #0a4532);
+  color: #fff;
+  --soft: #c4e8d6;
+}
+.lms-hero h2 {
+  font-size: clamp(23px, 2.6vw, 30px);
+  line-height: 1.18;
+  letter-spacing: -0.7px;
+  font-weight: 640;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.lms-hero p {
+  margin-top: 6px;
+  color: var(--soft);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.lms-hero dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  margin: 0;
+}
+.lms-hero dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.lms-hero dt,
+.lms-hero dd > span:last-child {
+  color: var(--soft);
+  font-size: 12.5px;
+}
+.lms-hero dd {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  margin: 0;
+}
+.lms-hero-home dl:has(.lms-ring) > div {
+  align-items: center;
+}
+.lms-hero .lms-hero-number,
+.lms-hero-results dd {
+  display: block;
+  font-size: 30px;
+  line-height: 1.1;
+  font-weight: 640;
+  letter-spacing: -0.8px;
+  font-variant-numeric: tabular-nums;
+}
+.lms-hero-main {
+  display: grid;
+  justify-items: start;
+  flex: 1 1 380px;
+  min-width: 0;
+}
+.lms-hero-main > .lms-hero-button {
+  margin-top: 18px;
+}
+.finance-page .lms-hero-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: #fff;
+  color: #0a4532;
+  font-size: 13.5px;
+  font-weight: 620;
+  transition: transform 0.15s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.lms-hero-button:hover {
+  background: #e2f5eb;
+}
+.lms-hero-button:active {
+  transform: scale(0.97);
+}
+.finance-page .lms-hero-button:focus-visible {
+  outline: 3px solid #efa51f;
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+.lms-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  width: min(620px, 100%);
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: #ffffff1c;
+}
+.lms-next > div {
+  display: grid;
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lms-next small {
+  color: #ffd38a;
+  font-size: 12.5px;
+  font-weight: 560;
+}
+.lms-next strong {
+  font-size: 17px;
+  font-weight: 620;
+}
+.lms-next span {
+  color: var(--soft);
+  font-size: 13px;
+}
+.lms-ring {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.lms-ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+.lms-ring circle {
+  fill: none;
+  stroke: #ffffff2e;
+  stroke-width: 9;
+}
+.lms-ring circle + circle {
+  stroke: #f2b544;
+  stroke-linecap: round;
+}
+.lms-ring circle[data-empty] {
+  stroke: none;
+}
+.lms-ring b {
+  color: #fff;
+  font-size: 17px;
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
+}
+.lms-result {
+  justify-content: flex-start;
+}
+.lms-result > div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+/* Subject cards */
+.lms-cards .lms-card {
+  padding: 0 18px 18px;
+  border-radius: 16px;
+  overflow: hidden;
+  transition:
+    border-color 0.15s,
+    transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.lms-cards .lms-card:has(> .avatar),
+.lms-cards .lms-card:not(:has(> .lms-cover-art)) {
+  padding-top: 18px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .lms-cards .lms-card:hover {
+    transform: translateY(-2px);
+  }
+}
+.lms-cover-art {
+  display: flex;
+  align-items: center;
+  height: 78px;
+  margin: 0 -18px 12px;
+  padding: 0 18px;
+  background: light-dark(#e2f5eb, #12372a);
+  color: light-dark(#15875f, #7ccfa9);
+}
+.lms-cover-art[data-look='1'] {
+  background: light-dark(#0f6b4d, #0f5c43);
+  color: #aee3cb;
+}
+.lms-cover-art[data-look='2'] {
+  background: light-dark(#fdf1d8, #3d2e0c);
+  color: light-dark(#9a6206, #f2b544);
+}
+.lms-cover-art[data-look='3'] {
+  background: light-dark(#aee3cb, #1c4f3c);
+  color: light-dark(#0a4532, #cdf0de);
+}
+.lms-subject {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.lms-subject .lms-cover-art {
+  flex: none;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  margin: 0;
+  padding: 0;
+  border-radius: 14px;
+}
+
+/* Reading a lesson */
+.lms-prose {
+  display: grid;
+  gap: 14px;
+  max-width: 68ch;
+  font-size: 15.5px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.lms-prose p {
+  white-space: pre-line;
+}
+.lms-prose h3 {
+  margin: 8px 0 -6px;
+  font-size: 17px;
+  font-weight: 640;
+}
+.lms-prose ul,
+.lms-prose ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 24px;
+}
+.lms-prose li::marker {
+  color: var(--brand);
+  font-weight: 620;
+}
+.lms-dialog .lms-prose {
+  font-size: 14.5px;
+}
+.lms-reader article {
+  padding: 32px 36px;
+  border-radius: 16px;
+}
+.lms-reader article h2 {
+  margin: 8px 0 20px;
+  font-size: 27px;
+  line-height: 1.2;
+  letter-spacing: -0.6px;
+}
+.lms-reader-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--sub);
+}
+.lms-listen {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--brand);
+  font-size: 12.5px;
+  font-weight: 580;
+}
+.lms-reader-progress {
+  display: grid;
+  gap: 6px;
+  padding: 2px 9px 0;
+}
+.lms-reader-progress small {
+  color: var(--sub);
+}
+.lms-reader nav button[aria-current] {
+  background: var(--tint);
+}
+.lms-reader nav button .lms-has-quiz[aria-label] {
+  margin-left: auto;
+  flex: none;
+  color: var(--sub);
+}
+.lms-quiz-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 16px;
+  margin-top: 28px;
+  padding: 20px;
+  border-radius: 14px;
+  background: var(--tint);
+}
+.lms-quiz-card > svg {
+  flex: none;
+  color: var(--brand);
+}
+.lms-quiz-card > div {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lms-quiz-card h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.lms-quiz-card p {
+  color: var(--secondary-ink);
+  font-size: 13px;
+}
+.finance-page .lms-lesson-quiz {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--brand);
+  font-size: 12.5px;
+  font-weight: 560;
+}
+.lms-lesson-quiz:hover {
+  text-decoration: underline;
+}
+
+/* Taking a quiz */
+.lms-player {
+  display: grid;
+  gap: 24px;
+  width: min(720px, 100%);
+  margin-inline: auto;
+}
+.lms-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lms-steps li {
+  flex: 1 1 14px;
+}
+.lms-steps button {
+  display: block;
+  width: 100%;
+  height: 24px;
+  padding: 9px 0;
+  background: var(--edge);
+  background-clip: content-box;
+}
+.lms-steps button[data-done] {
+  background-color: var(--brand);
+}
+.lms-steps button[aria-current] {
+  background-color: var(--gold);
+}
+.lms-ask {
+  display: grid;
+  gap: 10px;
+}
+.lms-ask legend {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.lms-ask legend small {
+  color: var(--sub);
+  font-size: 13px;
+}
+.lms-ask legend span {
+  font-size: 21px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: -0.3px;
+  outline: none;
+}
+.lms-ask label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 11px 16px;
+  border: 1.5px solid var(--edge);
+  border-radius: 14px;
+  font-size: 15px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: border-color 0.15s;
+}
+.finance-page .lms-ask input[type='radio'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.lms-ask label i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--shade);
+  color: var(--secondary-ink);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 620;
+}
+.lms-ask label span {
+  min-width: 0;
+}
+.lms-ask label:hover {
+  border-color: var(--ring);
+}
+.lms-ask label:has(:checked) {
+  border-color: var(--brand);
+  background: var(--tint);
+}
+.lms-ask label:has(:checked) i {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.lms-ask label:has(:focus-visible) {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+.lms-player-end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+.lms-player-end button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.lms-questions .lms-why {
+  margin: 8px 0 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--muted);
+  color: var(--secondary-ink);
+  font-size: 13px;
+  white-space: pre-line;
+}
+
+/* Class results */
+.lms-results,
+.lms-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.lms-hero-results > div {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.lms-results h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.lms-mistakes,
+.lms-advice ol {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.lms-mistakes li > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 7px;
+}
+.lms-mistakes strong {
+  min-width: 0;
+  font-weight: 600;
+}
+.lms-mistakes span {
+  color: var(--sub);
+  white-space: nowrap;
+}
+.lms-mistakes small {
+  display: block;
+  margin-top: 6px;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+.lms-spread {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+  font-size: 13px;
+}
+.lms-spread li {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 150px;
+}
+.lms-spread i {
+  align-self: end;
+  min-height: 3px;
+  border-radius: 6px 6px 2px 2px;
+  background: var(--brand);
+}
+.lms-spread i[data-empty] {
+  background: var(--edge);
+}
+.lms-spread small {
+  margin-top: 6px;
+  color: var(--sub);
+  font-size: 11.5px;
+}
+.lms-advice ol {
+  gap: 12px;
+  margin-top: 14px;
+}
+.lms-advice li > * {
+  display: block;
+}
+.lms-advice li span {
+  color: var(--secondary-ink);
+}
+.lms-advice button,
+.lms-ai button:not(.select-trigger) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.lms-scores li > div {
+  display: grid;
+  gap: 5px;
+  flex: none;
+  width: 150px;
+  font-size: 12.5px;
+  color: var(--sub);
+}
+
+/* Asking AI from a form */
+.lms-builder .lms-ai,
+.lms-ai {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--tint);
+}
+.lms-ai > strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--brand);
+  font-size: 14px;
+}
+.lms-ai-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.lms-ai-row > label {
+  flex: 1 1 100px;
+  min-width: 0;
+}
+.lms-ai-row > label.lms-ai-topic {
+  flex-basis: 230px;
+}
+.lms-ai-row > button {
+  flex: 1 1 190px;
+}
+.lms-ai small {
+  color: var(--secondary-ink);
+  font-size: 12.5px;
+}
+.lms-ai-off {
+  display: flex;
+  gap: 8px;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+.lms-ai-off svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+@media (max-width: 650px) {
+  .lms-hero-results dl {
+    gap: 14px 20px;
+  }
+  .lms-hero .lms-hero-number,
+  .lms-hero-results dd {
+    font-size: 23px;
+  }
+  .lms-hero {
+    padding: 22px 18px;
+  }
+  .lms-reader article {
+    padding: 20px 16px;
+  }
+  .lms-ask legend span {
+    font-size: 18px;
+  }
+  .lms-player-end button {
+    flex: 1;
+    justify-content: center;
+    padding-inline: 8px;
+  }
+  .lms-scores li {
+    flex-wrap: wrap;
+  }
+  .lms-scores li > div {
+    width: 100%;
+  }
+  .lms-mistakes li > div {
+    flex-wrap: wrap;
+    gap: 2px 14px;
+  }
+}

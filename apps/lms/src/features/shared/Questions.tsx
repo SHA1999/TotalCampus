@@ -9,7 +9,7 @@ export function Questions({
   questions,
   answers,
 }: {
-  questions: (Question & { at?: number })[]
+  questions: (Omit<Question, 'why'> & { at?: number; why?: string | null })[]
   answers?: (number | null)[]
 }) {
   return (
@@ -38,6 +38,11 @@ export function Questions({
             })}
           </ul>
           {answers && answers[q.at ?? i] === null && <small>Not answered</small>}
+          {q.why && (
+            <p className="lms-why">
+              <b>Why:</b> {q.why}
+            </p>
+          )}
         </li>
       ))}
     </ol>

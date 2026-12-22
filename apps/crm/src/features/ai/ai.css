@@ -1,0 +1,97 @@
+.ai-page h2 {
+  font-size: 17px;
+}
+.ai-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 16px;
+  padding: 20px 21px;
+}
+.ai-state > svg {
+  flex: none;
+  color: var(--sub);
+}
+.ai-state[data-on='true'] > svg {
+  color: var(--success);
+}
+.ai-state > div {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ai-state p,
+.ai-provider p {
+  color: var(--sub);
+  font-size: 13px;
+}
+.ai-providers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 17px;
+  margin-top: 12px;
+}
+.ai-provider {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 20px;
+}
+.ai-provider[data-used] {
+  border-color: var(--success);
+}
+.ai-provider > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ai-provider h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.ai-provider dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12.5px;
+}
+.ai-provider dt {
+  color: var(--sub);
+}
+.ai-provider dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ai-provider .finance-actions {
+  gap: 9px 16px;
+  align-self: end;
+}
+.ai-provider .text-action {
+  font-size: 12.5px;
+  font-weight: 560;
+}
+.ai-limit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.ai-limit input {
+  width: 110px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+.ai-page .banner code {
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.ai-limit [role='alert'] {
+  flex-basis: 100%;
+}

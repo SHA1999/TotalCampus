@@ -1,11 +1,13 @@
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, Copy, Paperclip, Pencil, Plus, Trash2 } from 'lucide-react'
-import type { CourseLesson, CourseUnit } from '@campus/contracts'
+import NextLink from 'next/link'
+import { ArrowDown, ArrowUp, Copy, ListChecks, Paperclip, Pencil, Plus, Trash2 } from 'lucide-react'
+import type { CourseLesson, CourseUnit, WorkRow } from '@campus/contracts'
 import { Button, Dialog, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { link } from '../shared/Frame'
 import { LessonText } from '../shared/LessonText'
 import { count } from '../shared/time'
 import type { UnitPlace } from './ContentDialogs'
@@ -27,6 +29,8 @@ export function LessonsTab({
   about,
   removal,
   previous = 0,
+  work = [],
+  addQuiz,
   done,
 }: {
   at: UnitPlace
@@ -37,6 +41,9 @@ export function LessonsTab({
   removal: string
   // Lessons that last year's class can pass on.
   previous?: number
+  // The classwork of this class, which may hold the quiz of a lesson.
+  work?: WorkRow[]
+  addQuiz?: (lesson: CourseLesson) => void
   done: (message: string) => void
 }) {
   const { token } = useWorkspace()
@@ -157,6 +164,11 @@ export function LessonsTab({
                     <Paperclip size={13} aria-hidden /> {count(lesson.files.length, 'file')}
                   </small>
                 )}
+                <LessonQuiz
+                  lesson={lesson}
+                  quiz={work.find((x) => x.lessonId === lesson.id)}
+                  add={addQuiz}
+                />
                 <span className={'badge ' + (lesson.published ? 's4' : 's1')}>
                   {lesson.published ? 'Published' : 'Draft'}
                 </span>
@@ -207,5 +219,41 @@ export function LessonsTab({
       )}
       {confirmation}
     </section>
+  )
+}
+
+function LessonQuiz({
+  lesson,
+  quiz,
+  add,
+}: {
+  lesson: CourseLesson
+  quiz?: WorkRow
+  add?: (lesson: CourseLesson) => void
+}) {
+  if (quiz)
+    return (
+      <NextLink
+        className="lms-lesson-quiz"
+        href={link('work', { work: quiz.id })}
+        aria-label={`Quiz for ${lesson.title}: ${quiz.submitted} of ${quiz.students} taken`}
+      >
+        <ListChecks size={14} aria-hidden />
+        {!quiz.published
+          ? 'Quiz, draft'
+          : quiz.submitted
+            ? `Quiz: ${quiz.submitted} of ${quiz.students} taken, average ${quiz.average ?? 0}%`
+            : 'Quiz: nobody has taken it yet'}
+      </NextLink>
+    )
+  if (!add) return null
+  return (
+    <button
+      className="lms-lesson-quiz"
+      aria-label={'Add a quiz to ' + lesson.title}
+      onClick={() => add(lesson)}
+    >
+      <Plus size={14} aria-hidden /> Add quiz
+    </button>
   )
 }

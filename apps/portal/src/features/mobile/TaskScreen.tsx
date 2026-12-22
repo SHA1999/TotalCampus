@@ -117,7 +117,7 @@ export function TaskScreen() {
             </div>
           </div>
           {s.feedback && <p className="m-text">{s.feedback}</p>}
-          {quiz && !data.closed && (
+          {quiz && !data.closed && !data.reveal && (
             <p className="m-note">The correct answers appear after the due date.</p>
           )}
         </Card>
@@ -367,7 +367,9 @@ function Answers({ work }: { work: LearnerWorkDetail }) {
                     : text
                   : undefined
               }
-            />
+            >
+              {q.why && <p>{q.why}</p>}
+            </Row>
           )
         })}
       </ul>
