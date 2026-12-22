@@ -1,5 +1,7 @@
 /* The CampusWeave sign-in, matching the signed-out page in packages/workspace. Keycloak's form parts
    keep their own markup, so only colours, type and shapes change here. */
+/* When this file changes, give it a new number and update theme.properties: browsers keep a
+   Keycloak style file for 30 days under the same address. */
 @font-face {
   font-family: 'Inter Variable';
   font-style: normal;
