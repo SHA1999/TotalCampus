@@ -27,6 +27,9 @@
     "./layouts/navigation": "./src/layouts/navigation.ts",
     "./layouts/workspace": "./src/layouts/workspace.ts",
     "./lib/format": "./src/lib/format.ts",
+    "./lib/lectures": "./src/lib/lectures.ts",
+    "./features/files/files": "./src/features/files/files.ts",
+    "./features/work/useAnswers": "./src/features/work/useAnswers.ts",
     "./features/photos/usePhoto": "./src/features/photos/usePhoto.ts",
     "./features/records/useRecords": "./src/features/records/useRecords.ts"
   }

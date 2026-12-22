@@ -49,3 +49,27 @@ Covered by [portal checks](../tests/portal-checks.mjs) in both schools and a [br
 ## Not included
 
 Online payment, messages to teachers, email or SMS alerts, password reset by the family, and consent records. The demo sign-in is not secure enough for real families. See [app access](app-access.md).
+
+## Phone app
+
+Students and parents can use `/m` on a phone and add it to the home screen. The portal links to it on small screens. It is part of `apps/portal` and calls the same API, so access follows the same verified links.
+
+| Person  | Menu                                   | Also                                                                                          |
+| ------- | -------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Student | Home, Timetable, Lessons and Classwork | Quizzes, attendance, results, school bus, notices, alerts and profile                         |
+| Parent  | Home, Attendance, Fees and Results     | Homework, lessons, timetable, school bus, messages, notices, alerts, leave and child switcher |
+
+Only a student's own sign-in hands in work. Only a parent pays, asks for leave or writes messages. Staff and administrators have no phone app.
+
+To try it, run `pnpm dev:local` and `pnpm demo:learning`, open `/m` and sign in as `demostudent` or `demoparent`. The sample password is in [tools/learning-demo.mjs](../tools/learning-demo.mjs).
+
+Each screen has an address, such as `/m?view=fees`, so the phone's back button works. Screens keep what they loaded in memory for one sign-in and refresh it in the background. School records are not stored on the device, and there is no offline mode. Only the chosen child is remembered, until the tab closes.
+
+### Look and motion
+
+- Green (`#0f6b4d` to `#0a4532`) is the only main colour. Icons use the same greens with one gold accent. The profile button shows the first letter of the name.
+- The motion rules follow Emil Kowalski's public [design engineering skill](https://github.com/emilkowalski/skills): custom ease-out curves, under 300 ms for controls, a small press on every button, and sheets that follow the finger and close on a flick.
+- Menu tabs only fade, because people use them all day. A deeper screen slides in, and back slides the other way.
+- With reduced motion set on the phone, fades stay and movement stops.
+
+Code: `apps/portal/src/features/mobile`. `mobile.css` holds the colours and curves, `route.ts` the addresses, `store.ts` the loaded data and `ui.tsx` the shared parts, such as `Sheet`.

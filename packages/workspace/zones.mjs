@@ -5,7 +5,7 @@ export const zones = {
   erp: { port: webPort + 2, paths: ['erp'] },
   lms: { port: webPort + 3, paths: ['lms'] },
   hrms: { port: webPort + 4, paths: ['hrms'] },
-  portal: { port: webPort + 5, paths: ['portal', 'apply'] },
+  portal: { port: webPort + 5, paths: ['portal', 'm', 'apply'] },
 }
 const apiPort = Number(process.env.TC_API_PORT || 4010)
 const api = { source: '/api/:path*', destination: 'http://127.0.0.1:' + apiPort + '/:path*' }

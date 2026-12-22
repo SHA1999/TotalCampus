@@ -52,6 +52,7 @@ export const paths = {
   LMS: '/lms',
   HRMS: '/hrms',
   Portal: '/portal',
+  'Phone app': '/m',
   'Team access': '/access',
   'Audit log': '/access/audit',
   Security: '/access/security',
@@ -138,6 +139,7 @@ export const navGroups: { label?: string; pages: readonly Page[] }[] = [
 
 export function owner(page: Page): App | undefined {
   if (page === 'Apps') return
+  if (page === 'Phone app') return 'Portal'
   if (page === 'Team access' || page === 'Audit log' || page === 'Security') return 'CRM'
   return (Object.keys(sections) as App[]).find(
     (app) => app === page || sections[app].includes(page),
@@ -152,6 +154,8 @@ export function allowed(page: Page, p: Permissions) {
       return p.schoolAdmin
     case 'Security':
       return true
+    case 'Phone app':
+      return p.family
     case 'CRM':
     case 'LMS':
     case 'ERP':

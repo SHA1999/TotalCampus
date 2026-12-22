@@ -48,6 +48,9 @@ export function PortalPage() {
             </p>
           </div>
         </div>
+        <a className="portal-phone" href="/m">
+          Open the phone app
+        </a>
         {data.children.length > 1 && (
           <Select
             label="Student"
