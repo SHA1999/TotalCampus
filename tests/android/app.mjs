@@ -98,7 +98,7 @@ try {
   await see('Hello Tanvi')
   await picture('08-student')
   await tapMenu('Timetable')
-  await see('Classes', { seconds: 5 }).catch(() => see(/^Week of/))
+  await see(/^Week of/)
   await picture('09-timetable')
   step('Signs out, and in as someone else')
 
@@ -107,7 +107,10 @@ try {
   await tapMenu('Classwork')
   await tap('Draw a shadow experiment')
   await tap('Add a photo or file')
-  await delay(3000)
+  // The phone's own list of files opens at Recent.
+  await tap('Show roots')
+  await delay(1000)
+  await tap(/^Downloads?$/)
   await picture('10-files')
   await tap(/^torch(\.txt)?$/)
   await see('torch.txt')
