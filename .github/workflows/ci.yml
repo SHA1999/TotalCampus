@@ -5,6 +5,10 @@ permissions:
 jobs:
   # Builds the Android test app and uses it on an emulator.
   android:
+    strategy:
+      fail-fast: false
+      matrix:
+        level: [35, 37]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -30,7 +34,7 @@ jobs:
         working-directory: apps/mobile/android
       - uses: actions/upload-artifact@v4
         with:
-          name: campusweave-test-app
+          name: campusweave-test-app-${{ matrix.level }}
           path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
       - name: Let the emulator use the processor
@@ -40,7 +44,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.level }}
           arch: x86_64
           target: google_apis
           profile: pixel_7
@@ -49,6 +53,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-screens
+          name: android-screens-${{ matrix.level }}
           path: .local/android
           include-hidden-files: true
