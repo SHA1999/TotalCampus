@@ -31,7 +31,7 @@ import { BusScreen, NoticesScreen } from './SchoolScreens'
 import { Store, StoreContext, useData, useToken } from './store'
 import { TaskScreen } from './TaskScreen'
 import { TimetableScreen } from './TimetableScreen'
-import { Alone, Card, Pending, styles as shared, useSlide } from './ui'
+import { Alone, Card, Pending, menuBottom, styles as shared, useSlide } from './ui'
 import { WorkScreen } from './WorkScreen'
 
 const screens: Record<View, ComponentType> = {
@@ -257,7 +257,7 @@ function Menu({ tabs, active, go }: { tabs: Tab[]; active: number; go: Phone['go
       role="navigation"
       aria-label="Main"
       onLayout={measure}
-      style={[styles.menu, { bottom: 16 + bottom }]}
+      style={[styles.menu, { bottom: menuBottom(bottom) }]}
     >
       {tabs.map((tab, i) => (
         <Press
@@ -325,7 +325,7 @@ function useToast() {
       style={[
         styles.toast,
         {
-          bottom: 100 + bottom,
+          bottom: 84 + menuBottom(bottom),
           opacity: up,
           transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
         },

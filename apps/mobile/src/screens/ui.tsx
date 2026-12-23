@@ -11,6 +11,7 @@ import {
   Animated,
   KeyboardAvoidingView,
   Linking,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -90,6 +91,11 @@ export function Header({
     </LinearGradient>
   )
 }
+// How far the menu floats above the lower edge. On an iPhone it reaches into the space around
+// the home bar, like the phone's own menus. Android may have buttons there, so it stays above.
+export const menuBottom = (inset: number) =>
+  Platform.OS === 'ios' ? Math.max(16, inset - 12) : 16 + inset
+
 export function Logo() {
   return (
     <View style={styles.logo}>
@@ -128,6 +134,23 @@ export function Screen({
   const insets = useSafeAreaInsets()
   const store = useStore()
   const [pulling, setPulling] = useState(false)
+  // The logo and profile button move with the page for 12 points, then stay at the top.
+  const scrolled = useRef(new Animated.Value(0)).current
+  const [{ onScroll, slide, shade }] = useState(() => ({
+    onScroll: Animated.event([{ nativeEvent: { contentOffset: { y: scrolled } } }], {
+      useNativeDriver: installed,
+    }),
+    slide: scrolled.interpolate({
+      inputRange: [-1, 0, 12],
+      outputRange: [1, 0, -12],
+      extrapolateRight: 'clamp',
+    }),
+    shade: scrolled.interpolate({
+      inputRange: [4, 24],
+      outputRange: [0, 1],
+      extrapolate: 'clamp',
+    }),
+  }))
   const count = unread + messages
   const pull = async () => {
     setPulling(true)
@@ -136,11 +159,43 @@ export function Screen({
   }
   return (
     <KeyboardAvoidingView behavior="padding" enabled={installed} style={styles.page}>
-      <ScrollView
+      <View pointerEvents="box-none" style={styles.bar}>
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.barFill, { height: insets.top + 56, opacity: shade }]}
+        />
+        <Animated.View
+          style={[styles.top, { marginTop: 18 + insets.top, transform: [{ translateY: slide }] }]}
+          pointerEvents="box-none"
+        >
+          {tab ? (
+            <Logo />
+          ) : (
+            <Round aria-label="Back" onPress={back}>
+              <ChevronLeft size={22} color={color.white} />
+            </Round>
+          )}
+          {aside || (
+            <Press
+              aria-label={count ? `Profile, ${count} new` : 'Profile'}
+              onPress={() => go('profile')}
+              style={styles.me}
+            >
+              <Txt size={18} weight={800} tone={color.green}>
+                {firstName(person)[0]?.toUpperCase()}
+              </Txt>
+              {count > 0 && <View style={styles.dot} />}
+            </Press>
+          )}
+        </Animated.View>
+      </View>
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         ref={scroller}
         role="main"
         style={styles.page}
-        contentContainerStyle={{ paddingBottom: foot ? 16 : 116 + insets.bottom }}
+        contentContainerStyle={{ paddingBottom: foot ? 16 : 100 + menuBottom(insets.bottom) }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         onContentSizeChange={onGrow}
@@ -157,28 +212,7 @@ export function Screen({
         }
       >
         <Header home={home} scene={parent ? school : home ? wave : student}>
-          <View style={styles.top}>
-            {tab ? (
-              <Logo />
-            ) : (
-              <Round aria-label="Back" onPress={back}>
-                <ChevronLeft size={22} color={color.white} />
-              </Round>
-            )}
-            {aside || (
-              <Press
-                aria-label={count ? `Profile, ${count} new` : 'Profile'}
-                onPress={() => go('profile')}
-                style={styles.me}
-              >
-                <Txt size={18} weight={800} tone={color.green}>
-                  {firstName(person)[0]?.toUpperCase()}
-                </Txt>
-                {count > 0 && <View style={styles.dot} />}
-              </Press>
-            )}
-          </View>
-          <View style={{ marginTop: home ? 24 : 12 }}>
+          <View style={{ marginTop: styles.top.height + (home ? 24 : 12) }}>
             <Heading
               level={1}
               size={home ? 28 : 26}
@@ -204,7 +238,7 @@ export function Screen({
           </View>
         </Header>
         <View style={[styles.cards, home && { marginTop: -40, gap: 16 }]}>{children}</View>
-      </ScrollView>
+      </Animated.ScrollView>
       {foot}
     </KeyboardAvoidingView>
   )
@@ -697,7 +731,24 @@ export const styles = StyleSheet.create({
     borderBottomRightRadius: 38,
   },
   scene: { position: 'absolute', right: 0, bottom: 0 },
-  top: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
+  barFill: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    backgroundColor: color.top,
+    boxShadow: shadow,
+  },
+  top: {
+    height: 44,
+    marginHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   logo: {
     width: 50,
     height: 40,
