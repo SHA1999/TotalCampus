@@ -8,7 +8,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        level: [35, 37]
+        include:
+          - { level: '36', target: google_apis_playstore }
+          - { level: '37.0', target: google_apis_ps16k }
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -46,10 +48,10 @@ jobs:
         with:
           api-level: ${{ matrix.level }}
           arch: x86_64
-          target: google_apis
+          target: ${{ matrix.target }}
           profile: pixel_7
           disable-animations: true
-          script: pnpm test:android && node tests/android/look.mjs
+          script: pnpm test:android && node tests/android/look.mjs && adb shell dumpsys webviewupdate
       - uses: actions/upload-artifact@v4
         if: always()
         with:
