@@ -95,7 +95,10 @@ export function StockPage() {
                   <tr key={row.id}>
                     <td>
                       <strong>{row.name}</strong>
-                      <small>{row.code}</small>
+                      <small>
+                        {row.code}
+                        {row.sold && ' · Sold to students'}
+                      </small>
                     </td>
                     <td className="amount" data-label="In stock">
                       <span>
@@ -113,7 +116,7 @@ export function StockPage() {
                       {canPost && row.quantity > 0 && button(row, 'Issue')}
                       {canPost && row.active && button(row, 'Count')}
                       {button(row, 'History')}
-                      {canPost && button(row, 'Edit')}
+                      {canPost && !row.sold && button(row, 'Edit')}
                     </td>
                   </tr>
                 ))}

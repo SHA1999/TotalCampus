@@ -23,8 +23,9 @@ import {
   useReport,
 } from '@campus/workspace/features/forms/shared'
 import { StatusBadge } from './StatusBadge'
+import { BillGoodsList, HandOverDialog, TakeBackDialog, type Returned } from './BillGoods'
 
-type View = 'Payment' | 'Concession' | 'Cancel' | FeePayment
+type View = 'Payment' | 'Concession' | 'Cancel' | 'Hand over' | FeePayment
 
 export function BillDialog({
   id,
@@ -38,8 +39,12 @@ export function BillDialog({
   const { data: bill, error, reload } = useReport<BillDetail>('erp/bills/' + id)
   const canPost = useWorkspace().data.permissions.payment
   const [view, setView] = useState<View>()
+  const [returning, setReturning] = useState<Returned>()
   const [printing, setPrinting] = useState<FeePayment>()
-  const back = () => setView(undefined)
+  const back = () => {
+    setView(undefined)
+    setReturning(undefined)
+  }
   const done = (message: string) => {
     back()
     void reload()
@@ -57,6 +62,17 @@ export function BillDialog({
         path={`erp/bills/${id}/cancel`}
         close={back}
         done={() => done('Bill cancelled')}
+      />
+    )
+  if (bill && view === 'Hand over')
+    return <HandOverDialog bill={bill} close={back} done={() => done('Handed over')} />
+  if (bill && returning)
+    return (
+      <TakeBackDialog
+        bill={bill}
+        returned={returning}
+        close={back}
+        done={() => done('Taken back into stock')}
       />
     )
   if (bill && typeof view === 'object')
@@ -113,6 +129,14 @@ export function BillDialog({
                 </div>
               </div>
             </section>
+            {bill.goods.length > 0 && (
+              <BillGoodsList
+                bill={bill}
+                canPost={canPost}
+                handOver={() => setView('Hand over')}
+                takeBack={setReturning}
+              />
+            )}
             <section aria-label="Payments and concessions">
               <h3>Payments and concessions</h3>
               {bill.payments.length ? (

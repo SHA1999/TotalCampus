@@ -211,7 +211,13 @@ export type SupplierBillDetail = SupplierBill & {
     reversed: boolean
   }[]
 }
-export type StockItem = StockItemCommand & { quantity: number; value: number; low: boolean }
+export type StockItem = StockItemCommand & {
+  quantity: number
+  value: number
+  low: boolean
+  // Set for uniforms and books, which are edited where they are sold.
+  sold: boolean
+}
 export type Stock = {
   today: string
   items: StockItem[]
@@ -219,7 +225,7 @@ export type Stock = {
 }
 export type StockMovement = {
   id: string
-  kind: 'Opening' | 'Purchase' | 'Issue' | 'Count' | 'Reversal'
+  kind: 'Opening' | 'Purchase' | 'Issue' | 'Count' | 'Reversal' | 'Sale' | 'Return'
   posted: string
   quantity: number
   value: number

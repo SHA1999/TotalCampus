@@ -4,6 +4,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import {
   classOptions,
   classTitle,
+  shopSales,
   type FeePlan,
   type FeePlanCommand,
   type IssueBills,
@@ -11,6 +12,7 @@ import {
 import { Button, DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import '../shop/shop.css'
 import { exactMoney } from '@campus/workspace/lib/format'
 import {
   academicLabel,
@@ -19,18 +21,21 @@ import {
   toPaise,
 } from '@campus/workspace/features/forms/shared'
 
-type Row = { key: number; name: string; account: string; amount: string }
+type Goods = { key: number; productId: string; quantity: string }
+type Row = { key: number; name: string; account: string; amount: string; goods: Goods[] }
 type Part = { key: number; label: string; due: string; percent: string }
 // Percent with up to two decimals, stored as basis points.
 const toShare = (percent: string) => Math.round(Number(percent || 0) * 100)
 
 export function PlanDialog({
   accounts,
+  products,
   today,
   close,
   done,
 }: {
   accounts: { code: string; name: string }[]
+  products: { id: string; name: string }[]
   today: string
   close: () => void
   done: () => void
@@ -38,7 +43,9 @@ export function PlanDialog({
   const { token } = useWorkspace()
   const next = useRef(1)
   const first = accounts[0]?.code ?? ''
-  const [rows, setRows] = useState<Row[]>([{ key: 0, name: '', account: first, amount: '' }])
+  const [rows, setRows] = useState<Row[]>([
+    { key: 0, name: '', account: first, amount: '', goods: [] },
+  ])
   const [parts, setParts] = useState<Part[]>([])
   const changePart = (key: number, fields: Partial<Part>) =>
     setParts(parts.map((part) => (part.key === key ? { ...part, ...fields } : part)))
@@ -65,6 +72,10 @@ export function PlanDialog({
             name: row.name,
             account: row.account,
             amount: toPaise(row.amount),
+            goods: row.goods.map((x) => ({
+              productId: x.productId,
+              quantity: Number(x.quantity),
+            })),
           })),
           instalments: parts.map((part) => ({
             label: part.label,
@@ -140,6 +151,23 @@ export function PlanDialog({
             >
               <Trash2 size={16} />
             </button>
+            {products.length > 0 && (
+              <PlanGoods
+                fee={i + 1}
+                goods={row.goods}
+                products={products}
+                add={() =>
+                  change(row.key, {
+                    goods: [...row.goods, { key: next.current++, productId: '', quantity: '1' }],
+                    // Sales have their own account, so profit on them can be seen.
+                    ...(!row.goods.length && accounts.some((x) => x.code === shopSales)
+                      ? { account: shopSales }
+                      : {}),
+                  })
+                }
+                change={(goods) => change(row.key, { goods })}
+              />
+            )}
           </div>
         ))}
         <div>
@@ -148,7 +176,10 @@ export function PlanDialog({
             variant="secondary"
             disabled={rows.length >= 20}
             onClick={() =>
-              setRows([...rows, { key: next.current++, name: '', account: first, amount: '' }])
+              setRows([
+                ...rows,
+                { key: next.current++, name: '', account: first, amount: '', goods: [] },
+              ])
             }
           >
             <Plus size={16} /> Add fee
@@ -246,6 +277,79 @@ export function PlanDialog({
   )
 }
 
+// What each student collects for one fee, such as two shirts and a set of books.
+function PlanGoods({
+  fee,
+  goods,
+  products,
+  add,
+  change,
+}: {
+  fee: number
+  goods: Goods[]
+  products: { id: string; name: string }[]
+  add: () => void
+  change: (goods: Goods[]) => void
+}) {
+  const edit = (key: number, fields: Partial<Goods>) =>
+    change(goods.map((x) => (x.key === key ? { ...x, ...fields } : x)))
+  return (
+    <div className="plan-goods">
+      {goods.map((row, i) => (
+        <div
+          className="plan-goods-line"
+          key={row.key}
+          role="group"
+          aria-label={`Item ${i + 1} in fee ${fee}`}
+        >
+          <label>
+            Uniform or book
+            <Select
+              name={'product-' + row.key}
+              label="Uniform or book"
+              required
+              placeholder="Choose one"
+              value={row.productId}
+              options={products
+                .filter((x) => x.id === row.productId || !goods.some((g) => g.productId === x.id))
+                .map((x) => ({ value: x.id, label: x.name }))}
+              onChange={(productId) => edit(row.key, { productId })}
+            />
+          </label>
+          <label>
+            Per student
+            <input
+              type="number"
+              required
+              min={1}
+              max={100}
+              value={row.quantity}
+              onChange={(event) => edit(row.key, { quantity: event.target.value })}
+            />
+          </label>
+          <button
+            type="button"
+            className="icon"
+            aria-label={`Remove item ${i + 1} from fee ${fee}`}
+            onClick={() => change(goods.filter((x) => x.key !== row.key))}
+          >
+            <Trash2 size={16} />
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="text-action"
+        aria-label={`Include a uniform or book in fee ${fee}`}
+        disabled={goods.length >= Math.min(20, products.length)}
+        onClick={add}
+      >
+        <Plus size={14} aria-hidden /> Include a uniform or book
+      </button>
+    </div>
+  )
+}
+
 export function IssueDialog({
   plan,
   today,
@@ -259,6 +363,7 @@ export function IssueDialog({
 }) {
   const { token } = useWorkspace()
   const [instalment, setInstalment] = useState('whole')
+  const goods = plan.items.flatMap((x) => x.goods).map((x) => `${x.quantity} × ${x.name}`)
   const part = plan.instalments.find((x) => String(x.line) === instalment)
   return (
     <ActionDialog
@@ -287,6 +392,13 @@ export function IssueDialog({
           ? `${plan.name} charges ${exactMoney(plan.total)} to each of the ${plan.students} students in ${classTitle(plan.grade)}, ${academicLabel(plan.year)}. Anyone who already has a bill with this name is skipped.`
           : `No students are placed in ${classTitle(plan.grade)}, ${academicLabel(plan.year)} yet. Place them from Students first.`}
       </p>
+      {goods.length > 0 && (
+        <p className="full finance-copy">
+          Each student can then collect {goods.join(', ')} under Uniforms and books
+          {plan.instalments.length > 0 && ', once for all the instalments'}. The size is chosen when
+          it is handed over.
+        </p>
+      )}
       {plan.instalments.length > 0 && (
         <label className="full">
           Instalment

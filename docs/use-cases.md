@@ -461,6 +461,28 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** Accounts Manager. **Where:** ERP → **Assets**.
 **Example:** The projector from INV-77 is already in the register. The bursar adds the school bus, bought 01/04/2024 for ₹12,00,000 with a useful life of 10 years, and posts this year's depreciation. The projector has no useful life and is skipped. Later the projector is scrapped. Accounting shows the bill and the balance sheet shows accumulated depreciation.
 
+### SUP-07 Put a uniform and a book on sale
+
+**Who:** Accounts Manager. **Where:** ERP → **Uniforms and books** → **New item**.
+**Example:** The bursar adds School shirt in sizes 28 at ₹450 and 30 at ₹480, and a Maths book at ₹200. Each size is also a stock item, so the opening stock is entered with **Count** in Stock.
+**Checks:** two sizes with the same name are refused.
+
+### SUP-08 Sell uniforms and books to a student
+
+**Who:** Accounts Manager. **Where:** **Uniforms and books** → **Sell to a student**.
+**Example:** Tejas Fernandes takes two size 28 shirts and a Maths book, ₹1,100 in total, to be paid later. The bill joins his fees and the items leave stock.
+
+### SUP-09 Exchange a size and undo a sale
+
+**Who:** Accounts Manager. **Where:** the student's bill → **Take back** and **Hand over**.
+**Example:** One shirt is too small. The bursar takes it back and hands over a size 30. Later the family returns everything, so the bill is cancelled.
+**Checks:** the bill cannot be cancelled while the student still has the items.
+
+### SUP-10 Include uniforms and books in a fee plan
+
+**Who:** Accounts Manager. **Where:** **Fee billing** → **New fee plan** → **Include a uniform or book**.
+**Example:** The Class 5 uniform fee of ₹900 includes two shirts. After the bills are issued, the student is listed under **To hand over**. The bursar chooses the size and hands them over.
+
 ## ERP: transport, hostel and notices
 
 ### SVC-01 Set up a bus route with stops
@@ -877,7 +899,7 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 ### ACC-04 See core ERP pages first and only the pages your role allows
 
 **Who:** Administrator, accountant and teacher. **Where:** the ERP sidebar.
-**Example:** The administrator's ERP sidebar lists **Core ERP** (Accounting, Purchasing, Stock, Assets) first, then **School** (Students, Attendance, Timetable, Exams, Certificates, Fees, Fee billing, Transport, Hostel, Notices, Notifications, Family messages). Test Accountant (Accounts User) sees all of Core ERP but under School only Fees, Fee billing, Transport and Hostel. Test Teacher (Education User) sees no Core ERP heading, only the school day pages, and opening `/erp/accounting` shows an access message.
+**Example:** The administrator's ERP sidebar lists **Core ERP** (Accounting, Purchasing, Stock, Assets) first, then **School** (Students, Attendance, Timetable, Exams, Certificates, Fees, Fee billing, Uniforms and books, Transport, Hostel, Notices, Notifications, Family messages). Test Accountant (Accounts User) sees all of Core ERP but under School only Fees, Fee billing, Uniforms and books, Transport and Hostel. Test Teacher (Education User) sees no Core ERP heading, only the school day pages, and opening `/erp/accounting` shows an access message.
 **Checks:** headings appear only when the person may open a page under them, and the order stays the same for every role.
 
 ### ACC-05 Open school settings from any app

@@ -62,6 +62,7 @@ export default function accessUseCases(useCase) {
         'Certificates',
         'Fees',
         'Fee billing',
+        'Uniforms and books',
         'Transport',
         'Hostel',
         'Notices',
@@ -103,6 +104,7 @@ export default function accessUseCases(useCase) {
         'School',
         'Fees',
         'Fee billing',
+        'Uniforms and books',
         'Transport',
         'Hostel',
       ])

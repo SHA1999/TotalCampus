@@ -36,13 +36,21 @@ type Move = {
   billId?: string
   entry: string
   reverses?: string
+  goodsId?: string
+}
+
+// Entries that belong to a bill are corrected there.
+const elsewhere: Record<string, string> = {
+  Purchase: 'Cancel the supplier bill instead.',
+  Sale: 'Take it back from the student’s bill instead.',
+  Return: 'Hand it over again from the student’s bill instead.',
 }
 
 // A movement that has not been undone.
 const standing = sql`x.kind<>'Reversal' AND NOT EXISTS(SELECT FROM campus.stock_movements r
   WHERE (r.school_id,r.reverses)=(x.school_id,x.id))`
 
-async function balance(tx: Tx, itemId: string) {
+export async function balance(tx: Tx, itemId: string) {
   const [last] = (
     await tx.execute(sql`SELECT seq,posted::text,balance_quantity,balance_value::float8 FROM campus.stock_movements
       WHERE item_id=${itemId} ORDER BY seq DESC LIMIT 1`)
@@ -66,9 +74,10 @@ export async function move(tx: Tx, m: Move) {
   const quantity = now.quantity + m.quantity
   if (quantity > 1_000_000_000) throw invalid('This quantity is too large.')
   await tx.execute(sql`INSERT INTO campus.stock_movements(school_id,item_id,seq,id,kind,posted,quantity,value,
-      balance_quantity,balance_value,note,bill_id,entry_id,reverses,actor)
+      balance_quantity,balance_value,note,bill_id,entry_id,reverses,goods_id,actor)
     VALUES(campus.school_ctx(),${m.itemId},${now.seq + 1},${m.id},${m.kind},${m.posted},${m.quantity},${m.value},
-      ${quantity},${now.value + m.value},${m.note},${m.billId ?? null},${m.entry},${m.reverses ?? null},campus.user_ctx())`)
+      ${quantity},${now.value + m.value},${m.note},${m.billId ?? null},${m.entry},${m.reverses ?? null},
+      ${m.goodsId ?? null},campus.user_ctx())`)
 }
 
 // Takes a movement back out at its own value. Only the newest can go, so later costs stay right.
@@ -110,7 +119,7 @@ export async function stock(tx: Tx): Promise<Stock> {
   await requireAccess(tx, 'fees')
   const { rows: items } =
     await tx.execute(sql`SELECT i.id,i.code,i.name,i.unit,i.reorder_at AS "reorderAt",i.active,i.version,
-      coalesce(m.balance_quantity,0) AS quantity,coalesce(m.balance_value,0)::float8 AS value,
+      i.product_id IS NOT NULL AS sold,coalesce(m.balance_quantity,0) AS quantity,coalesce(m.balance_value,0)::float8 AS value,
       i.active AND i.reorder_at>0 AND coalesce(m.balance_quantity,0)<=i.reorder_at AS low
     FROM campus.stock_items i LEFT JOIN LATERAL (SELECT balance_quantity,balance_value FROM campus.stock_movements x
       WHERE (x.school_id,x.item_id)=(i.school_id,i.id) ORDER BY x.seq DESC LIMIT 1) m ON true
@@ -134,7 +143,7 @@ export async function stockHistory(tx: Tx, key: string): Promise<StockMovement[]
   const newest = rows.find((row) => row.kind !== 'Reversal' && !row.reversed)
   return rows.map((row) => ({
     ...row,
-    undoable: row === newest && row.kind !== 'Purchase',
+    undoable: row === newest && !elsewhere[String(row.kind)],
   })) as unknown as StockMovement[]
 }
 
@@ -146,6 +155,10 @@ export async function saveStockItem(tx: Tx, input: unknown) {
     await tx.execute(sql`SELECT 1 FROM campus.stock_items WHERE id=${c.id} AND code=${c.code} AND name=${c.name}
     AND unit=${c.unit} AND reorder_at=${c.reorderAt} AND active=${c.active} AND version IN (${c.version},${c.version + 1})`)
   if (same.rowCount) return { id: c.id }
+  const sold = await tx.execute(
+    sql`SELECT 1 FROM campus.stock_items WHERE id=${c.id} AND product_id IS NOT NULL`,
+  )
+  if (sold.rowCount) throw new Problem(409, 'Change this item under Uniforms and books.')
   const taken = await tx.execute(
     sql`SELECT 1 FROM campus.stock_items WHERE (code=${c.code} OR lower(name)=lower(${c.name})) AND id<>${c.id}`,
   )
@@ -262,7 +275,8 @@ export async function undoStock(tx: Tx, key: string, input: unknown) {
   ).rows
   if (!old) throw missing()
   if (!old.standing) throw new Problem(409, 'This stock entry is already undone.')
-  if (old.kind === 'Purchase') throw new Problem(409, 'Cancel the supplier bill instead.')
+  const instead = elsewhere[String(old.kind)]
+  if (instead) throw new Problem(409, instead)
   await undoMove(tx, id, c.reason, await reverse(tx, String(old.entry_id), c.reason, request))
   return { ok: true }
 }

@@ -12,7 +12,7 @@ import {
 import { sql, type Tx } from '@campus/database'
 import { Problem } from '../base'
 import { channelsReady, messageRule, placeMessage } from '../messaging'
-import { chargeStudents, instalmentShare } from '../billing'
+import { chargeStudents, planGoods, instalmentShare } from '../billing'
 import { concessions, digest, lockLedger, post, receivable, schoolToday } from '../ledger'
 import { feeAdvances, paymentGateway } from '../onlineFees'
 import { placeStudent } from '../academics'
@@ -497,6 +497,7 @@ async function billAdmission(tx: Tx, c: CaseRow, studentId: string, annual: stri
         id: annual,
         studentId,
         items: q.lines.map((l) => ({ name: l.name, account: String(l.account), amount: l.amount })),
+        goods: await planGoods(tx, q.planId),
       },
     ],
   })

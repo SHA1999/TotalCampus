@@ -46,7 +46,24 @@ export const feePlanCommand = z.strictObject({
   name,
   items: z
     .array(
-      z.strictObject({ name, account: code, amount: z.number().int().min(1).max(100_000_000) }),
+      z.strictObject({
+        name,
+        account: code,
+        amount: z.number().int().min(1).max(100_000_000),
+        // Uniforms or books that each student collects for this charge.
+        goods: z
+          .array(
+            z.strictObject({
+              productId: z.uuid().toLowerCase(),
+              quantity: z.number().int().min(1).max(100),
+            }),
+          )
+          .max(20)
+          .default([])
+          .refine((list) => new Set(list.map((x) => x.productId)).size === list.length, {
+            message: 'List each uniform or book once in a charge.',
+          }),
+      }),
     )
     .min(1)
     .max(20),
@@ -179,7 +196,12 @@ export type FeePlan = {
   version: number
   total: number
   students: number
-  items: { name: string; account: string; amount: number }[]
+  items: {
+    name: string
+    account: string
+    amount: number
+    goods: { productId: string; name: string; quantity: number }[]
+  }[]
   instalments: { line: number; label: string; due: string; share: number }[]
   lateFee: number | null
   lateAfter: number
@@ -203,6 +225,8 @@ export type Billing = {
   today: string
   plans: FeePlan[]
   accounts: { code: string; name: string }[]
+  // Uniforms and books that a new plan can include.
+  products: { id: string; name: string }[]
   summary: { billed: number; paid: number; conceded: number; outstanding: number; overdue: number }
   ageing: { label: string; amount: number }[]
   bills: FeeBill[]
@@ -221,11 +245,21 @@ export type FeePayment = {
   amount: number
   reversed: boolean
 }
+// Uniforms or books on a bill, with the sizes to choose from and those already handed over.
+export type BillGoods = {
+  id: string
+  name: string
+  quantity: number
+  handed: number
+  itemId: string | null
+  sizes: { id: string; size: string; quantity: number; active: boolean; out: number }[]
+}
 export type BillDetail = FeeBill & {
   school: string
   today: string
   admission: boolean
   items: { name: string; amount: number }[]
+  goods: BillGoods[]
   payments: FeePayment[]
 }
 

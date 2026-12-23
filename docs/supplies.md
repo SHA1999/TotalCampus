@@ -35,6 +35,21 @@ Prices include GST. To correct a bill, reverse its payments and cancel it. This 
 - Stock is valued at moving average cost. Quantities are whole units.
 - Entries for an item must be in date order. **Undo** works on the latest entry only.
 
+## Sell uniforms and books
+
+Open **ERP → Uniforms and books**. What a student buys goes on a fee bill, so it is collected, paid online, reported and reversed like any other fee.
+
+1. **New item** adds something for sale, such as a school shirt, with a price for each size. Each size is its own stock item. Enter opening stock with **Count** in Stock, and later deliveries as supplier bills.
+2. **Sell to a student** bills the items to the student. Leave payment for later or record it at once. The items leave stock now, or later if they have not arrived.
+3. A fee plan can include items too. In **Fee billing → New fee plan**, choose **Include a uniform or book** under a fee and set how many each student gets. The fee's amount is what you type. It is not worked out from the prices.
+4. **To hand over** lists every bill with items not yet collected. Open the bill, choose **Hand over** and pick the size.
+
+- With instalments, the items come once, with the first instalment that is billed. A plan billed whole brings them with every bill, so put a once-a-year uniform in its own plan.
+- **Take back** returns an item to stock at the cost it left at. Then hand over another size, or cancel the bill. A bill cannot be cancelled while the student still has its items.
+- An exchange does not change the bill, even if the other size has another price.
+- Handing over does not wait for payment. The screen shows whether the bill is paid.
+- A price change applies to new sales only. Sizes are edited here and not in Stock.
+
 ## Depreciate and dispose of assets
 
 1. Use **Edit** to set a useful life in years and an end value. Without a life, an asset is not depreciated.
@@ -51,6 +66,9 @@ Depreciation is straight line by whole months and includes the month of purchase
 | Payment | 2000 | Cash or Bank | SP |
 | Issue | Expense account | 1300 | ST |
 | First count | 1300 | 3000 General fund | ST |
+| Sale to a student | 1200 Fees receivable | 4060 Uniform and book sales | FB |
+| Hand over | 5070 Cost of uniforms and books | 1300 | ST |
+| Take back | 1300 | 5070 | ST |
 | Later count | 1300 or 5060 Stock adjustments | 5060 or 1300 | ST |
 | Owned asset | 1500 | 1590 Accumulated depreciation, 3000 | FA |
 | Depreciation | 5040 Depreciation | 1590 | DP |
@@ -68,6 +86,8 @@ Migration `014_supplies.sql` adds the tables and accounts 1300, 1590, 5040, 5050
 
 Postings use the same per-school lock, request IDs and permanent entries as the [finance guide](finance.md). Code is in `packages/domain/src/{purchasing,stock,assets}.ts`, `packages/contracts/src/supplies.ts`, `apps/api/src/supplies.controller.ts` and `apps/erp/src/features/{purchasing,stock,assets}`. Checks are in [supply-checks.mjs](../tests/supply-checks.mjs) and [supply-browser.mjs](../tests/supply-browser.mjs).
 
+Migration `056_school_shop.sql` adds `sale_products`, `fee_plan_goods` and `fee_bill_goods`, a size and price on stock items, the `Sale` and `Return` movements and accounts 4060 and 5070. A sale is a fee bill whose service is `Shop`. Code is in `packages/domain/src/shop.ts`, `packages/contracts/src/shop.ts`, `apps/api/src/shop.controller.ts` and `apps/erp/src/features/shop`. Checks are in [shop-checks.mjs](../tests/shop-checks.mjs) and use cases SUP-07 to SUP-10.
+
 The orders list shows the latest 200 and an item's history the latest 100. There is no paging for these yet.
 
 ## Reference and differences
@@ -83,10 +103,11 @@ Compared with the record definitions for Supplier, Purchase Order, Purchase Rece
 
 ## Not included
 
-Order approval, quotations, warehouses, fractional quantities, GST input credit, supplier GSTIN, TDS, returns to a supplier after use, selling uniforms or books to students, asset repairs and a storekeeper role.
+Order approval, quotations, warehouses, fractional quantities, GST input credit, supplier GSTIN, TDS, returns to a supplier after use, asset repairs and a storekeeper role.
 
 ## Decisions for the school's accountant
 
+- GST on uniforms and stationery. Prices include it, but it is not split out on the bill or posted to its own account.
 - Useful lives, end values and the depreciation method. Tax rules may need a different method from the accounts.
 - Whether cheap equipment should be an expense instead of an asset.
 - Whether the General fund is the right place for opening stock and assets.

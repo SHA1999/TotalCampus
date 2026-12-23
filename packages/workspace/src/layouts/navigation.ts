@@ -17,6 +17,7 @@ export const pages = [
   'Certificates',
   'Fees',
   'Fee billing',
+  'Uniforms and books',
   'Accounting',
   'Purchasing',
   'Stock',
@@ -71,6 +72,7 @@ export const paths = {
   Certificates: '/erp/certificates',
   Fees: '/erp/fees',
   'Fee billing': '/erp/billing',
+  'Uniforms and books': '/erp/shop',
   Accounting: '/erp/accounting',
   Purchasing: '/erp/purchasing',
   Stock: '/erp/stock',
@@ -107,6 +109,7 @@ export const erpGroups = [
       'Certificates',
       'Fees',
       'Fee billing',
+      'Uniforms and books',
       'Transport',
       'Hostel',
       'Notices',
@@ -173,6 +176,7 @@ export function allowed(page: Page, p: Permissions) {
       return p.roster
     case 'Fees':
     case 'Fee billing':
+    case 'Uniforms and books':
     case 'Accounting':
     case 'Purchasing':
     case 'Stock':
