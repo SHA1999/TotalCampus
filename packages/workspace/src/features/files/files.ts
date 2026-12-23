@@ -14,7 +14,7 @@ export const accept = Object.keys(fileTypes)
 type Item = Pick<FileRef, 'id' | 'name' | 'bytes'> & { done: number; problem?: string }
 
 // Uploads start as soon as files are chosen. The form saves once `busy` is false.
-export function useUploads(saved: FileRef[] = []) {
+export function useUploads(saved: FileRef[] = [], most: number = filesPerPlace) {
   const { token } = useWorkspace()
   const [items, setItems] = useState<Item[]>(() => saved.map((x) => ({ ...x, done: 1 })))
   const running = useRef(new Map<string, AbortController>())
@@ -24,9 +24,12 @@ export function useUploads(saved: FileRef[] = []) {
   }, [])
   const change = (id: string, fields: Partial<Item>) =>
     setItems((list) => list.map((x) => (x.id === id ? { ...x, ...fields } : x)))
+  // Returns the ID of each file it accepted, in order.
   function add(files: Source[], limit: number) {
-    for (const file of files.slice(0, filesPerPlace - items.length)) {
+    const added: string[] = []
+    for (const file of files.slice(0, most - items.length)) {
       const id = crypto.randomUUID()
+      added.push(id)
       const item = { id, name: file.name, bytes: file.size, done: 0 }
       const problem =
         file.size > limit
@@ -44,6 +47,7 @@ export function useUploads(saved: FileRef[] = []) {
         })
         .finally(() => running.current.delete(id))
     }
+    return added
   }
   function remove(id: string) {
     running.current.get(id)?.abort()

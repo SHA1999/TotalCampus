@@ -299,17 +299,6 @@
   background: #fff;
   box-shadow: 0 2px 14px #0003;
 }
-/* The words of the page, for screen readers. */
-.lms-spoken {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: pre-line;
-}
 .lms-read[data-tone='paper'] {
   --page: #fff;
   --page-ink: #1c1c1f;
@@ -451,43 +440,6 @@
 .lms-add-source > :not(.tabs) {
   width: 100%;
 }
-.lms-drop {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 76px;
-  padding: 12px 14px;
-  border: 1px dashed var(--ring);
-  border-radius: 12px;
-  font-size: 13px;
-}
-.lms-drop > svg {
-  flex: none;
-  color: var(--sub);
-}
-.lms-drop > img {
-  flex: none;
-  width: 44px;
-  max-height: 60px;
-  object-fit: contain;
-  border: 1px solid var(--edge);
-  border-radius: 3px;
-}
-.lms-drop > div {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.lms-drop small {
-  display: block;
-  color: var(--sub);
-}
-.lms-drop small.lms-problem {
-  color: var(--danger);
-}
-.lms-drop progress {
-  margin-top: 6px;
-}
 
 @media (max-width: 650px) {
   .lms-shelf {
@@ -532,8 +484,5 @@
   }
   .lms-audio > span {
     display: none;
-  }
-  .lms-drop {
-    flex-wrap: wrap;
   }
 }

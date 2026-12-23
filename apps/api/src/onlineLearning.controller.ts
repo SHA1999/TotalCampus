@@ -1,9 +1,12 @@
-import { Body, Controller, Get, Headers, Param, Post } from '@nestjs/common'
+import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common'
 import {
+  answerStep,
   classPosts,
   copyLessons,
+  courseLearners,
   courses,
   keepAnswers,
+  keepLessonPlace,
   learnerCourses,
   learnerOpenCourse,
   learnerPosts,
@@ -19,7 +22,13 @@ import {
   startWork,
   takeCourseTest,
 } from '@campus/domain'
-import { run } from './session'
+import { actor, fileTicket, run } from './session'
+
+// A picture cannot send the session header, so each cover gets a signed address.
+const withCover = <T extends { cover: string | null }>(auth: string, course: T): T => ({
+  ...course,
+  cover: course.cover && 'learning/media/' + fileTicket(actor(auth), course.cover),
+})
 
 // Online classes, discussion, timed quizzes, the question bank and self-paced courses.
 @Controller('learning')
@@ -56,11 +65,21 @@ export class OnlineLearningController {
   @Post('questions') question(@Headers('authorization') auth: string, @Body() body: unknown) {
     return run(auth, (tx) => saveQuestion(tx, body))
   }
-  @Get('courses') courses(@Headers('authorization') auth: string) {
-    return run(auth, courses)
+  @Get('courses') async courses(@Headers('authorization') auth: string) {
+    return (await run(auth, courses)).map((x) => withCover(auth, x))
   }
-  @Get('courses/:id') course(@Headers('authorization') auth: string, @Param('id') id: string) {
-    return run(auth, (tx) => openCourse(tx, id))
+  @Get('courses/:id') async course(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+  ) {
+    return withCover(auth, await run(auth, (tx) => openCourse(tx, id)))
+  }
+  @Get('courses/:id/learners') learners(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Query() query: unknown,
+  ) {
+    return run(auth, (tx) => courseLearners(tx, id, query))
   }
   @Post('courses') saveCourse(@Headers('authorization') auth: string, @Body() body: unknown) {
     return run(auth, (tx) => saveCourse(tx, body))
@@ -102,11 +121,12 @@ export class OnlineLearningController {
   ) {
     return run(auth, (tx) => keepAnswers(tx, id, work, body))
   }
-  @Get('students/:id/courses') learnerCourses(
+  @Get('students/:id/courses') async learnerCourses(
     @Headers('authorization') auth: string,
     @Param('id') id: string,
   ) {
-    return run(auth, (tx) => learnerCourses(tx, id))
+    const cards = await run(auth, (tx) => learnerCourses(tx, id))
+    return cards.map((x) => withCover(auth, x))
   }
   @Get('students/:id/courses/:course') learnerCourse(
     @Headers('authorization') auth: string,
@@ -114,6 +134,22 @@ export class OnlineLearningController {
     @Param('course') course: string,
   ) {
     return run(auth, (tx) => learnerOpenCourse(tx, id, course))
+  }
+  @Post('students/:id/lessons/:lesson/place') place(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Param('lesson') lesson: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => keepLessonPlace(tx, id, lesson, body))
+  }
+  @Post('students/:id/lessons/:lesson/answer') answer(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Param('lesson') lesson: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => answerStep(tx, id, lesson, body))
   }
   @Post('students/:id/courses/:course/test') test(
     @Headers('authorization') auth: string,

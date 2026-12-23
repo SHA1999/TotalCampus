@@ -707,6 +707,21 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 **Who:** Parent. **Where:** LMS → **Library**.
 **Example:** Suresh Rao reads an article from the shelf for Tanvi's class. He does not see how far she has read.
 
+### LMS-27 Write a course with a video, slides and questions as a teacher
+
+**Who:** Teacher or Course Creator. **Where:** LMS → **Courses** → **New course**.
+**Example:** Leela writes Fire drill with three lessons. A video stops at 0:03 for a question, two slides are typed in the app and checked with **Preview as a student**, and two more come from a PDF. She publishes it as **Mandatory** for section 7 LMS only. An empty slide, a time such as "0:0x" and no chosen section are refused.
+
+### LMS-28 Finish a mandatory course with a video and slides as a student
+
+**Who:** Student. **Where:** LMS home → **Mandatory courses**.
+**Example:** Tanvi opens Stay safe online. She cannot skip ahead in the video. It stops for a question, her first answer is wrong and her second is right. Then she goes through the slides with the arrow keys, answers their question, reads the last lesson and receives a certificate. The course leaves her LMS home page.
+
+### LMS-29 See who is behind in a mandatory course
+
+**Who:** The teacher who wrote the course, a Course Creator or an administrator. **Where:** the course → **Students**.
+**Example:** Leela sees Tanvi as Completed and Rehan as Not started, although Rehan never opened the course. She filters to Not started and searches for Esha.
+
 ## Phone app: students and parents
 
 Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter the code of their school. It shows the same records as the portal and LMS, and follows the same rules. These use cases follow the learning demo family: **Tanvi Rao** in Class 7 LMS and her father **Suresh Rao**.

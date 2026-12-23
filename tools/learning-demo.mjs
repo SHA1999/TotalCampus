@@ -1,6 +1,7 @@
 // Adds one fictional class with lessons and classwork to the running local demo.
 // Usage: pnpm demo:learning [maple|cedar]
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { crc32 } from 'node:zlib'
 
@@ -404,6 +405,121 @@ export async function addLearningDemo(call, school = 'maple') {
     ],
   ])
   await send('learning/courses', teacher, { ...skills, published: true, version: 1 })
+
+  // A mandatory course with a video, slides and a page. Each one has a question to answer.
+  const ask = (prompt, options, answer, why, at = null) => {
+    return { id: randomUUID(), kind: 'Question', prompt, options, answer, why, at }
+  }
+  const slide = (title, body = '', look = 'Plain') => {
+    return { id: randomUUID(), kind: 'Slide', title, body, fileId: null, look }
+  }
+  const safety = {
+    ...skills,
+    id: randomUUID(),
+    title: 'Stay safe online',
+    summary: 'Spot a trick message, keep your accounts safe and know who to tell.',
+    firstGrade: 7,
+    lastGrade: 8,
+    questions: [],
+    required: true,
+    due: dates.format(Date.now() + 7 * 86400000),
+    inOrder: true,
+    category: 'Safety',
+    outcomes: [
+      'Spot the three signs of a trick message',
+      'Make a password that is long and easy to remember',
+      'Know who to tell when something feels wrong',
+    ],
+  }
+  await send('learning/courses', teacher, safety)
+  const film = randomUUID()
+  const bytes = readFileSync(new URL('samples/unsafe-message.webm', import.meta.url))
+  await send('learning/files', teacher, {
+    id: film,
+    name: 'Unsafe message.webm',
+    bytes: bytes.length,
+  })
+  await send(`learning/files/${film}/parts/0`, teacher, bytes)
+  const parts = [
+    [
+      'Messages',
+      [
+        {
+          title: 'Is this message safe?',
+          kind: 'Video',
+          minutes: 1,
+          mediaId: film,
+          files: [film],
+          steps: [
+            ask(
+              'What should you do with this message?',
+              ['Reply quickly', 'Leave it and tell an adult', 'Send it to a friend'],
+              1,
+              'A real prize never needs your password.',
+              9,
+            ),
+          ],
+        },
+      ],
+    ],
+    [
+      'Passwords',
+      [
+        {
+          title: 'Strong passwords',
+          kind: 'Slides',
+          minutes: 3,
+          steps: [
+            slide('A strong password in three steps', '', 'Green'),
+            slide(
+              'Length beats symbols',
+              '- Pick three words that do not belong together\n- Add a number you will remember\n- Never use your name or birthday',
+            ),
+            ask(
+              'Which password is the strongest?',
+              ['tanvi2014', 'river-lamp-biscuit-42', 'P@ss1'],
+              1,
+              'It is long, and nobody can guess it from what they know about you.',
+            ),
+            slide(
+              'One account, one password',
+              'If one site leaks it, the others stay safe.',
+              'Gold',
+            ),
+          ],
+        },
+        {
+          title: 'Who to tell',
+          body: 'Tell someone the same day when a message scares you or asks for a secret.\n\n- A parent or guardian\n- Your class teacher\n- The school office',
+          minutes: 2,
+          steps: [
+            ask(
+              'A stranger asks you to keep a chat secret. What do you do?',
+              ['Keep the secret', 'Tell an adult you trust'],
+              1,
+              'A safe person never asks a child to keep a chat secret.',
+            ),
+          ],
+        },
+      ],
+    ],
+  ]
+  for (const [title, lessons] of parts) {
+    const unitId = randomUUID()
+    await send('learning/units', teacher, { id: unitId, courseId: safety.id, title, version: 0 })
+    for (const lesson of lessons)
+      await send('learning/lessons', teacher, {
+        id: randomUUID(),
+        unitId,
+        body: '',
+        link: '',
+        files: [],
+        published: true,
+        version: 0,
+        ...lesson,
+      })
+  }
+  await send('learning/courses', teacher, { ...safety, published: true, version: 1 })
 
   const shelve = async (fields, file, bytes) => {
     const fileId = file ? randomUUID() : null

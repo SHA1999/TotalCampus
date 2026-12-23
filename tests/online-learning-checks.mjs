@@ -446,12 +446,14 @@ export async function onlineLearningTests({
         const [passed] = await ok(call(s.student + '/courses', s.parent))
         assert.equal(passed.attempts, 2)
         assert.equal(passed.certificate.course, 'Study skills')
-        const { roster, completed } = await ok(call('learning/courses/' + course.id, s.teacher))
+        const { completed } = await ok(call('learning/courses/' + course.id, s.teacher))
+        const learners = `learning/courses/${course.id}/learners`
+        const { rows } = await ok(call(learners, s.teacher))
         assert.deepEqual(
-          [completed, roster[0].finished, roster[0].certificate],
+          [completed, rows[0].finished, rows[0].certificate],
           [1, 2, passed.certificate.code],
         )
-        assert.deepEqual((await ok(call('learning/courses/' + course.id, s.outsider))).roster, [])
+        assert.deepEqual(await ok(call(learners, s.outsider)), { rows: [], total: 0 })
         await fails(
           409,
           call('learning/remove', s.teacher, { kind: 'course', id: course.id, version: 2 }),

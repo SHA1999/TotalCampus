@@ -345,7 +345,7 @@ export default function learningUseCases(useCase) {
     )
     await open('Courses')
     await heading('All courses')
-    await page.getByText('Classes 6 to 12').waitFor()
+    await page.getByText('Classes 6 to 12', { exact: false }).waitFor()
     await press('New course')
     await dialog.getByLabel('Course title').fill('Chess club')
     await press('Save course')
@@ -355,13 +355,13 @@ export default function learningUseCases(useCase) {
     await press('Save unit')
     await dialog.waitFor({ state: 'hidden' })
     // A course needs a published lesson before students can see it.
-    await press('Edit course')
-    await dialog.getByRole('checkbox', { name: 'Show this course to students' }).click()
-    await press('Save course')
+    await press('Publish')
+    await dialog.getByRole('radio', { name: /^Optional/ }).check()
+    await press('Publish course')
     await alert('publish a lesson')
     await press('Cancel')
     await follow('← Courses')
-    await page.locator('.lms-card').filter({ hasText: 'Study skills' }).press('Enter')
+    await page.locator('.course-card').filter({ hasText: 'Study skills' }).press('Enter')
     await view('Final test')
     await press('Edit test')
     await dialog.getByLabel('Pass mark (%)').fill('100')
@@ -418,16 +418,17 @@ export default function learningUseCases(useCase) {
     'LMS-19',
     'Finish a course and print the certificate as a student',
     async ({ openTab }) => {
-      const { page, press, heading, open } = await lms(openTab, logins.student)
+      const { page, press, heading, open, follow } = await lms(openTab, logins.student)
       await open('Courses')
-      await page.locator('.lms-card').filter({ hasText: 'Study skills' }).press('Enter')
-      await heading('Plan your week')
+      const optional = page.getByRole('region', { name: 'Optional courses' })
+      await optional.locator('.course-card').filter({ hasText: 'Study skills' }).press('Enter')
       await page.getByText('It opens when every lesson is finished.').waitFor()
-      await press('Mark as done')
-      await page.getByText('1 of 2 lessons finished').waitFor()
-      await press('Next')
+      await follow('Start course')
+      await heading('Plan your week')
+      await press('Finish and continue')
       await heading('Take useful notes')
-      await press('Mark as done')
+      await page.getByText('1 of 2 lessons finished').waitFor()
+      await press('Finish and continue')
       const test = page.getByRole('region', { name: 'Final test' })
       await test.getByRole('radio', { name: 'Within a day' }).click()
       await press('Finish test')
@@ -663,5 +664,170 @@ export default function learningUseCases(useCase) {
     await page.getByRole('link', { name: /How to read a science chapter/ }).click()
     await heading('How to read a science chapter')
     await page.getByText('Draw what you read.').waitFor()
+  })
+
+  useCase(
+    'LMS-27',
+    'Write a course with a video, slides and questions as a teacher',
+    async ({ openTab }) => {
+      const { page, dialog, press, heading, alert, open, closed, follow } = await lms(
+        openTab,
+        logins.teacher,
+      )
+      await open('Courses')
+      await press('New course')
+      await dialog.getByLabel('Course title').fill('Fire drill')
+      await dialog.getByLabel('Category (optional)').fill('Safety')
+      await dialog.getByLabel('Point 1', { exact: true }).fill('Leave the building in two minutes')
+      await press('Save course')
+      await heading('Fire drill')
+      await press('New unit')
+      await dialog.getByLabel('Unit title').fill('Leaving')
+      await press('Save unit')
+      await closed()
+
+      // A video that stops for a question.
+      await press('Add video to Leaving')
+      await dialog.getByLabel('Lesson title').fill('Hear the bell')
+      await press('Save lesson')
+      await alert('Choose a video')
+      await dialog
+        .getByLabel('MP4 or WebM', { exact: true })
+        .setInputFiles('tools/samples/unsafe-message.webm')
+      await dialog.getByRole('button', { name: 'Replace' }).waitFor()
+      await press('Add question')
+      const question = dialog.getByRole('group', { name: 'Question 1' })
+      await question.getByLabel('Stop at').fill('0:0x')
+      await question.getByLabel('Question', { exact: true }).fill('What do you do first?')
+      await question.getByLabel('Option 1', { exact: true }).fill('Pack your bag')
+      await question.getByLabel('Option 2', { exact: true }).fill('Walk out')
+      await question.getByRole('radio', { name: 'Option 2 is correct' }).check()
+      await press('Save lesson')
+      await alert('enter a time such as 1:30')
+      await question.getByLabel('Stop at').fill('0:03')
+      await press('Save lesson')
+      await closed()
+      await page.getByText('Video · 1 min · 1 question').waitFor()
+
+      // Slides made in the app, played before they are saved.
+      await press('Add slides to Leaving')
+      await dialog.getByLabel('Lesson title').fill('The way out')
+      await dialog.getByLabel('Slide title').fill('Walk, do not run')
+      await dialog.getByRole('button', { name: 'Slide', exact: true }).click()
+      await press('Preview as a student')
+      await alert('Slide 2 is empty')
+      await dialog.getByLabel('Slide text').fill('- Stay in line\n- Meet at the gate')
+      await press('Preview as a student')
+      const preview = page.getByRole('dialog', { name: 'The way out' })
+      await preview.getByRole('heading', { name: 'Walk, do not run' }).waitFor()
+      await preview.getByRole('button', { name: 'Next', exact: true }).click()
+      await preview.getByText('Meet at the gate').waitFor()
+      await preview.getByRole('button', { name: 'Finish', exact: true }).click()
+      await preview.getByText('The lesson counts as finished here.').waitFor()
+      await preview.getByRole('button', { name: 'Close' }).first().click()
+      await press('Save lesson')
+      await closed()
+
+      // Slides from a PDF.
+      await press('Add slides to Leaving')
+      await dialog.getByLabel('Lesson title').fill('Meeting point')
+      await dialog.locator('.tabs').getByText('Upload a PDF', { exact: true }).click()
+      await dialog.getByLabel('PDF', { exact: true }).setInputFiles({
+        name: 'Gate.pdf',
+        mimeType: 'application/pdf',
+        buffer: pdfOf([['The gate'], ['Stay with your class']]),
+      })
+      await dialog.getByRole('button', { name: 'Replace' }).waitFor()
+      await press('Save lesson')
+      await closed()
+
+      // Everyone in the section must finish it by the last day.
+      await press('Publish')
+      await dialog.getByRole('radio', { name: /^Mandatory/ }).check()
+      await dialog.getByRole('radio', { name: 'Only some sections' }).check()
+      await press('Publish course')
+      await alert('Choose at least one section')
+      await dialog.getByRole('checkbox', { name: '7 LMS' }).click()
+      await press('Publish course')
+      await closed()
+      await page.getByText('Course published').waitFor()
+      await page.getByText('7 LMS', { exact: false }).first().waitFor()
+      await follow('← Courses')
+      await page.locator('main .tabs').getByText('Mandatory', { exact: true }).click()
+      const card = page.locator('.course-card').filter({ hasText: 'Fire drill' })
+      await card.getByText('0 of 3 students completed').waitFor()
+    },
+  )
+
+  useCase(
+    'LMS-28',
+    'Finish a mandatory course with a video and slides as a student',
+    async ({ openTab }) => {
+      const { page, press, heading, open, follow, fits } = await lms(openTab, logins.student)
+      const required = page.getByRole('region', { name: 'Mandatory courses' })
+      await required.getByRole('link', { name: /^Stay safe online/ }).click()
+      await page.getByText('Each lesson opens after the one before it.').waitFor()
+      await follow('Start course')
+      await heading('Is this message safe?')
+      const video = page.locator('video')
+      await video.evaluate((x) => {
+        x.muted = true
+        x.playbackRate = 4
+        // A mandatory video cannot be skipped.
+        x.currentTime = 19
+      })
+      await page.waitForFunction(() => document.querySelector('video').currentTime < 5)
+      assert.ok(await page.getByRole('button', { name: 'Finish and continue' }).isDisabled())
+      await video.evaluate((x) => x.play())
+      await page.getByRole('radio', { name: 'Reply quickly' }).check()
+      await press('Check answer')
+      await page.getByText('Try another answer.').waitFor()
+      await page.getByRole('radio', { name: 'Leave it and tell an adult' }).check()
+      await press('Check answer')
+      await page.getByText('A real prize never needs your password.').waitFor()
+      await press('Keep watching')
+      await page.getByText('Lesson finished', { exact: true }).waitFor()
+      await press('Next lesson')
+
+      await heading('A strong password in three steps')
+      await press('Next')
+      await page.keyboard.press('ArrowRight')
+      await page.getByRole('radio', { name: 'river-lamp-biscuit-42' }).check()
+      assert.ok(await page.getByRole('button', { name: 'Next', exact: true }).isDisabled())
+      await press('Check answer')
+      await press('Next')
+      await heading('One account, one password')
+      await fits()
+      await page
+        .getByRole('group', { name: 'Strong passwords slides' })
+        .getByRole('button', { name: 'Next lesson' })
+        .click()
+
+      await heading('Who to tell')
+      await page.getByText('1 question left to answer').waitFor()
+      await page.getByRole('radio', { name: 'Tell an adult you trust' }).check()
+      await press('Check answer')
+      await press('Finish and continue')
+      await heading('Course completed')
+      await open('LMS')
+      await required.getByText('Fire drill').waitFor()
+      assert.equal(await required.getByText('Stay safe online').count(), 0)
+    },
+  )
+
+  useCase('LMS-29', 'See who is behind in a mandatory course', async ({ openTab }) => {
+    const { page, open, view } = await lms(openTab, logins.teacher)
+    await open('Courses')
+    await page.locator('.course-card').filter({ hasText: 'Stay safe online' }).press('Enter')
+    await view('Students')
+    const list = page.getByRole('region', { name: 'Students' })
+    const row = (name) => list.locator('tr').filter({ hasText: name })
+    await row('Tanvi Rao').getByText('Completed').waitFor()
+    await row('Rehan Gill').getByText('Not started').waitFor()
+    await list.locator('.tabs').getByText('Not started', { exact: true }).click()
+    await row('Tanvi Rao').waitFor({ state: 'detached' })
+    await list.getByLabel('Search students').fill('esha')
+    await row('Rehan Gill').waitFor({ state: 'detached' })
+    await row('Esha Pillai').waitFor()
   })
 }

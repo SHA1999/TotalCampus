@@ -8,6 +8,7 @@ import { DayList, learnerLabels, NowPanel } from '../shared/Lectures'
 import { useNewDay, useNow } from '../shared/time'
 import { LearnerHero } from './LearnerHero'
 import { DueBadge, waiting } from '../work/status'
+import { RequiredCourses } from '../courses/RequiredCourses'
 
 export function LearnerHome({ child, link }: Learner) {
   const { data, error, reload } = useReport<Learning>('learning/students/' + child.id)
@@ -32,6 +33,7 @@ export function LearnerHome({ child, link }: Learner) {
         labels={learnerLabels}
         href={href}
       />
+      <RequiredCourses child={child} link={link} />
       <div className="lms-columns">
         <section className="panel" aria-label="Today’s lectures">
           <div className="finance-heading">

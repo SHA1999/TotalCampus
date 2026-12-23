@@ -1,15 +1,75 @@
-import type { CourseCard, LearnerCourseCard } from '@campus/contracts'
+import { useState } from 'react'
+import { BookOpenText, CirclePlay, Presentation, ShieldCheck, Sparkles } from 'lucide-react'
+import type { CourseCard, LearnerCourseCard, LessonKind } from '@campus/contracts'
+import { day, pretty } from '@campus/workspace/lib/format'
 
 export const classRange = (x: Pick<CourseCard, 'firstGrade' | 'lastGrade'>) =>
   x.firstGrade === x.lastGrade
     ? `Class ${x.firstGrade}`
     : `Classes ${x.firstGrade} to ${x.lastGrade}`
 
+export const lessonIcons: Record<LessonKind, typeof BookOpenText> = {
+  Page: BookOpenText,
+  Video: CirclePlay,
+  Slides: Presentation,
+}
+export const lessonNames: Record<LessonKind, string> = {
+  Page: 'Reading',
+  Video: 'Video',
+  Slides: 'Slides',
+}
+export const duration = (minutes: number) =>
+  minutes < 60
+    ? `${minutes} min`
+    : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`
+
 export function CourseBadge({ course: x }: { course: LearnerCourseCard }) {
   const [tone, text] = x.certificate
     ? ['s4', 'Completed']
-    : x.joined
-      ? ['s2', 'In progress']
-      : ['s0', 'Not started']
+    : x.late
+      ? ['s5', 'Overdue']
+      : x.joined
+        ? ['s2', 'In progress']
+        : ['s0', 'Not started']
   return <span className={'badge ' + tone}>{text}</span>
+}
+
+export function KindTag({ required }: { required: boolean }) {
+  const Icon = required ? ShieldCheck : Sparkles
+  return (
+    <span className="course-tag" data-required={required || undefined}>
+      <Icon size={13} aria-hidden /> {required ? 'Mandatory' : 'Optional'}
+    </span>
+  )
+}
+
+export function dueLabel(due: string) {
+  const today = day()
+  const days = Math.round((Date.parse(due) - Date.parse(today)) / 86400000)
+  if (days < 0) return `Was due ${pretty(due)}`
+  if (days === 0) return 'Due today'
+  if (days === 1) return 'Due tomorrow'
+  return days <= 7 ? `Due in ${days} days` : `Due ${pretty(due)}`
+}
+
+// The picture of a course, or a drawn one. A course always gets the same drawing.
+export function CourseCover({
+  course: { id, title, cover, category },
+}: {
+  course: Pick<CourseCard, 'id' | 'title' | 'cover' | 'category'>
+}) {
+  const [broken, setBroken] = useState(false)
+  const look = [...id].reduce((sum, x) => sum + x.charCodeAt(0), 0) % 4
+  return (
+    <span className="course-cover" data-look={look} aria-hidden>
+      {cover && !broken ? (
+        <img src={'/api/' + cover} alt="" loading="lazy" onError={() => setBroken(true)} />
+      ) : (
+        <span>
+          {category && <small>{category}</small>}
+          <b>{title}</b>
+        </span>
+      )}
+    </span>
+  )
 }

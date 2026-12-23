@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { onlineLearningTests } from './online-learning-checks.mjs'
+import { courseTests } from './course-checks.mjs'
 import { aiTests } from './ai-checks.mjs'
 import { libraryTests } from './library-checks.mjs'
 
@@ -385,6 +386,7 @@ export async function learningTests({ t, call, read, a, b, db, scoped, sql, url,
   cedar.login = 'lmsteacher'
   const shared = { t, call, ok, fails, db, scoped, sql, url, clean }
   await onlineLearningTests({ ...shared, schools, year, today, shift })
+  await courseTests({ ...shared, schools, today, shift })
   await libraryTests({ ...shared, schools })
   await aiTests({ ...shared, schools, today, shift })
 }

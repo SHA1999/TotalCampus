@@ -119,8 +119,20 @@ export async function finishLesson(tx: Tx, key: string, lessonKey: string, input
       sql`SELECT campus.finish_lesson(${id}::uuid,${lesson}::uuid,${done}::boolean) AS ok`,
     )
   ).rows
-  if (!row.ok) throw missing()
+  if (!row.ok) {
+    const [why] = (
+      await tx.execute(sql`SELECT campus.finish_reason(${id}::uuid,${lesson}::uuid) AS reason`)
+    ).rows
+    const message = unfinished[String(why?.reason)]
+    throw message ? new Problem(409, message) : missing()
+  }
   return { ok: true }
+}
+// What a course still asks for before a lesson counts as finished.
+const unfinished: Record<string, string> = {
+  Locked: 'Finish the lessons before this one first.',
+  Questions: 'Answer every question in this lesson first.',
+  Watch: 'Go through the whole lesson first.',
 }
 
 const refusals: Record<string, () => Problem> = {

@@ -8,11 +8,11 @@ Open **LMS** from My apps. Teachers, students and parents use the same five page
 | My classes | Lectures by week, lessons, classwork, student progress, discussion and the question bank for each class                | Lessons with progress, lectures by week, classwork and discussion for each subject                                  |
 | Library    | Add books, documents, videos, audio and articles for a range of classes, and read them                                 | Browse, search and sort what is for the student's class, read or watch it online, and save it for later             |
 | Classwork  | Assignments and quizzes, answers, marks and feedback                                                                   | Work to do, handing in, marks and feedback                                                                          |
-| Courses    | Self-paced courses, their final test and learners                                                                      | Courses for the student's class, progress and certificates                                                          |
+| Courses    | Mandatory and optional courses, their videos, slides, questions and final test, and who is behind                      | Mandatory courses to finish, optional courses to choose, progress and certificates                                  |
 
 ## Try it
 
-With the demo running, `pnpm demo:learning` adds Class 7 LMS to Maple Grove with lessons, a worksheet, classwork, a timed quiz, a course, three library items and sign-ins for a teacher, two students and a parent. `pnpm demo:learning cedar` does the same for Cedar Heights. The sample password is in [the script](../tools/learning-demo.mjs).
+With the demo running, `pnpm demo:learning` adds Class 7 LMS to Maple Grove with lessons, a worksheet, classwork, a timed quiz, an optional course and a mandatory one, three library items and sign-ins for a teacher, two students and a parent. `pnpm demo:learning cedar` does the same for Cedar Heights. The sample password is in [the script](../tools/learning-demo.mjs).
 
 ## How the records fit together
 
@@ -25,10 +25,29 @@ With the demo running, `pnpm demo:learning` adds Class 7 LMS to Maple Grove with
 - **Files** are stored once, in encrypted parts of 4 MB, and attached to lessons, lectures, classwork or answers. The parts are in [object storage](object-storage.md).
 - The **online class** settings hold one meeting link for a class and say whether its students may post. A lecture can have its own link and a recording link.
 - The **question bank** belongs to a subject and class, and carries over each year. A quiz copies its questions, so a later change in the bank does not alter it.
-- A **self-paced course** has its own units and lessons for a range of classes, outside the timetable. Progress carries over when a student moves to the next class.
+- A **course** has its own units and lessons for a range of classes, outside the timetable. Progress carries over when a student moves to the next class.
 - **Progress and answers** belong to the student's annual enrolment.
 
 Students, sections, subjects, rooms, periods, holidays and teachers come from the ERP. See the [school day guide](school-day.md).
+
+## Mandatory and optional courses
+
+A course works like training in a company. A teacher writes it as a draft, then chooses **Publish**.
+
+- **Mandatory** gives it to every student it is for, with an optional last day. It shows on the student's LMS home page until it is finished.
+- **Optional** lists it under Optional courses for students to choose.
+
+Both can be for a range of classes, or only for some sections in it. A lesson is one of three kinds:
+
+| Kind    | What it holds                                                                                                                                 |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Video   | An uploaded MP4 or WebM, or a link. A YouTube video plays inside the lesson. Another site opens in a new tab                                  |
+| Slides  | Slides typed in the app with text, a picture and a colour, or a PDF whose pages become slides. Save a PowerPoint or Google Slides deck as PDF |
+| Reading | Text, a link and files                                                                                                                        |
+
+Any lesson can hold questions. A video stops at the time the teacher gives, and slides stop at the question, until the student gets it right. A wrong answer can be tried again. **Preview as a student** plays a lesson without saving anything.
+
+The **Students** tab lists everyone a mandatory course is for, including students who never opened it, and everyone who started an optional one. It can show only the overdue ones.
 
 ## Library
 
@@ -56,6 +75,11 @@ The library holds what students can open at any time, outside a subject's lesson
 - The Join button shows from 15 minutes before a lecture until it ends. A student receives the link only on that day. A parent sees that the lecture is online, without the link.
 - Everyone in the class and its teachers can read the discussion. Parents see announcements only. A removed post is hidden and stays in the database. A student can write 30 posts an hour.
 - When a subject has no lessons this year, a teacher can copy last year's units, lessons and files. The old ones stay as they were.
+- A course needs a published lesson before it can be published. Only a mandatory course has a last day. Work after the last day still counts, and is marked late.
+- A lesson with questions is finished only after each one is answered correctly. In a mandatory course the student must also go through at least 90% of an uploaded video or the slides, and the player does not skip ahead. A linked video may not report how far it got, so only its questions are enforced.
+- The place in a video or slides is reported by the student's browser, so it guides honest students and is not proof. The questions are checked on the server, which sends an answer only once the student has it right.
+- **Open lessons one after another** locks a lesson until the ones before it are finished. A locked lesson shows its title only.
+- A course limited to sections stays limited when those sections are deleted or the year ends. Choose the new sections under **Change who takes it**.
 - A course ends with a certificate after every lesson is finished and the final test is passed. Without a test, the lessons are enough. The test can be repeated.
 
 ## Who can do what
@@ -73,7 +97,7 @@ Student and parent sign-ins are linked in the ERP. See the [portal guide](portal
 
 ## How access is enforced
 
-Migration 017 adds the tables with forced row security by school and class. Students and parents have no direct access to these tables. They use database functions that work out the caller's own students from the session. Migration 018 adds files, online classes, discussion, the question bank, timed quizzes and courses under the same rules. Migration 052 adds the library. Students and parents can read published library items for their own classes directly, under a row policy.
+Migration 017 adds the tables with forced row security by school and class. Students and parents have no direct access to these tables. They use database functions that work out the caller's own students from the session. Migration 018 adds files, online classes, discussion, the question bank, timed quizzes and courses under the same rules. Migration 052 adds the library. Migration 057 adds mandatory courses, sections, lesson kinds, questions inside lessons and each student's place. Students and parents can read published library items for their own classes directly, under a row policy.
 
 A video player cannot send the session header. The API therefore gives a signed address that opens one file for four hours. It checks the person's access again on every request, so the address stops working when access ends. Anyone who receives the address can use it until then.
 
@@ -98,6 +122,8 @@ A video player cannot send the session header. The API therefore gives a signed 
 | GET /learning/classes/:section/:subject/questions, POST /learning/questions                              | Question bank                                          |
 | POST /learning/copy                                                                                      | Copy last year's lessons                               |
 | GET, POST /learning/courses, GET /learning/courses/:id                                                   | Courses for staff                                      |
+| GET /learning/courses/:id/learners?q=&status=&page=&size=                                                | Who a course is for and how far they are               |
+| POST /learning/students/:id/lessons/:lesson/place, /lessons/:lesson/answer                               | The place in a course lesson, and one answer inside it |
 | GET /learning/students/:id/courses, /courses/:course, POST /courses/:course/test                         | Courses for a student, and the final test              |
 | GET /library?q=&kind=&subject=&grade=&student=&shelf=&sort=&page=&size=                                  | One page of the library                                |
 | GET /library/subjects, /library/:id                                                                      | Subjects for the form, and one item                    |
@@ -114,6 +140,8 @@ Teachers can draft quizzes and lessons with [AI](ai.md).
 - Meetings run in Google Meet, Zoom or Teams. A teacher pastes the link. CampusWeave does not create meetings, import recordings or take attendance from them.
 - Pages need an internet connection. There is no offline copy of lessons or books.
 - The phone app does not have the library yet. Phones can open it in the LMS pages.
+- The phone app does not show courses, and nobody is alerted about a last day. Phones can open courses in the LMS pages.
+- PowerPoint files are not read as slides. Save them as a PDF. SCORM packages are not supported.
 - Private messages, a fixed start time for a test and typed quiz answers.
 
 Classwork marks do not change report cards. A class that leaves the timetable is no longer listed, although its records stay.

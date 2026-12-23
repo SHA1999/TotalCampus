@@ -197,7 +197,7 @@ export async function courseUnits(tx: Tx, course: ReturnType<typeof sql>) {
     WHERE ${course} ORDER BY u.position,u.id`)
   const { rows: lessons } =
     await tx.execute(sql`SELECT l.unit_id,l.id,l.title,l.body,l.link,l.published,l.version,
-      campus.attached(l.id,NULL,NULL,NULL,NULL,NULL) AS files
+      l.kind,l.minutes,l.media_id AS "mediaId",l.steps,campus.attached(l.id,NULL,NULL,NULL,NULL,NULL) AS files
     FROM campus.learning_lessons l JOIN campus.learning_units u ON (u.school_id,u.id)=(l.school_id,l.unit_id)
     WHERE ${course} ORDER BY l.position,l.id`)
   return units.map((unit) => ({
@@ -353,32 +353,66 @@ export async function saveCourseLesson(tx: Tx, input: unknown) {
   const c = courseLessonCommand.parse(input)
   await lockContent(tx)
   await authorUnit(tx, c.unitId)
-  if (c.published && !c.body && !c.link && !c.files.length)
-    throw invalid('Add some text, a link or a file before publishing the lesson.')
+  const { kind, minutes, mediaId } = c
+  if (kind !== 'Page' || c.steps.length) {
+    const [unit] = (
+      await tx.execute(
+        sql`SELECT course_id AS course FROM campus.learning_units WHERE id=${c.unitId}`,
+      )
+    ).rows
+    if (!unit.course) throw invalid('Videos, slides and questions belong in a course.')
+  }
+  const used = c.steps.flatMap((x) => (x.kind === 'Slide' && x.fileId ? [x.fileId] : []))
+  if ([...used, ...(mediaId ? [mediaId] : [])].some((x) => !c.files.includes(x)))
+    throw invalid('A file did not finish uploading. Remove it and add it again.')
+  const ready =
+    kind === 'Video'
+      ? !!mediaId || !!c.link
+      : kind === 'Slides'
+        ? !!mediaId || c.steps.some((x) => x.kind === 'Slide')
+        : !!c.body || !!c.link || !!c.files.length
+  if (c.published && !ready)
+    throw invalid(
+      kind === 'Video'
+        ? 'Add a video file or link before publishing the lesson.'
+        : kind === 'Slides'
+          ? 'Add a slide or a PDF before publishing the lesson.'
+          : 'Add some text, a link or a file before publishing the lesson.',
+    )
+  const steps = JSON.stringify(c.steps)
   const [old] = (
     await tx.execute(
-      sql`SELECT unit_id,title,body,link,published,version FROM campus.learning_lessons WHERE id=${c.id}`,
+      sql`SELECT unit_id,version,(title,body,link,published,kind,minutes,media_id,steps) IS NOT DISTINCT FROM
+        (${c.title}::text,${c.body}::text,${c.link}::text,${c.published}::boolean,${kind}::text,${minutes}::smallint,
+         ${mediaId}::uuid,${steps}::jsonb) AS same FROM campus.learning_lessons WHERE id=${c.id}`,
     )
   ).rows
   if (old && old.unit_id !== c.unitId) throw new Problem(409, 'This request ID is already in use.')
-  const same =
-    old &&
-    old.title === c.title &&
-    old.body === c.body &&
-    old.link === c.link &&
-    old.published === c.published &&
-    (await sameFiles(tx, { lesson: c.id }, c.files))
+  const same = old?.same && (await sameFiles(tx, { lesson: c.id }, c.files))
   if (same && [c.version, c.version + 1].includes(Number(old.version))) return { id: c.id }
   if (Number(old?.version ?? 0) !== c.version) throw conflict()
   if (old)
     await tx.execute(sql`UPDATE campus.learning_lessons SET title=${c.title},body=${c.body},link=${c.link},
-      published=${c.published},actor=campus.user_ctx(),version=version+1 WHERE id=${c.id}`)
+      published=${c.published},kind=${kind},minutes=${minutes},media_id=${mediaId},steps=${steps}::jsonb,
+      actor=campus.user_ctx(),version=version+1 WHERE id=${c.id}`)
   else
-    await tx.execute(sql`INSERT INTO campus.learning_lessons(school_id,id,unit_id,title,body,link,position,published,actor)
+    await tx.execute(sql`INSERT INTO campus.learning_lessons(school_id,id,unit_id,title,body,link,position,published,
+        kind,minutes,media_id,steps,actor)
       SELECT campus.school_ctx(),${c.id}::uuid,${c.unitId}::uuid,${c.title},${c.body},${c.link},
-        coalesce(max(position),0)+1,${c.published}::boolean,campus.user_ctx()
+        coalesce(max(position),0)+1,${c.published}::boolean,${kind},${minutes}::smallint,${mediaId}::uuid,${steps}::jsonb,
+        campus.user_ctx()
       FROM campus.learning_lessons WHERE unit_id=${c.unitId}`)
   await attach(tx, { lesson: c.id }, c.files)
+  if (mediaId) {
+    const type = kind === 'Video' ? 'video/%' : 'application/pdf'
+    const fits = await tx.execute(
+      sql`SELECT 1 FROM campus.learning_files WHERE id=${mediaId} AND kind LIKE ${type}`,
+    )
+    if (!fits.rowCount)
+      throw invalid(
+        kind === 'Video' ? 'Upload the video as MP4 or WebM.' : 'Upload the slides as a PDF.',
+      )
+  }
   return { id: c.id }
 }
 

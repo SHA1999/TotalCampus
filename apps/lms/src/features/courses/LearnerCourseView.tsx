@@ -1,24 +1,32 @@
 import { useState } from 'react'
 import NextLink from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
-import { Award } from 'lucide-react'
-import type { LearnerCourseCard, LearnerOpenCourse } from '@campus/contracts'
+import { useSearchParams } from 'next/navigation'
+import { ArrowRight, Award, Check, CircleCheckBig, Lock } from 'lucide-react'
+import type { CoursePart, LearnerCourseCard, LearnerOpenCourse } from '@campus/contracts'
 import { Button, Form } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { pretty } from '@campus/workspace/lib/format'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { useReport } from '@campus/workspace/features/forms/shared'
-import { LessonReader } from '../classes/LessonReader'
 import { Progress } from '../classes/SubjectGrid'
 import { AskQuestions } from '../shared/AskQuestions'
 import { Pending, type Learner } from '../shared/Frame'
 import { count } from '../shared/time'
 import { Certificate } from './Certificate'
-import { CourseBadge } from './labels'
+import { CoursePlayer } from './CoursePlayer'
+import {
+  CourseBadge,
+  CourseCover,
+  dueLabel,
+  duration,
+  KindTag,
+  lessonIcons,
+  lessonNames,
+} from './labels'
 
+// The front page of a course. With a lesson in the address, it plays that lesson instead.
 export function LearnerCourseView({ id, child, link }: Learner & { id: string }) {
-  const router = useRouter()
-  const lesson = useSearchParams().get('lesson') ?? undefined
+  const chosen = useSearchParams().get('lesson')
   const base = `learning/students/${child.id}/courses`
   const cards = useReport<LearnerCourseCard[]>(base)
   const course = useReport<LearnerOpenCourse>(base + '/' + encodeURIComponent(id))
@@ -41,21 +49,62 @@ export function LearnerCourseView({ id, child, link }: Learner & { id: string })
     )
   const own = !child.relationship && child.active
   const passed = card.certificate
+  const lessons = course.data.units.flatMap((x) => x.lessons)
+  const lesson = lessons.find((x) => x.id === chosen && !x.locked)
+  if (lesson)
+    return (
+      <CoursePlayer
+        key={lesson.id}
+        {...{ card, child, own, lesson, link, reload }}
+        units={course.data.units}
+      />
+    )
+  const next = lessons.find((x) => !x.finished && !x.locked) ?? lessons[0]
+  const testing = card.finished === card.lessons && card.test > 0 && !passed
   return (
     <>
-      <div className="lms-banner">
-        {back}
-        <div className="lms-banner-top">
+      {back}
+      <section className="lms-hero course-hero" aria-label="About this course">
+        <div className="lms-hero-main">
+          <span className="course-card-top">
+            <KindTag required={card.required} />
+            <CourseBadge course={card} />
+          </span>
           <h2>{card.title}</h2>
-          <CourseBadge course={card} />
+          {card.summary && <p className="lms-plain">{card.summary}</p>}
+          <p>
+            {[
+              `By ${card.by}`,
+              count(card.lessons, 'lesson'),
+              card.minutes > 0 && duration(card.minutes),
+              card.due && !passed && dueLabel(card.due),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          {next &&
+            (testing ? (
+              <a className="lms-hero-button" href="#final-test">
+                Go to the final test <ArrowRight size={16} aria-hidden />
+              </a>
+            ) : (
+              <NextLink
+                className="lms-hero-button"
+                href={link('courses', { course: id, lesson: next.id })}
+              >
+                {!own
+                  ? 'Look inside'
+                  : passed
+                    ? 'Go over it again'
+                    : card.joined
+                      ? 'Continue'
+                      : 'Start course'}{' '}
+                <ArrowRight size={16} aria-hidden />
+              </NextLink>
+            ))}
         </div>
-        {card.summary && <p className="lms-plain">{card.summary}</p>}
-        <div className="lms-progress">
-          <Progress
-            subject={{ subject: card.title, lessons: card.lessons, finished: card.finished }}
-          />
-        </div>
-      </div>
+        <CourseCover course={card} />
+      </section>
       {(course.error || cards.error) && <div role="alert">{course.error || cards.error}</div>}
       {passed && (
         <section className="panel lms-now" aria-label="Certificate">
@@ -71,15 +120,48 @@ export function LearnerCourseView({ id, child, link }: Learner & { id: string })
           <Button onClick={() => setPrinting(true)}>Print certificate</Button>
         </section>
       )}
-      <LessonReader
-        child={child}
-        course={course.data}
-        link={link}
-        reload={reload}
-        chosen={lesson}
-        choose={(x) => router.push(link('courses', { course: id, lesson: x }))}
-        changed={() => undefined}
-      />
+      <div className={card.outcomes.length ? 'course-columns' : undefined}>
+        <section className="panel" aria-label="Lessons">
+          <div className="finance-heading">
+            <div>
+              <h2>Lessons</h2>
+              {card.inOrder && <p>Each lesson opens after the one before it.</p>}
+            </div>
+            <div className="lms-progress">
+              <Progress
+                subject={{ subject: card.title, lessons: card.lessons, finished: card.finished }}
+              />
+            </div>
+          </div>
+          {course.data.units.map((unit) => (
+            <section className="lms-unit" key={unit.id} aria-label={unit.title}>
+              <div className="lms-unit-title">
+                <h3>{unit.title}</h3>
+                <small>{count(unit.lessons.length, 'lesson')}</small>
+              </div>
+              <ul className="course-lessons">
+                {unit.lessons.map((x) => (
+                  <li key={x.id}>
+                    <LessonRow lesson={x} href={link('courses', { course: id, lesson: x.id })} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </section>
+        {card.outcomes.length > 0 && (
+          <section className="panel course-outcomes" aria-label="What you will learn">
+            <h2>What you will learn</h2>
+            <ul>
+              {card.outcomes.map((x) => (
+                <li key={x}>
+                  <Check size={17} aria-hidden /> <span>{x}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
       {card.test > 0 && !passed && (
         <FinalTest
           key={card.attempts}
@@ -93,6 +175,23 @@ export function LearnerCourseView({ id, child, link }: Learner & { id: string })
       {printing && passed && <Certificate {...passed} done={() => setPrinting(false)} />}
     </>
   )
+}
+
+function LessonRow({ lesson: x, href }: { lesson: CoursePart; href: string }) {
+  const Icon = x.finished ? CircleCheckBig : x.locked ? Lock : lessonIcons[x.kind]
+  const inside = (
+    <>
+      <Icon size={18} aria-hidden data-done={x.finished || undefined} />
+      <span>{x.title}</span>
+      <small>
+        {[lessonNames[x.kind], x.minutes && duration(x.minutes)].filter(Boolean).join(' · ')}
+      </small>
+      {(x.finished || x.locked) && (
+        <span className="lms-spoken">{x.finished ? 'Finished' : 'Locked'}</span>
+      )}
+    </>
+  )
+  return x.locked ? <div data-locked>{inside}</div> : <NextLink href={href}>{inside}</NextLink>
 }
 
 function FinalTest({
@@ -130,7 +229,7 @@ function FinalTest({
     }
   }
   return (
-    <section className="panel lms-body" aria-label="Final test">
+    <section className="panel lms-body" aria-label="Final test" id="final-test">
       <h2>Final test</h2>
       <p>
         {count(card.test, 'question')}, {card.pass}% to pass.{' '}

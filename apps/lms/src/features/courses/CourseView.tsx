@@ -2,22 +2,25 @@ import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import NextLink from 'next/link'
 import { useRouter } from 'next/navigation'
-import type { OpenCourse } from '@campus/contracts'
+import { Megaphone } from 'lucide-react'
+import type { CourseCommand, OpenCourse } from '@campus/contracts'
 import { Button, Tabs, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
-import { pretty } from '@campus/workspace/lib/format'
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
-import { Rows } from '@campus/workspace/features/forms/Rows'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { LessonsTab } from '../classes/LessonsTab'
 import { link, Pending } from '../shared/Frame'
 import { Questions } from '../shared/Questions'
 import { count } from '../shared/time'
-import { classRange } from './labels'
+import { classRange, CourseCover, dueLabel, duration, KindTag } from './labels'
+import { Learners } from './Learners'
 
 const loading = () => <LoadingOverlay />
 const CourseDialog = dynamic(() => import('./CourseDialogs').then((m) => m.CourseDialog), {
+  loading,
+})
+const PublishDialog = dynamic(() => import('./CourseDialogs').then((m) => m.PublishDialog), {
   loading,
 })
 const TestDialog = dynamic(() => import('./CourseDialogs').then((m) => m.TestDialog), { loading })
@@ -29,7 +32,7 @@ export function CourseView({ id }: { id: string }) {
     'learning/courses/' + encodeURIComponent(id),
   )
   const [view, setView] = useState('Lessons')
-  const [open, setOpen] = useState<'course' | 'test'>()
+  const [open, setOpen] = useState<'course' | 'test' | 'publish'>()
   const [problem, setProblem] = useState('')
   const { setNotice, toast } = useNotice()
   const { ask, confirmation } = useConfirmation()
@@ -66,38 +69,81 @@ export function CourseView({ id }: { id: string }) {
       setProblem((err as Error).message)
     }
   }
+  async function unpublish() {
+    const sure = await ask({
+      title: `Unpublish ${data!.title}?`,
+      description: 'Students stop seeing it. Their progress and certificates stay.',
+      action: 'Unpublish course',
+    })
+    if (!sure) return
+    try {
+      const { fields } = await import('./CourseDialogs')
+      const body: CourseCommand = { ...fields(data!), published: false }
+      await request('learning/courses', token, body)
+      finish('Course unpublished')
+    } catch (err) {
+      setProblem((err as Error).message)
+    }
+  }
+  const who =
+    data.sectionIds === null
+      ? classRange(data)
+      : data.sections
+          .filter((x) => data.sectionIds!.includes(x.id))
+          .map((x) => `${x.grade} ${x.name}`)
+          .join(', ') || 'No section'
   return (
     <>
       <div className="lms-banner">
         {back}
-        <div className="lms-banner-top">
-          <h2>{data.title}</h2>
-          {data.author && (
-            <div className="finance-actions">
-              <Button variant="secondary" onClick={() => setOpen('course')}>
-                Edit course
-              </Button>
-              {!data.joined && (
-                <Button variant="secondary" onClick={() => void remove()}>
-                  Delete course
-                </Button>
+        <div className="course-banner">
+          <CourseCover course={data} />
+          <div>
+            <span className="course-card-top">
+              {data.published ? (
+                <KindTag required={data.required} />
+              ) : (
+                <span className="badge s1">Draft</span>
               )}
-            </div>
-          )}
+              {data.category && <small>{data.category}</small>}
+            </span>
+            <h2>{data.title}</h2>
+            <p>
+              {[
+                who,
+                count(data.lessons, 'published lesson'),
+                data.minutes > 0 && duration(data.minutes),
+                data.published && data.due && dueLabel(data.due),
+                !data.published && 'Hidden from students',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            {data.summary && <p className="lms-plain">{data.summary}</p>}
+            {data.author && (
+              <div className="finance-actions">
+                <Button className="course-button" onClick={() => setOpen('publish')}>
+                  <Megaphone size={16} /> {data.published ? 'Change who takes it' : 'Publish'}
+                </Button>
+                <Button variant="secondary" onClick={() => setOpen('course')}>
+                  Edit course
+                </Button>
+                {data.published && (
+                  <Button variant="secondary" onClick={() => void unpublish()}>
+                    Unpublish
+                  </Button>
+                )}
+                {!data.joined && !data.published && (
+                  <Button variant="secondary" onClick={() => void remove()}>
+                    Delete course
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
-        <p>
-          {[
-            classRange(data),
-            count(data.lessons, 'published lesson'),
-            data.author && `${data.joined} started`,
-            !data.published && 'Draft, hidden from students',
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-        {data.summary && <p className="lms-plain">{data.summary}</p>}
         <Tabs
-          values={['Lessons', 'Final test', ...(data.author ? ['Learners'] : [])]}
+          values={['Lessons', 'Final test', ...(data.author ? ['Students'] : [])]}
           value={view}
           select={setView}
         />
@@ -108,7 +154,7 @@ export function CourseView({ id }: { id: string }) {
           at={{ courseId: data.id }}
           units={data.units}
           author={data.author}
-          about="Students read these in order, at their own pace."
+          about="Mix videos, slides and reading. Questions can go inside any of them."
           removal="everyone taking this course"
           done={finish}
         />
@@ -137,26 +183,13 @@ export function CourseView({ id }: { id: string }) {
           )}
         </section>
       )}
-      {view === 'Learners' && (
-        <section className="panel" aria-label="Learners">
-          <div className="finance-heading">
-            <h2>Learners</h2>
-          </div>
-          <Rows
-            empty="Nobody has started this course yet."
-            columns={['Student', 'Class', 'Lessons finished', 'Best test result', 'Certificate']}
-            rows={data.roster.map((x) => ({
-              key: x.studentId,
-              cells: [
-                x.student,
-                x.grade ? `Class ${x.grade}${x.section ? ' ' + x.section : ''}` : 'Left',
-                `${x.finished} of ${data.lessons}`,
-                x.best === null ? '–' : x.best + '%',
-                x.certificate ? `${x.certificate}, ${pretty(x.completed!, true)}` : 'Not yet',
-              ],
-            }))}
-          />
-        </section>
+      {view === 'Students' && <Learners course={data} />}
+      {open === 'publish' && (
+        <PublishDialog
+          course={data}
+          close={() => setOpen(undefined)}
+          done={() => finish(data.published ? 'Changes saved' : 'Course published')}
+        />
       )}
       {open === 'course' && (
         <CourseDialog

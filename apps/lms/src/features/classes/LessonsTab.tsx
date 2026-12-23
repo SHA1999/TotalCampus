@@ -2,11 +2,12 @@ import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import NextLink from 'next/link'
 import { ArrowDown, ArrowUp, Copy, ListChecks, Paperclip, Pencil, Plus, Trash2 } from 'lucide-react'
-import type { CourseLesson, CourseUnit, WorkRow } from '@campus/contracts'
+import type { CourseLesson, CourseUnit, LessonKind, WorkRow } from '@campus/contracts'
 import { Button, Dialog, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { duration, lessonIcons, lessonNames } from '../courses/labels'
 import { link } from '../shared/Frame'
 import { LessonText } from '../shared/LessonText'
 import { count } from '../shared/time'
@@ -17,9 +18,19 @@ const UnitDialog = dynamic(() => import('./ContentDialogs').then((m) => m.UnitDi
 const LessonDialog = dynamic(() => import('./ContentDialogs').then((m) => m.LessonDialog), {
   loading,
 })
+// Only a course has these.
+const LessonEditor = dynamic(
+  () => import('../courses/editor/LessonEditor').then((m) => m.LessonEditor),
+  { loading },
+)
+const LessonPreview = dynamic(
+  () => import('../courses/LessonPreview').then((m) => m.LessonPreview),
+  { loading },
+)
+const kinds: LessonKind[] = ['Video', 'Slides', 'Page']
 type Open =
   | { kind: 'unit'; unit?: CourseUnit }
-  | { kind: 'lesson'; unitId: string; lesson?: CourseLesson }
+  | { kind: 'lesson'; unitId: string; lesson?: CourseLesson; type?: LessonKind }
   | { kind: 'read'; lesson: CourseLesson }
 
 export function LessonsTab({
@@ -47,6 +58,7 @@ export function LessonsTab({
   done: (message: string) => void
 }) {
   const { token } = useWorkspace()
+  const course = 'courseId' in at
   const [open, setOpen] = useState<Open>()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -152,14 +164,15 @@ export function LessonsTab({
           <ul>
             {unit.lessons.map((lesson, n) => (
               <li key={lesson.id}>
+                {course && <KindMark lesson={lesson} />}
                 <button
                   className="lms-lesson"
-                  aria-label={'Read ' + lesson.title}
+                  aria-label={(course ? 'Preview ' : 'Read ') + lesson.title}
                   onClick={() => setOpen({ kind: 'read', lesson })}
                 >
                   {lesson.title}
                 </button>
-                {lesson.files.length > 0 && (
+                {!course && lesson.files.length > 0 && (
                   <small className="lms-attached">
                     <Paperclip size={13} aria-hidden /> {count(lesson.files.length, 'file')}
                   </small>
@@ -179,7 +192,25 @@ export function LessonsTab({
               </li>
             ))}
           </ul>
-          {author && (
+          {author && course && (
+            <div className="course-add" role="group" aria-label={'Add to ' + unit.title}>
+              {kinds.map((type) => {
+                const Icon = lessonIcons[type]
+                const name = lessonNames[type].toLowerCase()
+                return (
+                  <Button
+                    key={type}
+                    variant="secondary"
+                    aria-label={`Add ${name} to ${unit.title}`}
+                    onClick={() => setOpen({ kind: 'lesson', unitId: unit.id, type })}
+                  >
+                    <Icon size={16} aria-hidden /> Add {name}
+                  </Button>
+                )
+              })}
+            </div>
+          )}
+          {author && !course && (
             <button
               className="text-action lms-add"
               aria-label={'Add lesson to ' + unit.title}
@@ -198,7 +229,19 @@ export function LessonsTab({
           done={() => finish('Unit saved')}
         />
       )}
-      {open?.kind === 'lesson' && (
+      {open?.kind === 'lesson' && course && (
+        <LessonEditor
+          unitId={open.unitId}
+          kind={open.lesson?.kind ?? open.type ?? 'Page'}
+          lesson={open.lesson}
+          close={() => setOpen(undefined)}
+          done={() => finish('Lesson saved')}
+        />
+      )}
+      {open?.kind === 'read' && course && (
+        <LessonPreview lesson={open.lesson} close={() => setOpen(undefined)} />
+      )}
+      {open?.kind === 'lesson' && !course && (
         <LessonDialog
           unitId={open.unitId}
           lesson={open.lesson}
@@ -206,7 +249,7 @@ export function LessonsTab({
           done={() => finish('Lesson saved')}
         />
       )}
-      {open?.kind === 'read' && (
+      {open?.kind === 'read' && !course && (
         <Dialog size="wide" title={open.lesson.title} close={() => setOpen(undefined)}>
           <div className="lms-dialog">
             {open.lesson.body || open.lesson.link || open.lesson.files.length ? (
@@ -219,6 +262,25 @@ export function LessonsTab({
       )}
       {confirmation}
     </section>
+  )
+}
+
+function KindMark({ lesson }: { lesson: CourseLesson }) {
+  const Icon = lessonIcons[lesson.kind]
+  const questions = lesson.steps.filter((x) => x.kind === 'Question').length
+  return (
+    <span className="course-kind">
+      <Icon size={17} aria-hidden />
+      <small>
+        {[
+          lessonNames[lesson.kind],
+          lesson.minutes && duration(lesson.minutes),
+          questions && count(questions, 'question'),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </small>
+    </span>
   )
 }
 

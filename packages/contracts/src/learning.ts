@@ -46,11 +46,13 @@ export const fileCommand = z.strictObject({
 })
 export const partNumber = z.coerce.number().int().min(0).max(49)
 // The files shown in one place, in order.
-const files = z
-  .array(id)
-  .max(filesPerPlace)
-  .refine((list) => new Set(list).size === list.length)
-  .default([])
+const filesUpTo = (most: number) =>
+  z
+    .array(id)
+    .max(most)
+    .refine((list) => new Set(list).size === list.length)
+    .default([])
+const files = filesUpTo(filesPerPlace)
 
 // A class is one subject for one section. Both IDs come from the timetable.
 const inClass = { sectionId: id, subjectId: id }
@@ -60,16 +62,6 @@ export const unitCommand = z.union([
   z.strictObject({ ...unit, ...inClass }),
   z.strictObject({ ...unit, courseId: id }),
 ])
-export const courseLessonCommand = z.strictObject({
-  id,
-  unitId: id,
-  title: z.string().trim().min(2).max(120),
-  body: z.string().trim().max(20000),
-  link,
-  files,
-  published: z.boolean(),
-  version,
-})
 export const moveCommand = z.strictObject({
   kind: z.enum(['unit', 'lesson']),
   id,
@@ -109,6 +101,64 @@ export const quizQuestion = z
       .optional(),
   })
   .refine((q) => q.answer < q.options.length && new Set(q.options).size === q.options.length)
+// A lesson of a subject is always a page. A course can also teach with a video or with slides.
+export const lessonKinds = ['Page', 'Video', 'Slides'] as const
+export type LessonKind = (typeof lessonKinds)[number]
+// A lesson can also hold its video or PDF, and a picture for each slide.
+export const picturesPerLesson = 40
+export const slideLooks = ['Plain', 'Green', 'Gold'] as const
+const slide = z
+  .strictObject({
+    id,
+    kind: z.literal('Slide'),
+    title: z.string().trim().max(120),
+    body: z.string().trim().max(1500),
+    // A picture attached to the lesson.
+    fileId: id.nullable(),
+    look: z.enum(slideLooks),
+  })
+  .refine((x) => x.title || x.body || x.fileId, { message: 'Fill in every slide or remove it.' })
+// A question the student must get right to go on, with as many tries as it takes.
+const stepQuestion = z
+  .strictObject({
+    id,
+    kind: z.literal('Question'),
+    prompt: z.string().trim().min(2).max(500),
+    options: z.array(z.string().trim().min(1).max(200)).min(2).max(6),
+    answer: z.number().int().min(0).max(5),
+    why: z.string().trim().max(500),
+    // Seconds into a video, or the page of a PDF it follows. Null puts it where it is in the list.
+    at: z.number().int().min(0).max(86400).nullable(),
+  })
+  .refine((q) => q.answer < q.options.length && new Set(q.options).size === q.options.length)
+export const courseLessonCommand = z.strictObject({
+  id,
+  unitId: id,
+  title: z.string().trim().min(2).max(120),
+  body: z.string().trim().max(20000),
+  link,
+  files: filesUpTo(filesPerPlace + picturesPerLesson + 1),
+  published: z.boolean(),
+  kind: z.enum(lessonKinds).default('Page'),
+  // How long the lesson takes.
+  minutes: z.number().int().min(1).max(600).nullable().default(null),
+  // The uploaded video or PDF that the lesson is about. It is also in `files`.
+  mediaId: id.nullable().default(null),
+  steps: z
+    .array(z.union([slide, stepQuestion]))
+    .max(80)
+    .refine((list) => new Set(list.map((x) => x.id)).size === list.length)
+    .default([]),
+  version,
+})
+export const lessonPlaceCommand = z.strictObject({
+  place: z.string().max(40),
+  percent: z.number().int().min(0).max(100),
+})
+export const stepAnswerCommand = z.strictObject({
+  stepId: id,
+  choice: z.number().int().min(0).max(5),
+})
 export const workCommand = z.strictObject({
   id,
   ...inClass,
@@ -164,9 +214,28 @@ export const courseCommand = z
     questions: z.array(quizQuestion).max(50),
     // The percentage that passes the final test.
     pass: z.number().int().min(1).max(100),
+    // A mandatory course belongs to every student it is published to, and can have a last day.
+    required: z.boolean().default(false),
+    due: day.nullable().default(null),
+    // Null publishes to every section in the range of classes, and an empty list to none.
+    sectionIds: z.array(id).max(100).nullable().default(null),
+    // Each lesson opens after the one before it.
+    inOrder: z.boolean().default(false),
+    category: z.string().trim().max(40).default(''),
+    outcomes: z.array(z.string().trim().min(2).max(160)).max(8).default([]),
+    coverId: id.nullable().default(null),
     version,
   })
   .refine((c) => c.firstGrade <= c.lastGrade)
+  .refine((c) => c.required || !c.due)
+export const learnerStatuses = ['Not started', 'In progress', 'Completed'] as const
+export type LearnerStatus = (typeof learnerStatuses)[number]
+export const courseLearnerQuery = z.strictObject({
+  q: z.string().trim().max(140).default(''),
+  status: z.enum([...learnerStatuses, 'Overdue']).optional(),
+  page: z.coerce.number().int().min(0).max(100_000).default(0),
+  size: z.coerce.number().int().min(1).max(100).default(25),
+})
 export const markCommand = z.strictObject({
   enrolmentId: id,
   marks: z.number().min(0).max(5000).multipleOf(0.01),
@@ -292,8 +361,15 @@ export type CourseLesson = {
   link: string
   files: FileRef[]
   published: boolean
+  kind: LessonKind
+  minutes: number | null
+  mediaId: string | null
+  steps: LessonStep[]
   version: number
 }
+export type Slide = z.infer<typeof slide>
+export type StepQuestion = z.infer<typeof stepQuestion>
+export type LessonStep = Slide | StepQuestion
 export type CourseUnit = { id: string; title: string; version: number; lessons: CourseLesson[] }
 export type ClassDetail = ClassCard & {
   week: LectureWeek
@@ -387,24 +463,44 @@ export type CourseCard = {
   version: number
   lessons: number
   author: boolean
+  required: boolean
+  due: string | null
+  category: string
+  // The address of the picture on the card, below /api/.
+  cover: string | null
+  minutes: number
+  // Who the course belongs to: everyone it is for when mandatory, or everyone who started it.
+  learners: number
   joined: number
   completed: number
+  overdue: number
 }
 export type OpenCourse = CourseCard & {
   questions: QuizQuestion[]
   pass: number
+  inOrder: boolean
+  outcomes: string[]
+  coverId: string | null
+  sectionIds: string[] | null
+  // This year's sections, to choose who the course is for.
+  sections: { id: string; grade: number; name: string }[]
   units: CourseUnit[]
-  roster: {
-    studentId: string
-    student: string
-    grade: number | null
-    section: string | null
-    finished: number
-    best: number | null
-    certificate: string | null
-    completed: string | null
-  }[]
 }
+export type CourseLearner = {
+  studentId: string
+  student: string
+  grade: number | null
+  section: string | null
+  finished: number
+  status: LearnerStatus
+  // Past the last day, or finished after it.
+  late: boolean
+  opened: string | null
+  best: number | null
+  certificate: string | null
+  completed: string | null
+}
+export type CourseLearnerPage = { rows: CourseLearner[]; total: number }
 
 export type Learners = { today: string; children: FamilyChild[] }
 export type LearnerWork = {
@@ -452,7 +548,7 @@ export type LessonQuiz = {
   marks: number | null
   closed: boolean
 }
-export type LearnerLesson = Omit<CourseLesson, 'published' | 'version'> & {
+export type LearnerLesson = Pick<CourseLesson, 'id' | 'title' | 'body' | 'link' | 'files'> & {
   finished: boolean
   quiz: LessonQuiz | null
 }
@@ -491,9 +587,42 @@ export type LearnerCourseCard = {
   // The number of questions in the final test, and the percentage that passes it.
   test: number
   pass: number
+  required: boolean
+  due: string | null
+  // Overdue, or finished after the last day.
+  late: boolean
+  inOrder: boolean
+  category: string
+  outcomes: string[]
+  cover: string | null
+  // Who made the course.
+  by: string
+  minutes: number
+  videos: number
+  slides: number
+  opened: string | null
   joined: string | null
   attempts: number
   best: number | null
   certificate: CourseCertificate | null
 }
-export type LearnerOpenCourse = LearnerCourse & { questions: AskedQuestion[] }
+// A question keeps its answer and reason to itself until the student gets it right.
+export type AskedStep =
+  | Slide
+  | (Omit<StepQuestion, 'answer' | 'why'> & { answer: number | null; why?: string; done: boolean })
+export type CoursePart = Omit<LearnerLesson, 'quiz'> & {
+  kind: LessonKind
+  minutes: number | null
+  mediaId: string | null
+  steps: AskedStep[]
+  // Opens after the lessons before it. Only its title is sent.
+  locked: boolean
+  // Where the student stopped: seconds, a page or a slide. `seen` is the furthest point, as a percentage.
+  place: string
+  seen: number
+}
+export type StepResult = { right: boolean; answer?: number; why?: string | null }
+export type LearnerOpenCourse = {
+  units: { id: string; title: string; lessons: CoursePart[] }[]
+  questions: AskedQuestion[]
+}
