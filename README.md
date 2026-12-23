@@ -46,7 +46,7 @@ See [the code structure and shared UI guide](docs/code-structure.md) for routes,
 | apps/web | Unified launcher and shell on port 3000 |
 | apps/crm, apps/erp, apps/lms, apps/hrms | Separate Next.js projects with [standalone commands](docs/code-structure.md#running-individual-apps) |
 | packages/workspace | Shared session, layouts, navigation, record controls and styles |
-| apps/mobile | The [phone app](docs/mobile-app.md) for students and parents, as a page at `/m` and an Android app |
+| apps/mobile | The [phone app](docs/mobile-app.md) for students and parents, in Expo, as a page at `/m` and an Android app |
 | apps/api | NestJS with Fastify, Keycloak sign-in, sessions and HTTP routes on 4010 |
 | apps/worker | Processes school events into local activity entries |
 | packages/ui | Shared React controls and base styles, including an adapted shadcn/ui Button |

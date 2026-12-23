@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { View } from 'react-native'
+import { Platform, View } from 'react-native'
 import { schoolCode, type SchoolEntry } from '@campus/contracts'
 import { Button, Field, Note } from '../screens/basics'
 import { Card, Disclosure, Problem, styles, useAction } from '../screens/ui'
@@ -45,7 +45,8 @@ export function SchoolCode({
             fontSize: 26,
             letterSpacing: 3.6,
             textAlign: 'center',
-            textTransform: 'uppercase',
+            // Android repeats typed letters in a field with textTransform. Its keyboard gives capitals.
+            textTransform: Platform.OS === 'web' ? 'uppercase' : 'none',
           }}
         />
         <Problem>{problem}</Problem>
