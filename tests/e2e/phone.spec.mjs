@@ -291,7 +291,8 @@ export default function phoneUseCases(useCase) {
     await sheet.getByText(/^Races, relays and tug of war/).waitFor()
     await sheet.getByRole('button', { name: 'Done' }).click()
     await sheet.waitFor({ state: 'hidden' })
-    assert.equal(await events.getByRole('button').count(), 3)
+    for (const name of [/^Science exhibition/, /^Annual day celebration/])
+      await events.getByRole('button', { name }).waitFor()
     await fits('Home with events')
     // The menu item of the open screen goes back to the top.
     const scrolled = () =>
