@@ -28,7 +28,7 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FileText }
 import type { FileRef } from '@campus/contracts'
 import { fileSize, useOpenFile } from '@campus/workspace/features/files/files'
 import { color, fill, installed, menuEdge, shadow } from '../theme'
-import { icons, mark, school, student, wave, type IconName } from './art'
+import { icons, mark, school, type IconName } from './art'
 import { Button, Heading, Note, Press, Round, Small, Txt, easeOut } from './basics'
 import { firstName, usePhone } from './phone'
 import { Player } from './Player'
@@ -51,15 +51,7 @@ export function Initial({ name }: { name: string }) {
 }
 
 // The green header with its drawing. The cards of the page overlap its lower edge.
-export function Header({
-  home,
-  scene,
-  children,
-}: {
-  home?: boolean
-  scene: number
-  children: ReactNode
-}) {
+export function Header({ home, children }: { home?: boolean; children: ReactNode }) {
   const top = useSafeAreaInsets().top
   const width = home ? 212 : 150
   return (
@@ -74,7 +66,7 @@ export function Header({
       ]}
     >
       <Image
-        source={scene}
+        source={school}
         style={[styles.scene, { width, height: width }]}
         contentFit="contain"
         contentPosition="bottom right"
@@ -177,7 +169,7 @@ export function Screen({
   onGrow?: () => void
   children: ReactNode
 }) {
-  const { tab, back, go, parent, person, unread, messages } = usePhone()
+  const { tab, back, go, person, unread, messages } = usePhone()
   const insets = useSafeAreaInsets()
   const store = useStore()
   const [pulling, setPulling] = useState(false)
@@ -238,7 +230,7 @@ export function Screen({
           ) : undefined
         }
       >
-        <Header home={home} scene={parent ? school : home ? wave : student}>
+        <Header home={home}>
           <View style={styles.top} />
           <View style={{ marginTop: home ? 24 : 12 }}>
             <Heading

@@ -13,8 +13,6 @@ import timetable from '../../assets/art/timetable.svg'
 
 export { default as mark } from '../../assets/art/mark.svg'
 export { default as school } from '../../assets/art/school.svg'
-export { default as student } from '../../assets/art/student.svg'
-export { default as wave } from '../../assets/art/student-wave.svg'
 
 export const icons = {
   arrival,
