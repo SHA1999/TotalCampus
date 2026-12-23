@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Capacitor paints the bars with this. It must be a colour, not a picture. -->
+        <item name="android:windowBackground">@color/window</item>
     </style>
 
 
