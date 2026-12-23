@@ -42,7 +42,11 @@ try {
   await picture('01-school-code')
   await type('School code', 'maple')
   adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
-  await see(/cannot be reached/)
+  // The first key can get lost while a slow emulator is still starting.
+  await see(/cannot be reached/, { seconds: 15 }).catch(async () => {
+    adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
+    await see(/cannot be reached/)
+  })
   plug()
   await tap('Continue')
   await see('Maple Grove School')

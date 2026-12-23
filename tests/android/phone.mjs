@@ -52,6 +52,10 @@ export async function see(wanted, { seconds = 45, kind } = {}) {
   let screen = []
   while (Date.now() < end) {
     screen = read()
+    // A slow emulator can say that its own launcher stopped answering. That is not the app.
+    const wait = screen.find((x) => fits(x, 'Wait'))
+    if (wait && screen.some((x) => fits(x, /^(Pixel Launcher|System UI) isn.t responding$/)))
+      adb('shell', 'input', 'tap', wait.x, wait.y)
     const found = screen.find((x) => fits(x, wanted) && (!kind || x.kind === kind))
     if (found) return found
     await delay(400)
