@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
-import { Button, Dialog, Form } from '@campus/ui'
+import { Button, Dialog, Form, type DialogSize } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '../../layouts/workspace'
 import { useQuery } from '../../lib/useQuery'
@@ -45,6 +45,8 @@ export function ActionDialog({
   close,
   submit,
   children,
+  side,
+  size,
   disabled,
   destructive,
 }: {
@@ -53,6 +55,9 @@ export function ActionDialog({
   close: () => void
   submit: (form: FormData, requestId: string) => Promise<void>
   children: ReactNode
+  // Settings that sit beside the content in a large dialog, and below it in any other.
+  side?: ReactNode
+  size?: DialogSize
   disabled?: boolean
   destructive?: boolean
 }) {
@@ -63,6 +68,7 @@ export function ActionDialog({
   return (
     <Dialog
       title={title}
+      size={size}
       close={() => {
         if (!saving) close()
       }}
@@ -83,7 +89,15 @@ export function ActionDialog({
         }}
       >
         <fieldset disabled={saving}>
-          <div className="grid finance-grid">{children}</div>
+          {side ? (
+            // The same elements at every size, so a dialog that grows keeps what was typed.
+            <div className="grid finance-grid dialog-panes">
+              <div className="dialog-main">{children}</div>
+              <div className="dialog-side">{side}</div>
+            </div>
+          ) : (
+            <div className="grid finance-grid">{children}</div>
+          )}
         </fieldset>
         {error && <div role="alert">{error}</div>}
         <footer>

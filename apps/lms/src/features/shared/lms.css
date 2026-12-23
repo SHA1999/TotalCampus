@@ -532,6 +532,7 @@ a.lms-now:hover,
 }
 
 .lms-builder {
+  container-type: inline-size;
   display: grid;
   gap: 14px;
 }
@@ -569,6 +570,30 @@ a.lms-now:hover,
 }
 .grid .lms-builder-top input {
   width: 72px;
+}
+.lms-options {
+  display: grid;
+  gap: 10px 18px;
+}
+/* The options pair up once a question has the width for it. */
+@container (min-width: 600px) {
+  .lms-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* The marks so far and the button for the next question stay in view under a long quiz. */
+@media (min-width: 900px) {
+  .modal.large .lms-builder .finance-total {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    box-shadow:
+      0 -6px 0 var(--surface),
+      0 24px 0 var(--surface);
+  }
+  .modal.large .lms-lesson-text {
+    min-height: max(220px, 92dvh - 480px);
+  }
 }
 .lms-option {
   display: grid;

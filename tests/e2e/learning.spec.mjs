@@ -465,7 +465,10 @@ export default function learningUseCases(useCase) {
   })
 
   useCase('LMS-21', 'Create a quiz for a lesson with AI as a teacher', async ({ openTab }) => {
-    const { page, dialog, press, view, heading, openClass } = await lms(openTab, logins.teacher)
+    const { phone, page, dialog, press, view, heading, openClass } = await lms(
+      openTab,
+      logins.teacher,
+    )
     await openClass('Science')
     await heading('Science, Class 7 LMS')
     await view('Lessons')
@@ -479,6 +482,16 @@ export default function learningUseCases(useCase) {
     await writer.getByLabel('Questions').fill('5')
     await writer.getByLabel('Questions').press('Enter')
     await writer.getByRole('status').filter({ hasText: '5 questions added' }).waitFor()
+    // The questions scroll on their own, so the settings and the save button stay in view.
+    const box = (part) => part.boundingBox()
+    assert.ok((await box(dialog)).width > 1000)
+    await dialog
+      .getByRole('textbox', { name: 'Question', exact: true })
+      .last()
+      .scrollIntoViewIfNeeded()
+    assert.ok((await box(dialog.getByLabel('Due date').first())).y > (await box(dialog)).y)
+    // On a phone the same dialog takes the whole screen.
+    await phone('New quiz', async () => assert.equal((await box(dialog)).width, 390))
     // Every question can be edited or removed before students see it.
     await press('Remove question 5')
     const first = dialog.getByRole('group', { name: 'Question 1' })

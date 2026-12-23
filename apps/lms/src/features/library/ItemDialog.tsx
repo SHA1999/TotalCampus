@@ -90,6 +90,7 @@ export function ItemDialog({
     <ActionDialog
       title={item ? 'Edit library item' : 'Add to library'}
       action={item ? 'Save item' : 'Add item'}
+      size="wide"
       close={close}
       disabled={uploading && (uploads.busy || making)}
       submit={async (form, id) => {
@@ -240,7 +241,7 @@ export function ItemDialog({
           )}
         </div>
       )}
-      <label className="full">
+      <label>
         Title
         <input
           name="title"
@@ -257,7 +258,7 @@ export function ItemDialog({
           <textarea name="body" rows={12} required maxLength={50000} defaultValue={item?.body} />
         </label>
       )}
-      <label className="full">
+      <label>
         Author (optional)
         <input
           name="creator"

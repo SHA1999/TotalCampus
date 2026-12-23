@@ -228,6 +228,28 @@ function MarkDialog({
     <ActionDialog
       title={pupil.student}
       action="Save marks"
+      // Long work is read beside the marks. A short answer fits the usual dialog.
+      size={work.questions.length || s.body.length > 500 ? 'large' : undefined}
+      side={
+        <>
+          <label>
+            Marks out of {work.maximum}
+            <input
+              name="marks"
+              required
+              inputMode="decimal"
+              autoComplete="off"
+              pattern="\d{1,4}(\.\d{1,2})?"
+              data-pattern-message={`Enter marks from 0 to ${work.maximum}, such as 8 or 8.5.`}
+              defaultValue={s.marks ?? ''}
+            />
+          </label>
+          <label className="full">
+            Feedback (optional)
+            <textarea name="feedback" rows={3} maxLength={2000} defaultValue={s.feedback} />
+          </label>
+        </>
+      }
       close={close}
       submit={async (form) => {
         await request(`learning/work/${work.id}/marks`, token, {
@@ -246,22 +268,6 @@ function MarkDialog({
         <Files files={s.files} />
         {work.questions.length > 0 && <Questions questions={work.questions} answers={s.answers} />}
       </div>
-      <label>
-        Marks out of {work.maximum}
-        <input
-          name="marks"
-          required
-          inputMode="decimal"
-          autoComplete="off"
-          pattern="\d{1,4}(\.\d{1,2})?"
-          data-pattern-message={`Enter marks from 0 to ${work.maximum}, such as 8 or 8.5.`}
-          defaultValue={s.marks ?? ''}
-        />
-      </label>
-      <label className="full">
-        Feedback (optional)
-        <textarea name="feedback" rows={3} maxLength={2000} defaultValue={s.feedback} />
-      </label>
     </ActionDialog>
   )
 }

@@ -46,6 +46,7 @@ export function PlanDialog({
     <ActionDialog
       title="New fee plan"
       action="Create fee plan"
+      size="wide"
       close={close}
       disabled={!first}
       submit={async (form, id) => {

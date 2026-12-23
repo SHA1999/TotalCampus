@@ -71,7 +71,7 @@ export function AutomationFields({ model }: { model: EditorModel }) {
               options={Array.from({ length: 12 }, (_, i) => String(i + 1))}
             />
           </label>
-          <label className="full">
+          <label>
             Campaign contains (optional)
             <input name="campaign" maxLength={80} defaultValue={rule?.campaign} />
           </label>
