@@ -136,7 +136,7 @@ export async function crmJourney(page, button, snap, dialog, choose) {
   await label('Value (₹)').fill('45000')
   await click('Save deal')
   await close()
-  assert.equal(await button('Convert to deal').count(), 0)
+  await button('Convert to deal').waitFor({ state: 'detached' })
   await snap('lead-profile')
   await nav('Deals')
   await click('New deal')
