@@ -32,6 +32,7 @@ export function read() {
       const [left, top, right, bottom] = get('bounds').match(/\d+/g).map(Number)
       return {
         words: [get('text'), get('content-desc')].filter(Boolean),
+        label: get('content-desc'),
         kind: get('class').split('.').pop(),
         checked: get('checked') === 'true',
         x: Math.round((left + right) / 2),
@@ -82,10 +83,10 @@ export async function tap(wanted, options) {
     await delay(700)
   }
 }
-// Taps an item of the menu itself.
+// Taps an item of the menu itself. The dump also lists the menu's green copy, which has no labels.
 export async function tapMenu(wanted) {
   const menu = await see('Main')
-  const { x, y } = read().find((node) => fits(node, wanted) && node.y > menu.top)
+  const { x, y } = read().find((node) => node.label === wanted && node.y > menu.top)
   adb('shell', 'input', 'tap', x, y)
 }
 export async function type(label, text) {
