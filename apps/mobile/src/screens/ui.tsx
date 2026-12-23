@@ -183,6 +183,11 @@ export function Screen({
   const [pulling, setPulling] = useState(false)
   const count = unread + messages
   const [scrolled] = useState(() => new Animated.Value(0))
+  const [onScroll] = useState(() =>
+    Animated.event([{ nativeEvent: { contentOffset: { y: scrolled } } }], {
+      useNativeDriver: installed,
+    }),
+  )
   const pull = async () => {
     setPulling(true)
     await store.refresh()
@@ -214,9 +219,7 @@ export function Screen({
       <Animated.ScrollView
         ref={scroller}
         scrollEventThrottle={16}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrolled } } }], {
-          useNativeDriver: installed,
-        })}
+        onScroll={onScroll}
         role="main"
         style={styles.page}
         contentContainerStyle={{ paddingBottom: foot ? 16 : 100 + menuEdge(insets.bottom) }}

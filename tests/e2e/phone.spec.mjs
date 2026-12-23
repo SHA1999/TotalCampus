@@ -187,7 +187,10 @@ export default function phoneUseCases(useCase) {
       const thread = threads.find((x) => x.subject === 'Torch for Science')
       await call('messages/' + thread.id, token, { id: randomUUID(), body: 'Any small torch.' })
       await page.reload()
-      await page.getByText('Any small torch.', { exact: true }).waitFor()
+      await page
+        .getByRole('list', { name: 'Messages' })
+        .getByText('Any small torch.', { exact: true })
+        .waitFor()
       await page.getByLabel('Write a reply').fill('Thank you.')
       await press('Send')
       await page.getByRole('listitem').filter({ hasText: 'Thank you.' }).waitFor()
