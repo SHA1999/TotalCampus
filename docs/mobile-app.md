@@ -46,14 +46,26 @@ On an Android phone or an Android Studio virtual phone, install the test file. E
 
 ### See a change at once with Expo Go
 
-Install Expo Go on the phone, start the demo as above, then run:
+Start the demo as above. A saved file then shows on the phone within a second or two.
+
+**Android, by USB.** Expo installs the right Expo Go when you press **a**:
 
 ```
 adb reverse tcp:3000 tcp:3000
-pnpm --filter @campus/mobile start
+cd apps/mobile
+pnpm start
 ```
 
-Scan the code that it shows. The phone and the computer need the same Wi-Fi. A saved file shows on the phone within a second or two. An iPhone has no `adb`, so there change the server to the https address of a test site. The sign-in through Keycloak needs an installed app, because Expo Go does not own the address that the browser returns to.
+**iPhone, or Android without a cable.** Install Expo Go from the store and join the same Wi-Fi as the computer. Then:
+
+```
+cd apps/mobile
+pnpm start:wifi
+```
+
+Scan the code with the iPhone's camera, or inside Expo Go on Android. Expo passes the app's calls on to the demo, so anyone on that Wi-Fi can reach the demo's API while it runs. Use it on a network you trust and stop it when you finish. Pages of the full website do not open this way.
+
+The sign-in through Keycloak needs an installed app, because Expo Go does not own the address that the browser returns to.
 
 ### Build it yourself
 

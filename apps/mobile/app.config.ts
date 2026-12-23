@@ -52,6 +52,8 @@ const config: ExpoConfig = {
   extra: {
     // The server that holds the school directory. A store build must name the public one.
     server: process.env.TC_APP_SERVER || 'http://127.0.0.1:3000',
+    // `pnpm start:wifi` only: the address that Expo runs on also passes calls to the demo.
+    wifi: process.env.TC_APP_WIFI === '1',
     // Test builds can be pointed at another server from the school code screen.
     testBuild: !release,
   },
