@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- Behind the status and navigation bars on phones with an older web view. -->
+    <color name="window">#0C573F</color>
+</resources>

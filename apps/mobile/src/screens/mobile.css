@@ -48,7 +48,7 @@ body:has(.m-app) {
   right: 0;
   left: 0;
   height: env(safe-area-inset-top);
-  background: var(--deep);
+  background: #0c573f;
   content: '';
 }
 .m-app :is(h1, h2, p, ul, ol, dl, dd) {
@@ -125,7 +125,7 @@ body:has(.m-app) {
 .m-header {
   position: relative;
   min-height: 186px;
-  padding: max(18px, env(safe-area-inset-top)) 20px 52px;
+  padding: calc(18px + env(safe-area-inset-top)) 20px 52px;
   overflow: hidden;
   border-radius: 0 0 38px 38px;
   color: #fff;
