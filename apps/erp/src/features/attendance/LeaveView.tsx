@@ -1,7 +1,13 @@
 'use client'
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
-import type { LeaveCommand, LeaveList, LeaveRequest, StudentOption } from '@campus/contracts'
+import {
+  classTitle,
+  type LeaveCommand,
+  type LeaveList,
+  type LeaveRequest,
+  type StudentOption,
+} from '@campus/contracts'
 import { Button, DatePicker, Pagination } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -65,7 +71,7 @@ export function LeaveView({ notify }: { notify: (message: string) => void }) {
                   <td>
                     <strong>{row.student}</strong>
                     <small>
-                      Class {row.grade}
+                      {classTitle(row.grade)}
                       {row.section && ' · ' + row.section}
                     </small>
                   </td>
@@ -157,7 +163,10 @@ export function LeaveView({ notify }: { notify: (message: string) => void }) {
             label="Student"
             find="Find a student"
             empty="No placed students."
-            choice={(s) => ({ value: s.id, label: `${s.name} · Class ${s.grade} ${s.section}` })}
+            choice={(s) => ({
+              value: s.id,
+              label: `${s.name} · ${classTitle(s.grade)} ${s.section}`,
+            })}
           />
           <DatePicker
             label="First day"

@@ -1,7 +1,7 @@
 'use client'
 import { Suspense, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import type { FamilyChild, Learners } from '@campus/contracts'
+import { classTitle, type FamilyChild, type Learners } from '@campus/contracts'
 import { Select, Tabs } from '@campus/ui'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -95,7 +95,7 @@ function FamilyFrame({
             {child
               ? [
                   child.name,
-                  `Class ${child.grade}${child.section ? ' ' + child.section : ''}`,
+                  `${classTitle(child.grade)}${child.section ? ' ' + child.section : ''}`,
                   !child.active && 'Left the school',
                 ]
                   .filter(Boolean)

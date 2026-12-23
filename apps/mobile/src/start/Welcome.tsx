@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { school } from '../screens/art'
 import { Heading, Txt } from '../screens/basics'
 import { Header, Logo, styles } from '../screens/ui'
 import { color, installed } from '../theme'
@@ -25,7 +24,7 @@ export function Welcome({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Header scene={school}>
+        <Header>
           <View style={styles.top}>
             <Logo />
           </View>

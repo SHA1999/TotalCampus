@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { StyleSheet, View as Box } from 'react-native'
 import { ArrowRight, ChevronDown } from './glyphs'
+import { Events } from './Events'
 import type { FamilyInbox, Learning, Messages } from '@campus/contracts'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { count, lectureState, nextLabel, useNow, waiting } from '@campus/workspace/lib/lectures'
@@ -56,7 +57,7 @@ export function HomeScreen() {
   let sub: ReactNode = parent ? about : `${classOf(child)}, ${phone.school}`
   if (parent && several)
     sub = (
-      <Press fade hitSlop={8} onPress={() => setChoosing(true)} style={styles.switch}>
+      <Press fade onPress={() => setChoosing(true)} style={styles.switch}>
         <Txt size={14.5} tone={color.mint}>
           {about}
         </Txt>
@@ -103,6 +104,7 @@ export function HomeScreen() {
           })}
         </Box>
       </Card>
+      <Events />
       {!learning.data ? (
         <Pending error={learning.error} reload={learning.reload} />
       ) : parent ? (
@@ -125,7 +127,9 @@ export function HomeScreen() {
                     title={x.name}
                     sub={x.active ? classOf(x) : 'Left the school'}
                     end={x.id === child.id ? <Pill>Showing</Pill> : undefined}
-                    open={() => (x.id === child.id ? dismiss() : phone.choose(x.id, 'home'))}
+                    open={() =>
+                      x.id === child.id ? dismiss() : dismiss(() => phone.choose(x.id, 'home'))
+                    }
                   />
                 ))}
               </List>
@@ -187,7 +191,7 @@ function ClassLead({ data }: { data?: Learning }) {
       : next
         ? [`Next class, ${time(next.starts!)}`, next.subject]
         : later
-          ? [nextLabel(later.next, now.day), later.subject]
+          ? [nextLabel(later.next, now.day).replace(/\d\d:\d\d/, time), later.subject]
           : ['Next class', 'None planned']
   return <Lead icon="timetable" small={small} big={big} open={() => go('timetable')} />
 }
@@ -318,7 +322,7 @@ function ChildToday({ learning }: { learning: Learning }) {
 }
 
 const styles = StyleSheet.create({
-  switch: { alignSelf: 'flex-start', marginTop: 5, gap: 4 },
+  switch: { alignSelf: 'flex-start', minHeight: 44, marginTop: -6, gap: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, marginHorizontal: -8 },
   shortcut: { width: '25%', flexDirection: 'column', gap: 7, paddingVertical: 4 },
   badge: {

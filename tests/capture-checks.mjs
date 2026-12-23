@@ -72,7 +72,7 @@ export async function captureTests({ t, call, read, a, b, url, db, scoped, sql }
     assert.deepEqual([site.grade, site.source, site.note], [9, 'Facebook ads', ''])
     assert.deepEqual(
       ['Class VI', 'X', '10th', 'LKG', 'Std. IX'].map(domain.classFrom),
-      [6, 10, 10, 0, 9],
+      [6, 10, 10, -2, 9],
     )
     const unknown = domain.webhookLead({ name: 'Ravi K', phone: '9811111111', source: 'Billboard' })
     assert.deepEqual([unknown.grade, unknown.source], [null, 'Website'])

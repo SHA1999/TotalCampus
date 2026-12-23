@@ -15,7 +15,8 @@ import {
 } from './glyphs'
 import type { Family, FamilyChild, FamilyInbox, FamilyRecord, Messages } from '@campus/contracts'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
-import { color, installed, lifted } from '../theme'
+import { useOpening } from '../start/Opening'
+import { color, installed, menuEdge, lifted } from '../theme'
 import { AlertsScreen } from './AlertsScreen'
 import { AttendanceScreen } from './AttendanceScreen'
 import { Button, Fill, Heading, Note, Press, TextButton, Txt, easeOut } from './basics'
@@ -98,6 +99,12 @@ function FamilyApp() {
     view: undefined as View | undefined,
   }))
   const { signOut } = useWorkspace()
+  const { loaded } = useOpening()
+  // The opening screen covers the app until there is something to show.
+  const settled = !!error || (!!data && !data.children.length)
+  useEffect(() => {
+    if (settled) loaded()
+  }, [settled, loaded])
   if (!data)
     return (
       <Alone>
@@ -155,6 +162,11 @@ function ChildApp({
   const [view, setView] = useState<View>(start ?? 'home')
   const parent = child.relationship !== null
   const look = () => setView((pages.getCurrentRoute()?.name as View | undefined) ?? 'home')
+  const { loaded } = useOpening()
+  const settled = !!record.data || !!record.error
+  useEffect(() => {
+    if (settled) loaded()
+  }, [settled, loaded])
   useFresh(['portal', 'portal/students/' + child.id, 'portal/notifications', 'messages'])
   if (!record.data)
     return (
@@ -257,7 +269,7 @@ function Menu({ tabs, active, go }: { tabs: Tab[]; active: number; go: Phone['go
       role="navigation"
       aria-label="Main"
       onLayout={measure}
-      style={[styles.menu, { bottom: 16 + bottom }]}
+      style={[styles.menu, { bottom: menuEdge(bottom) }]}
     >
       {tabs.map((tab, i) => (
         <Press
@@ -325,7 +337,7 @@ function useToast() {
       style={[
         styles.toast,
         {
-          bottom: 100 + bottom,
+          bottom: 84 + menuEdge(bottom),
           opacity: up,
           transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
         },

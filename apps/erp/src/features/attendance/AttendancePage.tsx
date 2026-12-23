@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import type { AttendanceDay } from '@campus/contracts'
+import { classTitle, type AttendanceDay } from '@campus/contracts'
 import { DatePicker, Tabs } from '@campus/ui'
 import { day as todayIs } from '@campus/workspace/lib/format'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
@@ -88,7 +88,7 @@ export function AttendancePage() {
                       </thead>
                       <tbody>
                         {data.sections.map((row) => {
-                          const name = `Class ${row.grade} · ${row.name}`
+                          const name = `${classTitle(row.grade)} · ${row.name}`
                           const value = (n: number) => (row.marked ? n : '–')
                           return (
                             <tr key={row.id}>

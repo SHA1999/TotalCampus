@@ -10,6 +10,7 @@ import type {
   Row,
 } from './crm'
 import type { Enquiry, Enrollment } from './index'
+import { firstClass, gradeNumber, lastClass } from './classes'
 import { sources, stages } from './leads'
 
 // Long lists reach the browser one page at a time. The server filters, sorts and counts them.
@@ -17,7 +18,7 @@ const q = z.string().trim().max(140).default('')
 const page = z.coerce.number().int().min(0).max(100_000).default(0)
 const size = (usual: number, most: number) =>
   z.coerce.number().int().min(1).max(most).default(usual)
-const grade = z.coerce.number().int().min(1).max(12).optional()
+const grade = z.coerce.number().pipe(gradeNumber).optional()
 const owner = z.string().max(80).optional()
 const yes = z.literal('true').optional()
 
@@ -26,7 +27,7 @@ export const leadQuery = z.strictObject({
   q,
   stage: z.enum(stages).optional(),
   // 0 finds leads whose class is not known.
-  grade: z.coerce.number().int().min(0).max(12).optional(),
+  grade: z.coerce.number().int().min(firstClass).max(lastClass).optional(),
   source: z.enum(sources).optional(),
   owner,
   // Leads with a won deal that are not admitted yet.

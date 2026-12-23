@@ -65,7 +65,7 @@ export function AttendanceScreen() {
               <Txt size={24} weight={800} tone={tone}>
                 {value}
               </Txt>
-              <Small>{label}</Small>
+              <Small maxFontSizeMultiplier={1.3}>{label}</Small>
             </View>
           ))}
         </View>
@@ -124,6 +124,8 @@ function Mark({ mark, size, day }: { mark?: string; size: number; day?: string }
       style={[
         styles.mark,
         { width: size, height: size, borderRadius: size / 2, backgroundColor: look?.back },
+        // A dashed edge, so that leave does not depend on its colour alone.
+        mark === 'Leave' && { borderWidth: 1.5, borderStyle: 'dashed', borderColor: color.muted },
         mark === 'Holiday' && { borderWidth: 1.5, borderColor: '#b9c3d6' },
       ]}
     >
@@ -224,14 +226,19 @@ function LeaveSheet({ close }: { close: () => void }) {
     setPicking(undefined)
   }
   return (
-    <Sheet label="Ask for leave" close={close} busy={busy}>
+    <Sheet
+      label="Ask for leave"
+      close={close}
+      busy={busy}
+      unsaved={!sent && !!reason.trim() && 'this request'}
+    >
       {(dismiss) =>
         sent ? (
           <>
             <Done title="Leave asked for">
               {span(from, to)}. You get an alert when the school decides.
             </Done>
-            <Button onPress={dismiss}>Done</Button>
+            <Button onPress={() => dismiss()}>Done</Button>
           </>
         ) : (
           <>

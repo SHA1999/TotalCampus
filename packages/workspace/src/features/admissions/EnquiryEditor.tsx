@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Clock3, GraduationCap, Check } from 'lucide-react'
 import {
+  classOptions,
   type LeadTwin,
   classLabel,
   stages,
   contactPhone,
   temperatures,
-  grades,
   type Enquiry,
   sources,
   type Stage,
@@ -205,7 +205,7 @@ export function Editor({
                 options={[
                   // Only a lead that arrived without a class can stay without one.
                   ...(entry && !entry.grade ? [{ label: classLabel(null), value: '0' }] : []),
-                  ...grades.map((label, i) => ({ label, value: String(i + 1) })),
+                  ...classOptions,
                 ]}
               />
             </label>

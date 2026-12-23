@@ -1,7 +1,14 @@
 'use client'
 import { EditablePhoto } from '@campus/workspace/features/photos/Photos'
 import { useState } from 'react'
-import type { Family, FamilyChild, FamilyInbox, FamilyRecord, Messages } from '@campus/contracts'
+import {
+  classTitle,
+  type Family,
+  type FamilyChild,
+  type FamilyInbox,
+  type FamilyRecord,
+  type Messages,
+} from '@campus/contracts'
 import { Select, Tabs } from '@campus/ui'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useReport } from '@campus/workspace/features/forms/shared'
@@ -76,7 +83,7 @@ export function PortalPage() {
 function describe(child: FamilyChild) {
   return [
     child.name,
-    `Class ${child.grade}${child.section ? ' ' + child.section : ''}`,
+    `${classTitle(child.grade)}${child.section ? ' ' + child.section : ''}`,
     child.roll && `Roll ${child.roll}`,
     child.admissionNo,
     !child.active && 'Left the school',

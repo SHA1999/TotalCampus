@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto'
 import { sql, type Tx } from '@campus/database'
 import {
+  classNumbers,
   employeeCommand,
   importCommand,
   type EmployeeCommand,
   type ImportResult,
 } from '@campus/contracts'
+import { preschoolFrom } from './capture'
 import { denied, member, Problem } from './base'
 import { admitFamily, type Admission } from './onlineAdmissions'
 import { saveEmployee } from './staff'
@@ -49,7 +51,9 @@ async function checkStudents(tx: Tx, input: Record<string, string>[], request: s
     const student = get(raw, 'student') || get(raw, 'name')
     const guardian = get(raw, 'guardian')
     const birthDate = csvDate(get(raw, 'birthDate') || get(raw, 'dob'))
-    const grade = Number(get(raw, 'grade').replace(/^class\s*/i, ''))
+    const written = get(raw, 'grade').replace(/^class\s*/i, '')
+    const number = Number(written)
+    const grade = number > 0 && classNumbers.includes(number) ? number : preschoolFrom(written)
     const phone = get(raw, 'phone')
       .replace(/[\s-]/g, '')
       .replace(/^(\+91|0)/, '')
@@ -57,7 +61,7 @@ async function checkStudents(tx: Tx, input: Record<string, string>[], request: s
     if (student.length < 2 || student.length > 80) problems.push('student name is missing')
     if (guardian.length < 2 || guardian.length > 80) problems.push('guardian name is missing')
     if (!birthDate || birthDate > String(today)) problems.push('birth date is not a valid date')
-    if (!Number.isInteger(grade) || grade < 1 || grade > 12) problems.push('class must be 1 to 12')
+    if (!grade) problems.push('class must be Playgroup, Nursery, LKG, UKG or 1 to 12')
     if (!/^[6-9]\d{9}$/.test(phone)) problems.push('phone must be a 10 digit mobile number')
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problems.push('email is not valid')
     const key = `${student.toLowerCase()}|${birthDate}`

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { FamilyRecord } from '@campus/contracts'
+import { classTitle, type FamilyRecord } from '@campus/contracts'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ReportCards } from '@campus/workspace/features/exams/ReportCards'
 import { resultOf } from '@campus/workspace/lib/format'
@@ -38,7 +38,7 @@ export function ExamsView({ record }: { record: FamilyRecord }) {
                   {report.exam} {academicLabel(report.year)}
                 </h3>
                 <p>
-                  Class {report.grade} · {report.card.percent}% · Grade {report.card.grade} ·{' '}
+                  {classTitle(report.grade)} · {report.card.percent}% · Grade {report.card.grade} ·{' '}
                   {resultOf(report.card)}
                 </p>
               </div>

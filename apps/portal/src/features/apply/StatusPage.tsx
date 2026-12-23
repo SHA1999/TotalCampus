@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { grades, type AdmissionForm, type ApplicationProgress } from '@campus/contracts'
+import { classTitle, type AdmissionForm, type ApplicationProgress } from '@campus/contracts'
 import { Button, Form, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { money, pretty } from '@campus/workspace/lib/format'
@@ -138,7 +138,7 @@ export function StatusPage({ school }: { school: string }) {
       ) : (
         <section className="panel apply-done" aria-live="polite">
           <h2>
-            {progress.student}, {grades[progress.grade - 1]}
+            {progress.student}, {classTitle(progress.grade)}
           </h2>
           <p className="apply-status">
             <strong>{progress.status}</strong> · {explain[progress.status]}

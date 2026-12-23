@@ -1,14 +1,15 @@
 'use client'
 import { useState } from 'react'
-import type {
-  EndPlaceCommand,
-  PlaceCommand,
-  ServiceBillCommand,
-  ServiceGroup,
-  ServiceKind,
-  ServicePlace,
-  Services,
-  StudentOption,
+import {
+  classTitle,
+  type EndPlaceCommand,
+  type PlaceCommand,
+  type ServiceBillCommand,
+  type ServiceGroup,
+  type ServiceKind,
+  type ServicePlace,
+  type Services,
+  type StudentOption,
 } from '@campus/contracts'
 import { DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
@@ -66,7 +67,7 @@ export function PlaceDialog({
         empty="Every enrolled student already has a place."
         choice={(s) => ({
           value: s.id,
-          label: `${s.name}, Class ${s.grade} (${s.admissionNo})`,
+          label: `${s.name}, ${classTitle(s.grade)} (${s.admissionNo})`,
         })}
       />
       <label className={kind === 'Hostel' ? undefined : 'full'}>

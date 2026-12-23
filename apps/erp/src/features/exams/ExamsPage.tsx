@@ -2,7 +2,7 @@
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
-import type { ExamList, SchoolDay } from '@campus/contracts'
+import { classTitle, type ExamList, type SchoolDay } from '@campus/contracts'
 import { Button, Tabs } from '@campus/ui'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
@@ -145,13 +145,13 @@ export function ExamsPage() {
                         <td>
                           <strong>{row.name}</strong>
                         </td>
-                        <td data-label="Class">Class {row.grade}</td>
+                        <td data-label="Class">{classTitle(row.grade)}</td>
                         <td data-label="Papers">{row.papers.length}</td>
                         <td data-label="Status">{row.published ? 'Published' : 'In progress'}</td>
                         <td>
                           <button
                             className="text-action"
-                            aria-label={`Open ${row.name} for Class ${row.grade}`}
+                            aria-label={`Open ${row.name} for ${classTitle(row.grade)}`}
                             onClick={() => setPlace({ at: 'exam', examId: row.id })}
                           >
                             Open

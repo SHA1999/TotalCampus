@@ -1,5 +1,6 @@
 // Leads that arrive without a staff member: the public enquiry form, ad lead webhooks and unknown callers.
 import { z } from 'zod'
+import { gradeNumber } from './classes'
 import { contactEmail, contactPhone } from './crm'
 import { sources } from './leads'
 
@@ -13,7 +14,7 @@ export const capturedLead = z
     phone: contactPhone.default(''),
     email: contactEmail.default(''),
     // Ads and callers often do not say. The public form always asks.
-    grade: z.number().int().min(1).max(12).nullable(),
+    grade: gradeNumber.nullable(),
     source: z.enum(sources).default('Website'),
     note: z.string().trim().max(500).default(''),
     campaign: z.string().trim().max(80).default(''),

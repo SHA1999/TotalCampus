@@ -35,6 +35,7 @@ export function read() {
         label: get('content-desc'),
         kind: get('class').split('.').pop(),
         checked: get('checked') === 'true',
+        focused: get('focused') === 'true',
         x: Math.round((left + right) / 2),
         y: Math.round((top + bottom) / 2),
         top,
@@ -52,6 +53,10 @@ export async function see(wanted, { seconds = 45, kind } = {}) {
   let screen = []
   while (Date.now() < end) {
     screen = read()
+    // A slow emulator can say that its own launcher stopped answering. That is not the app.
+    const wait = screen.find((x) => fits(x, 'Wait'))
+    if (wait && screen.some((x) => fits(x, /^(Pixel Launcher|System UI) isn.t responding$/)))
+      adb('shell', 'input', 'tap', wait.x, wait.y)
     const found = screen.find((x) => fits(x, wanted) && (!kind || x.kind === kind))
     if (found) return found
     await delay(400)
@@ -90,8 +95,12 @@ export async function tapMenu(wanted) {
   adb('shell', 'input', 'tap', x, y)
 }
 export async function type(label, text) {
-  await tap(label, { kind: 'EditText' })
-  await delay(800)
+  // A slow emulator can miss a tap, and then the words would go nowhere.
+  for (let turn = 0; turn < 5; turn++) {
+    await tap(label, { kind: 'EditText' })
+    await delay(800)
+    if (read().some((x) => x.kind === 'EditText' && x.focused && fits(x, label))) break
+  }
   adb('shell', 'input', 'text', text)
   await delay(500)
 }

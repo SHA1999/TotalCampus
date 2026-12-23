@@ -113,7 +113,12 @@ function Day({
         const lit = on || (x === next && !current)
         return (
           <View key={x.period} role="listitem" style={[styles.lecture, lit && styles.lit]}>
-            <Txt weight={700} tone={lit ? color.green : color.muted} style={{ width: 46 }}>
+            <Txt
+              weight={700}
+              tone={lit ? color.green : color.muted}
+              style={{ width: 46 }}
+              maxFontSizeMultiplier={1.15}
+            >
               {x.starts ? time(x.starts).replace(/ [ap]m$/, '') : 'P' + x.period}
             </Txt>
             <View style={{ flex: 1, gap: 3 }}>

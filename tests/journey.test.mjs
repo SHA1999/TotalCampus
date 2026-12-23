@@ -24,6 +24,7 @@ import { photoTests } from './photo-checks.mjs'
 import { listTests } from './list-checks.mjs'
 import { readAll } from './records.mjs'
 import { storageTests } from './storage-checks.mjs'
+import { preschoolTests } from './preschool-checks.mjs'
 import { schoolTests } from './school-checks.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -405,5 +406,6 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     scoped,
     sql,
   })
+  await preschoolTests({ t, call, read, a, b, db: api.db, scoped, sql })
   await schoolTests({ t, call, url, a, b })
 })

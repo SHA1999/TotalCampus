@@ -2,6 +2,7 @@
 import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
 import { useState } from 'react'
 import {
+  classTitle,
   attendanceStatuses,
   type AttendanceDay,
   type AttendanceStatus,
@@ -36,7 +37,7 @@ export function RegisterView({
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState('')
   const { ask, confirmation } = useConfirmation()
-  const name = `Class ${section.grade} · ${section.name}`
+  const name = `${classTitle(section.grade)} · ${section.name}`
   const students = data?.students ?? []
   const statusOf = (s: Register['students'][number]) =>
     edits[s.enrolmentId] ?? s.status ?? (s.onLeave ? 'Leave' : undefined)

@@ -146,4 +146,4 @@ Teachers can draft quizzes and lessons with [AI](ai.md).
 
 Classwork marks do not change report cards. A class that leaves the timetable is no longer listed, although its records stay.
 
-The ERP has Classes 1 to 12 only. Colleges would need programmes, semesters and elective enrolment in the ERP before they can use this.
+The ERP has Playgroup to Class 12 only. Colleges would need programmes, semesters and elective enrolment in the ERP before they can use this.

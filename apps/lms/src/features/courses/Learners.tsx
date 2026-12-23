@@ -1,6 +1,11 @@
 import { useState } from 'react'
 import { Search } from 'lucide-react'
-import type { CourseCard, CourseLearner, CourseLearnerPage } from '@campus/contracts'
+import {
+  classTitle,
+  type CourseCard,
+  type CourseLearner,
+  type CourseLearnerPage,
+} from '@campus/contracts'
 import { Pagination, Tabs } from '@campus/ui'
 import { pretty } from '@campus/workspace/lib/format'
 import { useQuery, useSettled } from '@campus/workspace/lib/useQuery'
@@ -105,7 +110,7 @@ export function Learners({ course }: { course: CourseCard }) {
               key: x.studentId,
               cells: [
                 x.student,
-                x.grade ? `Class ${x.grade}${x.section ? ' ' + x.section : ''}` : 'Left',
+                x.grade ? `${classTitle(x.grade)}${x.section ? ' ' + x.section : ''}` : 'Left',
                 <span className="course-status" key="status">
                   <span className={'badge ' + tones[x.status]}>{x.status}</span>
                   {x.late && (

@@ -39,7 +39,16 @@ export function CRMHeader({ model }: { model: CRMModel }) {
 
   return (
     <>
-      <header className={'heading' + (sub === 'Reports' ? ' report-heading' : '')}>
+      <header
+        className={
+          'heading' +
+          (sub === 'Reports'
+            ? ' report-heading'
+            : sub === 'CRM settings'
+              ? ' settings-heading'
+              : '')
+        }
+      >
         <div>
           {linked && (
             <button className="text-action" onClick={() => setLinked(undefined)}>
@@ -119,7 +128,6 @@ export function CRMHeader({ model }: { model: CRMModel }) {
             ))}
         {extra && tab === 'Templates' && add('template', 'New template')}
         {extra && tab === 'Rules' && add('rule', 'New rule')}
-        {extra && tab === 'Automation' && add('stageTask', 'New automation')}
         {extra && tab === 'Campaigns' && add('campaign', 'New campaign')}
         {extra && tab === 'Fields' && add('field', 'New field')}
         {data.permissions.schoolAdmin && extra && tab === 'Team' && add('staff', 'New member')}

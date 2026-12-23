@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Family, FamilyChild, FamilyRecord } from '@campus/contracts'
+import { classTitle, type Family, type FamilyChild, type FamilyRecord } from '@campus/contracts'
 import type { View } from './route'
 
 // What every screen of the phone app needs to know.
@@ -35,7 +35,7 @@ export function usePhone() {
 
 export const firstName = (name: string) => name.trim().split(/\s+/)[0]
 export const classOf = (child: FamilyChild) =>
-  `Grade ${child.grade}${child.section ? '-' + child.section : ''}`
+  `${child.grade < 0 ? classTitle(child.grade) : 'Grade ' + child.grade}${child.section ? '-' + child.section : ''}`
 const long = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
   weekday: 'long',
@@ -43,8 +43,15 @@ const long = new Intl.DateTimeFormat('en-GB', {
   month: 'long',
 })
 const short = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long' })
+const brief = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'UTC',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+})
 const at = (day: string) => new Date(day + 'T00:00:00Z')
 export const longDay = (day: string) => long.format(at(day))
+export const briefDay = (day: string) => brief.format(at(day)).replace(',', '')
 export const shortDay = (day: string) => short.format(at(day))
 export const daysBetween = (from: string, to: string) =>
   Math.round((at(to).getTime() - at(from).getTime()) / 86400000)

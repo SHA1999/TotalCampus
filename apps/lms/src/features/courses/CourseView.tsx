@@ -3,7 +3,7 @@ import { useState } from 'react'
 import NextLink from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Megaphone } from 'lucide-react'
-import type { CourseCommand, OpenCourse } from '@campus/contracts'
+import { className, type CourseCommand, type OpenCourse } from '@campus/contracts'
 import { Button, Tabs, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
@@ -90,7 +90,7 @@ export function CourseView({ id }: { id: string }) {
       ? classRange(data)
       : data.sections
           .filter((x) => data.sectionIds!.includes(x.id))
-          .map((x) => `${x.grade} ${x.name}`)
+          .map((x) => `${className(x.grade)} ${x.name}`)
           .join(', ') || 'No section'
   return (
     <>

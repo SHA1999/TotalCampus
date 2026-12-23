@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { Printer } from 'lucide-react'
-import type { Exam, ExamResults, ReportCard } from '@campus/contracts'
+import { classTitle, type Exam, type ExamResults, type ReportCard } from '@campus/contracts'
 import { Button, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -59,7 +59,7 @@ export function ResultsView({
           </button>
           <h2>{exam.published ? 'Report cards' : 'Results so far'}</h2>
           <p>
-            Class {exam.grade}
+            {classTitle(exam.grade)}
             {exam.published && ` · Issue ${exam.issue}`}
           </p>
         </div>

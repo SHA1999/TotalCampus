@@ -11,7 +11,7 @@ import { randomInt } from 'node:crypto'
 import { denied, Problem } from '../base'
 import { workDetail } from '../classwork'
 import { classLesson, classRights } from '../teaching'
-import { askAi, plainRules, source } from './ask'
+import { askAi, classForAi, plainRules, source } from './ask'
 import type { Run } from './settings'
 import { sampleQuiz } from './sample'
 
@@ -103,7 +103,7 @@ export async function writeQuiz(run: Run, school: string, input: unknown): Promi
         schema: quizSchema,
         system: quizSystem,
         prompt: [
-          `Write ${c.count} questions for Class ${at.grade}, subject: ${subject.name}.`,
+          `Write ${c.count} questions for ${classForAi(at.grade)}, subject: ${subject.name}.`,
           levels[c.level],
           c.topic && `Topic from the teacher: ${c.topic}`,
           lesson &&
@@ -171,7 +171,7 @@ export async function adviseClass(
         name: 'class_advice',
         schema: adviceSchema,
         system: adviceSystem,
-        prompt: `Class ${grade}, subject: ${subject}. ${results.taken} students took the quiz "${title}". The average was ${results.average}%.\n\n${source(lines.join('\n\n'))}`,
+        prompt: `${classForAi(grade)}, subject: ${subject}. ${results.taken} students took the quiz "${title}". The average was ${results.average}%.\n\n${source(lines.join('\n\n'))}`,
         sample: {
           summary: `Sample advice. ${results.taken} of ${results.students} students took this quiz and the average was ${results.average}%.`,
           steps: missed.map(({ q, wrong }) => ({

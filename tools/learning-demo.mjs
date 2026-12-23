@@ -118,9 +118,47 @@ export async function addLearningDemo(call, school = 'maple') {
   const shift = (days) =>
     new Date(Date.parse(today + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10)
   const year = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 4 ? 1 : 0)
+  await addEvents()
   const { sections } = await send('workspace', admin)
   if (sections.some((s) => s.name === section && s.grade === grade && s.year === year))
     return { added: false, school }
+
+  // Events for the banners in the phone app. They are added again once the old ones are over.
+  async function addEvents() {
+    const { notices } = await send('erp/notices', admin)
+    if (notices.some((x) => x.kind === 'Event' && x.grade === grade && x.eventOn >= today)) return
+    for (const [days, title, body] of [
+      [
+        1,
+        'Inter-house sports day',
+        'Races, relays and tug of war on the main ground. Wear your house colour and bring a water bottle. Families are welcome from 9 am.',
+      ],
+      [
+        6,
+        'Science exhibition',
+        'Every class shows a working model in the hall. Doors open for families at 10 am.',
+      ],
+      [
+        12,
+        'Annual day celebration',
+        'An evening of music, dance and drama by the students. Gates open at 4:30 pm.',
+      ],
+    ])
+      await send('erp/notices', admin, {
+        id: randomUUID(),
+        title,
+        body,
+        audience: 'Families',
+        grade,
+        starts: today,
+        ends: shift(days),
+        active: true,
+        kind: 'Event',
+        pinned: false,
+        eventOn: shift(days),
+        version: 0,
+      })
+  }
 
   const member = async (login, name, role) => {
     const person = { action: 'staff', login, name, active: true, password, role, additional: [] }

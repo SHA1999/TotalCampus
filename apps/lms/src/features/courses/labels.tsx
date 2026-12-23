@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { BookOpenText, CirclePlay, Presentation, ShieldCheck, Sparkles } from 'lucide-react'
-import type { CourseCard, LearnerCourseCard, LessonKind } from '@campus/contracts'
+import {
+  classRange as rangeOf,
+  type CourseCard,
+  type LearnerCourseCard,
+  type LessonKind,
+} from '@campus/contracts'
 import { day, pretty } from '@campus/workspace/lib/format'
 
 export const classRange = (x: Pick<CourseCard, 'firstGrade' | 'lastGrade'>) =>
-  x.firstGrade === x.lastGrade
-    ? `Class ${x.firstGrade}`
-    : `Classes ${x.firstGrade} to ${x.lastGrade}`
+  rangeOf(x.firstGrade, x.lastGrade)
 
 export const lessonIcons: Record<LessonKind, typeof BookOpenText> = {
   Page: BookOpenText,

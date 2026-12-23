@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { gradeNumber } from './classes'
 
 export const accountTypes = ['Asset', 'Liability', 'Equity', 'Income', 'Expense'] as const
 export const paymentMethods = ['Cash', 'UPI', 'Bank transfer', 'Cheque'] as const
@@ -41,7 +42,7 @@ const instalment = z.strictObject({
 export const feePlanCommand = z.strictObject({
   id: requestId,
   year: z.number().int().min(2000).max(2100),
-  grade: z.number().int().min(1).max(12),
+  grade: gradeNumber,
   name,
   items: z
     .array(

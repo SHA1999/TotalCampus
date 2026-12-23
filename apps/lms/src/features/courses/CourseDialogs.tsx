@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, Plus, ShieldCheck, Sparkles, X } from 'lucide-react'
-import type { CourseCommand, OpenCourse } from '@campus/contracts'
+import { className, classOptions, type CourseCommand, type OpenCourse } from '@campus/contracts'
 import { Button, Checkbox, DatePicker, Select } from '@campus/ui'
 import { request, upload } from '@campus/api-client'
 import { day } from '@campus/workspace/lib/format'
@@ -28,10 +28,6 @@ export const fields = (x: OpenCourse): CourseCommand => ({
   coverId: x.coverId,
   version: x.version,
 })
-const grades = Array.from({ length: 12 }, (_, i) => ({
-  value: String(i + 1),
-  label: `Class ${i + 1}`,
-}))
 
 export function CourseDialog({
   course,
@@ -163,7 +159,7 @@ export function CourseDialog({
             name="first"
             label="From class"
             defaultValue={String(course?.firstGrade ?? 1)}
-            options={grades}
+            options={classOptions}
           />
         </label>
         <label>
@@ -172,7 +168,7 @@ export function CourseDialog({
             name="last"
             label="To class"
             defaultValue={String(course?.lastGrade ?? 12)}
-            options={grades}
+            options={classOptions}
           />
         </label>
       </div>
@@ -336,7 +332,7 @@ export function PublishDialog({
                     )
                   }
                 />
-                {x.grade} {x.name}
+                {className(x.grade)} {x.name}
               </label>
             ))}
           </div>

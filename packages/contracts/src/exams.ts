@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { gradeNumber } from './classes'
 
 const id = z.uuid().toLowerCase()
 const version = z.number().int().positive()
@@ -23,7 +24,7 @@ export const gradeScaleCommand = z.strictObject({
 export const examCommand = z.strictObject({
   id,
   year: z.number().int().min(2000).max(2100),
-  grade: z.number().int().min(1).max(12),
+  grade: gradeNumber,
   name: z.string().trim().min(2).max(60),
 })
 // Version 0 adds the paper.

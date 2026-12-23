@@ -13,8 +13,13 @@ import timetable from '../../assets/art/timetable.svg'
 
 export { default as mark } from '../../assets/art/mark.svg'
 export { default as school } from '../../assets/art/school.svg'
-export { default as student } from '../../assets/art/student.svg'
-export { default as wave } from '../../assets/art/student-wave.svg'
+export { default as eventCelebration } from '../../assets/art/event-celebration.svg'
+export { default as eventLearning } from '../../assets/art/event-learning.svg'
+export { default as eventSport } from '../../assets/art/event-sport.svg'
+// The same drawing in three layers, so the bus can drive between them.
+export { default as openingBus } from '../../assets/art/opening-bus.svg'
+export { default as openingHill } from '../../assets/art/opening-hill.svg'
+export { default as openingSchool } from '../../assets/art/opening-school.svg'
 
 export const icons = {
   arrival,

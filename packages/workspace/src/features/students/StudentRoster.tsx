@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Clock3, GraduationCap, LayoutGrid, Pencil, Plus, Search, X } from 'lucide-react'
 import {
   grades,
+  classFromTitle,
+  classTitle,
   toQuery,
   type Enrollment,
   type Section,
@@ -46,7 +48,7 @@ export function StudentRoster() {
   const managing = managingId ? byId.get(managingId) : undefined
   const shownSection = byId.get(filter)
   const filteredSections = sections.filter(
-    (s) => grade === 'All classes' || grade === 'Class ' + s.grade,
+    (s) => grade === 'All classes' || grade === classTitle(s.grade),
   )
   const count = 8
   const search = useSettled(q)
@@ -58,7 +60,7 @@ export function StudentRoster() {
     'students' +
       toQuery({
         q: search,
-        grade: grade === 'All classes' ? undefined : grade.slice(6),
+        grade: classFromTitle(grade),
         section: filter === all ? undefined : filter,
         page: requestedPage,
         size: count,
@@ -108,7 +110,7 @@ export function StudentRoster() {
   }
 
   function filterSection(section: Section) {
-    setGrade('Class ' + section.grade)
+    setGrade(classTitle(section.grade))
     setFilter(section.id)
     setQ('')
     setPage(0)
@@ -309,7 +311,7 @@ export function StudentRoster() {
                             )}
                           </div>
                         </td>
-                        <td className="student-grade">Class {s.grade}</td>
+                        <td className="student-grade">{classTitle(s.grade)}</td>
                         <td className="student-section" data-label="Section">
                           {section ? (
                             <>
@@ -412,7 +414,7 @@ export function StudentRoster() {
             setPlacing(null)
           }}
           createSection={() => {
-            setGrade('Class ' + placing.grade)
+            setGrade(classTitle(placing.grade))
             setFilter(all)
             setPlacing(null)
             setManagingId(undefined)

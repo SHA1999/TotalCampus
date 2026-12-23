@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  classFromTitle,
   classLabel,
   toQuery,
   type CRMRecords,
@@ -79,7 +80,7 @@ export function useRecords(section: (typeof pages)[number]) {
   const filters = {
     q: search,
     // Leads added in bulk may have no class yet. The server knows them as class 0.
-    grade: grade === classLabel(null) ? '0' : pick(grade, 'All classes')?.slice(6),
+    grade: grade === classLabel(null) ? 0 : classFromTitle(grade),
   }
   const at = (admissions && board) || page < 0 ? 0 : page
   const leads = useQuery<LeadPage>(

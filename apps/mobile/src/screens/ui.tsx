@@ -27,11 +27,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FileText } from './glyphs'
 import type { FileRef } from '@campus/contracts'
 import { fileSize, useOpenFile } from '@campus/workspace/features/files/files'
-import { color, fill, installed, shadow } from '../theme'
-import { icons, mark, school, student, wave, type IconName } from './art'
+import { color, fill, installed, menuEdge, shadow } from '../theme'
+import { icons, mark, school, type IconName } from './art'
 import { Button, Heading, Note, Press, Round, Small, Txt, easeOut } from './basics'
+import { feel } from './feel'
 import { firstName, usePhone } from './phone'
 import { Player } from './Player'
+import { useToTop } from './route'
 import { useStore } from './store'
 
 export type { IconName }
@@ -51,15 +53,7 @@ export function Initial({ name }: { name: string }) {
 }
 
 // The green header with its drawing. The cards of the page overlap its lower edge.
-export function Header({
-  home,
-  scene,
-  children,
-}: {
-  home?: boolean
-  scene: number
-  children: ReactNode
-}) {
+export function Header({ home, children }: { home?: boolean; children: ReactNode }) {
   const top = useSafeAreaInsets().top
   const width = home ? 212 : 150
   return (
@@ -74,7 +68,7 @@ export function Header({
       ]}
     >
       <Image
-        source={scene}
+        source={school}
         style={[styles.scene, { width, height: width }]}
         contentFit="contain"
         contentPosition="bottom right"
@@ -94,6 +88,59 @@ export function Logo() {
   return (
     <View style={styles.logo}>
       <Image source={mark} style={{ width: 34, height: 34 }} alt="CampusWeave" />
+    </View>
+  )
+}
+
+// The logo and the profile button stay on the page. As it scrolls, they move up into a slim green
+// bar and the title of the page appears between them.
+function TopBar({
+  title,
+  scrolled,
+  late,
+  children,
+}: {
+  title: string
+  scrolled: Animated.Value
+  // How far the page scrolls before its large title is gone.
+  late: number
+  children: [ReactNode, ReactNode]
+}) {
+  const { top } = useSafeAreaInsets()
+  const follow = (inputRange: number[], outputRange: number[]) =>
+    scrolled.interpolate({ inputRange, outputRange, extrapolate: 'clamp' })
+  const seen = follow([late, late + 16], [0, 1])
+  return (
+    <View style={[styles.bar, { height: top + 62 }]} pointerEvents="box-none">
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.barFill, { opacity: follow([0, 12], [0, 1]) }]}
+      />
+      <Animated.View
+        pointerEvents="box-none"
+        style={[
+          styles.top,
+          styles.barRow,
+          // Pulling the page down takes them along.
+          { top: top + 18, transform: [{ translateY: follow([-600, 0, 10], [600, 0, -10]) }] },
+        ]}
+      >
+        {children[0]}
+        <Animated.View
+          aria-hidden
+          importantForAccessibility="no-hide-descendants"
+          pointerEvents="none"
+          style={[
+            styles.barTitle,
+            { opacity: seen, transform: [{ translateY: follow([late, late + 16], [8, 0]) }] },
+          ]}
+        >
+          <Txt size={17} weight={700} tone={color.white} numberOfLines={1}>
+            {title}
+          </Txt>
+        </Animated.View>
+        {children[1]}
+      </Animated.View>
     </View>
   )
 }
@@ -124,11 +171,19 @@ export function Screen({
   onGrow?: () => void
   children: ReactNode
 }) {
-  const { tab, back, go, parent, person, unread, messages } = usePhone()
+  const { tab, back, go, person, unread, messages } = usePhone()
   const insets = useSafeAreaInsets()
   const store = useStore()
   const [pulling, setPulling] = useState(false)
   const count = unread + messages
+  const own = useRef<ScrollViewInstance>(null)
+  useToTop(tab, () => own.current?.scrollTo({ y: 0, animated: true }))
+  const [scrolled] = useState(() => new Animated.Value(0))
+  const [onScroll] = useState(() =>
+    Animated.event([{ nativeEvent: { contentOffset: { y: scrolled } } }], {
+      useNativeDriver: installed,
+    }),
+  )
   const pull = async () => {
     setPulling(true)
     await store.refresh()
@@ -136,11 +191,34 @@ export function Screen({
   }
   return (
     <KeyboardAvoidingView behavior="padding" enabled={installed} style={styles.page}>
-      <ScrollView
-        ref={scroller}
+      <TopBar title={title} scrolled={scrolled} late={home ? 44 : 36}>
+        {tab ? (
+          <Logo />
+        ) : (
+          <Round aria-label="Back" onPress={back}>
+            <ChevronLeft size={22} color={color.white} />
+          </Round>
+        )}
+        {aside || (
+          <Press
+            aria-label={count ? `Profile, ${count} new` : 'Profile'}
+            onPress={() => go('profile')}
+            style={styles.me}
+          >
+            <Txt size={18} weight={800} tone={color.green}>
+              {firstName(person)[0]?.toUpperCase()}
+            </Txt>
+            {count > 0 && <View style={styles.dot} />}
+          </Press>
+        )}
+      </TopBar>
+      <Animated.ScrollView
+        ref={scroller ?? own}
+        scrollEventThrottle={16}
+        onScroll={onScroll}
         role="main"
         style={styles.page}
-        contentContainerStyle={{ paddingBottom: foot ? 16 : 116 + insets.bottom }}
+        contentContainerStyle={{ paddingBottom: foot ? 16 : 100 + menuEdge(insets.bottom) }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         onContentSizeChange={onGrow}
@@ -156,28 +234,8 @@ export function Screen({
           ) : undefined
         }
       >
-        <Header home={home} scene={parent ? school : home ? wave : student}>
-          <View style={styles.top}>
-            {tab ? (
-              <Logo />
-            ) : (
-              <Round aria-label="Back" onPress={back}>
-                <ChevronLeft size={22} color={color.white} />
-              </Round>
-            )}
-            {aside || (
-              <Press
-                aria-label={count ? `Profile, ${count} new` : 'Profile'}
-                onPress={() => go('profile')}
-                style={styles.me}
-              >
-                <Txt size={18} weight={800} tone={color.green}>
-                  {firstName(person)[0]?.toUpperCase()}
-                </Txt>
-                {count > 0 && <View style={styles.dot} />}
-              </Press>
-            )}
-          </View>
+        <Header home={home}>
+          <View style={styles.top} />
           <View style={{ marginTop: home ? 24 : 12 }}>
             <Heading
               level={1}
@@ -204,7 +262,7 @@ export function Screen({
           </View>
         </Header>
         <View style={[styles.cards, home && { marginTop: -40, gap: 16 }]}>{children}</View>
-      </ScrollView>
+      </Animated.ScrollView>
       {foot}
     </KeyboardAvoidingView>
   )
@@ -369,6 +427,9 @@ export function Pending({ error, reload }: { error: string; reload: () => Promis
 }
 
 export function Problem({ children }: { children: string }) {
+  useEffect(() => {
+    if (children) feel.problem()
+  }, [children])
   return children ? (
     <View role="alert" aria-live="assertive" style={styles.problem}>
       <Txt size={14.5} tone={color.bad}>
@@ -473,7 +534,10 @@ export function Segments<T extends string>({
           key={x.value}
           fade
           state={{ selected: x.value === value }}
-          onPress={() => choose(x.value)}
+          onPress={() => {
+            if (x.value !== value) feel.choice()
+            choose(x.value)
+          }}
           style={styles.segment}
         >
           <Txt
@@ -527,7 +591,10 @@ export function Chips({
       <Press
         key={x.value}
         state={{ selected: on }}
-        onPress={() => choose(x.value)}
+        onPress={() => {
+          if (!on) feel.choice()
+          choose(x.value)
+        }}
         style={[styles.chip, on && { backgroundColor: color.green }]}
       >
         <Txt size={14.5} weight={600} tone={on ? color.white : color.text}>
@@ -559,7 +626,7 @@ export function Disclosure({ title, children }: { title: string; children: React
         fade
         state={{ expanded: open }}
         onPress={() => setOpen(!open)}
-        style={{ alignSelf: 'flex-start', minHeight: 36, gap: 4 }}
+        style={{ alignSelf: 'flex-start', minHeight: 44, gap: 4 }}
       >
         <Txt size={14} weight={600} tone={color.green}>
           {title}
@@ -628,6 +695,7 @@ export function Score({
 export function Done({ title, children }: { title: string; children?: ReactNode }) {
   const pop = useRef(new Animated.Value(0)).current
   useEffect(() => {
+    feel.done()
     Animated.timing(pop, {
       toValue: 1,
       duration: 320,
@@ -698,6 +766,15 @@ export const styles = StyleSheet.create({
   },
   scene: { position: 'absolute', right: 0, bottom: 0 },
   top: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bar: { position: 'absolute', top: 0, right: 0, left: 0, zIndex: 1 },
+  barFill: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: '#0d5b42',
+    borderBottomLeftRadius: 26,
+    borderBottomRightRadius: 26,
+  },
+  barRow: { position: 'absolute', right: 20, left: 20 },
+  barTitle: { flex: 1, alignItems: 'center', paddingHorizontal: 12 },
   logo: {
     width: 50,
     height: 40,
@@ -802,10 +879,10 @@ export const styles = StyleSheet.create({
     backgroundColor: color.white,
     boxShadow: '0px 2px 8px rgba(15, 27, 51, 0.12)',
   },
-  segment: { flex: 1, minHeight: 42 },
+  segment: { flex: 1, minHeight: 44 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
-    minHeight: 42,
+    minHeight: 44,
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 999,

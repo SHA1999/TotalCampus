@@ -256,6 +256,11 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Example:** The office selects every Class 10 student who has no section and adds them to ROSE in one step. Roll numbers follow the last one, in name order. Anaya Gupta and Neha Shah are then moved together to section LILY, where Anaya is given roll number 15. When they are taken out of LILY they wait for a section again, and the office deletes both empty sections.
 **Checks:** a section with students in it cannot be deleted.
 
+### STU-10 Run a preschool class beside the school
+
+**Who:** ERP Admin. **Where:** ERP → **Students** → class filter → **Create section**.
+**Example:** The school starts a preschool. The office picks LKG in the class filter and creates section BEES with 15 seats. The section appears as LKG · BEES. Playgroup, Nursery and UKG work the same way.
+
 ## ERP: fees and accounting
 
 ### FIN-01 Set up a fee plan for a class
@@ -766,6 +771,11 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 
 **Who:** Parent. **Where:** `/m`, or the installed app.
 **Example:** Suresh opens the app without a connection. It says that the server cannot be reached, and **Try again** works once the connection is back. He does not have to sign in again. After he signs out, the app asks for his username.
+
+### PHN-09 See the school events on Home
+
+**Who:** Parent or student. **Where:** `/m` → **Home** → **Upcoming events**.
+**Example:** The school published a sports day, a science exhibition and an annual day as notices of the kind Event. Suresh sees them as banners, the nearest first, swipes through them and opens the sports day to read about it. When the school switches the events off, the banners disappear.
 
 ## Online admissions and certificates
 

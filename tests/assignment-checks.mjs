@@ -35,7 +35,7 @@ export async function assignmentTests({ t, call, read, a, b, db, scoped, sql, wo
     priority: 1,
     active: true,
     sources: [],
-    gradeFrom: 1,
+    gradeFrom: -4,
     gradeTo: 12,
     campaign: '',
     days: [],

@@ -1,5 +1,6 @@
 // Lists of leads uploaded from a file or pasted in, and lead downloads.
 import { z } from 'zod'
+import { firstClass, lastClass } from './classes'
 import { sources } from './leads'
 
 // One upload at a time, and this many rows in it. See docs/lead-import.md for how it was chosen.
@@ -71,7 +72,7 @@ export const leadDownload = z.strictObject({
     q: z.string().trim().max(100),
     stage: z.string().max(40),
     // 0 finds leads whose class is not known.
-    grade: z.number().int().min(0).max(12).nullable(),
+    grade: z.number().int().min(firstClass).max(lastClass).nullable(),
     source: z.string().max(40),
     owner: z.string().max(40),
     // Only leads with a won deal that are waiting to be admitted.

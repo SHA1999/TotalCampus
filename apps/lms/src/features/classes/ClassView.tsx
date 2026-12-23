@@ -3,7 +3,7 @@ import { useState } from 'react'
 import NextLink from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Plus, Video } from 'lucide-react'
-import type { ClassDetail, Lecture } from '@campus/contracts'
+import { classTitle, type ClassDetail, type Lecture } from '@campus/contracts'
 import { Button, Tabs } from '@campus/ui'
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
 import { Rows } from '@campus/workspace/features/forms/Rows'
@@ -120,8 +120,8 @@ export function ClassView({ section, subject }: { section: string; subject: stri
           at={at}
           units={data.units}
           author={data.author}
-          about={`Shared by every section of Class ${data.grade} that takes ${data.subject}.`}
-          removal={`every section of Class ${data.grade}`}
+          about={`Shared by every section of ${classTitle(data.grade)} that takes ${data.subject}.`}
+          removal={`every section of ${classTitle(data.grade)}`}
           previous={data.previous}
           work={data.work}
           addQuiz={

@@ -1,7 +1,13 @@
 import { useState } from 'react'
 import { Download, Upload } from 'lucide-react'
 import dynamic from 'next/dynamic'
-import { grades, type LeadDownload, type LeadDownloadRow } from '@campus/contracts'
+import {
+  classFromTitle,
+  classLabel,
+  className,
+  type LeadDownload,
+  type LeadDownloadRow,
+} from '@campus/contracts'
 import { Button } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { saveCsv } from '@campus/workspace/lib/csv'
@@ -21,7 +27,7 @@ function filterOf({ current, queued }: RecordsModel): LeadDownload['filter'] {
   return {
     q,
     stage: all(stage),
-    grade: grade === 'All classes' ? null : grades.indexOf(grade) + 1,
+    grade: grade === classLabel(null) ? 0 : (classFromTitle(grade) ?? null),
     source: all(source),
     owner: all(owner),
     ready: queued,
@@ -64,7 +70,7 @@ export function LeadTools({ model, ids }: { model: RecordsModel; ids: string[] }
           r.guardian,
           r.phone,
           r.email,
-          r.grade ? String(r.grade) : '',
+          r.grade ? className(r.grade) : '',
           r.stage,
           r.source,
           r.campaign,
