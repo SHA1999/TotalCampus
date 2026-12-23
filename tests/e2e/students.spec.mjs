@@ -138,4 +138,85 @@ export default function studentUseCases(useCase) {
     await tab.choose(page, 'Class', 'Class 5 A')
     await page.locator('.id-photo img').first().waitFor()
   })
+
+  async function createSection({ press, dialog, choose, closed }, grade, name, seats) {
+    await press('Create section')
+    await dialog.getByLabel('Academic year').fill('2026')
+    await choose(dialog, 'Class', 'Class ' + grade)
+    await dialog.getByLabel('Section name').fill(name)
+    await dialog.getByLabel('Capacity').fill(seats)
+    await dialog.getByRole('button', { name: 'Create section' }).click()
+    await closed()
+  }
+  async function deleteSection({ press, confirm, closed }) {
+    await press('Details')
+    await press('Delete section')
+    await confirm.getByRole('button', { name: 'Delete section' }).click()
+    await closed()
+  }
+  const manage = ({ page }, name) =>
+    page.getByRole('button', { name: new RegExp('^Manage Class ' + name) })
+
+  useCase('STU-08', 'Rename a section and change its seats', async ({ openTab }) => {
+    const tab = await students(openTab)
+    const { page, dialog, press, alert } = tab
+    await createSection(tab, 5, 'RSE', '1')
+    await manage(tab, '5 · RSE').click()
+    await press('Details')
+    await dialog.getByLabel('Section name').fill('A')
+    await press('Save section')
+    await alert('This class already has a section with that name for this academic year.')
+    await dialog.getByLabel('Section name').fill('Rose')
+    await dialog.getByLabel('Capacity').fill('20')
+    await press('Save section')
+    await dialog.getByRole('heading', { name: /Class 5 · ROSE/ }).waitFor()
+    await page.reload()
+    await page
+      .getByRole('button', { name: /View students in Class 5 · ROSE.*20 seats available/ })
+      .waitFor()
+    await manage(tab, '5 · ROSE').click()
+    await deleteSection(tab)
+    await manage(tab, '5 · ROSE').waitFor({ state: 'detached' })
+  })
+
+  useCase('STU-09', 'Fill a section, move students and empty it again', async ({ openTab }) => {
+    const tab = await students(openTab)
+    const { page, dialog, press, choose, closed, confirm } = tab
+    await createSection(tab, 10, 'ROSE', '20')
+    await createSection(tab, 10, 'LILY', '5')
+    await manage(tab, '10 · ROSE').click()
+    await press('Add students')
+    await dialog.getByLabel('Select everyone').click()
+    await press('Add 2 students')
+    await dialog.getByText('Roll no. 2', { exact: false }).waitFor()
+    await press('Details')
+    assert.ok(await dialog.getByRole('button', { name: 'Delete section' }).isDisabled())
+    await press('Students')
+    await dialog.getByLabel('Select everyone').click()
+    await choose(dialog, 'Move to section', 'Section LILY · 5 free seats')
+    await dialog.getByRole('button', { name: 'Move', exact: true }).click()
+    await dialog.getByText('No students in this section yet.').waitFor()
+    await deleteSection(tab)
+
+    // Editing one roll number returns to the section.
+    await manage(tab, '10 · LILY').click()
+    await dialog.getByRole('button', { name: 'Edit roll number of ' + sibling }).click()
+    await dialog.getByLabel('Roll number').fill('15')
+    await press('Save placement')
+    await dialog.getByText('Roll no. 15', { exact: false }).waitFor()
+    // The section lists its students by roll number.
+    assert.equal(await dialog.locator('.section-list strong').last().innerText(), sibling)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await dialog.getByLabel('Select everyone').click()
+    assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
+    await confirm.getByRole('button', { name: 'Remove from section' }).click()
+    await dialog.getByText('No students in this section yet.').waitFor()
+    await deleteSection(tab)
+    await manage(tab, '10 · LILY').waitFor({ state: 'detached' })
+    await tab.row(sibling).getByText('Pending placement').waitFor()
+    assert.equal(await page.getByRole('dialog').count(), 0)
+    await closed()
+  })
 }

@@ -1,6 +1,9 @@
 import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common'
 import {
   addSection,
+  changeSection,
+  deleteSection,
+  changeStudentsInSection,
   listStudents,
   studentSummary,
   sectionRolls,
@@ -41,6 +44,27 @@ export class SchoolController {
   }
   @Post('erp/sections') section(@Headers('authorization') auth: string, @Body() body: unknown) {
     return run(auth, (tx) => addSection(tx, body))
+  }
+  @Post('erp/sections/:id') editSection(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => changeSection(tx, id, body))
+  }
+  @Post('erp/sections/:id/delete') removeSection(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => deleteSection(tx, id, body))
+  }
+  @Post('erp/sections/:id/students') sectionStudents(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => changeStudentsInSection(tx, id, body))
   }
   @Post('students/:id/placement') placement(
     @Headers('authorization') auth: string,

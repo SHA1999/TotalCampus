@@ -30,7 +30,8 @@ Use the [local demo](../README.md#start) with fictional data. Open **ERP → Stu
 1. Pick a student's class from the roster. Select **Create section** and enter the academic start year, that class, a name such as A, and the seat limit.
 2. Choose **Assign placement** on the student's row. Pick the section, enter an unused roll and save. Refresh to verify the assignment.
 3. Create a second section in the same class. Use **Edit placement** to move the student. The previous seat becomes available. A conflicting roll, full destination or stale edit leaves the previous placement intact. Refresh after another staff member's change.
-4. Check **Fees** and **Students**. The admission invoice, payment state and course stay the same. Switch schools to see a separate roster and independent sections.
+4. Choose **Manage section** on the section's card, or **Edit section** when the roster shows one section. Rename it or change its seats under **Details**. Under **Students**, add everyone who is waiting for a section, move several students to another section, or remove them.
+5. Check **Fees** and **Students**. The admission invoice, payment state and course stay the same. Switch schools to see a separate roster and independent sections.
 
 Education User can inspect the roster and section availability. Accounts profiles see fee information only. An account with several roles receives their combined access. See the [role matrix](app-access.md).
 
@@ -46,15 +47,18 @@ Keep one transactional backend. The school is the current organization boundary.
 | Finance | Fee plans, bills, payments and a balanced ledger in integer paise. The admission charge is imported as a bill. See the [finance guide](finance.md). |
 | Online fees | Instalments, late fees, one receipt across several bills, parent payment through a Razorpay-style sandbox with signed callbacks, refunds and collection reports. See the [online fees guide](online-fees.md). |
 
-Migration `007_academic_placements.sql` adds sections, current placements and append-only academic events. Composite foreign keys enforce school and grade agreement. Forced row security applies to all three tables. The worker has no academic table grants. Academic activity stays separate from CRM communication history.
+Migration `007_academic_placements.sql` adds sections, current placements and append-only academic events. Migration `053_section_editing.sql` allows section changes and records them as events. Composite foreign keys enforce school and grade agreement. Forced row security applies to all three tables. The worker has no academic table grants. Academic activity stays separate from CRM communication history.
 
 | API | Contract |
 | --- | --- |
 | GET /workspace and GET /students | Roster readers receive sections with the seats taken, and optional placement per enrolment. Absence means pending. |
 | POST /erp/sections | Supply a stable UUID, starting year (2000–2100), class (1–12), alphanumeric name (1–12 characters) and capacity (1–999). Names normalize to uppercase. Reusing a name within a school, year and class with a different ID conflicts. |
+| POST /erp/sections/:id | Rename a section or change its capacity. Supply the last observed version. Capacity cannot go below the seats taken, closed enrolments included. |
+| POST /erp/sections/:id/delete | Delete a section that no student was ever left in and that has no lessons, registers, marks or classwork. The academic history keeps its description. |
+| POST /erp/sections/:id/students | Add, move or remove up to 200 students. All of them change or none do. New roll numbers follow the highest one, in name order. A moved student keeps a roll number that is free in the new section. A removed student returns to pending placement. |
 | POST /students/:id/placement | The path identifies an enrolment. Supply sectionId, roll (1–999) and the last observed version, initially zero. Roll numbers are unique within a section. Capacity counts occupied seats independently of roll values. |
 
-Both writes derive school and actor from the session. Retrying the latest successful request does not duplicate history. The current placement can be corrected, including its year. This is one placement per enrolment. A correction does not promote a student or create a new annual enrolment. Section definitions are fixed after creation.
+Both writes derive school and actor from the session. Retrying the latest successful request does not duplicate history. The current placement can be corrected, including its year. This is one placement per enrolment. A correction does not promote a student or create a new annual enrolment. The class and year of a section are fixed after creation.
 
 The [pinned inventory](reference-inventory.md) records Education 322c01dc and ERPNext d2275897. Student, Program Enrollment and Student Group inform the school boundary. Sales Invoice and Payment Entry inform the planned finance boundary. This implementation uses the existing TypeScript stack. No Frappe runtime is required.
 

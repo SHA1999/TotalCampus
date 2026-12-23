@@ -109,6 +109,8 @@ export const studentQuery = z.strictObject({
   q,
   grade,
   section: z.union([z.literal('pending'), z.guid()]).optional(),
+  // Students who can join a section of this year: enrolled in it, or in no year yet.
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
   page,
   size: size(8, 200),
 })

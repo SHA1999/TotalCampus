@@ -22,7 +22,7 @@ export async function workspace(tx: Tx): Promise<Workspace> {
       : []
   const sections = p.roster
     ? (
-        await tx.execute(sql`SELECT s.id,s.year,s.grade,s.name,s.capacity,
+        await tx.execute(sql`SELECT s.id,s.year,s.grade,s.name,s.capacity,s.version,
             coalesce(n.enrolled,0)::int AS enrolled,coalesce(n.archived,0)::int AS archived
           FROM campus.sections s LEFT JOIN (
             SELECT q.section_id,count(*) AS enrolled,count(*) FILTER(WHERE NOT h.active) AS archived
