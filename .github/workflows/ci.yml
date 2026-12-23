@@ -95,6 +95,14 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
       - run: pnpm test:keycloak
+        env:
+          TC_SCREENSHOTS: .local/keycloak-screens
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: keycloak-screens
+          path: .local/keycloak-screens
+          include-hidden-files: true
   # Builds the Android test app and uses it on an emulator.
   android:
     runs-on: ubuntu-latest

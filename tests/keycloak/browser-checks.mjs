@@ -150,9 +150,16 @@ export async function browserChecks(t, stack, users) {
       await page.goto(shell + '/api/auth/app/login?' + query)
       assert.equal(await page.getByLabel('Username').inputValue(), '')
       await shot(page, 'phone-sign-in')
-      const back = page.waitForResponse((r) => r.url().includes('/api/auth/app/callback'))
+      // This browser has no app to open, so read the address instead of following it.
+      const back = Promise.withResolvers()
+      await page.route('**/api/auth/app/callback?*', async (route) => {
+        const answer = await route.fetch({ maxRedirects: 0 })
+        back.resolve(answer.headers().location)
+        await route.fulfill({ body: 'Back in the app' })
+      })
       await enter(page, users.parent.split('@')[0])
-      const { location } = (await back).headers()
+      await page.getByText('Back in the app').waitFor()
+      const location = await back.promise
       assert.match(location, /^campusweave:\/\/signed-in\?state=s{43}&code=/)
       await context.close()
     })
