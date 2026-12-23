@@ -115,6 +115,7 @@ function QuestionDialog({
     <ActionDialog
       title={saved ? 'Edit question' : 'New question'}
       action="Save question"
+      size="wide"
       close={close}
       submit={async (form, id) => {
         await request('learning/questions', token, {

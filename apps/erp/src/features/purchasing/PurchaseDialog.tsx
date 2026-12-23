@@ -99,6 +99,7 @@ export function PurchaseDialog({
     <ActionDialog
       title={placing ? 'New order' : order ? 'Bill for ' + order.voucher : 'New supplier bill'}
       action={placing ? 'Place order' : 'Save bill'}
+      size="wide"
       close={close}
       submit={async (form, id) => {
         const text = (name: string) => String(form.get(name) ?? '')

@@ -154,7 +154,7 @@ export function CaseDialog({
   const canDecide =
     !!c && ['Verifying', 'Review', 'Corrections'].includes(c.state) && c.actions.length > 0
   return (
-    <Dialog title={c ? c.student : 'Onboarding'} close={() => !saving && close()}>
+    <Dialog size="large" title={c ? c.student : 'Onboarding'} close={() => !saving && close()}>
       {!c ? (
         error ? (
           <div role="alert">{error}</div>
@@ -162,454 +162,462 @@ export function CaseDialog({
           <LoadingPanel label="onboarding case" />
         )
       ) : (
-        <div className="onboarding-case">
-          <div className="application-summary">
-            <StateBadge row={c} />
-            <span>
-              {c.reference} · {grades[c.grade - 1]}, {c.year} · {c.admissionType} admission ·
-              started {pretty(c.created, true)}
-            </span>
-          </div>
-          {c.error && (
-            <div role="alert" className="onboarding-error">
-              The automation stopped: {c.error}
+        <div className="onboarding-case record-split">
+          <div>
+            <div className="application-summary">
+              <StateBadge row={c} />
+              <span>
+                {c.reference} · {grades[c.grade - 1]}, {c.year} · {c.admissionType} admission ·
+                started {pretty(c.created, true)}
+              </span>
             </div>
-          )}
-          <dl className="application-facts">
-            <dt>Guardian</dt>
-            <dd>
-              {c.guardian}, {c.phone}
-              {c.email && `, ${c.email}`}
-            </dd>
-            {c.studentNumber && (
-              <>
-                <dt>Student ID</dt>
-                <dd>
-                  <b>{c.studentNumber}</b> · admission {c.admissionNo}
-                </dd>
-              </>
+            {c.error && (
+              <div role="alert" className="onboarding-error">
+                The automation stopped: {c.error}
+              </div>
             )}
-            {c.submitted && (
-              <>
-                <dt>Date of birth</dt>
-                <dd>
-                  {pretty(c.submitted.student.birthDate, true)} · {c.submitted.student.gender}
-                </dd>
-                <dt>Identity number</dt>
-                <dd>{c.identityLast4 ? '••••' + c.identityLast4 : 'Not given'}</dd>
-                <dt>Address</dt>
-                <dd>{c.submitted.address}</dd>
-                {c.submitted.guardians[1] && (
-                  <>
-                    <dt>Second guardian</dt>
-                    <dd>
-                      {c.submitted.guardians[1].name} ({c.submitted.guardians[1].relationship}),{' '}
-                      {c.submitted.guardians[1].phone}
-                    </dd>
-                  </>
-                )}
-                {c.submitted.previousSchool.name && (
-                  <>
-                    <dt>Previous school</dt>
-                    <dd>
-                      {c.submitted.previousSchool.name}
-                      {c.submitted.previousSchool.lastGrade &&
-                        `, ${c.submitted.previousSchool.lastGrade}`}
-                    </dd>
-                  </>
-                )}
-                {c.submitted.medical && (
-                  <>
-                    <dt>Medical notes</dt>
-                    <dd>{c.submitted.medical}</dd>
-                  </>
-                )}
-                <dt>Consent</dt>
-                <dd>
-                  {c.consented
-                    ? `Given by ${c.consentBy} on ${pretty(c.consented, true)}`
-                    : 'Not given yet'}
-                </dd>
-              </>
-            )}
-            <dt>Fee</dt>
-            <dd>
-              {c.feeQuote
-                ? c.feeQuote.plan
-                  ? `${money(c.feeQuote.total)} (${c.feeQuote.plan}${c.feeQuote.instalment ? ', ' + c.feeQuote.instalment : ''})`
-                  : 'No admission fee plan for this class'
-                : 'Worked out after the checks'}
-              {c.concession > 0 && ` · concession ${money(c.concession)}: ${c.concessionReason}`}
-              {c.feeNet !== null && c.feeQuote?.plan && ` · to pay ${money(c.feeNet)}`}
-            </dd>
-            {c.ended && (
-              <>
-                <dt>Ended</dt>
-                <dd>{c.ended}</dd>
-              </>
-            )}
-          </dl>
-
-          {c.requirements.length > 0 && (
-            <section aria-label="Documents" className="onboarding-section">
-              <strong>Documents</strong>
-              {c.requirements.map((r) => {
-                const doc = current.find((d) => d.requirementId === r.id)
-                return (
-                  <div key={r.id} className="onboarding-doc">
-                    <span>
-                      {r.name}
-                      {r.mandatory ? '' : ' (optional)'}
-                      <small>
-                        {doc
-                          ? `${doc.name} · ${doc.status}${doc.expiresOn ? ' · expires ' + pretty(doc.expiresOn, true) : ''}${doc.reason ? ' · ' + doc.reason : ''}`
-                          : 'Not uploaded'}
-                      </small>
-                      {doc?.checks
-                        .filter((x) => x.result !== 'Pass')
-                        .map((x, i) => (
-                          <small key={i} className="error-text">
-                            {x.kind}: {x.detail}
-                          </small>
-                        ))}
-                    </span>
-                    {doc && !doc.purged && (
-                      <span className="onboarding-doc-actions">
-                        <Button variant="secondary" onClick={() => void view(doc)}>
-                          <FileText size={15} /> View
-                        </Button>
-                        {canDecide && doc.status === 'Submitted' && (
-                          <>
-                            <Button disabled={saving} onClick={() => void decide(doc, 'Verified')}>
-                              Verify
-                            </Button>
-                            <Button
-                              variant="secondary"
-                              disabled={saving}
-                              onClick={() => void decide(doc, 'Correction requested')}
-                            >
-                              Ask to fix
-                            </Button>
-                          </>
-                        )}
-                      </span>
-                    )}
-                  </div>
-                )
-              })}
-            </section>
-          )}
-
-          {c.checks.length > 0 && (
-            <section aria-label="Checks" className="onboarding-section">
-              <strong>Checks, round {c.round}</strong>
-              {c.checks
-                .filter((x) => x.round === c.round)
-                .map((x) => (
-                  <p key={x.id}>
-                    <span
-                      className={
-                        'badge ' + (x.result === 'Pass' ? 's4' : x.result === 'Fail' ? 's3' : 's2')
-                      }
-                    >
-                      {x.result}
-                    </span>{' '}
-                    {x.kind}: {x.detail}
-                    {x.resolvedBy && (
-                      <small>
-                        Reviewed by {x.resolvedBy}: {x.resolution}
-                      </small>
-                    )}
-                  </p>
-                ))}
-            </section>
-          )}
-
-          {c.idCard && <IdCardView card={c.idCard} />}
-
-          {c.actions.includes('share') && (
-            <section aria-label="Family link" className="onboarding-section onboarding-share">
-              <strong>Family’s form link</strong>
-              {c.linkPending ? (
-                <p role="status" className="onboarding-warning">
-                  The family has not received the link yet. Copy it and send it on WhatsApp, SMS or
-                  email yourself, or use Send link if a connector is set up.
-                </p>
-              ) : (
-                <p className="finance-copy">
-                  The family fills in the form and uploads the documents from this link.
-                </p>
+            <dl className="application-facts">
+              <dt>Guardian</dt>
+              <dd>
+                {c.guardian}, {c.phone}
+                {c.email && `, ${c.email}`}
+              </dd>
+              {c.studentNumber && (
+                <>
+                  <dt>Student ID</dt>
+                  <dd>
+                    <b>{c.studentNumber}</b> · admission {c.admissionNo}
+                  </dd>
+                </>
               )}
-              <div className="onboarding-doc-actions">
-                <Button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void run({ action: 'share', version: c.version })}
-                >
-                  <Copy size={15} /> Copy link
-                </Button>
-                {c.actions.includes('resend') && (
+              {c.submitted && (
+                <>
+                  <dt>Date of birth</dt>
+                  <dd>
+                    {pretty(c.submitted.student.birthDate, true)} · {c.submitted.student.gender}
+                  </dd>
+                  <dt>Identity number</dt>
+                  <dd>{c.identityLast4 ? '••••' + c.identityLast4 : 'Not given'}</dd>
+                  <dt>Address</dt>
+                  <dd>{c.submitted.address}</dd>
+                  {c.submitted.guardians[1] && (
+                    <>
+                      <dt>Second guardian</dt>
+                      <dd>
+                        {c.submitted.guardians[1].name} ({c.submitted.guardians[1].relationship}),{' '}
+                        {c.submitted.guardians[1].phone}
+                      </dd>
+                    </>
+                  )}
+                  {c.submitted.previousSchool.name && (
+                    <>
+                      <dt>Previous school</dt>
+                      <dd>
+                        {c.submitted.previousSchool.name}
+                        {c.submitted.previousSchool.lastGrade &&
+                          `, ${c.submitted.previousSchool.lastGrade}`}
+                      </dd>
+                    </>
+                  )}
+                  {c.submitted.medical && (
+                    <>
+                      <dt>Medical notes</dt>
+                      <dd>{c.submitted.medical}</dd>
+                    </>
+                  )}
+                  <dt>Consent</dt>
+                  <dd>
+                    {c.consented
+                      ? `Given by ${c.consentBy} on ${pretty(c.consented, true)}`
+                      : 'Not given yet'}
+                  </dd>
+                </>
+              )}
+              <dt>Fee</dt>
+              <dd>
+                {c.feeQuote
+                  ? c.feeQuote.plan
+                    ? `${money(c.feeQuote.total)} (${c.feeQuote.plan}${c.feeQuote.instalment ? ', ' + c.feeQuote.instalment : ''})`
+                    : 'No admission fee plan for this class'
+                  : 'Worked out after the checks'}
+                {c.concession > 0 && ` · concession ${money(c.concession)}: ${c.concessionReason}`}
+                {c.feeNet !== null && c.feeQuote?.plan && ` · to pay ${money(c.feeNet)}`}
+              </dd>
+              {c.ended && (
+                <>
+                  <dt>Ended</dt>
+                  <dd>{c.ended}</dd>
+                </>
+              )}
+            </dl>
+
+            {c.requirements.length > 0 && (
+              <section aria-label="Documents" className="onboarding-section">
+                <strong>Documents</strong>
+                {c.requirements.map((r) => {
+                  const doc = current.find((d) => d.requirementId === r.id)
+                  return (
+                    <div key={r.id} className="onboarding-doc">
+                      <span>
+                        {r.name}
+                        {r.mandatory ? '' : ' (optional)'}
+                        <small>
+                          {doc
+                            ? `${doc.name} · ${doc.status}${doc.expiresOn ? ' · expires ' + pretty(doc.expiresOn, true) : ''}${doc.reason ? ' · ' + doc.reason : ''}`
+                            : 'Not uploaded'}
+                        </small>
+                        {doc?.checks
+                          .filter((x) => x.result !== 'Pass')
+                          .map((x, i) => (
+                            <small key={i} className="error-text">
+                              {x.kind}: {x.detail}
+                            </small>
+                          ))}
+                      </span>
+                      {doc && !doc.purged && (
+                        <span className="onboarding-doc-actions">
+                          <Button variant="secondary" onClick={() => void view(doc)}>
+                            <FileText size={15} /> View
+                          </Button>
+                          {canDecide && doc.status === 'Submitted' && (
+                            <>
+                              <Button
+                                disabled={saving}
+                                onClick={() => void decide(doc, 'Verified')}
+                              >
+                                Verify
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                disabled={saving}
+                                onClick={() => void decide(doc, 'Correction requested')}
+                              >
+                                Ask to fix
+                              </Button>
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
+              </section>
+            )}
+
+            {c.checks.length > 0 && (
+              <section aria-label="Checks" className="onboarding-section">
+                <strong>Checks, round {c.round}</strong>
+                {c.checks
+                  .filter((x) => x.round === c.round)
+                  .map((x) => (
+                    <p key={x.id}>
+                      <span
+                        className={
+                          'badge ' +
+                          (x.result === 'Pass' ? 's4' : x.result === 'Fail' ? 's3' : 's2')
+                        }
+                      >
+                        {x.result}
+                      </span>{' '}
+                      {x.kind}: {x.detail}
+                      {x.resolvedBy && (
+                        <small>
+                          Reviewed by {x.resolvedBy}: {x.resolution}
+                        </small>
+                      )}
+                    </p>
+                  ))}
+              </section>
+            )}
+
+            {c.idCard && <IdCardView card={c.idCard} />}
+          </div>
+          <div className="record-step">
+            {c.actions.includes('share') && (
+              <section aria-label="Family link" className="onboarding-section onboarding-share">
+                <strong>Family’s form link</strong>
+                {c.linkPending ? (
+                  <p role="status" className="onboarding-warning">
+                    The family has not received the link yet. Copy it and send it on WhatsApp, SMS
+                    or email yourself, or use Send link if a connector is set up.
+                  </p>
+                ) : (
+                  <p className="finance-copy">
+                    The family fills in the form and uploads the documents from this link.
+                  </p>
+                )}
+                <div className="onboarding-doc-actions">
                   <Button
                     type="button"
-                    variant="secondary"
                     disabled={saving}
-                    onClick={() => void run({ action: 'resend', version: c.version })}
+                    onClick={() => void run({ action: 'share', version: c.version })}
                   >
-                    <Send size={15} /> Send link
+                    <Copy size={15} /> Copy link
                   </Button>
-                )}
-              </div>
-              {link && (
-                <p className="onboarding-link">
-                  <Copy size={14} aria-hidden /> <span>{link}</span>
-                </p>
-              )}
-            </section>
-          )}
-
-          {step && (
-            <Form
-              className="application-step"
-              onSubmit={async (event) => {
-                event.preventDefault()
-                if (saving) return
-                const form = new FormData(event.currentTarget)
-                const text = (name: string) => String(form.get(name) ?? '').trim()
-                const version = c.version
-                const body: OnboardingAction =
-                  step === 'corrections'
-                    ? { action: step, version, note: text('note') }
-                    : step === 'cancel' || step === 'reject'
-                      ? { action: step, version, reason: text('reason') }
-                      : step === 'concession'
-                        ? {
-                            action: step,
-                            version,
-                            amount: toPaise(text('amount')),
-                            reason: text('reason'),
-                          }
-                        : step === 'resolve'
-                          ? { action: step, version, check: text('check'), note: text('note') }
-                          : step === 'move'
-                            ? {
-                                action: step,
-                                version,
-                                to: text('to') as OnboardingCase['state'],
-                                reason: text('reason'),
-                              }
-                            : step === 'approve'
-                              ? { action: step, version, note: text('note') || undefined }
-                              : step === 'record_payment'
-                                ? {
-                                    action: step,
-                                    version,
-                                    requestId,
-                                    method,
-                                    reference: text('reference'),
-                                    posted: text('posted'),
-                                    amount: toPaise(text('amount')),
-                                  }
-                                : { action: step, version }
-                await run(body)
-              }}
-            >
-              <fieldset disabled={saving}>
-                <div className="grid finance-grid">
-                  <label className="full">
-                    Next step
-                    <Select
-                      label="Next step"
-                      value={step}
-                      options={c.actions
-                        .filter((s) => !linkSteps.includes(s))
-                        .map((s) => ({ value: s, label: labels[s as Step] }))}
-                      onChange={(value) => {
-                        setStep(value as Step)
-                        setError('')
-                      }}
-                    />
-                  </label>
-                  {(step === 'corrections' || step === 'approve') && (
-                    <label className="full">
-                      {step === 'corrections'
-                        ? 'Message to the family'
-                        : 'Note, kept in the history'}
-                      <textarea name="note" rows={2} maxLength={300} />
-                    </label>
-                  )}
-                  {(step === 'cancel' || step === 'reject' || step === 'move') && (
-                    <label className="full">
-                      Reason, kept in the history
-                      <input name="reason" required minLength={3} maxLength={200} />
-                    </label>
-                  )}
-                  {step === 'move' && (
-                    <label className="full">
-                      Stage
-                      <Select
-                        name="to"
-                        label="Stage"
-                        options={onboardingStates
-                          .filter((s) => s !== c.state)
-                          .map((s) => ({ value: s, label: onboardingStateLabels[s] }))}
-                      />
-                    </label>
-                  )}
-                  {step === 'concession' && (
-                    <>
-                      <label>
-                        Concession in rupees
-                        <input
-                          name="amount"
-                          required
-                          {...rupeeInput}
-                          defaultValue={c.concession ? String(c.concession / 100) : ''}
-                        />
-                      </label>
-                      <label>
-                        Reason
-                        <input name="reason" maxLength={200} defaultValue={c.concessionReason} />
-                      </label>
-                    </>
-                  )}
-                  {step === 'resolve' &&
-                    (openChecks.length ? (
-                      <>
-                        <label className="full">
-                          Check
-                          <Select
-                            name="check"
-                            label="Check"
-                            options={openChecks.map((x) => ({
-                              value: x.id,
-                              label: `${x.kind}: ${x.detail}`,
-                            }))}
-                          />
-                        </label>
-                        <label className="full">
-                          What you checked
-                          <input name="note" required minLength={3} maxLength={300} />
-                        </label>
-                      </>
-                    ) : (
-                      <p className="full finance-copy">All checks are reviewed.</p>
-                    ))}
-                  {step === 'approve' && (
-                    <p className="full finance-copy">
-                      Every required document must be verified first. The family then gets the
-                      payment link; with no fee the student is created at once.
-                    </p>
-                  )}
-                  {step === 'resend' && (
-                    <p className="full finance-copy">
-                      Sends a new link by every connected channel. The old link stops working.
-                    </p>
-                  )}
-                  {step === 'record_payment' && (
-                    <>
-                      <label>
-                        Paid by
-                        <Select
-                          label="Paid by"
-                          value={method}
-                          options={paymentMethods.map((m) => ({ value: m, label: m }))}
-                          onChange={(value) => setMethod(value as typeof method)}
-                        />
-                      </label>
-                      <label>
-                        {method === 'Cash' ? 'Receipt book number (optional)' : 'Reference'}
-                        <input
-                          name="reference"
-                          required={method !== 'Cash'}
-                          minLength={method === 'Cash' ? 0 : 3}
-                          maxLength={80}
-                          placeholder={
-                            method === 'UPI'
-                              ? 'UPI transaction ID'
-                              : method === 'Cheque'
-                                ? 'Cheque number and bank'
-                                : method === 'Bank transfer'
-                                  ? 'UTR number'
-                                  : ''
-                          }
-                        />
-                      </label>
-                      <label>
-                        Received on
-                        <input
-                          name="posted"
-                          type="date"
-                          required
-                          max={today()}
-                          defaultValue={today()}
-                        />
-                      </label>
-                      <label>
-                        Amount in rupees
-                        <input
-                          name="amount"
-                          required
-                          {...rupeeInput}
-                          defaultValue={String((c.feeNet ?? 0) / 100)}
-                        />
-                      </label>
-                      <p className="full finance-copy">
-                        Posts a fee receipt in Accounts and finishes the admission, as an online
-                        payment would. The family’s online payment link stops working.
-                      </p>
-                    </>
+                  {c.actions.includes('resend') && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={saving}
+                      onClick={() => void run({ action: 'resend', version: c.version })}
+                    >
+                      <Send size={15} /> Send link
+                    </Button>
                   )}
                 </div>
-              </fieldset>
-              {link && !c.actions.includes('share') && (
-                <p className="onboarding-link">
-                  <Copy size={14} aria-hidden /> <span>{link}</span>
-                </p>
-              )}
-              {error && <div role="alert">{error}</div>}
-              <footer>
-                <Button type="button" variant="secondary" disabled={saving} onClick={close}>
-                  Done
-                </Button>
-                <Button
-                  variant={step === 'cancel' || step === 'reject' ? 'destructive' : 'default'}
-                  disabled={saving || (step === 'resolve' && !openChecks.length)}
-                >
-                  {saving ? 'Saving…' : labels[step]}
-                </Button>
-              </footer>
-            </Form>
-          )}
-          {error && !step && <div role="alert">{error}</div>}
+                {link && (
+                  <p className="onboarding-link">
+                    <Copy size={14} aria-hidden /> <span>{link}</span>
+                  </p>
+                )}
+              </section>
+            )}
 
-          {(c.payments.length > 0 || c.messages.length > 0) && (
-            <section aria-label="Payments and messages" className="onboarding-section">
-              <strong>Payments and messages</strong>
-              {c.payments.map((p) => (
-                <p key={p.id}>
-                  Payment {money(p.amount)} · {p.gateway} · {p.status}
-                  {p.note && ` · ${p.note}`} · {when(p.created)}
+            {step && (
+              <Form
+                className="application-step"
+                onSubmit={async (event) => {
+                  event.preventDefault()
+                  if (saving) return
+                  const form = new FormData(event.currentTarget)
+                  const text = (name: string) => String(form.get(name) ?? '').trim()
+                  const version = c.version
+                  const body: OnboardingAction =
+                    step === 'corrections'
+                      ? { action: step, version, note: text('note') }
+                      : step === 'cancel' || step === 'reject'
+                        ? { action: step, version, reason: text('reason') }
+                        : step === 'concession'
+                          ? {
+                              action: step,
+                              version,
+                              amount: toPaise(text('amount')),
+                              reason: text('reason'),
+                            }
+                          : step === 'resolve'
+                            ? { action: step, version, check: text('check'), note: text('note') }
+                            : step === 'move'
+                              ? {
+                                  action: step,
+                                  version,
+                                  to: text('to') as OnboardingCase['state'],
+                                  reason: text('reason'),
+                                }
+                              : step === 'approve'
+                                ? { action: step, version, note: text('note') || undefined }
+                                : step === 'record_payment'
+                                  ? {
+                                      action: step,
+                                      version,
+                                      requestId,
+                                      method,
+                                      reference: text('reference'),
+                                      posted: text('posted'),
+                                      amount: toPaise(text('amount')),
+                                    }
+                                  : { action: step, version }
+                  await run(body)
+                }}
+              >
+                <fieldset disabled={saving}>
+                  <div className="grid finance-grid">
+                    <label className="full">
+                      Next step
+                      <Select
+                        label="Next step"
+                        value={step}
+                        options={c.actions
+                          .filter((s) => !linkSteps.includes(s))
+                          .map((s) => ({ value: s, label: labels[s as Step] }))}
+                        onChange={(value) => {
+                          setStep(value as Step)
+                          setError('')
+                        }}
+                      />
+                    </label>
+                    {(step === 'corrections' || step === 'approve') && (
+                      <label className="full">
+                        {step === 'corrections'
+                          ? 'Message to the family'
+                          : 'Note, kept in the history'}
+                        <textarea name="note" rows={2} maxLength={300} />
+                      </label>
+                    )}
+                    {(step === 'cancel' || step === 'reject' || step === 'move') && (
+                      <label className="full">
+                        Reason, kept in the history
+                        <input name="reason" required minLength={3} maxLength={200} />
+                      </label>
+                    )}
+                    {step === 'move' && (
+                      <label className="full">
+                        Stage
+                        <Select
+                          name="to"
+                          label="Stage"
+                          options={onboardingStates
+                            .filter((s) => s !== c.state)
+                            .map((s) => ({ value: s, label: onboardingStateLabels[s] }))}
+                        />
+                      </label>
+                    )}
+                    {step === 'concession' && (
+                      <>
+                        <label>
+                          Concession in rupees
+                          <input
+                            name="amount"
+                            required
+                            {...rupeeInput}
+                            defaultValue={c.concession ? String(c.concession / 100) : ''}
+                          />
+                        </label>
+                        <label>
+                          Reason
+                          <input name="reason" maxLength={200} defaultValue={c.concessionReason} />
+                        </label>
+                      </>
+                    )}
+                    {step === 'resolve' &&
+                      (openChecks.length ? (
+                        <>
+                          <label className="full">
+                            Check
+                            <Select
+                              name="check"
+                              label="Check"
+                              options={openChecks.map((x) => ({
+                                value: x.id,
+                                label: `${x.kind}: ${x.detail}`,
+                              }))}
+                            />
+                          </label>
+                          <label className="full">
+                            What you checked
+                            <input name="note" required minLength={3} maxLength={300} />
+                          </label>
+                        </>
+                      ) : (
+                        <p className="full finance-copy">All checks are reviewed.</p>
+                      ))}
+                    {step === 'approve' && (
+                      <p className="full finance-copy">
+                        Every required document must be verified first. The family then gets the
+                        payment link; with no fee the student is created at once.
+                      </p>
+                    )}
+                    {step === 'resend' && (
+                      <p className="full finance-copy">
+                        Sends a new link by every connected channel. The old link stops working.
+                      </p>
+                    )}
+                    {step === 'record_payment' && (
+                      <>
+                        <label>
+                          Paid by
+                          <Select
+                            label="Paid by"
+                            value={method}
+                            options={paymentMethods.map((m) => ({ value: m, label: m }))}
+                            onChange={(value) => setMethod(value as typeof method)}
+                          />
+                        </label>
+                        <label>
+                          {method === 'Cash' ? 'Receipt book number (optional)' : 'Reference'}
+                          <input
+                            name="reference"
+                            required={method !== 'Cash'}
+                            minLength={method === 'Cash' ? 0 : 3}
+                            maxLength={80}
+                            placeholder={
+                              method === 'UPI'
+                                ? 'UPI transaction ID'
+                                : method === 'Cheque'
+                                  ? 'Cheque number and bank'
+                                  : method === 'Bank transfer'
+                                    ? 'UTR number'
+                                    : ''
+                            }
+                          />
+                        </label>
+                        <label>
+                          Received on
+                          <input
+                            name="posted"
+                            type="date"
+                            required
+                            max={today()}
+                            defaultValue={today()}
+                          />
+                        </label>
+                        <label>
+                          Amount in rupees
+                          <input
+                            name="amount"
+                            required
+                            {...rupeeInput}
+                            defaultValue={String((c.feeNet ?? 0) / 100)}
+                          />
+                        </label>
+                        <p className="full finance-copy">
+                          Posts a fee receipt in Accounts and finishes the admission, as an online
+                          payment would. The family’s online payment link stops working.
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </fieldset>
+                {link && !c.actions.includes('share') && (
+                  <p className="onboarding-link">
+                    <Copy size={14} aria-hidden /> <span>{link}</span>
+                  </p>
+                )}
+                {error && <div role="alert">{error}</div>}
+                <footer>
+                  <Button type="button" variant="secondary" disabled={saving} onClick={close}>
+                    Done
+                  </Button>
+                  <Button
+                    variant={step === 'cancel' || step === 'reject' ? 'destructive' : 'default'}
+                    disabled={saving || (step === 'resolve' && !openChecks.length)}
+                  >
+                    {saving ? 'Saving…' : labels[step]}
+                  </Button>
+                </footer>
+              </Form>
+            )}
+            {error && !step && <div role="alert">{error}</div>}
+          </div>
+          <div>
+            {(c.payments.length > 0 || c.messages.length > 0) && (
+              <section aria-label="Payments and messages" className="onboarding-section">
+                <strong>Payments and messages</strong>
+                {c.payments.map((p) => (
+                  <p key={p.id}>
+                    Payment {money(p.amount)} · {p.gateway} · {p.status}
+                    {p.note && ` · ${p.note}`} · {when(p.created)}
+                  </p>
+                ))}
+                {c.messages.map((x) => (
+                  <p key={x.id}>
+                    {x.purpose} by {x.channel} · {x.status}
+                    {x.detail && ` · ${x.detail}`} · {when(x.created)}
+                  </p>
+                ))}
+              </section>
+            )}
+            <div className="history">
+              <strong>Timeline</strong>
+              {[...c.timeline].reverse().map((h) => (
+                <p key={h.id}>
+                  {h.summary}
+                  {h.toState &&
+                    h.toState !== h.state &&
+                    ` → ${onboardingStateLabels[h.toState as OnboardingCase['state']] ?? h.toState}`}{' '}
+                  · {h.actorName ?? (h.actor ? h.actor : 'Family or automation')} · {when(h.at)}
                 </p>
               ))}
-              {c.messages.map((x) => (
-                <p key={x.id}>
-                  {x.purpose} by {x.channel} · {x.status}
-                  {x.detail && ` · ${x.detail}`} · {when(x.created)}
-                </p>
-              ))}
-            </section>
-          )}
-          <div className="history">
-            <strong>Timeline</strong>
-            {[...c.timeline].reverse().map((h) => (
-              <p key={h.id}>
-                {h.summary}
-                {h.toState &&
-                  h.toState !== h.state &&
-                  ` → ${onboardingStateLabels[h.toState as OnboardingCase['state']] ?? h.toState}`}{' '}
-                · {h.actorName ?? (h.actor ? h.actor : 'Family or automation')} · {when(h.at)}
-              </p>
-            ))}
+            </div>
           </div>
         </div>
       )}

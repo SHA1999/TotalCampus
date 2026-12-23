@@ -72,7 +72,17 @@ import { Button } from '@campus/ui'
 </Button>
 ```
 
-The web layout imports the shared stylesheet once before app styles. Avatar, Select, Dialog, Tabs and Pagination are existing controls extracted into this package. Dialog uses the browser's modal dialog API. Tabs renders a group of pressed filter buttons. No Tailwind setup or shadcn CLI is required. Keep features such as enquiry stages and consent text in web. Test keyboard behaviour and narrow layouts when adapting more components.
+The web layout imports the shared stylesheet once before app styles. Avatar, Select, Dialog, Tabs and Pagination are existing controls extracted into this package. Dialog is built on Radix and has three sizes, described under Dialog sizes below. Tabs renders a group of pressed filter buttons. No Tailwind setup or shadcn CLI is required. Keep features such as enquiry stages and consent text in web. Test keyboard behaviour and narrow layouts when adapting more components.
+
+### Dialog sizes
+
+| `size` | Width | Use it for |
+| --- | --- | --- |
+| none | 550px | A short form, about eight fields on one subject |
+| `wide` | 820px | Rows of lines, a record, or a form that would scroll at 550px. Add `thirds` to its `grid` for three columns |
+| `large` | 1120px | Writing or reviewing something long, such as a quiz, beside its settings |
+
+Pass a large `ActionDialog` its settings in `side`. The content and the settings then scroll separately while the title and buttons stay in place. Below 900px the settings follow the content in one column, and on a phone a large dialog fills the screen. Without `size`, `side` also follows the content, so a dialog such as New classwork can grow when its type becomes a quiz and keep what was typed.
 
 ## Example change
 

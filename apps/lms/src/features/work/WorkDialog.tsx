@@ -56,6 +56,76 @@ export function WorkDialog({
       action={begin ? 'Save quiz' : 'Save classwork'}
       close={close}
       disabled={uploads.busy}
+      size={quiz && !locked ? 'large' : undefined}
+      side={
+        <>
+          <DatePicker
+            label="Due date"
+            name="due"
+            required
+            today={today}
+            defaultValue={work?.due ?? addDays(today, 7)}
+          />
+          {!quiz && (
+            <label>
+              Maximum marks
+              <input
+                name="maximum"
+                type="number"
+                required
+                min={1}
+                max={1000}
+                disabled={locked}
+                defaultValue={work?.maximum ?? 10}
+              />
+            </label>
+          )}
+          {quiz && (
+            <label>
+              Time limit in minutes (optional)
+              <input
+                name="minutes"
+                type="number"
+                min={1}
+                max={300}
+                disabled={locked}
+                defaultValue={work?.minutes ?? ''}
+                placeholder="No limit"
+              />
+            </label>
+          )}
+          <label className="full">
+            Instructions (optional)
+            <textarea
+              name="instructions"
+              rows={quiz ? 2 : 4}
+              maxLength={5000}
+              defaultValue={work?.instructions}
+            />
+          </label>
+          <FilePicker uploads={uploads} limit="staff" />
+          {quiz && !locked && (
+            <label className="full check">
+              <Checkbox checked={shuffle} onCheckedChange={(x) => setShuffle(x === true)} />
+              Show the questions in a different order to each student
+            </label>
+          )}
+          {quiz && (
+            <label className="full check">
+              <Checkbox checked={reveal} onCheckedChange={(x) => setReveal(x === true)} />
+              Show the correct answers as soon as a student hands in
+            </label>
+          )}
+          <label className="full check">
+            <Checkbox
+              checked={published}
+              disabled={locked}
+              onCheckedChange={(x) => setPublished(x === true)}
+            />
+            Show this to students
+          </label>
+        </>
+      }
       submit={async (form, id) => {
         const minutes = locked ? work.minutes : Number(form.get('minutes')) || null
         const body = {
@@ -118,41 +188,6 @@ export function WorkDialog({
           />
         </label>
       )}
-      <DatePicker
-        label="Due date"
-        name="due"
-        required
-        today={today}
-        defaultValue={work?.due ?? addDays(today, 7)}
-      />
-      {!quiz && (
-        <label>
-          Maximum marks
-          <input
-            name="maximum"
-            type="number"
-            required
-            min={1}
-            max={1000}
-            disabled={locked}
-            defaultValue={work?.maximum ?? 10}
-          />
-        </label>
-      )}
-      {quiz && (
-        <label>
-          Time limit in minutes (optional)
-          <input
-            name="minutes"
-            type="number"
-            min={1}
-            max={300}
-            disabled={locked}
-            defaultValue={work?.minutes ?? ''}
-            placeholder="No limit"
-          />
-        </label>
-      )}
       {quiz && (
         <LessonSelect
           key={place}
@@ -169,47 +204,17 @@ export function WorkDialog({
         </p>
       )}
       {quiz && !locked && (
-        <>
-          <QuizBuilder
-            quiz={questions}
-            bank={{ sectionId, subjectId }}
-            lesson={lesson}
-            start={begin?.ai}
-            topic={(topic) => {
-              const about = topic || lesson?.title
-              if (!title && about) setTitle((about + ' quiz').slice(0, 120))
-            }}
-          />
-          <label className="full check">
-            <Checkbox checked={shuffle} onCheckedChange={(x) => setShuffle(x === true)} />
-            Show the questions in a different order to each student
-          </label>
-        </>
-      )}
-      <label className="full">
-        Instructions (optional)
-        <textarea
-          name="instructions"
-          rows={quiz ? 2 : 4}
-          maxLength={5000}
-          defaultValue={work?.instructions}
+        <QuizBuilder
+          quiz={questions}
+          bank={{ sectionId, subjectId }}
+          lesson={lesson}
+          start={begin?.ai}
+          topic={(topic) => {
+            const about = topic || lesson?.title
+            if (!title && about) setTitle((about + ' quiz').slice(0, 120))
+          }}
         />
-      </label>
-      <FilePicker uploads={uploads} limit="staff" />
-      {quiz && (
-        <label className="full check">
-          <Checkbox checked={reveal} onCheckedChange={(x) => setReveal(x === true)} />
-          Show the correct answers as soon as a student hands in
-        </label>
       )}
-      <label className="full check">
-        <Checkbox
-          checked={published}
-          disabled={locked}
-          onCheckedChange={(x) => setPublished(x === true)}
-        />
-        Show this to students
-      </label>
     </ActionDialog>
   )
 }

@@ -27,6 +27,27 @@
   color: var(--sub);
   font-size: 11.5px;
 }
+/* A line reads across like a row of the bill. */
+@media (min-width: 820px) {
+  .wide .purchase-line {
+    grid-template-columns:
+      minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1.3fr)
+      32px;
+  }
+  .wide .purchase-line:has(> .purchase-name) {
+    align-items: center;
+  }
+  .wide .purchase-line > .purchase-what {
+    grid-column: 2;
+  }
+  .wide .purchase-line > .purchase-name {
+    grid-column: 1 / 3;
+  }
+  .wide .purchase-line > .icon {
+    grid-row: 1;
+    grid-column: 6;
+  }
+}
 @media (max-width: 650px) {
   .purchase-metrics.metrics {
     grid-template-columns: minmax(0, 1fr);
