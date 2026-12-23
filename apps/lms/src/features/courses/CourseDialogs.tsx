@@ -108,6 +108,26 @@ export function TestDialog({
     <ActionDialog
       title="Final test"
       action="Save test"
+      size="large"
+      side={
+        <>
+          <label>
+            Pass mark (%)
+            <input
+              name="pass"
+              type="number"
+              required
+              min={1}
+              max={100}
+              defaultValue={course.pass}
+            />
+          </label>
+          <p className="full finance-copy">
+            Students take this after every lesson and can try again. Without questions, finishing
+            the lessons completes the course.
+          </p>
+        </>
+      }
       close={close}
       submit={async (form) => {
         await request('learning/courses', token, {
@@ -118,14 +138,6 @@ export function TestDialog({
         done()
       }}
     >
-      <label>
-        Pass mark (%)
-        <input name="pass" type="number" required min={1} max={100} defaultValue={course.pass} />
-      </label>
-      <p className="full finance-copy">
-        Students take this after every lesson and can try again. Without questions, finishing the
-        lessons completes the course.
-      </p>
       <QuizBuilder quiz={quiz} optional />
     </ActionDialog>
   )

@@ -209,6 +209,7 @@ export function WeekDialog({
     <ActionDialog
       title="Edit school day"
       action="Save school day"
+      size="wide"
       close={close}
       disabled={!days.length}
       submit={async () => {
@@ -231,7 +232,7 @@ export function WeekDialog({
           </label>
         ))}
       </div>
-      <div className="full finance-lines">
+      <div className="full finance-lines paired">
         {rows.map((row, i) => (
           <div
             className="timetable-period"

@@ -47,6 +47,7 @@ export function JournalDialog({
     <ActionDialog
       title="New journal entry"
       action="Post entry"
+      size="wide"
       close={close}
       submit={async (form, requestId) => {
         if (rows.some((row) => !row.account)) throw Error('Choose an account for every line.')

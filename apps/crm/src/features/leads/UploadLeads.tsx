@@ -123,6 +123,7 @@ export function UploadLeads({
 
   return (
     <Dialog
+      size="wide"
       title={step === 'past' ? 'Past uploads' : 'Upload leads'}
       close={() => !busy && close()}
     >

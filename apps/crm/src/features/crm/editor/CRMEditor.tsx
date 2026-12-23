@@ -37,6 +37,9 @@ const titles = {
   messageRule: 'message',
   testMessage: 'test',
 }
+// Editors with more than a screen of fields at the usual width.
+const long = ['contact', 'rule', 'stageTask', 'sequence', 'staff', 'messaging', 'messageRule']
+
 export function CRMEditor({
   data,
   modal,
@@ -53,6 +56,7 @@ export function CRMEditor({
   const { key } = modal
   return (
     <Dialog
+      size={long.includes(kind) ? 'wide' : undefined}
       title={
         kind === 'reassign'
           ? 'Change owner'
@@ -83,7 +87,7 @@ export function CRMEditor({
       }}
     >
       <Form onSubmit={submit}>
-        <div className="grid">
+        <div className={long.includes(kind) ? 'grid thirds' : 'grid'}>
           <StaffFields model={model} />
           <ContactFields model={model} />
           <PipelineFields model={model} />

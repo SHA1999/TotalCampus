@@ -70,7 +70,7 @@ export function OnboardingSettingsDialog({
   }
   const s = data?.settings
   return (
-    <Dialog title="Onboarding settings" close={() => !saving && close()}>
+    <Dialog size="wide" title="Onboarding settings" close={() => !saving && close()}>
       {!data || !s ? (
         error ? (
           <div role="alert">{error}</div>
@@ -113,7 +113,7 @@ export function OnboardingSettingsDialog({
               }}
             >
               <fieldset disabled={saving}>
-                <div className="grid finance-grid">
+                <div className="grid finance-grid thirds">
                   <label>
                     Document
                     <input
@@ -281,7 +281,7 @@ export function OnboardingSettingsDialog({
             }}
           >
             <fieldset disabled={saving}>
-              <div className="grid finance-grid">
+              <div className="grid finance-grid thirds">
                 <label>
                   Student ID prefix
                   <input

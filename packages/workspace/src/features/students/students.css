@@ -440,6 +440,20 @@
   padding: 20px 23px 24px;
 }
 
+@media (min-width: 820px) {
+  .wide .record-overview {
+    grid-template-columns: 260px minmax(0, 1fr);
+    align-items: start;
+  }
+  .wide .record-profile {
+    position: sticky;
+    top: 85px;
+  }
+  .wide .record-profile .record-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .record-profile {
   display: grid;
   gap: 14px;

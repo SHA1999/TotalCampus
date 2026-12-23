@@ -311,13 +311,30 @@ svg {
   padding: 17px 23px;
   border-bottom: 1px solid var(--edge);
 }
+/* Longer forms get more room. Each size falls back to the one below it on a smaller screen. */
+.modal.wide {
+  width: min(820px, calc(100% - 24px));
+}
+.modal.large {
+  width: min(1120px, calc(100% - 24px));
+}
+/* The title and the close button stay in view. */
+.modal > header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface);
+}
 /* In a dialog every message sits just above the buttons, and both stay in view while the form scrolls. */
 .modal {
-  scroll-padding: 24px 0 140px;
+  scroll-padding: 90px 0 140px;
 }
 .modal form:has(> footer) {
   display: flex;
   flex-direction: column;
+}
+.modal form[hidden] {
+  display: none;
 }
 .modal:not(.confirmation) footer {
   position: sticky;
@@ -354,6 +371,66 @@ svg {
   border-color: var(--danger);
   outline-color: color-mix(in srgb, var(--danger) 24%, transparent);
 }
+/* The content, with its settings beside it when there is room and below it when there is not. */
+.dialog-main,
+.dialog-side {
+  display: contents;
+}
+@media (min-width: 900px) {
+  .modal.wide .grid.thirds {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .modal.wide .thirds > .two-thirds {
+    grid-column: span 2;
+  }
+  .modal.large:has(.dialog-panes) {
+    display: flex;
+    flex-direction: column;
+    min-height: min(620px, 92dvh);
+    overflow: clip;
+  }
+  .modal.large:has(.dialog-panes) > form {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  /* A fieldset grows past a flex parent, so it leaves the layout to the form. */
+  .modal.large fieldset:has(> .dialog-panes) {
+    display: contents;
+  }
+  .modal.large:has(.dialog-panes) :is(footer, form > [role='alert']) {
+    position: relative;
+    bottom: auto;
+  }
+  .modal.large:has(.dialog-panes) form > [role='alert'] {
+    margin-top: 12px;
+  }
+  .modal.large .dialog-panes {
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0;
+    min-height: 0;
+    padding: 0;
+  }
+  /* Each side scrolls alone, so the settings stay beside a long list of questions. */
+  .modal.large :is(.dialog-main, .dialog-side) {
+    display: grid;
+    align-content: start;
+    gap: 17px;
+    min-width: 0;
+    padding: 20px 24px 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding: 24px 0 90px;
+  }
+  .modal.large .dialog-main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .modal.large .dialog-side {
+    border-left: 1px solid var(--edge);
+    background: var(--muted);
+  }
+}
 @media (max-width: 650px) {
   .modal [role='alert'],
   .modal form:has(> footer) > [role='alert'] {
@@ -361,6 +438,15 @@ svg {
   }
   .modal:not(.confirmation) :is(header, footer) {
     padding-inline: 15px;
+  }
+  /* A large dialog is a page of work, so a phone gives it the whole screen. */
+  .modal.large {
+    inset: 0;
+    transform: none;
+    width: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
   }
 }
 

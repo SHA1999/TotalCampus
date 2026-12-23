@@ -50,6 +50,7 @@ export function Editor({
   }, [entry, token])
   return (
     <Dialog
+      size="wide"
       title={
         entry
           ? readonly
@@ -158,7 +159,7 @@ export function Editor({
         }}
       >
         <fieldset disabled={locked || saving}>
-          <div className="grid">
+          <div className="grid thirds">
             <strong className="full">Guardian contact</strong>
             <small className="full muted">Enter an email address, a mobile number or both.</small>
             <label>
@@ -272,7 +273,7 @@ export function Editor({
               City
               <input name="city" maxLength={120} defaultValue={entry?.profile?.city} />
             </label>
-            <label>
+            <label className="two-thirds">
               Address
               <input name="address" maxLength={300} defaultValue={entry?.profile?.address} />
             </label>

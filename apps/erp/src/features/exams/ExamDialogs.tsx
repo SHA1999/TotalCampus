@@ -179,6 +179,7 @@ export function GradesDialog({
     <ActionDialog
       title="Edit grades"
       action="Save grades"
+      size="wide"
       close={close}
       submit={async () => {
         const bands = rows.map((row) => ({ grade: row.grade, minimum: Number(row.minimum) }))
@@ -190,7 +191,7 @@ export function GradesDialog({
         A grade applies from its percentage up to the next one. Published report cards keep the
         grades they were issued with.
       </p>
-      <div className="full finance-lines">
+      <div className="full finance-lines paired">
         {rows.map((row, i) => (
           <div className="grade-line" key={row.key} role="group" aria-label={`Grade ${i + 1}`}>
             <label>

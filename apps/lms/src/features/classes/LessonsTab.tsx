@@ -207,7 +207,7 @@ export function LessonsTab({
         />
       )}
       {open?.kind === 'read' && (
-        <Dialog title={open.lesson.title} close={() => setOpen(undefined)}>
+        <Dialog size="wide" title={open.lesson.title} close={() => setOpen(undefined)}>
           <div className="lms-dialog">
             {open.lesson.body || open.lesson.link || open.lesson.files.length ? (
               <LessonText {...open.lesson} />

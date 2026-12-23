@@ -60,41 +60,43 @@ export function QuestionFields({
         />
       </label>
       <small>Choose the circle beside the correct option.</small>
-      {q.options.map((option, n) => (
-        <div className="lms-option" key={n}>
-          <input
-            type="radio"
-            name={'correct-' + q.key}
-            aria-label={`Option ${n + 1} is correct`}
-            checked={q.answer === n}
-            onChange={() => change({ answer: n })}
-          />
-          <input
-            required
-            maxLength={200}
-            aria-label={`Option ${n + 1}`}
-            placeholder={`Option ${n + 1}`}
-            value={option}
-            onChange={(event) =>
-              change({ options: q.options.map((x, at) => (at === n ? event.target.value : x)) })
-            }
-          />
-          <button
-            type="button"
-            className="icon"
-            aria-label={`Remove option ${n + 1}`}
-            disabled={q.options.length === 2}
-            onClick={() =>
-              change({
-                options: q.options.filter((_, at) => at !== n),
-                answer: q.answer > n ? q.answer - 1 : q.answer === n ? 0 : q.answer,
-              })
-            }
-          >
-            <Trash2 size={15} />
-          </button>
-        </div>
-      ))}
+      <div className="lms-options">
+        {q.options.map((option, n) => (
+          <div className="lms-option" key={n}>
+            <input
+              type="radio"
+              name={'correct-' + q.key}
+              aria-label={`Option ${n + 1} is correct`}
+              checked={q.answer === n}
+              onChange={() => change({ answer: n })}
+            />
+            <input
+              required
+              maxLength={200}
+              aria-label={`Option ${n + 1}`}
+              placeholder={`Option ${n + 1}`}
+              value={option}
+              onChange={(event) =>
+                change({ options: q.options.map((x, at) => (at === n ? event.target.value : x)) })
+              }
+            />
+            <button
+              type="button"
+              className="icon"
+              aria-label={`Remove option ${n + 1}`}
+              disabled={q.options.length === 2}
+              onClick={() =>
+                change({
+                  options: q.options.filter((_, at) => at !== n),
+                  answer: q.answer > n ? q.answer - 1 : q.answer === n ? 0 : q.answer,
+                })
+              }
+            >
+              <Trash2 size={15} />
+            </button>
+          </div>
+        ))}
+      </div>
       <button
         type="button"
         className="text-action"

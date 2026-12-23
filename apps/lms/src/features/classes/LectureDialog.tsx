@@ -28,6 +28,7 @@ export function LectureDialog({
   return (
     <ActionDialog
       title="Lecture"
+      size="wide"
       disabled={uploads.busy}
       action="Save lecture"
       close={close}
@@ -53,7 +54,7 @@ export function LectureDialog({
         {dayName(x.day)}, {pretty(x.day, true)}, period {x.period}
         {x.starts && `, ${x.starts} to ${x.ends}`}. Students and parents see this.
       </p>
-      <label className="full">
+      <label>
         Lesson
         <Select
           name="lesson"
@@ -72,7 +73,7 @@ export function LectureDialog({
           ]}
         />
       </label>
-      <label className="full">
+      <label>
         Topic
         <input
           required
@@ -86,11 +87,11 @@ export function LectureDialog({
         Note for students (optional)
         <textarea name="note" rows={3} maxLength={2000} defaultValue={x.note} />
       </label>
-      <label className="full">
+      <label>
         Meeting link for this lecture only (optional)
         <input name="meeting" defaultValue={x.meeting} {...linkInput} />
       </label>
-      <label className="full">
+      <label>
         Recording link (optional)
         <input name="recording" defaultValue={x.recording} {...linkInput} />
       </label>

@@ -622,6 +622,10 @@ label.check {
   font-size: 14px;
   font-weight: 650;
 }
+.modal .grid > .text-action {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
 .sequence-step {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

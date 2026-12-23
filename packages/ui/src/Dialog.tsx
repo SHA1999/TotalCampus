@@ -19,14 +19,20 @@ function useReturnFocus() {
   }
 }
 
+// The usual dialog holds a short form in 550px. Wide is for tables of lines, records and forms that
+// would scroll at that size. Large is for writing or reviewing beside its settings.
+export type DialogSize = 'wide' | 'large'
+
 export function Dialog({
   children,
   close,
   title,
+  size,
 }: {
   children: ReactNode
   close: () => void
   title: string
+  size?: DialogSize
 }) {
   const focus = useReturnFocus()
   return (
@@ -38,7 +44,11 @@ export function Dialog({
     >
       <Modal.Portal>
         <Modal.Overlay className="modal-overlay" />
-        <Modal.Content className="modal" aria-describedby={undefined} {...focus}>
+        <Modal.Content
+          className={size ? `modal ${size}` : 'modal'}
+          aria-describedby={undefined}
+          {...focus}
+        >
           <header>
             <Modal.Title>{title}</Modal.Title>
             <Modal.Close className="icon" aria-label="Close">

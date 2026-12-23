@@ -70,6 +70,31 @@
 .application-matches p {
   margin: 4px 0 0;
 }
+/* The record on the left, and the next step beside it while the record scrolls. */
+@media (min-width: 900px) {
+  .record-split:has(> .record-step:not(:empty)) {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-rows: auto 1fr;
+    gap: 0;
+  }
+  .record-split > .record-step:not(:empty) {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    border-left: 1px solid var(--edge);
+    background: var(--muted);
+  }
+  .record-step > .application-step {
+    position: sticky;
+    top: 70px;
+  }
+  .record-step > :first-child {
+    border-top: 0;
+  }
+  .record-step .application-step footer {
+    flex-wrap: wrap;
+    background: var(--muted);
+  }
+}
 .application-step {
   border-top: 1px solid var(--edge);
 }

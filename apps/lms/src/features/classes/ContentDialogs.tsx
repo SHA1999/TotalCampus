@@ -84,6 +84,23 @@ export function LessonDialog({
       disabled={uploads.busy}
       title={lesson ? 'Edit lesson' : 'New lesson'}
       action="Save lesson"
+      size="large"
+      side={
+        <>
+          <label className="full">
+            Video or page link (optional)
+            <input name="link" defaultValue={lesson?.link} {...linkInput} />
+          </label>
+          <FilePicker uploads={uploads} limit="staff" />
+          <label className="full check">
+            <Checkbox
+              checked={published}
+              onCheckedChange={(value) => setPublished(value === true)}
+            />
+            Show this lesson to students
+          </label>
+        </>
+      }
       close={close}
       submit={async (form, id) => {
         await request('learning/lessons', token, {
@@ -113,20 +130,12 @@ export function LessonDialog({
       <label className="full">
         Lesson text
         <textarea
+          className="lms-lesson-text"
           rows={9}
           maxLength={20000}
           value={body}
           onChange={(event) => setBody(event.target.value)}
         />
-      </label>
-      <label className="full">
-        Video or page link (optional)
-        <input name="link" defaultValue={lesson?.link} {...linkInput} />
-      </label>
-      <FilePicker uploads={uploads} limit="staff" />
-      <label className="full check">
-        <Checkbox checked={published} onCheckedChange={(value) => setPublished(value === true)} />
-        Show this lesson to students
       </label>
     </ActionDialog>
   )

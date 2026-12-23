@@ -245,6 +245,7 @@ export function StudentRecordDialog({
   return (
     <Dialog
       title="Student record"
+      size={view.kind === 'overview' ? 'wide' : undefined}
       close={() => {
         if (!saving) close()
       }}
