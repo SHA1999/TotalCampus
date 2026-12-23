@@ -29,6 +29,8 @@ const config: ExpoConfig = {
   plugins: [
     'expo-font',
     'expo-image',
+    // Dark buttons on the phone's own bar, which lies over a light page.
+    ['expo-navigation-bar', { style: 'dark' }],
     'expo-secure-store',
     'expo-video',
     'expo-web-browser',
