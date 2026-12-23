@@ -8,14 +8,25 @@ import { Alone, Card, Pending, styles } from '../screens/ui'
 import { installed } from '../theme'
 import { beginSignIn, finishSignIn, onReturn } from './device'
 import { keep, readKept, type Kept } from './kept'
+import { OpeningProvider, useOpening } from './Opening'
 import { SchoolCode } from './SchoolCode'
 import { defaultHome, readSettings, serverOf, tooOld, use, website } from './server'
 import { SignIn } from './SignIn'
 
 const ended = 'Your sign-in has ended. Sign in again.'
 
-// Decides what opens first: the school code, the sign-in, or the school itself.
 export function Start() {
+  return (
+    <OpeningProvider>
+      <Gate />
+    </OpeningProvider>
+  )
+}
+
+// Decides what opens first: the school code, the sign-in, or the school itself.
+function Gate() {
+  const { show, loaded } = useOpening()
+  const [reading, setReading] = useState(true)
   const [ready, setReady] = useState(false)
   const [school, setSchool] = useState<SchoolEntry>()
   const [home, setHome] = useState(defaultHome)
@@ -25,6 +36,7 @@ export function Start() {
   const [notice, setNotice] = useState('')
   const [problem, setProblem] = useState('')
   const kept = useRef<Kept>({})
+  const inside = useRef(false)
   const save = useCallback(async (change: Partial<Kept>) => {
     kept.current = { ...kept.current, ...change }
     await keep(kept.current)
@@ -35,19 +47,23 @@ export function Start() {
       const data = await request<Workspace>('workspace', token)
       if (token && token !== kept.current.token) await save({ token, waiting: undefined })
       setNotice('')
+      if (!inside.current) show(data.name)
+      inside.current = true
       setOpen({ token, data })
       setVersion((n) => n + 1)
     },
-    [save],
+    [save, show],
   )
   const leave = useCallback(
     async (message = '') => {
       await save({ token: undefined, waiting: undefined })
       if (!installed) window.history.replaceState(null, '', window.location.pathname)
+      inside.current = false
+      loaded()
       setOpen(undefined)
       setNotice(message)
     },
-    [save],
+    [save, loaded],
   )
 
   // Finds out how this server signs people in, then opens the school if someone is signed in.
@@ -63,16 +79,21 @@ export function Start() {
       const refused = err instanceof Refused && (err.status === 401 || err.status === 403)
       if (refused && !installed && !token)
         return window.location.assign(signInUrl('/m' + window.location.search))
-      if (!refused) return setProblem((err as Error).message)
+      if (!refused) {
+        loaded()
+        return setProblem((err as Error).message)
+      }
       await leave(ended)
     }
     setSchool(chosen)
     setReady(true)
-  }, [enter, leave])
+  }, [enter, leave, loaded])
 
   useEffect(() => {
     void readKept().then((found) => {
       kept.current = found
+      setReading(false)
+      if (found.token) show(found.school?.name, true)
       const base = found.home ?? defaultHome
       setHome(base)
       if (!installed) return connect()
@@ -80,7 +101,13 @@ export function Start() {
       use(serverOf(found.school, base))
       void connect()
     })
-  }, [connect])
+  }, [connect, show])
+
+  // Nothing loads underneath when nobody is signed in, or when a member of staff is.
+  const idle = ready && !open?.data.permissions.family
+  useEffect(() => {
+    if (idle) loaded()
+  }, [idle, loaded])
 
   // The phone's browser comes back here after signing in. A code works once, so it is used once.
   const arrive = useCallback(
@@ -158,6 +185,8 @@ export function Start() {
         )}
       </Alone>
     )
+  // Reading what the phone kept takes a moment, too short to say anything.
+  if (reading) return null
   if (!ready)
     return (
       <Alone>

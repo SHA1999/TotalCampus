@@ -81,7 +81,7 @@ function NewMessage({ close }: { close: () => void }) {
     { login: office, name: 'School office', subjects: '' },
     ...(contacts ?? []).map((x) => ({ login: x.login, name: x.name, subjects: x.subjects })),
   ]
-  const send = () => {
+  const send = (dismiss: (then: () => void) => void) => {
     if (subject.trim().length < 3) return setProblem('Enter a subject, in 3 letters or more.')
     if (!body.trim()) return setProblem('Write your message.')
     void run(async () => {
@@ -94,14 +94,20 @@ function NewMessage({ close }: { close: () => void }) {
         body,
       } satisfies ThreadCommand)
       await threads.reload()
-      close()
-      toast('Message sent')
-      go('chat', ids.id)
+      dismiss(() => {
+        toast('Message sent')
+        go('chat', ids.id)
+      })
     })
   }
   return (
-    <Sheet label="New message" close={close} busy={busy}>
-      {() => (
+    <Sheet
+      label="New message"
+      close={close}
+      busy={busy}
+      unsaved={!!(subject.trim() || body.trim()) && 'this message'}
+    >
+      {(dismiss) => (
         <>
           <Heading size={22} weight={800}>
             New message
@@ -134,7 +140,7 @@ function NewMessage({ close }: { close: () => void }) {
           <Field label="Subject" maxLength={120} value={subject} onChangeText={setSubject} />
           <Field label="Message" multiline maxLength={2000} value={body} onChangeText={setBody} />
           <Problem>{problem}</Problem>
-          <Button disabled={busy} onPress={send}>
+          <Button disabled={busy} onPress={() => send(dismiss)}>
             {busy ? 'Sending…' : 'Send message'}
           </Button>
         </>
@@ -199,7 +205,7 @@ export function ChatScreen() {
                 <TextInput
                   aria-label="Write a reply"
                   placeholder="Write a reply"
-                  placeholderTextColor="#6b7890"
+                  placeholderTextColor="#5f6c85"
                   selectionColor={color.green}
                   multiline
                   maxLength={2000}

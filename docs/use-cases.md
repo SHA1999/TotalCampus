@@ -752,6 +752,11 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 **Who:** Parent. **Where:** `/m`, or the installed app.
 **Example:** Suresh opens the app without a connection. It says that the server cannot be reached, and **Try again** works once the connection is back. He does not have to sign in again. After he signs out, the app asks for his username.
 
+### PHN-09 See the school events on Home
+
+**Who:** Parent or student. **Where:** `/m` → **Home** → **Upcoming events**.
+**Example:** The school published a sports day, a science exhibition and an annual day as notices of the kind Event. Suresh sees them as banners, the nearest first, swipes through them and opens the sports day to read about it. When the school switches the events off, the banners disappear.
+
 ## Online admissions and certificates
 
 ### ADM-01 Open online applications with a fee and interview slots

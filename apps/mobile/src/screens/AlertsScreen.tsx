@@ -165,7 +165,7 @@ function Preferences({ inbox, close }: { inbox: FamilyInbox; close: () => void }
               )
             })}
           </List>
-          <Button onPress={dismiss}>Done</Button>
+          <Button onPress={() => dismiss()}>Done</Button>
         </>
       )}
     </Sheet>

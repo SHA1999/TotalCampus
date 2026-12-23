@@ -112,7 +112,7 @@ export function ProfileScreen() {
                   ))}
               </View>
               <Note>Ask the school office to correct anything that is wrong.</Note>
-              <Button onPress={dismiss}>Done</Button>
+              <Button onPress={() => dismiss()}>Done</Button>
             </>
           )}
         </Sheet>
