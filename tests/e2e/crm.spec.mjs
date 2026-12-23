@@ -249,7 +249,8 @@ export default function crmUseCases(useCase) {
     await label(dialog, 'Value (₹)').fill('45000')
     await press('Save deal')
     await closed()
-    assert.equal(await button('Convert to deal').count(), 0)
+    // The lead loads again after the dialog closes.
+    await button('Convert to deal').waitFor({ state: 'detached' })
     await open('Deals')
     await press('Edit deal')
     await choose(dialog, 'Deal stage', 'Won')
