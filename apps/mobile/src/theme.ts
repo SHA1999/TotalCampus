@@ -44,6 +44,6 @@ export const widest = 480
 // How far the floating menu sits from the bottom of the screen. The design has 16. An iPhone's line
 // at the bottom needs a little more, and the menu stays clear of Android's back and home buttons.
 export const menuEdge = (inset: number) => {
-  if (Platform.OS !== 'android') return Math.max(16, inset - 13)
+  if (Platform.OS !== 'android') return Math.max(16, inset - 12)
   return inset > 30 ? inset + 8 : Math.max(16, inset)
 }

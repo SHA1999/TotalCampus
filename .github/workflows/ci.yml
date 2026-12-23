@@ -36,7 +36,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: apps/mobile/android/app/build/outputs/apk/release
-          key: apk-93d81ed65dffa8d9
+          key: apk-551d1b49c6ff8c1b
       - if: steps.apk.outputs.cache-hit != 'true'
         run: pnpm --filter @campus/mobile run android
       - uses: actions/cache/restore@v4
@@ -54,7 +54,7 @@ jobs:
         continue-on-error: true
         with:
           path: apps/mobile/android/app/build/outputs/apk/release
-          key: apk-93d81ed65dffa8d9
+          key: apk-551d1b49c6ff8c1b
       - uses: actions/cache/save@v4
         continue-on-error: true
         with:

@@ -95,7 +95,7 @@ Back goes one screen back and ends at Home. A menu item replaces what was open a
 - Green (`#0f6b4d` to `#0a4532`) is the only main colour. Icons use the same greens with one gold accent. The profile button shows the first letter of the name.
 - The motion rules follow Emil Kowalski's public [design engineering skill](https://github.com/emilkowalski/skills): custom ease-out curves, under 300 ms for controls, a small press on every button, and sheets that follow the finger and close on a flick.
 - The logo and the profile button stay at the top. As a page scrolls they move into a slim green bar, and its title appears between them.
-- The menu floats 16 points above the bottom, as in the design. On an iPhone with a line at the bottom it is 21, and on Android it stays clear of the system buttons.
+- The menu floats 16 points above the bottom, as in the design. On an iPhone with a line at the bottom it is 22, and on Android it stays clear of the system buttons.
 - Menu tabs only fade, because people use them all day.
 - Screens arrive and leave the way the phone's own apps do.
 
