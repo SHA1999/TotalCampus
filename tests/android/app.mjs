@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { addLearningDemo, logins } from '../../tools/learning-demo.mjs'
 import { origin, password, startCampus } from '../e2e/harness.mjs'
-import { adb, back, gone, quiet, see, shot, tap, type } from './phone.mjs'
+import { adb, back, gone, quiet, see, shot, tap, tapMenu, type } from './phone.mjs'
 
 const pkg = 'app.campusweave.family'
 const apk = 'apps/mobile/android/app/build/outputs/apk/release/app-release.apk'
@@ -47,7 +47,7 @@ try {
   await signIn(logins.parent)
   await see('Hello Suresh')
   await picture('03-home')
-  await tap('Fees', { low: true })
+  await tapMenu('Fees')
   await see('Bills to pay')
   await picture('04-fees')
   await tap(/^Pay ₹/)
@@ -61,7 +61,7 @@ try {
   // Android's back button goes one screen back.
   back()
   await see('Hello Suresh')
-  await tap('Attendance', { low: true })
+  await tapMenu('Attendance')
   await picture('06-attendance')
   await tap('Ask for leave')
   await tap('Not well')
@@ -97,19 +97,19 @@ try {
   await signIn(logins.student)
   await see('Hello Tanvi')
   await picture('08-student')
-  await tap('Timetable', { low: true })
+  await tapMenu('Timetable')
   await see('Classes', { seconds: 5 }).catch(() => see(/^Week of/))
   await picture('09-timetable')
   step('Signs out, and in as someone else')
 
   writeFileSync(shots + '/torch.txt', 'A torch, a ruler and thick card.')
   adb('push', shots + '/torch.txt', '/sdcard/Download/torch.txt')
-  await tap('Classwork', { low: true })
+  await tapMenu('Classwork')
   await tap('Draw a shadow experiment')
   await tap('Add a photo or file')
   await delay(3000)
   await picture('10-files')
-  await tap(/^torch(\.txt)?$/, { low: true })
+  await tap(/^torch(\.txt)?$/)
   await see('torch.txt')
   await see('1 KB')
   await picture('11-answer')

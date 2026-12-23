@@ -72,14 +72,21 @@ const [, width, height] = adb('shell', 'wm', 'size')
   .match(/(\d+)x(\d+)/)
   .map(Number)
 // Taps something. Scrolls first when it lies under the menu at the bottom.
-export async function tap(wanted, { low = false, ...options } = {}) {
+export async function tap(wanted, options) {
   for (let turn = 0; ; turn++) {
     const { x, y } = await see(wanted, options)
-    if (low || y < height * 0.86 || turn === 4) return void adb('shell', 'input', 'tap', x, y)
+    const menu = read().find((node) => fits(node, 'Main'))
+    if (!menu || y < menu.top || turn === 4) return void adb('shell', 'input', 'tap', x, y)
     const middle = String(width / 2)
     adb('shell', 'input', 'swipe', middle, height * 0.6, middle, height * 0.35, '400')
     await delay(700)
   }
+}
+// Taps an item of the menu itself.
+export async function tapMenu(wanted) {
+  const menu = await see('Main')
+  const { x, y } = read().find((node) => fits(node, wanted) && node.y > menu.top)
+  adb('shell', 'input', 'tap', x, y)
 }
 export async function type(label, text) {
   await tap(label, { kind: 'EditText' })
