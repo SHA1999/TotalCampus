@@ -1,4 +1,4 @@
-import type { AssignmentRule, Availability } from '@campus/contracts'
+import { isEveryClass, type AssignmentRule, type Availability } from '@campus/contracts'
 
 // Mirrors campus.pick_owner so admins can check their rules. The database decides for real leads.
 export function previewAssignment(
@@ -20,7 +20,7 @@ export function previewAssignment(
         // A lead with no class matches only rules for every class.
         (lead.grade
           ? lead.grade >= r.gradeFrom && lead.grade <= r.gradeTo
-          : r.gradeFrom === 1 && r.gradeTo === 12) &&
+          : isEveryClass(r.gradeFrom, r.gradeTo)) &&
         (!r.campaign || lead.campaign.toLowerCase().includes(r.campaign.toLowerCase())) &&
         (!r.days.length || r.days.includes(weekday)) &&
         hour >= r.hourFrom &&

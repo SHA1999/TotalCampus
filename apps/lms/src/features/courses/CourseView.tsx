@@ -2,7 +2,7 @@ import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import NextLink from 'next/link'
 import { useRouter } from 'next/navigation'
-import type { OpenCourse } from '@campus/contracts'
+import { classTitle, type OpenCourse } from '@campus/contracts'
 import { Button, Tabs, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { pretty } from '@campus/workspace/lib/format'
@@ -149,7 +149,7 @@ export function CourseView({ id }: { id: string }) {
               key: x.studentId,
               cells: [
                 x.student,
-                x.grade ? `Class ${x.grade}${x.section ? ' ' + x.section : ''}` : 'Left',
+                x.grade ? `${classTitle(x.grade)}${x.section ? ' ' + x.section : ''}` : 'Left',
                 `${x.finished} of ${data.lessons}`,
                 x.best === null ? '–' : x.best + '%',
                 x.certificate ? `${x.certificate}, ${pretty(x.completed!, true)}` : 'Not yet',

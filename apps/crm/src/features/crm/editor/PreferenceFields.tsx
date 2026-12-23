@@ -11,7 +11,7 @@ export function PreferenceFields({ model }: { model: EditorModel }) {
       {pref && (
         <>
           <strong className="full">
-            {pref.provider} ·
+            {pref.provider} ·{' '}
             {pref.live
               ? 'Live delivery enabled'
               : pref.configured

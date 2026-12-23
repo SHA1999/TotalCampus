@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CourseCommand, OpenCourse } from '@campus/contracts'
+import { classOptions, type CourseCommand, type OpenCourse } from '@campus/contracts'
 import { Checkbox, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -17,11 +17,6 @@ const fields = (x: OpenCourse): CourseCommand => ({
   pass: x.pass,
   version: x.version,
 })
-const grades = Array.from({ length: 12 }, (_, i) => ({
-  value: String(i + 1),
-  label: `Class ${i + 1}`,
-}))
-
 export function CourseDialog({
   course,
   close,
@@ -67,7 +62,7 @@ export function CourseDialog({
           name="first"
           label="From class"
           defaultValue={String(course?.firstGrade ?? 1)}
-          options={grades}
+          options={classOptions}
         />
       </label>
       <label>
@@ -76,7 +71,7 @@ export function CourseDialog({
           name="last"
           label="To class"
           defaultValue={String(course?.lastGrade ?? 12)}
-          options={grades}
+          options={classOptions}
         />
       </label>
       {course ? (

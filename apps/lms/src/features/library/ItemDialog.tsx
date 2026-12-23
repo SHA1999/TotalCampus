@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileUp, X } from 'lucide-react'
 import {
+  classOptions,
   fileLimits,
   libraryFiles,
   libraryKinds,
@@ -22,10 +23,6 @@ const names: Record<LibraryKind, string> = {
   Audio: 'MP3 or WAV',
   Article: '',
 }
-const grades = Array.from({ length: 12 }, (_, i) => ({
-  value: String(i + 1),
-  label: `Class ${i + 1}`,
-}))
 const anySubject = 'any'
 const ways = ['Upload a file', 'Use a link'] as const
 const ending = (name: string) => name.split('.').at(-1)!.toLowerCase()
@@ -273,7 +270,7 @@ export function ItemDialog({
           name="first"
           label="From class"
           defaultValue={String(item?.firstGrade ?? 1)}
-          options={grades}
+          options={classOptions}
         />
       </label>
       <label>
@@ -282,7 +279,7 @@ export function ItemDialog({
           name="last"
           label="To class"
           defaultValue={String(item?.lastGrade ?? 12)}
-          options={grades}
+          options={classOptions}
         />
       </label>
       <label className="full">

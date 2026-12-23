@@ -1,8 +1,8 @@
-import { aiLessonCommand, type AiLesson } from '@campus/contracts'
+import { aiLessonCommand, classRange, type AiLesson } from '@campus/contracts'
 import { sql } from '@campus/database'
 import { requireAccess } from '../base'
 import { authorUnit } from '../teaching'
-import { askAi, plainRules } from './ask'
+import { askAi, classForAi, plainRules } from './ask'
 import type { Run } from './settings'
 
 const system = `You draft short lessons for a school in India. A teacher edits every draft before students see it.
@@ -23,13 +23,15 @@ export async function writeLesson(run: Run, school: string, input: unknown): Pro
       await authorUnit(tx, c.unitId)
       // A unit belongs to a subject in one class, or to a self-paced course.
       const [unit] = (
-        await tx.execute(sql`SELECT u.title,coalesce('Class '||u.grade||', '||s.name,
-            c.title||', for Class '||c.first_grade||' to '||c.last_grade) AS place
+        await tx.execute(sql`SELECT u.title,u.grade,s.name AS subject,c.title AS course,c.first_grade,c.last_grade
           FROM campus.learning_units u
           LEFT JOIN campus.subjects s ON (s.school_id,s.id)=(u.school_id,u.subject_id)
           LEFT JOIN campus.learning_courses c ON (c.school_id,c.id)=(u.school_id,u.course_id)
           WHERE u.id=${c.unitId}`)
       ).rows
+      const place = unit.course
+        ? `${unit.course}, for ${classRange(Number(unit.first_grade), Number(unit.last_grade))}`
+        : `${classForAi(Number(unit.grade))}, ${unit.subject}`
       return {
         name: 'lesson',
         schema: {
@@ -40,7 +42,7 @@ export async function writeLesson(run: Run, school: string, input: unknown): Pro
         },
         system,
         prompt: [
-          `Draft a lesson for ${unit.place}. Unit: ${unit.title}. Lesson title: ${c.title}.`,
+          `Draft a lesson for ${place}. Unit: ${unit.title}. Lesson title: ${c.title}.`,
           c.notes && `What the teacher wants: ${c.notes}`,
         ]
           .filter(Boolean)

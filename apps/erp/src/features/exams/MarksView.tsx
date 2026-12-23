@@ -1,7 +1,13 @@
 'use client'
 import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
 import { useState } from 'react'
-import type { Exam, ExamPaper, MarkSheet, MarkSheetCommand } from '@campus/contracts'
+import {
+  classTitle,
+  type Exam,
+  type ExamPaper,
+  type MarkSheet,
+  type MarkSheetCommand,
+} from '@campus/contracts'
 import { Button, Checkbox, Form, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -78,7 +84,7 @@ export function MarksView({
             ← {exam.name}
           </button>
           <h2>
-            {paper.subject}, Class {exam.grade} · {section?.name}
+            {paper.subject}, {classTitle(exam.grade)} · {section?.name}
           </h2>
           <p>
             Out of {paper.maximum}. Pass mark {paper.pass}.

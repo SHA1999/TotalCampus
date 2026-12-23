@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { LearnerWork, Lecture, NextLecture } from '@campus/contracts'
+import { classTitle, type LearnerWork, type Lecture, type NextLecture } from '@campus/contracts'
 import { day as schoolDay, pretty } from './format'
 
 const clock = new Intl.DateTimeFormat('en-GB', {
@@ -54,7 +54,8 @@ export function nextLabel(next: NextLecture, today: string) {
   if (next.day === addDays(today, 1)) return `Tomorrow at ${next.starts}`
   return `${dayName(next.day)}, ${pretty(next.day)} at ${next.starts}`
 }
-export const className = (x: { grade: number; section: string }) => `Class ${x.grade} ${x.section}`
+export const className = (x: { grade: number; section: string }) =>
+  `${classTitle(x.grade)} ${x.section}`
 export const count = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
 const early = 15

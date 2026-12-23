@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { groupName, words } from './words'
 import {
+  classTitle,
   toQuery,
   type ServiceGroup,
   type ServiceKind,
@@ -226,7 +227,9 @@ export function ServicesPage({ kind }: { kind: ServiceKind }) {
                       <small>{place.admissionNo}</small>
                     </td>
                     <td data-label="Class">
-                      {place.grade ? `Class ${place.grade} ${place.section ?? ''}` : 'Not enrolled'}
+                      {place.grade
+                        ? `${classTitle(place.grade)} ${place.section ?? ''}`
+                        : 'Not enrolled'}
                     </td>
                     <td data-label={kind === 'Transport' ? 'Route' : 'Room'}>
                       <span>

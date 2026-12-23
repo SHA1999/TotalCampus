@@ -1,4 +1,5 @@
 import {
+  classTitle,
   classTeacherCommand,
   holidayCommand,
   id as validId,
@@ -252,7 +253,7 @@ export async function changeLesson(tx: Tx, key: string, input: unknown) {
   if (clash)
     throw new Problem(
       409,
-      `This ${clash.teacher ? 'teacher' : 'room'} is already with Class ${clash.grade} · ${clash.name} in that period.`,
+      `This ${clash.teacher ? 'teacher' : 'room'} is already with ${classTitle(Number(clash.grade))} · ${clash.name} in that period.`,
     )
   await tx.execute(sql`INSERT INTO campus.timetable_lessons(school_id,section_id,year,weekday,period,subject_id,teacher,room_id)
     VALUES(campus.school_ctx(),${section},${year},${c.weekday},${c.period},${want.subjectId},${want.teacher},${want.roomId})

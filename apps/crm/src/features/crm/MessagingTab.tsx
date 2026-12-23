@@ -89,14 +89,16 @@ export function MessagingTab({ model }: { model: CRMModel }) {
                     ` · ${smsUsed.toLocaleString('en-IN')} of ${settings.smsLimit.toLocaleString('en-IN')} SMS used this month`}
                 </small>
               </div>
-              <span className={'badge ' + (!on ? 's3' : state[c].ready ? 's4' : 's1')}>
-                {!on ? 'Off' : state[c].ready ? 'Ready' : 'Not ready'}
-              </span>
-              {on && !state[c].ready && (
-                <button className="text-action" onClick={() => setTab('Connectors')}>
-                  Connectors
-                </button>
-              )}
+              <div className="entry-actions">
+                <span className={'badge ' + (!on ? 's3' : state[c].ready ? 's4' : 's1')}>
+                  {!on ? 'Off' : state[c].ready ? 'Ready' : 'Not ready'}
+                </span>
+                {on && !state[c].ready && (
+                  <button className="text-action" onClick={() => setTab('Connectors')}>
+                    Connectors
+                  </button>
+                )}
+              </div>
             </div>
           )
         })}
@@ -114,7 +116,7 @@ export function MessagingTab({ model }: { model: CRMModel }) {
               : 'Add the MSG91 template ID for sign-in codes to send it.'}
           </p>
         )}
-      <h3 className="section-title message-title">Messages to families</h3>
+      <h3 className="message-title">Messages to families</h3>
       <section className="panel stack">
         {rules.map((r) => {
           const k = messageCatalogue[r.kind]
@@ -133,15 +135,17 @@ export function MessagingTab({ model }: { model: CRMModel }) {
                 </small>
                 {r.enabled && gaps(r).map((g) => <small key={g}>{g}.</small>)}
               </div>
-              <span className={'badge ' + (r.enabled ? 's4' : 's3')}>
-                {r.enabled ? 'On' : 'Off'}
-              </span>
-              {admin && (
-                <>
-                  {edit({ kind: 'messageRule', key: r.kind })}
-                  {edit({ kind: 'testMessage', key: r.kind }, 'Send test')}
-                </>
-              )}
+              <div className="entry-actions">
+                <span className={'badge ' + (r.enabled ? 's4' : 's3')}>
+                  {r.enabled ? 'On' : 'Off'}
+                </span>
+                {admin && (
+                  <>
+                    {edit({ kind: 'messageRule', key: r.kind })}
+                    {edit({ kind: 'testMessage', key: r.kind }, 'Send test')}
+                  </>
+                )}
+              </div>
             </div>
           )
         })}

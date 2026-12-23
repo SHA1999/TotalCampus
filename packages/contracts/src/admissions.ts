@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { classNumbers, gradeNumber } from './classes'
 import { contactEmail } from './crm'
 
 const id = z.uuid().toLowerCase()
@@ -8,7 +9,7 @@ const mobile = z
   .string()
   .trim()
   .regex(/^[6-9]\d{9}$/, 'Enter a 10 digit mobile number.')
-const grade = z.number().int().min(1).max(12)
+const grade = gradeNumber
 
 export const applicationStatuses = [
   'Submitted',
@@ -97,7 +98,7 @@ export type ApplicationProgress = {
 export const admissionSettings = z.strictObject({
   open: z.boolean(),
   year: z.number().int().min(2000).max(2100),
-  grades: z.array(grade).max(12),
+  grades: z.array(grade).max(classNumbers.length),
   fee: z.number().int().min(0).max(10_000_000),
   instructions: z.string().trim().max(1000),
   version,

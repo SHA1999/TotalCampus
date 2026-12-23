@@ -256,6 +256,11 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Example:** The office selects every Class 10 student who has no section and adds them to ROSE in one step. Roll numbers follow the last one, in name order. Anaya Gupta and Neha Shah are then moved together to section LILY, where Anaya is given roll number 15. When they are taken out of LILY they wait for a section again, and the office deletes both empty sections.
 **Checks:** a section with students in it cannot be deleted.
 
+### STU-10 Run a preschool class beside the school
+
+**Who:** ERP Admin. **Where:** ERP → **Students** → class filter → **Create section**.
+**Example:** The school starts a preschool. The office picks LKG in the class filter and creates section BEES with 15 seats. The section appears as LKG · BEES. Playgroup, Nursery and UKG work the same way.
+
 ## ERP: fees and accounting
 
 ### FIN-01 Set up a fee plan for a class

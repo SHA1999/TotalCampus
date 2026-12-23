@@ -1,13 +1,14 @@
 'use client'
 import { useRef, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
-import type {
-  Exam,
-  ExamCommand,
-  ExamList,
-  ExamPaper,
-  PaperCommand,
-  Subject,
+import {
+  classTitle,
+  type Exam,
+  type ExamCommand,
+  type ExamList,
+  type ExamPaper,
+  type PaperCommand,
+  type Subject,
 } from '@campus/contracts'
 import { Button, DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
@@ -54,7 +55,7 @@ export function ExamDialog({
           label="Class"
           options={classes
             .sort((a, b) => a - b)
-            .map((grade) => ({ value: String(grade), label: 'Class ' + grade }))}
+            .map((grade) => ({ value: String(grade), label: classTitle(grade) }))}
         />
       </label>
     </ActionDialog>

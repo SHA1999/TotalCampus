@@ -1,4 +1,4 @@
-import { grades, type CertificateStudent } from '@campus/contracts'
+import { classTitle, type CertificateStudent } from '@campus/contracts'
 import { short } from '@campus/ui'
 import { usePhotoId } from '@campus/workspace/features/photos/links'
 import { usePhoto } from '@campus/workspace/features/photos/usePhoto'
@@ -6,7 +6,7 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { pretty } from '@campus/workspace/lib/format'
 
 export const classOf = (s: Pick<CertificateStudent, 'grade' | 'section'>) =>
-  s.grade ? grades[s.grade - 1] + (s.section ? ' ' + s.section : '') : 'Not placed'
+  s.grade ? classTitle(s.grade) + (s.section ? ' ' + s.section : '') : 'Not placed'
 
 export function IdCard({
   student,

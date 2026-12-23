@@ -1,7 +1,7 @@
 'use client'
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import type { ReportCard } from '@campus/contracts'
+import { classTitle, type ReportCard } from '@campus/contracts'
 import { academicLabel, resultOf } from '../../lib/format'
 import './reportCards.css'
 
@@ -38,7 +38,7 @@ export function ReportCards({
             <dd>{card.admissionNo}</dd>
             <dt>Class and section</dt>
             <dd>
-              Class {exam.grade} · {card.section}
+              {classTitle(exam.grade)} · {card.section}
             </dd>
             <dt>Roll number</dt>
             <dd>{card.roll ?? '–'}</dd>

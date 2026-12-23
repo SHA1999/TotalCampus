@@ -1,6 +1,11 @@
 'use client'
 import { useState } from 'react'
-import { attendanceStatuses, type AttendanceDay, type AttendanceSummary } from '@campus/contracts'
+import {
+  classTitle,
+  attendanceStatuses,
+  type AttendanceDay,
+  type AttendanceSummary,
+} from '@campus/contracts'
 import { DatePicker, Select } from '@campus/ui'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { day as todayIs } from '@campus/workspace/lib/format'
@@ -26,7 +31,7 @@ export function SummaryView() {
             value={sectionId}
             options={data.sections.map((s) => ({
               value: s.id,
-              label: `Class ${s.grade} · ${s.name}`,
+              label: `${classTitle(s.grade)} · ${s.name}`,
             }))}
             onChange={setChosen}
           />

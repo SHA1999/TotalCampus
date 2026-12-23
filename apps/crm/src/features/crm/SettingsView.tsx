@@ -1,5 +1,7 @@
-import { Phone, MessageCircle, Mail, Settings2 } from 'lucide-react'
+import { Plus, Phone, MessageCircle, Mail, Settings2 } from 'lucide-react'
+import { Button } from '@campus/ui'
 import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
+import { pretty } from '@campus/workspace/lib/format'
 import type { CRMModel } from './useCRM'
 import { MessagingTab } from './MessagingTab'
 import { RulesTab } from './RulesTab'
@@ -66,7 +68,7 @@ export function SettingsView({ model }: { model: CRMModel }) {
               )
             })}
           </div>
-          <div className="crm-hint">
+          <div className="crm-hint icon-hint">
             <Settings2 size={17} />
             {crm.staffOnly
               ? 'Live delivery requires server configuration and school-specific credentials.'
@@ -82,13 +84,15 @@ export function SettingsView({ model }: { model: CRMModel }) {
                 <b>{t.name}</b>
                 <small>{t.body}</small>
               </div>
-              <span className="badge s1">{t.channel}</span>
-              {admin && (
-                <>
-                  {edit({ kind: 'template', key: t.id })}
-                  {remove({ action: 'removeTemplate', id: t.id })}
-                </>
-              )}
+              <div className="entry-actions">
+                <span className="badge s1">{t.channel}</span>
+                {admin && (
+                  <>
+                    {edit({ kind: 'template', key: t.id })}
+                    {remove({ action: 'removeTemplate', id: t.id })}
+                  </>
+                )}
+              </div>
             </div>
           )),
           'No templates yet.',
@@ -97,8 +101,10 @@ export function SettingsView({ model }: { model: CRMModel }) {
         group(
           crm.fields.map((f) => (
             <div className="entry" key={f}>
-              <b>{f}</b>
-              <small>Contact · Text</small>
+              <div className="cell">
+                <b>{f}</b>
+                <small>Contact · Text</small>
+              </div>
             </div>
           )),
           'No custom contact fields yet.',
@@ -115,20 +121,22 @@ export function SettingsView({ model }: { model: CRMModel }) {
                 <div className="cell">
                   <b>{c.name}</b>
                   <small>
-                    {c.source} · from {c.starts}
-                    {c.ends ? ' to ' + c.ends : ''} · ₹{c.spend.toLocaleString('en-IN')} spent ·{' '}
-                    {leads} leads
+                    {c.source} · from {pretty(c.starts, true)}
+                    {c.ends ? ' to ' + pretty(c.ends, true) : ''} · ₹
+                    {c.spend.toLocaleString('en-IN')} spent · {leads} leads
                   </small>
                 </div>
-                <span className={'badge ' + (c.active ? 's4' : 's3')}>
-                  {c.active ? 'Running' : 'Ended'}
-                </span>
-                {manager && (
-                  <>
-                    {edit({ kind: 'campaign', key: c.id })}
-                    {remove({ action: 'removeCampaign', id: c.id })}
-                  </>
-                )}
+                <div className="entry-actions">
+                  <span className={'badge ' + (c.active ? 's4' : 's3')}>
+                    {c.active ? 'Running' : 'Ended'}
+                  </span>
+                  {manager && (
+                    <>
+                      {edit({ kind: 'campaign', key: c.id })}
+                      {remove({ action: 'removeCampaign', id: c.id })}
+                    </>
+                  )}
+                </div>
               </div>
             )
           }),
@@ -136,7 +144,15 @@ export function SettingsView({ model }: { model: CRMModel }) {
         )}
       {tab === 'Automation' && (
         <>
-          <h3 className="section-title">Nurture sequences</h3>
+          <div className="section-head">
+            <h3>Nurture sequences</h3>
+            {manager && (
+              <Button variant="secondary" onClick={() => model.setModal({ kind: 'sequence' })}>
+                <Plus size={16} />
+                New sequence
+              </Button>
+            )}
+          </div>
           {group(
             crm.sequences.map((q) => (
               <div key={q.id} className="entry">
@@ -151,25 +167,30 @@ export function SettingsView({ model }: { model: CRMModel }) {
                     · {model.counts[q.id] ?? 0} running
                   </small>
                 </div>
-                <span className={'badge ' + (q.active ? 's4' : 's3')}>
-                  {q.active ? 'On' : 'Off'}
-                </span>
-                {manager && (
-                  <>
-                    {edit({ kind: 'sequence', key: q.id })}
-                    {remove({ action: 'removeSequence', id: q.id })}
-                  </>
-                )}
+                <div className="entry-actions">
+                  <span className={'badge ' + (q.active ? 's4' : 's3')}>
+                    {q.active ? 'On' : 'Off'}
+                  </span>
+                  {manager && (
+                    <>
+                      {edit({ kind: 'sequence', key: q.id })}
+                      {remove({ action: 'removeSequence', id: q.id })}
+                    </>
+                  )}
+                </div>
               </div>
             )),
             'No sequences yet. A sequence sends timed messages and tasks until the family replies.',
           )}
-          {manager && (
-            <button className="text-action" onClick={() => model.setModal({ kind: 'sequence' })}>
-              New sequence
-            </button>
-          )}
-          <h3 className="section-title">Stage tasks</h3>
+          <div className="section-head">
+            <h3>Stage tasks</h3>
+            {admin && (
+              <Button variant="secondary" onClick={() => model.setModal({ kind: 'stageTask' })}>
+                <Plus size={16} />
+                New automation
+              </Button>
+            )}
+          </div>
         </>
       )}
       {tab === 'Automation' &&
@@ -186,13 +207,17 @@ export function SettingsView({ model }: { model: CRMModel }) {
                   {t.sources.length ? ' · ' + t.sources.join(', ') : ' · all sources'}
                 </small>
               </div>
-              <span className={'badge ' + (t.active ? 's4' : 's3')}>{t.active ? 'On' : 'Off'}</span>
-              {admin && (
-                <>
-                  {edit({ kind: 'stageTask', key: t.id })}
-                  {remove({ action: 'removeStageTask', id: t.id })}
-                </>
-              )}
+              <div className="entry-actions">
+                <span className={'badge ' + (t.active ? 's4' : 's3')}>
+                  {t.active ? 'On' : 'Off'}
+                </span>
+                {admin && (
+                  <>
+                    {edit({ kind: 'stageTask', key: t.id })}
+                    {remove({ action: 'removeStageTask', id: t.id })}
+                  </>
+                )}
+              </div>
             </div>
           )),
           'No stage automations yet. Add one to create a task when a lead reaches a stage.',
@@ -206,14 +231,21 @@ export function SettingsView({ model }: { model: CRMModel }) {
                 <b>{t.name}</b>
                 <small>{t.login}</small>
               </div>
-              <span className="badge s0">
-                {t.profiles?.map((r) => (r === 'Admin' ? 'School admin' : r)).join(' · ') || t.role}
-              </span>
-              <span>{t.active ? 'Active' : 'Disabled'}</span>
-              {data.permissions.schoolAdmin &&
-                t.login !== crm.login &&
-                t.login !== 'staff-' + data.school &&
-                edit({ kind: 'staff', key: t.login })}
+              <div className="entry-actions member-actions">
+                <span className="badge s0">
+                  {t.profiles?.map((r) => (r === 'Admin' ? 'School admin' : r)).join(' · ') ||
+                    t.role}
+                </span>
+                <span className={'badge ' + (t.active ? 's4' : 's3')}>
+                  {t.active ? 'Active' : 'Disabled'}
+                </span>
+                <span className="member-edit">
+                  {data.permissions.schoolAdmin &&
+                    t.login !== crm.login &&
+                    t.login !== 'staff-' + data.school &&
+                    edit({ kind: 'staff', key: t.login })}
+                </span>
+              </div>
             </div>
           )),
         )}

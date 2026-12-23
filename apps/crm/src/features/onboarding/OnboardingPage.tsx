@@ -4,8 +4,8 @@ import { Person } from '@campus/workspace/features/photos/Photos'
 import { useEffect, useState } from 'react'
 import { Play, Search, Settings2, X } from 'lucide-react'
 import {
+  classTitle,
   classLabel,
-  grades,
   type OnboardingDashboard,
   type OnboardingRow,
   type OnboardingState,
@@ -222,7 +222,7 @@ export function OnboardingPage() {
                       </Person>
                     </td>
                     <td data-label="Class">
-                      {grades[r.grade - 1]}
+                      {classTitle(r.grade)}
                       <small>{r.year}</small>
                     </td>
                     <td data-label="Guardian">{r.guardian}</td>

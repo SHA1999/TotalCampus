@@ -1,4 +1,4 @@
-import type { AiFeature } from '@campus/contracts'
+import { classTitle, firstClass, type AiFeature } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { AiFailed, aiAdapters, type AiAsk } from '@campus/integrations'
 import { denied, Problem } from '../base'
@@ -6,6 +6,12 @@ import { aiChoice, aiProblem, type Run } from './settings'
 
 // What one screen asks for. Each screen has its own instructions, answer format and sample text.
 export type AiTask = Omit<AiAsk, 'model'> & { sample: unknown }
+
+// The names of preschool classes vary by country, so the model is also told the children's age.
+export const classForAi = (grade: number) => {
+  const age = grade - firstClass + 2
+  return classTitle(grade) + (grade < 0 ? ` (preschool, ages ${age} to ${age + 1})` : '')
+}
 
 const refusals: Record<string, () => Problem> = {
   Denied: denied,

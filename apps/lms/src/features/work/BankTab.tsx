@@ -1,6 +1,11 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
-import type { BankCommand, BankQuestion, ClassDetail } from '@campus/contracts'
+import {
+  classTitle,
+  type BankCommand,
+  type BankQuestion,
+  type ClassDetail,
+} from '@campus/contracts'
 import { Button, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -41,7 +46,8 @@ export function BankTab({ detail }: { detail: ClassDetail }) {
         <div>
           <h2>Question bank</h2>
           <p>
-            Kept from year to year for everyone who teaches Class {detail.grade} {detail.subject}.
+            Kept from year to year for everyone who teaches {classTitle(detail.grade)}{' '}
+            {detail.subject}.
           </p>
         </div>
         <Button onClick={() => setOpen('new')}>

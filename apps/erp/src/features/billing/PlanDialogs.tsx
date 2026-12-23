@@ -1,7 +1,13 @@
 'use client'
 import { useRef, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
-import { grades, type FeePlan, type FeePlanCommand, type IssueBills } from '@campus/contracts'
+import {
+  classOptions,
+  classTitle,
+  type FeePlan,
+  type FeePlanCommand,
+  type IssueBills,
+} from '@campus/contracts'
 import { Button, DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -88,7 +94,9 @@ export function PlanDialog({
         <Select
           name="grade"
           label="Class"
-          options={grades.map((label, i) => ({ label, value: String(i + 1) }))}
+          required
+          placeholder="Select class"
+          options={classOptions}
         />
       </label>
       <div className="full finance-lines">
@@ -276,8 +284,8 @@ export function IssueDialog({
     >
       <p className="full finance-copy">
         {plan.students
-          ? `${plan.name} charges ${exactMoney(plan.total)} to each of the ${plan.students} students in Class ${plan.grade}, ${academicLabel(plan.year)}. Anyone who already has a bill with this name is skipped.`
-          : `No students are placed in Class ${plan.grade}, ${academicLabel(plan.year)} yet. Place them from Students first.`}
+          ? `${plan.name} charges ${exactMoney(plan.total)} to each of the ${plan.students} students in ${classTitle(plan.grade)}, ${academicLabel(plan.year)}. Anyone who already has a bill with this name is skipped.`
+          : `No students are placed in ${classTitle(plan.grade)}, ${academicLabel(plan.year)} yet. Place them from Students first.`}
       </p>
       {plan.instalments.length > 0 && (
         <label className="full">

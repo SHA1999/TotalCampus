@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import {
+  classTitle,
   documentKinds,
-  grades,
   type AdmissionForm,
   type ApplicationForm,
   type SubmittedApplication,
@@ -158,7 +158,7 @@ export function ApplyPage({ school }: { school: string }) {
               <Select
                 name="grade"
                 label="Class applying for"
-                options={form.grades.map((g) => ({ value: String(g), label: grades[g - 1] }))}
+                options={form.grades.map((g) => ({ value: String(g), label: classTitle(g) }))}
               />
             </label>
             <label>

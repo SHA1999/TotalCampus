@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import type { SchoolDay, Section } from '@campus/contracts'
+import { classTitle, type SchoolDay, type Section } from '@campus/contracts'
 import { Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -50,7 +50,7 @@ export function ClassTeachers({
                 <tr key={s.id}>
                   <td>
                     <strong>
-                      Class {s.grade} · {s.name}
+                      {classTitle(s.grade)} · {s.name}
                     </strong>
                   </td>
                   <td data-label="Class teacher">
@@ -60,7 +60,7 @@ export function ClassTeachers({
                     {canManage && (
                       <button
                         className="text-action"
-                        aria-label={`Change teacher for Class ${s.grade} · ${s.name}`}
+                        aria-label={`Change teacher for ${classTitle(s.grade)} · ${s.name}`}
                         onClick={() => setEditing(s)}
                       >
                         Change
@@ -75,7 +75,7 @@ export function ClassTeachers({
       </div>
       {editing && (
         <ActionDialog
-          title={`Class teacher for Class ${editing.grade} · ${editing.name}`}
+          title={`Class teacher for ${classTitle(editing.grade)} · ${editing.name}`}
           action="Save class teacher"
           close={() => setEditing(undefined)}
           submit={async (form) => {

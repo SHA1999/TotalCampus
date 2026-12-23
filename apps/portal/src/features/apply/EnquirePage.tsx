@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { grades, type CapturedLead, type CaptureForm } from '@campus/contracts'
+import { classTitle, type CapturedLead, type CaptureForm } from '@campus/contracts'
 import { Button, Form, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
@@ -115,7 +115,7 @@ export function EnquirePage({ school }: { school: string }) {
               <Select
                 name="grade"
                 label="Class"
-                options={form.grades.map((g) => ({ value: String(g), label: grades[g - 1] }))}
+                options={form.grades.map((g) => ({ value: String(g), label: classTitle(g) }))}
               />
             </label>
             <label className="apply-trap" aria-hidden="true">

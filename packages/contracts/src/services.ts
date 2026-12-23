@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { gradeNumber } from './classes'
 
 export const serviceKinds = ['Transport', 'Hostel'] as const
 export type ServiceKind = (typeof serviceKinds)[number]
@@ -49,7 +50,7 @@ export const noticeCommand = z.strictObject({
   title: z.string().trim().min(3).max(120),
   body: z.string().trim().min(3).max(2000),
   audience: z.enum(audiences),
-  grade: z.number().int().min(1).max(12).nullable(),
+  grade: gradeNumber.nullable(),
   starts: date,
   ends: date.nullable(),
   active: z.boolean(),

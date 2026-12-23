@@ -1,6 +1,6 @@
 import './reports.css'
 import { useEffect, useRef, useState } from 'react'
-import type { CRMReport, Workspace } from '@campus/contracts'
+import { classTitle, type CRMReport, type Workspace } from '@campus/contracts'
 import { request } from '@campus/api-client'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
@@ -176,7 +176,7 @@ function Prospects({ data, report }: { data: Workspace; report: CRMReport }) {
                       <PersonAvatar name={e.student} who={'lead:' + e.id} />
                       <span>
                         {e.student}
-                        <small>{e.grade ? 'Class ' + e.grade : 'Class not known'}</small>
+                        <small>{e.grade ? classTitle(e.grade) : 'Class not known'}</small>
                       </span>
                     </a>
                   </th>

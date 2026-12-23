@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { classNumbers, gradeNumber } from './classes'
 import { assignmentMethods, stages } from './leads'
 import { schoolCode, schoolId } from './schools'
 import type { CaptureSettings } from './capture'
@@ -196,8 +197,8 @@ export const crmCommand = z.discriminatedUnion('action', [
     active: z.boolean(),
     // Empty lists match every lead.
     sources: z.array(title).max(10),
-    gradeFrom: z.number().int().min(1).max(12),
-    gradeTo: z.number().int().min(1).max(12),
+    gradeFrom: gradeNumber,
+    gradeTo: gradeNumber,
     campaign: optional.max(80),
     days: z.array(z.number().int().min(1).max(7)).max(7),
     hourFrom: z.number().int().min(0).max(23),
@@ -249,7 +250,7 @@ export const crmCommand = z.discriminatedUnion('action', [
     action: z.literal('capture'),
     version: z.number().int().nonnegative(),
     open: z.boolean(),
-    grades: z.array(z.number().int().min(1).max(12)).min(1).max(12),
+    grades: z.array(gradeNumber).min(1).max(classNumbers.length),
     intro: z.string().trim().max(500),
   }),
   // Makes a new key for lead webhooks. The old key stops working.

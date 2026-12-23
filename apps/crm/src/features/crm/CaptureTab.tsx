@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
-import { grades } from '@campus/contracts'
+import { classList, classNumbers } from '@campus/contracts'
 import type { CRMModel } from './useCRM'
 
 // Where new leads come from without staff typing them in: the public form, ad webhooks and unknown numbers.
@@ -39,22 +39,22 @@ export function CaptureTab({ model }: { model: CRMModel }) {
     }
   }
   return (
-    <>
+    <div className="settings-stack">
       <section className="panel stack capture">
         <div className="entry">
           <div className="cell">
-            <b>Public enquiry form</b>
+            <h3>Public enquiry form</h3>
             <small>
               {c.open
                 ? 'Open for ' +
-                  (c.grades.length === 12
-                    ? 'all classes'
-                    : c.grades.map((g) => grades[g - 1]).join(', '))
+                  (c.grades.length === classNumbers.length ? 'all classes' : classList(c.grades))
                 : 'Closed. Families who open the link see a closed message.'}
             </small>
           </div>
-          <span className={'badge ' + (c.open ? 's4' : 's3')}>{c.open ? 'Open' : 'Closed'}</span>
-          {admin && edit({ kind: 'capture' }, 'Change')}
+          <div className="entry-actions">
+            <span className={'badge ' + (c.open ? 's4' : 's3')}>{c.open ? 'Open' : 'Closed'}</span>
+            {admin && edit({ kind: 'capture' }, 'Change')}
+          </div>
         </div>
         <label>
           Link to share or put behind ads
@@ -72,7 +72,7 @@ export function CaptureTab({ model }: { model: CRMModel }) {
       <section className="panel stack capture">
         <div className="entry">
           <div className="cell">
-            <b>Ad lead webhooks</b>
+            <h3>Ad lead webhooks</h3>
             <small>
               {c.keySet
                 ? 'A key is set. It was shown once when it was made.'
@@ -124,6 +124,6 @@ export function CaptureTab({ model }: { model: CRMModel }) {
         added twice: its counsellor gets an alert instead.
       </p>
       {confirmation}
-    </>
+    </div>
   )
 }
