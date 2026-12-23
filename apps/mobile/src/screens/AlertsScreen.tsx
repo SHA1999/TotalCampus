@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Switch, View as Box } from 'react-native'
 import {
   notificationChannels,
   notificationEvents,
@@ -9,19 +10,23 @@ import {
 } from '@campus/contracts'
 import { request } from '@campus/api-client'
 import { pretty } from '@campus/workspace/lib/format'
+import { color } from '../theme'
+import { Button, Heading, Small, Txt } from './basics'
 import { usePhone } from './phone'
 import type { View } from './route'
+import { Sheet } from './Sheet'
 import { useData, useToken } from './store'
 import {
   Card,
   Empty,
   Icon,
+  List,
   Pending,
   Problem,
   Row,
   Screen,
   Segments,
-  Sheet,
+  styles,
   useAction,
   type IconName,
 } from './ui'
@@ -35,6 +40,8 @@ const kinds: Record<NotificationEvent, { icon: IconName; view: View }> = {
   Notice: { icon: 'notices', view: 'notices' },
   Message: { icon: 'messages', view: 'messages' },
 }
+
+const unreadDot = { width: 9, height: 9, borderRadius: 5, backgroundColor: color.green }
 
 export function AlertsScreen() {
   const { child, parent, family, go, choose } = usePhone()
@@ -51,14 +58,14 @@ export function AlertsScreen() {
     if (!x.read) void read({ ids: [x.id] })
     // Messages are between the school and parents.
     if (x.event === 'Message' && !parent) return
-    go(kinds[x.event].view)
     if (x.studentId !== child.id && family.children.some((y) => y.id === x.studentId))
-      choose(x.studentId)
+      choose(x.studentId, kinds[x.event].view)
+    else go(kinds[x.event].view)
   }
   return (
     <Screen
       title="Alerts"
-      sub={data && (data.unread ? `${data.unread} unread` : 'You are up to date')}
+      sub={data ? (data.unread ? `${data.unread} unread` : 'You are up to date') : undefined}
     >
       {!data ? (
         <Pending error={error} reload={reload} />
@@ -67,7 +74,7 @@ export function AlertsScreen() {
           {data.notifications.length ? (
             <Card label="Alerts">
               <Problem>{problem}</Problem>
-              <ul className="m-list">
+              <List>
                 {data.notifications.map((x) => (
                   <Row
                     key={x.id}
@@ -75,28 +82,28 @@ export function AlertsScreen() {
                     title={x.subject}
                     sub={x.body}
                     end={
-                      <span className="m-when">
-                        {pretty(x.created)}
-                        {!x.read && <i role="img" aria-label="Unread" />}
-                      </span>
+                      <Box style={{ alignSelf: 'flex-start', alignItems: 'flex-end', gap: 6 }}>
+                        <Small size={12.5}>{pretty(x.created)}</Small>
+                        {!x.read && <Box role="img" aria-label="Unread" style={unreadDot} />}
+                      </Box>
                     }
                     open={() => open(x)}
                   />
                 ))}
-              </ul>
+              </List>
             </Card>
           ) : (
             <Empty icon="notices">No alerts yet.</Empty>
           )}
           {data.unread > 0 && (
-            <button className="m-button soft" disabled={busy} onClick={() => void read({})}>
+            <Button soft disabled={busy} onPress={() => void read({})}>
               Mark all read
-            </button>
+            </Button>
           )}
           {data.preferences.length > 0 && (
-            <button className="m-button soft" onClick={() => setSettings(true)}>
+            <Button soft onPress={() => setSettings(true)}>
               Choose how you hear from school
-            </button>
+            </Button>
           )}
         </>
       )}
@@ -116,7 +123,9 @@ function Preferences({ inbox, close }: { inbox: FamilyInbox; close: () => void }
     <Sheet label="How you hear from school" close={close}>
       {(dismiss) => (
         <>
-          <h2>How you hear from school</h2>
+          <Heading size={22} weight={800}>
+            How you hear from school
+          </Heading>
           <Segments
             label="Channel"
             value={channel}
@@ -124,45 +133,39 @@ function Preferences({ inbox, close }: { inbox: FamilyInbox; close: () => void }
             options={notificationChannels.map((x) => ({ value: x, label: x }))}
           />
           <Problem>{problem}</Problem>
-          <ul className="m-list">
+          <List>
             {notificationEvents.map((event) => {
               const x = inbox.preferences.find((y) => y.event === event && y.channel === channel)
               return (
-                <li key={event}>
-                  <label className="m-row m-toggle">
-                    <span className="m-row-text">
-                      <strong>{event}</strong>
-                      {!x?.offered && <small>The school does not send this here</small>}
-                    </span>
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      aria-label={`${event} by ${channel}`}
-                      checked={
-                        !!x?.offered && (moving?.event === event ? moving.enabled : x.enabled)
-                      }
-                      disabled={!x?.offered || busy}
-                      onChange={(input) => {
-                        const enabled = input.target.checked
-                        setMoving({ event, enabled })
-                        void run(async () => {
-                          await request('portal/notifications/preferences', token, {
-                            event,
-                            channel,
-                            enabled,
-                          })
-                          await reload()
-                        }).finally(() => setMoving(undefined))
-                      }}
-                    />
-                  </label>
-                </li>
+                <Box key={event} style={styles.row}>
+                  <Box style={styles.rowText}>
+                    <Txt weight={600}>{event}</Txt>
+                    {!x?.offered && <Small>The school does not send this here</Small>}
+                  </Box>
+                  <Switch
+                    aria-label={`${event} by ${channel}`}
+                    value={!!x?.offered && (moving?.event === event ? moving.enabled : x.enabled)}
+                    disabled={!x?.offered || busy}
+                    trackColor={{ true: color.green, false: color.field }}
+                    thumbColor={color.white}
+                    ios_backgroundColor={color.field}
+                    onValueChange={(enabled) => {
+                      setMoving({ event, enabled })
+                      void run(async () => {
+                        await request('portal/notifications/preferences', token, {
+                          event,
+                          channel,
+                          enabled,
+                        })
+                        await reload()
+                      }).finally(() => setMoving(undefined))
+                    }}
+                  />
+                </Box>
               )
             })}
-          </ul>
-          <button className="m-button" onClick={dismiss}>
-            Done
-          </button>
+          </List>
+          <Button onPress={dismiss}>Done</Button>
         </>
       )}
     </Sheet>

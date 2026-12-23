@@ -6,7 +6,6 @@ import { connectStorage } from '@campus/domain'
 import { db } from './session'
 import { checkIdentity, installGate } from './gate'
 import { installBodyLimits, installLimits, trustedProxies } from './limits'
-import { allowPhoneApp } from './appAccess'
 import { AppController } from './app.controller'
 import { OidcController } from './oidc.controller'
 import { AuthController } from './auth.controller'
@@ -90,7 +89,6 @@ export async function start(port = Number(process.env.TC_API_PORT || 4010)) {
       (_req, body, done) => done(null, body),
     )
   installBodyLimits(server.getHttpAdapter().getInstance())
-  allowPhoneApp(server.getHttpAdapter().getInstance())
   installLimits(server.getHttpAdapter().getInstance())
   installGate(server.getHttpAdapter().getInstance())
   server.use(

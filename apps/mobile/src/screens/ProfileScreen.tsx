@@ -1,9 +1,13 @@
 import { useState } from 'react'
+import { StyleSheet, View } from 'react-native'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
-import { academicLabel } from '@campus/workspace/features/forms/shared'
+import { academicLabel } from '@campus/workspace/lib/format'
+import { color } from '../theme'
 import { website } from '../start/server'
-import { classOf, usePhone } from './phone'
-import { Card, Icon, Initial, Pill, Row, Screen, Sheet } from './ui'
+import { Button, Heading, Note, Txt } from './basics'
+import { classOf, joined, usePhone } from './phone'
+import { Sheet } from './Sheet'
+import { Card, Icon, Initial, List, Pill, Row, Screen } from './ui'
 
 export function ProfileScreen() {
   const { person, child, parent, family, unread, messages, school, go, choose } = usePhone()
@@ -12,15 +16,11 @@ export function ProfileScreen() {
   return (
     <Screen
       title={person}
-      sub={
-        parent
-          ? school
-          : [classOf(child), child.roll && 'roll ' + child.roll].filter(Boolean).join(', ')
-      }
+      sub={parent ? school : joined([classOf(child), child.roll && 'roll ' + child.roll])}
     >
       {parent && (
         <Card title={family.children.length > 1 ? 'My children' : 'My child'}>
-          <ul className="m-list">
+          <List>
             {family.children.map((x) => (
               <Row
                 key={x.id}
@@ -30,19 +30,19 @@ export function ProfileScreen() {
                 end={
                   family.children.length > 1 && x.id === child.id ? <Pill>Showing</Pill> : undefined
                 }
-                open={x.id === child.id ? undefined : () => choose(x.id)}
+                open={x.id === child.id ? undefined : () => choose(x.id, 'profile')}
               />
             ))}
-          </ul>
+          </List>
         </Card>
       )}
       <Card label="Menu">
-        <ul className="m-list">
+        <List>
           <Row
             start={<Icon name="notices" />}
             title="Alerts"
             sub="Marks, leave, fees and notices"
-            end={unread ? <Pill tone="solid">{unread} new</Pill> : undefined}
+            end={unread ? <Pill tone="solid">{`${unread} new`}</Pill> : undefined}
             open={() => go('alerts')}
           />
           {parent && (
@@ -50,7 +50,7 @@ export function ProfileScreen() {
               start={<Icon name="messages" />}
               title="Messages"
               sub="Teachers and the school office"
-              end={messages ? <Pill tone="solid">{messages} new</Pill> : undefined}
+              end={messages ? <Pill tone="solid">{`${messages} new`}</Pill> : undefined}
               open={() => go('messages')}
             />
           )}
@@ -80,17 +80,19 @@ export function ProfileScreen() {
             sub={parent ? 'Everything in the family portal' : 'Courses and class discussions'}
             open={() => website(parent ? '/portal' : '/lms')}
           />
-        </ul>
+        </List>
       </Card>
-      <button className="m-button soft" onClick={() => void signOut()}>
+      <Button soft onPress={() => void signOut()}>
         Sign out
-      </button>
+      </Button>
       {details && (
         <Sheet label="Student details" close={() => setDetails(false)}>
           {(dismiss) => (
             <>
-              <h2>{child.name}</h2>
-              <dl className="m-facts">
+              <Heading size={22} weight={800}>
+                {child.name}
+              </Heading>
+              <View>
                 {[
                   ['School', school],
                   ['Class', classOf(child)],
@@ -101,16 +103,16 @@ export function ProfileScreen() {
                 ]
                   .filter(([, value]) => value)
                   .map(([label, value]) => (
-                    <div key={String(label)}>
-                      <dt>{label}</dt>
-                      <dd>{value}</dd>
-                    </div>
+                    <View key={String(label)} accessible style={styles.fact}>
+                      <Txt tone={color.muted}>{label}</Txt>
+                      <Txt weight={600} style={styles.value}>
+                        {value}
+                      </Txt>
+                    </View>
                   ))}
-              </dl>
-              <p className="m-note">Ask the school office to correct anything that is wrong.</p>
-              <button className="m-button" onClick={dismiss}>
-                Done
-              </button>
+              </View>
+              <Note>Ask the school office to correct anything that is wrong.</Note>
+              <Button onPress={dismiss}>Done</Button>
             </>
           )}
         </Sheet>
@@ -118,3 +120,15 @@ export function ProfileScreen() {
     </Screen>
   )
 }
+
+const styles = StyleSheet.create({
+  fact: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 16,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: color.line,
+  },
+  value: { flex: 1, textAlign: 'right' },
+})

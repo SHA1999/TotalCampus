@@ -33,7 +33,7 @@
     "test:storage": "node --test tests/storage/*.e2e.mjs",
     "test:keycloak": "node --test tests/keycloak/keycloak.e2e.mjs",
     "analyze": "python3 tools/analyze.py",
-    "format": "prettier --write \"apps/mobile/*.ts\" \"apps/web/phone.mjs\" \"apps/**/src/**/*.{ts,tsx,css}\" \"packages/**/src/**/*.{ts,tsx,css}\" \"packages/ui/styles.css\" \"tools/*.mjs\" \"tests/*.mjs\" \"tests/e2e/*.mjs\" \"tests/android/*.mjs\" \"tests/keycloak/*.mjs\" \"tests/storage/*.mjs\" \"infra/**/*.mjs\"",
+    "format": "prettier --write \"apps/mobile/*.{ts,js}\" \"apps/web/phone.mjs\" \"apps/**/src/**/*.{ts,tsx,css}\" \"packages/**/src/**/*.{ts,tsx,css}\" \"packages/ui/styles.css\" \"tools/*.mjs\" \"tests/*.mjs\" \"tests/e2e/*.mjs\" \"tests/android/*.mjs\" \"tests/keycloak/*.mjs\" \"tests/storage/*.mjs\" \"infra/**/*.mjs\"",
     "test:inventory": "python3 -m unittest discover -s tests -p \"test_*.py\"",
     "demo:learning": "node tools/learning-demo.mjs",
     "verify": "pnpm build && pnpm test && pnpm test:inventory && pnpm test:ui && pnpm test:use-cases",

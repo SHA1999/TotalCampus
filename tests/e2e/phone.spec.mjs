@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { logins } from '../../tools/learning-demo.mjs'
 import { origin, password } from './harness.mjs'
 
@@ -58,7 +56,10 @@ export default function phoneUseCases(useCase) {
     await answer.fill('1. 3/4 + 1/8 = 7/8')
     // What is written stays when the student looks at something else first.
     await menu('Timetable')
-    await page.goBack()
+    await title('Timetable')
+    await menu('Classwork')
+    await tap(/Fractions worksheet/)
+    await title('Fractions worksheet')
     assert.equal(await answer.inputValue(), '1. 3/4 + 1/8 = 7/8')
     await page.getByRole('button', { name: 'Hand in', exact: true }).click()
     await sheet.getByText('Handed in', { exact: true }).waitFor()
@@ -98,7 +99,7 @@ export default function phoneUseCases(useCase) {
     await title('Phone quiz')
     await press('Start quiz')
     await page.getByRole('timer').waitFor()
-    await page.locator('label', { hasText: 'Yes' }).click()
+    await page.getByRole('radio', { name: 'Yes' }).click()
     await page.getByText('Answers saved').waitFor()
     // The time and the saved answer survive a reload.
     await page.reload()
@@ -144,7 +145,7 @@ export default function phoneUseCases(useCase) {
     // The sheet closes when it is pulled down.
     await sheet.getByRole('button', { name: 'Send request' }).waitFor()
     await page.waitForTimeout(500)
-    const grip = await page.locator('.m-grip').boundingBox()
+    const grip = await page.getByTestId('grip').boundingBox()
     await page.mouse.move(grip.x + grip.width / 2, grip.y + 10)
     await page.mouse.down()
     await page.mouse.move(grip.x + grip.width / 2, grip.y + 200, { steps: 6 })
@@ -174,9 +175,9 @@ export default function phoneUseCases(useCase) {
         'messages',
       )
       await press('New message')
-      await sheet.getByLabel('To').selectOption(logins.teacher)
+      await sheet.getByRole('radio', { name: /Science/ }).click()
       await sheet.getByLabel('Subject').fill('Torch for Science')
-      await sheet.getByLabel('Message').fill('Which size should we buy?')
+      await sheet.getByRole('textbox', { name: 'Message' }).fill('Which size should we buy?')
       await sheet.getByRole('button', { name: 'Send message' }).click()
       await title('Torch for Science')
       const { token } = (
@@ -186,7 +187,7 @@ export default function phoneUseCases(useCase) {
       const thread = threads.find((x) => x.subject === 'Torch for Science')
       await call('messages/' + thread.id, token, { id: randomUUID(), body: 'Any small torch.' })
       await page.reload()
-      await page.getByText('Any small torch.').waitFor()
+      await page.getByText('Any small torch.', { exact: true }).waitFor()
       await page.getByLabel('Write a reply').fill('Thank you.')
       await press('Send')
       await page.getByRole('listitem').filter({ hasText: 'Thank you.' }).waitFor()
@@ -217,7 +218,7 @@ export default function phoneUseCases(useCase) {
       ['A mirror is smooth', 'Next question'],
       ['It stops', 'Finish'],
     ]) {
-      await page.locator('label', { hasText: answer }).click()
+      await page.getByRole('radio', { name: answer }).click()
       await press(next)
     }
     await sheet.getByRole('button', { name: 'Hand in' }).click()
@@ -258,51 +259,20 @@ export default function phoneUseCases(useCase) {
     await page.getByLabel('Username').waitFor()
   })
 
-  useCase('PHN-08', 'Stay signed in inside the installed app', async ({ openTab }) => {
-    // The files that go into the Android app, at the address that Android gives them.
-    const app = 'https://localhost'
-    const inside = (page) =>
-      page.route(app + '/**', (route) => {
-        const file = join('apps/mobile/dist-app', new URL(route.request().url()).pathname)
-        return route.fulfill({
-          path: existsSync(file) && !file.endsWith('/') ? file : 'apps/mobile/dist-app/index.html',
-        })
-      })
-    const tab = await openTab({ width: 390, height: 844 })
-    // Desktop Chrome asks before an https page may call this computer.
-    await tab.page.context().grantPermissions(['local-network-access'])
-    await inside(tab.page)
-    await tab.page.goto(app)
-    // A test build can be pointed at any server.
-    await tab.page.getByText('Test build: change the server').click()
-    await tab.page.getByLabel('Server address').fill('http://somewhere.example')
-    await tab.press('Use this server')
-    await tab.alert('Enter an https address', tab.page)
-    await tab.page.getByLabel('Server address').fill(origin)
-    await tab.press('Use this server')
-    await tab.page.getByText('Now using ' + origin).waitFor()
-    await findSchool(tab, 'maple')
-    await signIn(tab, logins.parent)
-    await tab.page.getByRole('heading', { name: 'Hello Suresh' }).waitFor()
-    await tab.fits('Home')
-
-    // Closed and opened again, as on the next day.
-    const again = await tab.page.context().newPage()
-    await inside(again)
-    await tab.page.close()
-    await again.goto(app)
-    await again.getByRole('heading', { name: 'Hello Suresh' }).waitFor()
+  useCase('PHN-08', 'Come back after the connection drops', async ({ openTab }) => {
+    const { page, title, press } = await phone(openTab, logins.parent)
+    await title('Hello Suresh')
     // Without a connection it says so and keeps the sign-in.
-    await again.route(origin + '/**', (route) => route.abort())
-    await again.reload()
-    await again.getByRole('alert').filter({ hasText: 'cannot be reached' }).waitFor()
-    await again.unroute(origin + '/**')
-    await again.getByRole('button', { name: 'Try again' }).click()
-    await again.getByRole('heading', { name: 'Hello Suresh' }).waitFor()
-    await again.getByRole('button', { name: /^Profile/ }).click()
-    await again.getByRole('button', { name: 'Sign out' }).click()
-    await again.getByLabel('Username').waitFor()
-    await again.reload()
-    await again.getByLabel('Username').waitFor()
+    await page.route(origin + '/api/**', (route) => route.abort())
+    await page.reload()
+    await page.getByRole('alert').filter({ hasText: 'cannot be reached' }).waitFor()
+    await page.unroute(origin + '/api/**')
+    await press('Try again')
+    await title('Hello Suresh')
+    await page.getByRole('button', { name: /^Profile/ }).click()
+    await press('Sign out')
+    await page.getByLabel('Username').waitFor()
+    await page.reload()
+    await page.getByLabel('Username').waitFor()
   })
 }

@@ -1,10 +1,13 @@
-import { useState } from 'react'
-import { Check } from 'lucide-react'
+import { useRef, useState } from 'react'
+import type { ScrollViewInstance } from 'react-native'
+import { Check } from './glyphs'
 import type { LearnerCourse, LearnerLesson, Learning } from '@campus/contracts'
 import { request } from '@campus/api-client'
 import { pretty } from '@campus/workspace/lib/format'
 import { count } from '@campus/workspace/lib/lectures'
-import { firstName, usePhone } from './phone'
+import { color } from '../theme'
+import { Button, Heading, Note, Small, Txt } from './basics'
+import { firstName, joined, usePhone } from './phone'
 import { useData, useToken } from './store'
 import {
   Card,
@@ -12,12 +15,14 @@ import {
   FileList,
   Icon,
   Initial,
+  List,
   Meter,
   OutsideLink,
   Pending,
   Problem,
   Row,
   Screen,
+  Step,
   useAction,
 } from './ui'
 
@@ -52,24 +57,24 @@ export function LessonsScreen() {
         <>
           {next && !parent && (
             <Card label="Carry on">
-              <ul className="m-list">
+              <List>
                 <Row
                   start={<Icon name="lessons" size={54} />}
                   title={next.subject}
                   sub={`Carry on, ${progress(next)}`}
                   open={() => go('subject', next.subjectId)}
                 />
-              </ul>
+              </List>
             </Card>
           )}
           <Card title={parent ? 'Subjects' : 'My subjects'}>
-            <ul className="m-list">
+            <List>
               {data.subjects.map((x) => (
                 <Row
                   key={x.subjectId}
                   start={<Initial name={x.subject} />}
                   title={x.subject}
-                  sub={[x.teachers.join(', '), progress(x)].filter(Boolean).join(' · ')}
+                  sub={joined([x.teachers.join(', '), progress(x)], ' · ')}
                   open={() => go('subject', x.subjectId)}
                 >
                   {x.lessons > 0 && (
@@ -77,11 +82,11 @@ export function LessonsScreen() {
                   )}
                 </Row>
               ))}
-            </ul>
+            </List>
           </Card>
           {data.announcements.length > 0 && (
             <Card title="From teachers">
-              <ul className="m-list">
+              <List>
                 {data.announcements.slice(0, 5).map((x) => (
                   <Row
                     key={x.id}
@@ -89,10 +94,10 @@ export function LessonsScreen() {
                     title={x.author}
                     sub={`${x.subject}, ${pretty(x.created)}`}
                   >
-                    <p>{x.body}</p>
+                    <Txt style={{ marginTop: 5 }}>{x.body}</Txt>
                   </Row>
                 ))}
-              </ul>
+              </List>
             </Card>
           )}
         </>
@@ -102,16 +107,18 @@ export function LessonsScreen() {
 }
 
 export function SubjectScreen() {
-  const { child, parent, route, toast, go } = usePhone()
+  const { child, parent, id, toast, go } = usePhone()
+  const scroller = useRef<ScrollViewInstance>(null)
+  const top = () => scroller.current?.scrollTo({ y: 0, animated: true })
   const token = useToken()
   const base = 'learning/students/' + child.id
   const learning = useData<Learning>(base)
   const { data, error, reload } = useData<LearnerCourse>(
-    `${base}/subjects/${encodeURIComponent(route.id ?? '')}`,
+    `${base}/subjects/${encodeURIComponent(id ?? '')}`,
   )
   const [chosen, setChosen] = useState<string>()
   const { busy, problem, run } = useAction()
-  const subject = learning.data?.subjects.find((x) => x.subjectId === route.id)
+  const subject = learning.data?.subjects.find((x) => x.subjectId === id)
   const lessons = data?.units.flatMap((x) => x.lessons) ?? []
   const lesson =
     lessons.find((x) => x.id === chosen) ?? lessons.find((x) => !x.finished) ?? lessons[0]
@@ -122,7 +129,7 @@ export function SubjectScreen() {
   const byQuiz = !!quiz && (!!quiz.submitted || !quiz.closed)
   const read = (x: LearnerLesson) => {
     setChosen(x.id)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    top()
   }
   const mark = (done: boolean) =>
     run(async () => {
@@ -131,12 +138,13 @@ export function SubjectScreen() {
       setChosen(next?.id ?? lesson.id)
       await Promise.all([reload(), learning.reload()])
       if (done) toast(next ? 'Done. On to the next lesson.' : 'Lesson done')
-      if (next) window.scrollTo({ top: 0, behavior: 'smooth' })
+      if (next) top()
     })
   return (
     <Screen
+      scroller={scroller}
       title={subject?.subject ?? 'Lessons'}
-      sub={subject && [subject.teachers.join(', '), progress(subject)].filter(Boolean).join(' · ')}
+      sub={subject && joined([subject.teachers.join(', '), progress(subject)], ' · ')}
     >
       {!data ? (
         <Pending error={error} reload={reload} />
@@ -144,13 +152,15 @@ export function SubjectScreen() {
         <Empty icon="lessons">The teacher has not published a lesson yet.</Empty>
       ) : (
         <>
-          <Card label={lesson.title} className="m-lesson" key={lesson.id}>
-            <small>
+          <Card label={lesson.title} key={lesson.id}>
+            <Small>
               Lesson {at + 1} of {lessons.length}
-            </small>
-            <h2>{lesson.title}</h2>
-            {lesson.body && <p className="m-text">{lesson.body}</p>}
-            {lesson.link && (
+            </Small>
+            <Heading size={22} weight={800}>
+              {lesson.title}
+            </Heading>
+            {!!lesson.body && <Txt size={15.5}>{lesson.body}</Txt>}
+            {!!lesson.link && (
               <OutsideLink href={lesson.link}>
                 {lesson.link.replace(/^https:\/\//i, '')}
               </OutsideLink>
@@ -159,33 +169,33 @@ export function SubjectScreen() {
             <Problem>{problem}</Problem>
             {quiz && (
               <>
-                <p className="m-note">
+                <Note>
                   {quiz.submitted
                     ? `${quiz.title}: ${quiz.marks === null ? 'handed in' : `${quiz.marks} of ${quiz.maximum} marks`}`
                     : quiz.closed
                       ? `${quiz.title} is closed.`
                       : `${quiz.title}, ${count(quiz.count, 'question')}. Handing it in finishes this lesson.`}
-                </p>
-                <button
-                  className={'m-button' + (quiz.submitted || quiz.closed || !own ? ' soft' : '')}
-                  onClick={() => go('task', quiz.id)}
+                </Note>
+                <Button
+                  soft={!!quiz.submitted || quiz.closed || !own}
+                  onPress={() => go('task', quiz.id)}
                 >
                   {quiz.submitted
                     ? 'See the answers'
                     : quiz.closed || !own
                       ? 'Open quiz'
                       : 'Take the quiz'}
-                </button>
+                </Button>
               </>
             )}
             {own && !byQuiz && (
-              <button
-                className={'m-button' + (lesson.finished ? ' soft' : '')}
+              <Button
+                soft={lesson.finished}
                 disabled={busy}
-                onClick={() => void mark(!lesson.finished)}
+                onPress={() => void mark(!lesson.finished)}
               >
                 {lesson.finished ? 'Mark as not done' : 'Mark as done'}
-              </button>
+              </Button>
             )}
           </Card>
           {data.units.map((unit) => (
@@ -193,33 +203,34 @@ export function SubjectScreen() {
               key={unit.id}
               title={unit.title}
               aside={
-                <small className="m-count">
+                <Small weight={700} tone={color.green}>
                   {unit.lessons.filter((x) => x.finished).length} of {unit.lessons.length} done
-                </small>
+                </Small>
               }
             >
-              <ul className="m-list">
+              <List>
                 {unit.lessons.map((x) => (
                   <Row
                     key={x.id}
                     start={
-                      <span
-                        className="m-step"
-                        data-state={x.finished ? 'done' : x === lesson ? 'open' : 'later'}
-                      >
-                        {x.finished ? (
-                          <Check size={16} strokeWidth={3} aria-label="Done" />
-                        ) : (
-                          lessons.indexOf(x) + 1
-                        )}
-                      </span>
+                      <Step state={x.finished ? 'done' : x === lesson ? 'open' : 'later'}>
+                        {(tone) =>
+                          x.finished ? (
+                            <Check size={16} strokeWidth={3} color={tone} aria-label="Done" />
+                          ) : (
+                            <Txt size={14} weight={700} tone={tone}>
+                              {lessons.indexOf(x) + 1}
+                            </Txt>
+                          )
+                        }
+                      </Step>
                     }
                     title={x.title}
                     sub={x === lesson ? 'Open now' : undefined}
                     open={() => read(x)}
                   />
                 ))}
-              </ul>
+              </List>
             </Card>
           ))}
         </>

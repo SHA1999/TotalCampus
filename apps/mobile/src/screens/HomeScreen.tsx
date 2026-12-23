@@ -1,20 +1,24 @@
-import { useState } from 'react'
-import { ArrowRight, ChevronDown } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { StyleSheet, View as Box } from 'react-native'
+import { ArrowRight, ChevronDown } from './glyphs'
 import type { FamilyInbox, Learning, Messages } from '@campus/contracts'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { count, lectureState, nextLabel, useNow, waiting } from '@campus/workspace/lib/lectures'
+import { color } from '../theme'
+import { Heading, Note, Press, TextButton, Txt } from './basics'
 import { classOf, daysBetween, firstName, shortDay, time, usePhone, type Phone } from './phone'
 import type { View } from './route'
+import { Sheet } from './Sheet'
 import { useData } from './store'
 import {
   Card,
   Icon,
   Initial,
+  List,
   Pending,
   Pill,
   Row,
   Screen,
-  Sheet,
   type IconName,
   type Tone,
 } from './ui'
@@ -49,35 +53,55 @@ export function HomeScreen() {
   const learning = useData<Learning>('learning/students/' + child.id)
   const about = `Parent of ${firstName(child.name)}, ${classOf(child)}`
   const several = phone.family.children.length > 1
+  let sub: ReactNode = parent ? about : `${classOf(child)}, ${phone.school}`
+  if (parent && several)
+    sub = (
+      <Press fade hitSlop={8} onPress={() => setChoosing(true)} style={styles.switch}>
+        <Txt size={14.5} tone={color.mint}>
+          {about}
+        </Txt>
+        <ChevronDown size={16} color={color.mint} />
+      </Press>
+    )
   return (
     <Screen
       home
       title={'Hello ' + firstName(phone.person)}
-      sub={
-        !parent ? (
-          `${classOf(child)}, ${phone.school}`
-        ) : several ? (
-          <button className="m-switch" onClick={() => setChoosing(true)}>
-            {about} <ChevronDown size={16} aria-hidden />
-          </button>
-        ) : (
-          about
-        )
-      }
+      sub={sub}
       lead={parent ? <FeesLead phone={phone} /> : <ClassLead data={learning.data} />}
     >
       <Card title="My school">
-        <div className="m-grid">
-          {(parent ? parentShortcuts : studentShortcuts).map((x) => (
-            <button key={x.label} onClick={() => go(x.view, x.id)}>
-              <Icon name={x.icon} size={54} />
-              {x.label}
-              {x.view === 'messages' && phone.messages > 0 && (
-                <b aria-label={phone.messages + ' unread'}>{phone.messages}</b>
-              )}
-            </button>
-          ))}
-        </div>
+        <Box style={styles.grid}>
+          {(parent ? parentShortcuts : studentShortcuts).map((x) => {
+            const unread = x.view === 'messages' ? phone.messages : 0
+            return (
+              <Press
+                key={x.label}
+                aria-label={unread ? `${x.label}, ${unread} unread` : x.label}
+                onPress={() => go(x.view, x.id)}
+                style={styles.shortcut}
+              >
+                <Icon name={x.icon} size={54} />
+                <Txt
+                  size={12.5}
+                  weight={600}
+                  tone="#26324a"
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.15}
+                >
+                  {x.label}
+                </Txt>
+                {unread > 0 && (
+                  <Box style={styles.badge}>
+                    <Txt size={11.5} weight={700} style={{ lineHeight: 15 }}>
+                      {unread}
+                    </Txt>
+                  </Box>
+                )}
+              </Press>
+            )
+          })}
+        </Box>
       </Card>
       {!learning.data ? (
         <Pending error={learning.error} reload={learning.reload} />
@@ -90,8 +114,10 @@ export function HomeScreen() {
         <Sheet label="Choose a child" close={() => setChoosing(false)}>
           {(dismiss) => (
             <>
-              <h2>Choose a child</h2>
-              <ul className="m-list">
+              <Heading size={22} weight={800}>
+                Choose a child
+              </Heading>
+              <List>
                 {phone.family.children.map((x) => (
                   <Row
                     key={x.id}
@@ -99,10 +125,10 @@ export function HomeScreen() {
                     title={x.name}
                     sub={x.active ? classOf(x) : 'Left the school'}
                     end={x.id === child.id ? <Pill>Showing</Pill> : undefined}
-                    open={() => (x.id === child.id ? dismiss() : phone.choose(x.id))}
+                    open={() => (x.id === child.id ? dismiss() : phone.choose(x.id, 'home'))}
                   />
                 ))}
-              </ul>
+              </List>
             </>
           )}
         </Sheet>
@@ -124,18 +150,22 @@ function Lead({
   open: () => void
 }) {
   return (
-    <button className="m-lead" onClick={open}>
-      <span>
+    <Press onPress={open} style={styles.lead}>
+      <Box style={styles.leadIcon}>
         <Icon name={icon} size={34} />
-      </span>
-      <span>
-        <small>{small}</small>
-        <strong>{big}</strong>
-      </span>
-      <span>
-        <ArrowRight size={18} strokeWidth={2.4} aria-hidden />
-      </span>
-    </button>
+      </Box>
+      <Box style={{ flex: 1 }}>
+        <Txt size={12.5} tone={color.mint}>
+          {small}
+        </Txt>
+        <Txt size={19} weight={800} tone={color.white} numberOfLines={1} style={{ lineHeight: 23 }}>
+          {big}
+        </Txt>
+      </Box>
+      <Box style={[styles.leadIcon, { width: 38, height: 38 }]}>
+        <ArrowRight size={18} strokeWidth={2.4} color={color.green} />
+      </Box>
+    </Press>
   )
 }
 
@@ -192,16 +222,9 @@ function DueSoon({ learning }: { learning: Learning }) {
     .sort((a, b) => a.due.localeCompare(b.due))
     .slice(0, 3)
   return (
-    <Card
-      title="Due soon"
-      aside={
-        <button className="m-link" onClick={() => go('work')}>
-          See all
-        </button>
-      }
-    >
+    <Card title="Due soon" aside={<TextButton onPress={() => go('work')}>See all</TextButton>}>
       {work.length ? (
-        <ul className="m-list">
+        <List>
           {work.map((x) => (
             <Row
               key={x.id}
@@ -212,9 +235,9 @@ function DueSoon({ learning }: { learning: Learning }) {
               open={() => go('task', x.id)}
             />
           ))}
-        </ul>
+        </List>
       ) : (
-        <p className="m-note">Everything is handed in. Well done.</p>
+        <Note>Everything is handed in. Well done.</Note>
       )}
     </Card>
   )
@@ -239,62 +262,93 @@ function ChildToday({ learning }: { learning: Learning }) {
   const alert = inbox.data?.notifications.find((x) => !x.read && x.event !== 'Message')
   const paper = record.papers.find((x) => x.held >= today)
   const quiet = !work && !message && !alert && !paper
+  const [tone, text] = mark ? marks[mark.status] : (['quiet', 'Not marked yet'] as const)
   return (
-    <Card
-      title={firstName(child.name) + ' today'}
-      aside={
-        mark ? (
-          <Pill tone={marks[mark.status][0]}>{marks[mark.status][1]}</Pill>
-        ) : (
-          <Pill tone="quiet">Not marked yet</Pill>
-        )
-      }
-    >
-      <ul className="m-list">
-        {message && (
-          <Row
-            start={<Icon name="messages" />}
-            title={'Message from ' + message.staffName}
-            sub={message.last ?? message.subject}
-            open={() => go('chat', message.id)}
-          />
-        )}
-        {work && (
-          <Row
-            start={<Icon name={work.kind === 'Quiz' ? 'quiz' : 'homework'} />}
-            title={work.title}
-            sub={work.subject}
-            end={<DuePill work={work} today={today} />}
-            open={() => go('task', work.id)}
-          />
-        )}
-        {paper && (
-          <Row
-            start={<Icon name="timetable" />}
-            title={`${paper.exam}, ${paper.subject}`}
-            sub={`${shortDay(paper.held)}, ${time(paper.starts)}`}
-            end={
-              daysBetween(today, paper.held) < 8 ? (
-                <Pill tone="warn">
-                  {paper.held === today
-                    ? 'Today'
-                    : 'In ' + count(daysBetween(today, paper.held), 'day')}
-                </Pill>
-              ) : undefined
-            }
-            open={() => go('results')}
-          />
-        )}
-        {alert && (
-          <Row
-            start={<Icon name="notices" />}
-            title={alert.subject}
-            sub={alert.body}
-            open={() => go('alerts')}
-          />
-        )}
-      </ul>
-      {quiet && <p className="m-note">Nothing needs your attention.</p>}
+    <Card title={firstName(child.name) + ' today'} aside={<Pill tone={tone}>{text}</Pill>}>
+      {quiet ? (
+        <Note>Nothing needs your attention.</Note>
+      ) : (
+        <List>
+          {message && (
+            <Row
+              start={<Icon name="messages" />}
+              title={'Message from ' + message.staffName}
+              sub={message.last ?? message.subject}
+              open={() => go('chat', message.id)}
+            />
+          )}
+          {work && (
+            <Row
+              start={<Icon name={work.kind === 'Quiz' ? 'quiz' : 'homework'} />}
+              title={work.title}
+              sub={work.subject}
+              end={<DuePill work={work} today={today} />}
+              open={() => go('task', work.id)}
+            />
+          )}
+          {paper && (
+            <Row
+              start={<Icon name="timetable" />}
+              title={`${paper.exam}, ${paper.subject}`}
+              sub={`${shortDay(paper.held)}, ${time(paper.starts)}`}
+              end={
+                daysBetween(today, paper.held) < 8 ? (
+                  <Pill tone="warn">
+                    {paper.held === today
+                      ? 'Today'
+                      : 'In ' + count(daysBetween(today, paper.held), 'day')}
+                  </Pill>
+                ) : undefined
+              }
+              open={() => go('results')}
+            />
+          )}
+          {alert && (
+            <Row
+              start={<Icon name="notices" />}
+              title={alert.subject}
+              sub={alert.body}
+              open={() => go('alerts')}
+            />
+          )}
+        </List>
+      )}
     </Card>
   )
 }
+
+const styles = StyleSheet.create({
+  switch: { alignSelf: 'flex-start', marginTop: 5, gap: 4 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, marginHorizontal: -8 },
+  shortcut: { width: '25%', flexDirection: 'column', gap: 7, paddingVertical: 4 },
+  badge: {
+    position: 'absolute',
+    top: 0,
+    right: '18%',
+    minWidth: 22,
+    paddingHorizontal: 5,
+    borderWidth: 2,
+    borderColor: color.white,
+    borderRadius: 999,
+    alignItems: 'center',
+    backgroundColor: color.orange,
+  },
+  lead: {
+    width: 262,
+    marginTop: 18,
+    padding: 7,
+    gap: 11,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.38)',
+    borderRadius: 999,
+    backgroundColor: 'rgba(12, 88, 63, 0.72)',
+  },
+  leadIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.white,
+  },
+})

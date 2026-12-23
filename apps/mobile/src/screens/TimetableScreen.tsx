@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Video } from 'lucide-react'
+import { Linking, StyleSheet, View } from 'react-native'
+import { Check, ChevronLeft, ChevronRight, Video } from './glyphs'
 import type { Learning, Lecture } from '@campus/contracts'
 import {
   addDays,
@@ -10,7 +11,9 @@ import {
   minutesBetween,
   useNow,
 } from '@campus/workspace/lib/lectures'
-import { firstName, longDay, shortDay, time, usePhone } from './phone'
+import { color } from '../theme'
+import { Button, Fill, Press, Round, Small, Txt } from './basics'
+import { firstName, joined, longDay, shortDay, time, usePhone } from './phone'
 import { useData } from './store'
 import { Card, Empty, FileList, OutsideLink, Pending, Pill, Screen } from './ui'
 
@@ -38,30 +41,40 @@ export function TimetableScreen() {
         <Pending error={error} reload={reload} />
       ) : (
         <>
-          <Card label="Choose a day" className="m-week">
-            <div className="m-week-top">
-              <button className="m-round soft" aria-label="Previous week" onClick={() => turn(-1)}>
-                <ChevronLeft size={19} aria-hidden />
-              </button>
-              <strong>Week of {shortDay(monday)}</strong>
-              <button className="m-round soft" aria-label="Next week" onClick={() => turn(1)}>
-                <ChevronRight size={19} aria-hidden />
-              </button>
-            </div>
-            <div className="m-days">
-              {days.map((x) => (
-                <button
-                  key={x}
-                  aria-pressed={x === shown}
-                  aria-label={longDay(x)}
-                  data-today={x === now.day}
-                  onClick={() => setPicked(x)}
-                >
-                  <small>{dayName(x).slice(0, 3)}</small>
-                  {Number(x.slice(8))}
-                </button>
-              ))}
-            </div>
+          <Card label="Choose a day" style={styles.week}>
+            <View style={styles.weekTop}>
+              <Round soft aria-label="Previous week" onPress={() => turn(-1)}>
+                <ChevronLeft size={19} color={color.green} />
+              </Round>
+              <Txt weight={700}>Week of {shortDay(monday)}</Txt>
+              <Round soft aria-label="Next week" onPress={() => turn(1)}>
+                <ChevronRight size={19} color={color.green} />
+              </Round>
+            </View>
+            <View style={styles.days}>
+              {days.map((x) => {
+                const on = x === shown
+                return (
+                  <Press
+                    key={x}
+                    aria-label={longDay(x)}
+                    state={{ selected: on }}
+                    onPress={() => setPicked(x)}
+                    style={[styles.day, x === now.day && styles.today]}
+                  >
+                    {on && (
+                      <View style={styles.dayFill}>
+                        <Fill />
+                      </View>
+                    )}
+                    <Small tone={on ? color.mint : color.muted}>{dayName(x).slice(0, 3)}</Small>
+                    <Txt size={18} weight={800} tone={on ? color.white : color.text}>
+                      {Number(x.slice(8))}
+                    </Txt>
+                  </Press>
+                )
+              })}
+            </View>
           </Card>
           {!data ? (
             <Pending error={error} reload={reload} />
@@ -92,46 +105,90 @@ function Day({
   const current = lectures.some((x) => x.day === now.day && lectureState(x, now) === 'Now')
   const next = lectures.find((x) => x.day === now.day && lectureState(x, now) === 'Later')
   return (
-    <Card label="Classes">
-      <ul className="m-lectures">
-        {lectures.map((x) => {
-          const state = lectureState(x, now)
-          const today = x.day === now.day
-          const on = today && state === 'Now'
-          return (
-            <li key={x.period} data-on={on || (x === next && !current)}>
-              <time>{x.starts ? time(x.starts).replace(/ [ap]m$/, '') : 'P' + x.period}</time>
-              <div>
-                <strong>{x.subject}</strong>
-                <small>{[x.teacher, x.room].filter(Boolean).join(', ') || 'Room not set'}</small>
-                {x.topic && x.topic !== x.subject && <p>{x.topic}</p>}
-                {x.note && <p>{x.note}</p>}
-                {on && <small>{count(minutesBetween(now.time, x.ends!), 'minute')} left</small>}
-                {joinable(x, now) && (
-                  <a
-                    className="m-button small"
-                    href={x.join}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Join ${x.subject}, period ${x.period}`}
-                  >
-                    <Video size={16} aria-hidden /> Join class
-                  </a>
-                )}
-                {x.recording && <OutsideLink href={x.recording}>Watch the recording</OutsideLink>}
-                <FileList files={x.files} />
-              </div>
+    <Card label="Classes" style={{ gap: 0 }}>
+      {lectures.map((x) => {
+        const state = lectureState(x, now)
+        const today = x.day === now.day
+        const on = today && state === 'Now'
+        const lit = on || (x === next && !current)
+        return (
+          <View key={x.period} role="listitem" style={[styles.lecture, lit && styles.lit]}>
+            <Txt weight={700} tone={lit ? color.green : color.muted} style={{ width: 46 }}>
+              {x.starts ? time(x.starts).replace(/ [ap]m$/, '') : 'P' + x.period}
+            </Txt>
+            <View style={{ flex: 1, gap: 3 }}>
+              <Txt weight={600}>{x.subject}</Txt>
+              <Small>{joined([x.teacher, x.room]) || 'Room not set'}</Small>
+              {!!x.topic && x.topic !== x.subject && <Txt>{x.topic}</Txt>}
+              {!!x.note && <Txt>{x.note}</Txt>}
+              {on && <Small>{count(minutesBetween(now.time, x.ends!), 'minute')} left</Small>}
+              {joinable(x, now) && (
+                <Button
+                  small
+                  role="link"
+                  aria-label={`Join ${x.subject}, period ${x.period}`}
+                  icon={<Video size={16} color={color.white} />}
+                  onPress={() => void Linking.openURL(x.join!)}
+                  style={{ marginTop: 6 }}
+                >
+                  Join class
+                </Button>
+              )}
+              {!!x.recording && <OutsideLink href={x.recording}>Watch the recording</OutsideLink>}
+              <FileList files={x.files} />
+            </View>
+            <View style={{ alignSelf: 'center' }}>
               {on ? (
                 <Pill tone="solid">Now</Pill>
               ) : x === next ? (
                 <Pill tone="solid">Next</Pill>
               ) : (
-                today && state === 'Finished' && <Check size={19} aria-label="Finished" />
+                today &&
+                state === 'Finished' && (
+                  <View role="img" aria-label="Finished">
+                    <Check size={19} color={color.green} />
+                  </View>
+                )
               )}
-            </li>
-          )
-        })}
-      </ul>
+            </View>
+          </View>
+        )
+      })}
     </Card>
   )
 }
+
+const styles = StyleSheet.create({
+  week: { paddingVertical: 12, paddingHorizontal: 14 },
+  weekTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  days: { flexDirection: 'row', gap: 6 },
+  day: {
+    flex: 1,
+    flexDirection: 'column',
+    gap: 1,
+    paddingVertical: 8,
+    borderWidth: 2,
+    borderColor: color.soft,
+    borderRadius: 18,
+    backgroundColor: color.soft,
+  },
+  today: { borderColor: color.green },
+  dayFill: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    bottom: -2,
+    left: -2,
+    overflow: 'hidden',
+    borderRadius: 18,
+  },
+  lecture: {
+    flexDirection: 'row',
+    gap: 14,
+    marginHorizontal: -8,
+    paddingVertical: 11,
+    paddingHorizontal: 10,
+    borderRadius: 18,
+  },
+  lit: { backgroundColor: color.tint },
+})

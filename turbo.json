@@ -6,7 +6,6 @@
       ],
       "outputs": [
         "dist/**",
-        "dist-app/**",
         ".next/**",
         "!.next/cache/**"
       ],

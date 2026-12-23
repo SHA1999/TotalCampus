@@ -1,6 +1,6 @@
-import { SecureStoragePlugin } from 'capacitor-secure-storage-plugin'
+import { getItemAsync, setItemAsync } from 'expo-secure-store'
 import type { SchoolEntry } from '@campus/contracts'
-import { installed } from './server'
+import { installed } from '../theme'
 
 // What stays on the phone between visits. School records are never stored.
 export type Kept = {
@@ -16,12 +16,11 @@ const key = 'campus'
 const schoolKey = 'tc-phone-school'
 
 export async function readKept(): Promise<Kept> {
-  if (installed)
-    // Nothing is stored on the first visit, and that is reported as an error.
-    return SecureStoragePlugin.get({ key }).then(
-      ({ value }) => JSON.parse(value) as Kept,
-      () => ({}),
-    )
+  if (installed) {
+    // A phone that was restored from another one cannot read what that one locked.
+    const text = await getItemAsync(key).catch(() => null)
+    return text ? (JSON.parse(text) as Kept) : {}
+  }
   const school = localStorage.getItem(schoolKey)
   return {
     school: school ? (JSON.parse(school) as SchoolEntry) : undefined,
@@ -30,7 +29,7 @@ export async function readKept(): Promise<Kept> {
 }
 
 export async function keep(kept: Kept) {
-  if (installed) return void (await SecureStoragePlugin.set({ key, value: JSON.stringify(kept) }))
+  if (installed) return setItemAsync(key, JSON.stringify(kept))
   if (kept.school) localStorage.setItem(schoolKey, JSON.stringify(kept.school))
   else localStorage.removeItem(schoolKey)
   // The same keys as the rest of the website, so the family portal opens without signing in again.

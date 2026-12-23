@@ -22,6 +22,19 @@ export class Store {
   }
   read = (path: string) => this.entries.get(path)
 
+  // How many open screens show each path.
+  private shown = new Map<string, number>()
+  show = (path: string) => {
+    const change = (by: number) => this.shown.set(path, (this.shown.get(path) ?? 0) + by)
+    change(1)
+    return () => void change(-1)
+  }
+  // Loads everything on the open screens again.
+  refresh = async () => {
+    const paths = [...this.shown].filter(([, count]) => count > 0).map(([path]) => path)
+    await Promise.all(paths.map(this.reload))
+  }
+
   // Screens that open together share one request.
   load = (path: string) => this.running.get(path) ?? this.reload(path)
 
@@ -58,7 +71,10 @@ export function useData<T>(path: string) {
     () => store.read(path),
     () => undefined,
   )
-  useEffect(() => void store.load(path), [store, path])
+  useEffect(() => {
+    void store.load(path)
+    return store.show(path)
+  }, [store, path])
   const reload = useCallback(() => store.reload(path), [store, path])
   return { data: entry?.data as T | undefined, error: entry?.error ?? '', reload }
 }

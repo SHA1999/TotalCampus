@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { CheckoutOrder, FamilyChild, FamilyPayments, FamilyRecord } from '@campus/contracts'
-import { request } from '@campus/api-client'
+import { openOutside, request } from '@campus/api-client'
 import { useWorkspace } from '../../layouts/workspace'
-import { useReport } from '../forms/shared'
+import { useQuery } from '../../lib/useQuery'
 
 type Checkout = { order: CheckoutOrder; error: string; busy: boolean }
 type RazorpayWindow = Window & {
@@ -24,7 +24,7 @@ function loadRazorpay() {
 // Choosing bills and paying them, through the sandbox or Razorpay. Used by the family portal and the phone app.
 export function usePayment(record: FamilyRecord, child: FamilyChild, reload: () => Promise<void>) {
   const { token } = useWorkspace()
-  const payments = useReport<FamilyPayments>('portal/payments')
+  const payments = useQuery<FamilyPayments>('portal/payments')
   const open = record.bills.filter((bill) => bill.outstanding > 0)
   // Only a guardian pays. A student sign-in sees the same bills without the button.
   const canPay = !!child.relationship && child.active
@@ -58,6 +58,9 @@ export function usePayment(record: FamilyRecord, child: FamilyChild, reload: () 
         bills: chosen.map((bill) => bill.id),
       })
       if (order.gateway === 'Sandbox') setCheckout({ order, error: '', busy: false })
+      else if (openOutside())
+        // Razorpay's page needs a browser. The website shows the same bills.
+        throw Error('Pay this on the website for now. Open it from your profile.')
       else {
         await loadRazorpay()
         const Razorpay = (window as RazorpayWindow).Razorpay!

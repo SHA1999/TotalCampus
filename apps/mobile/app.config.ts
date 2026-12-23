@@ -1,0 +1,57 @@
+import type { ExpoConfig } from 'expo/config'
+import app from './package.json'
+
+const release = process.env.TC_APP_RELEASE === '1'
+
+const config: ExpoConfig = {
+  name: 'CampusWeave',
+  slug: 'campusweave',
+  version: app.version,
+  scheme: 'campusweave',
+  orientation: 'portrait',
+  userInterfaceStyle: 'light',
+  icon: './assets/icon.png',
+  backgroundColor: '#f3f5fa',
+  ios: { bundleIdentifier: 'app.campusweave.family', supportsTablet: true },
+  android: {
+    package: 'app.campusweave.family',
+    adaptiveIcon: { foregroundImage: './assets/icon-front.png', backgroundColor: '#ffffff' },
+    // The sign-in must not leave the phone in a backup.
+    allowBackup: false,
+    blockedPermissions: [
+      'android.permission.SYSTEM_ALERT_WINDOW',
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+    ],
+  },
+  web: { output: 'single', bundler: 'metro' },
+  experiments: { baseUrl: '/m' },
+  plugins: [
+    'expo-font',
+    'expo-image',
+    'expo-secure-store',
+    'expo-video',
+    'expo-web-browser',
+    [
+      'expo-splash-screen',
+      { image: './assets/icon-front.png', imageWidth: 200, backgroundColor: '#ffffff' },
+    ],
+    [
+      'expo-build-properties',
+      {
+        android: {
+          buildArchs: ['arm64-v8a', 'x86_64'],
+          // A test build may call a demo on this computer over USB. A store build uses https only.
+          usesCleartextTraffic: !release,
+        },
+      },
+    ],
+  ],
+  extra: {
+    // The server that holds the school directory. A store build must name the public one.
+    server: process.env.TC_APP_SERVER || 'http://127.0.0.1:3000',
+    // Test builds can be pointed at another server from the school code screen.
+    testBuild: !release,
+  },
+}
+export default config
