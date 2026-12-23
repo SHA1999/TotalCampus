@@ -18,9 +18,6 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  /* Android gives older web views these sizes as variables. */
-  --top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
-  --bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   color-scheme: light;
   color: var(--text);
   font-family: 'Figtree Variable', system-ui, sans-serif;
@@ -42,6 +39,17 @@ body:has(.m-app) {
   background: var(--ground);
   font-size: 15px;
   line-height: 1.4;
+}
+/* Keeps the phone's clock readable when a page scrolls under it. */
+.m-app::before {
+  position: fixed;
+  z-index: 30;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: env(safe-area-inset-top);
+  background: var(--deep);
+  content: '';
 }
 .m-app :is(h1, h2, p, ul, ol, dl, dd) {
   margin: 0;
@@ -112,12 +120,12 @@ body:has(.m-app) {
 /* Header */
 .m-screen {
   display: block;
-  padding-bottom: calc(116px + var(--bottom));
+  padding-bottom: calc(116px + env(safe-area-inset-bottom));
 }
 .m-header {
   position: relative;
   min-height: 186px;
-  padding: max(18px, var(--top)) 20px 52px;
+  padding: max(18px, env(safe-area-inset-top)) 20px 52px;
   overflow: hidden;
   border-radius: 0 0 38px 38px;
   color: #fff;
@@ -1284,7 +1292,7 @@ button.m-row:active {
 .m-reply {
   position: fixed;
   right: max(14px, calc(50vw - 226px));
-  bottom: calc(14px + var(--bottom));
+  bottom: calc(14px + env(safe-area-inset-bottom));
   left: max(14px, calc(50vw - 226px));
   z-index: 5;
 }
@@ -1332,7 +1340,7 @@ button.m-row:active {
 .m-menu {
   position: fixed;
   right: max(14px, calc(50vw - 226px));
-  bottom: calc(16px + var(--bottom));
+  bottom: calc(16px + env(safe-area-inset-bottom));
   left: max(14px, calc(50vw - 226px));
   z-index: 5;
   border-radius: 999px;
@@ -1382,7 +1390,7 @@ button.m-row:active {
 }
 .m-toast {
   position: fixed;
-  bottom: calc(100px + var(--bottom));
+  bottom: calc(100px + env(safe-area-inset-bottom));
   left: 50%;
   z-index: 6;
   display: flex;
@@ -1486,7 +1494,7 @@ button.m-row:active {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  padding: 0 20px calc(22px + var(--bottom));
+  padding: 0 20px calc(22px + env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
 }

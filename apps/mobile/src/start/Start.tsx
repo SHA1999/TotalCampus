@@ -4,7 +4,7 @@ import type { AppSettings, SchoolEntry, Workspace } from '@campus/contracts'
 import { WorkspaceContext } from '@campus/workspace/layouts/workspace'
 import { MobileApp } from '../screens/MobileApp'
 import { Pending } from '../screens/ui'
-import { finishSignIn, onReturn, watchBack } from './browserSignIn'
+import { finishSignIn, onReturn, showBars, watchBack } from './device'
 import { keep, readKept, type Kept } from './kept'
 import { SchoolCode } from './SchoolCode'
 import { installed, readSettings, serverOf, tooOld, use, website } from './server'
@@ -79,7 +79,9 @@ export function Start() {
       use(serverOf(found.school, base))
       void connect()
     })
-    if (installed) return watchBack()
+    if (!installed) return
+    showBars()
+    return watchBack()
   }, [connect])
 
   // The phone's browser comes back here after signing in.

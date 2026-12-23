@@ -8,5 +8,6 @@ const config: CapacitorConfig = {
   backgroundColor: '#f3f5fa',
   // Tokens and answers must not reach the phone's log.
   loggingBehavior: 'none',
+  plugins: { SystemBars: { initialViewportFitValueHint: 'cover' } },
 }
 export default config
