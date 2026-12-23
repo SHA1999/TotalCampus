@@ -26,7 +26,7 @@ export function RulesTab({ model }: { model: CRMModel }) {
   })
   const today = day()
   return (
-    <>
+    <div className="settings-stack">
       <section className="panel stack">
         {crm.rules.length ? (
           crm.rules.map((r) => (
@@ -52,13 +52,17 @@ export function RulesTab({ model }: { model: CRMModel }) {
                       : ''}
                 </small>
               </div>
-              <span className={'badge ' + (r.active ? 's4' : 's3')}>{r.active ? 'On' : 'Off'}</span>
-              {admin && (
-                <>
-                  {edit({ kind: 'rule', key: r.id })}
-                  {remove({ action: 'removeRule', id: r.id })}
-                </>
-              )}
+              <div className="entry-actions">
+                <span className={'badge ' + (r.active ? 's4' : 's3')}>
+                  {r.active ? 'On' : 'Off'}
+                </span>
+                {admin && (
+                  <>
+                    {edit({ kind: 'rule', key: r.id })}
+                    {remove({ action: 'removeRule', id: r.id })}
+                  </>
+                )}
+              </div>
             </div>
           ))
         ) : (
@@ -103,7 +107,7 @@ export function RulesTab({ model }: { model: CRMModel }) {
       )}
       <section className="panel entry">
         <div className="cell">
-          <b>Response hours</b>
+          <h3>Response hours</h3>
           <small>
             {crm.hours.businessHours
               ? 'Deadlines count office hours only: ' +
@@ -119,7 +123,9 @@ export function RulesTab({ model }: { model: CRMModel }) {
         {admin && edit({ kind: 'hours' }, 'Change')}
       </section>
       <section className="panel stack">
-        <h3>Team availability</h3>
+        <div className="entry">
+          <h3>Team availability</h3>
+        </div>
         {crm.availability.map((m) => {
           const away = m.awayUntil && m.awayUntil >= today
           const mine = m.login === crm.login
@@ -129,30 +135,32 @@ export function RulesTab({ model }: { model: CRMModel }) {
                 <b>{owner(m.login)}</b>
                 <small>{m.openLeads} open leads</small>
               </div>
-              <span className={'badge ' + (m.onLeave || away ? 's2' : 's4')}>
-                {m.onLeave
-                  ? 'On leave today'
-                  : away
-                    ? 'Away until ' + pretty(m.awayUntil!, true)
-                    : 'Available'}
-              </span>
-              {(mine || manager) &&
-                (away ? (
-                  <button
-                    className="text-action"
-                    onClick={() =>
-                      action({ action: 'away', login: m.login, until: null }, 'Marked available')
-                    }
-                  >
-                    Mark available
-                  </button>
-                ) : (
-                  edit({ kind: 'away', key: m.login }, 'Set away')
-                ))}
+              <div className="entry-actions">
+                <span className={'badge ' + (m.onLeave || away ? 's2' : 's4')}>
+                  {m.onLeave
+                    ? 'On leave today'
+                    : away
+                      ? 'Away until ' + pretty(m.awayUntil!, true)
+                      : 'Available'}
+                </span>
+                {(mine || manager) &&
+                  (away ? (
+                    <button
+                      className="text-action"
+                      onClick={() =>
+                        action({ action: 'away', login: m.login, until: null }, 'Marked available')
+                      }
+                    >
+                      Mark available
+                    </button>
+                  ) : (
+                    edit({ kind: 'away', key: m.login }, 'Set away')
+                  ))}
+              </div>
             </div>
           )
         })}
       </section>
-    </>
+    </div>
   )
 }

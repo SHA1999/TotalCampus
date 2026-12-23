@@ -132,12 +132,16 @@ label.check {
   font-size: 13px;
   margin: 18px 0;
 }
-.connections,
+.connections {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 16px;
+}
 .connections article {
   padding: 20px;
   display: grid;
   gap: 16px;
-  align-content: start;
+  grid-template-rows: auto 1fr auto;
 }
 .connections article p {
   color: var(--sub);
@@ -337,7 +341,7 @@ label.check {
 }
 
 @media (max-width: 840px) {
-  .connections,
+  .connections article,
   .entry {
     gap: 12px;
     padding: 14px;
@@ -553,7 +557,11 @@ label.check {
   gap: 10px;
   margin: 10px 0;
 }
+.rule-test {
+  padding: 16px 19px;
+}
 .rule-test input {
+  flex: 0 1 240px;
   min-width: 180px;
 }
 .assignment-line {
@@ -588,11 +596,32 @@ label.check {
   gap: 6px;
   font-weight: 560;
 }
+.rule-test input,
+.capture input[readonly],
+.capture textarea[readonly] {
+  font-weight: 400;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  min-height: 37px;
+  padding: 8px 11px;
+  background: var(--surface);
+}
 .capture input[readonly],
 .capture textarea[readonly] {
   width: 100%;
   font-family: var(--mono, ui-monospace, monospace);
   font-size: 12.5px;
+  background: var(--muted);
+}
+.capture textarea[readonly] {
+  display: block;
+  resize: vertical;
+}
+.capture > :not(.entry) {
+  margin: 0 19px 16px;
+}
+.capture > .muted {
+  display: block;
 }
 .capture-hooks {
   display: grid;
@@ -616,11 +645,6 @@ label.check {
   padding: 12px;
   border: 1px solid var(--edge);
   border-radius: 8px;
-}
-.section-title {
-  margin: 8px 0 0;
-  font-size: 14px;
-  font-weight: 650;
 }
 .modal .grid > .text-action {
   grid-column: 1 / -1;
@@ -666,5 +690,76 @@ label.check {
 @media (hover: hover) and (pointer: fine) {
   .crm .phone-only {
     display: none;
+  }
+}
+
+.crm > .heading + .panel {
+  margin-top: 20px;
+}
+/* CRM settings: separate cards, a heading with its own button, and row buttons that stay together. */
+.settings-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.settings-stack .crm-hint {
+  margin: 2px 0;
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 10px;
+}
+.panel + .section-head {
+  margin-top: 26px;
+}
+.icon-hint {
+  flex-wrap: nowrap;
+}
+.entry-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.member-edit {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 26px;
+}
+.rule-entry > .badge {
+  justify-content: center;
+  min-width: 42px;
+}
+@media (max-width: 690px) {
+  .rule-test {
+    padding: 14px;
+  }
+  .rule-test input {
+    flex: 1 1 100%;
+    font-size: 16px;
+  }
+  .capture > :not(.entry) {
+    margin: 0 14px 14px;
+  }
+  /* The state sits on the left and the buttons on the right, on one line in every row. */
+  .entry-actions {
+    width: 100%;
+  }
+  .entry-actions > .text-action {
+    padding: 4px 0;
+  }
+  .entry-actions > .badge + .text-action,
+  .member-edit {
+    margin-left: auto;
+  }
+  .crm .settings-heading > div:first-child {
+    flex-basis: 100%;
+  }
+  .crm .settings-heading > .primary {
+    margin-left: auto;
+    min-height: 42px;
+    padding: 8px 14px;
   }
 }
