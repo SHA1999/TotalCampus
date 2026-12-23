@@ -31,7 +31,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
-      - run: pnpm --filter @campus/mobile run android
+      - run: rm -rf apps/mobile/dist && git status --short | head
+      - id: apk
+        uses: actions/cache/restore@v4
+        with:
+          path: apps/mobile/android/app/build/outputs/apk/release
+          key: apk-c352eec5d8ff8d8d
+      - if: steps.apk.outputs.cache-hit != 'true'
+        run: pnpm --filter @campus/mobile run android
       - uses: actions/cache/restore@v4
         with:
           path: |
@@ -39,8 +46,15 @@ jobs:
             ~/.gradle/wrapper
           key: look-gradle-x
           restore-keys: look-gradle-
-      - run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+      - if: steps.apk.outputs.cache-hit != 'true'
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
         working-directory: apps/mobile/android
+      - uses: actions/cache/save@v4
+        if: steps.apk.outputs.cache-hit != 'true'
+        continue-on-error: true
+        with:
+          path: apps/mobile/android/app/build/outputs/apk/release
+          key: apk-c352eec5d8ff8d8d
       - uses: actions/cache/save@v4
         continue-on-error: true
         with:
