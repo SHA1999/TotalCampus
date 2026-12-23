@@ -4,8 +4,9 @@ import { connect, request } from '@campus/api-client'
 import type { AppSettings, SchoolEntry } from '@campus/contracts'
 import { installed } from '../theme'
 
-const { version = '0.0.0', extra } = Constants.expoConfig ?? {}
-export const defaultHome = extra?.server as string
+const { version = '0.0.0', extra, hostUri } = Constants.expoConfig ?? {}
+export const defaultHome: string =
+  __DEV__ && extra?.wifi && hostUri ? 'http://' + hostUri.split('/')[0] : extra?.server
 export const testBuild = installed && !!extra?.testBuild
 
 let current = ''

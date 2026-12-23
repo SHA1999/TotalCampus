@@ -27,7 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FileText } from './glyphs'
 import type { FileRef } from '@campus/contracts'
 import { fileSize, useOpenFile } from '@campus/workspace/features/files/files'
-import { color, fill, installed, shadow } from '../theme'
+import { color, fill, installed, menuEdge, shadow } from '../theme'
 import { icons, mark, school, student, wave, type IconName } from './art'
 import { Button, Heading, Note, Press, Round, Small, Txt, easeOut } from './basics'
 import { firstName, usePhone } from './phone'
@@ -98,6 +98,59 @@ export function Logo() {
   )
 }
 
+// The logo and the profile button stay on the page. As it scrolls, they move up into a slim green
+// bar and the title of the page appears between them.
+function TopBar({
+  title,
+  scrolled,
+  late,
+  children,
+}: {
+  title: string
+  scrolled: Animated.Value
+  // How far the page scrolls before its large title is gone.
+  late: number
+  children: [ReactNode, ReactNode]
+}) {
+  const { top } = useSafeAreaInsets()
+  const follow = (inputRange: number[], outputRange: number[]) =>
+    scrolled.interpolate({ inputRange, outputRange, extrapolate: 'clamp' })
+  const seen = follow([late, late + 16], [0, 1])
+  return (
+    <View style={[styles.bar, { height: top + 62 }]} pointerEvents="box-none">
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.barFill, { opacity: follow([0, 12], [0, 1]) }]}
+      />
+      <Animated.View
+        pointerEvents="box-none"
+        style={[
+          styles.top,
+          styles.barRow,
+          // Pulling the page down takes them along.
+          { top: top + 18, transform: [{ translateY: follow([-600, 0, 10], [600, 0, -10]) }] },
+        ]}
+      >
+        {children[0]}
+        <Animated.View
+          aria-hidden
+          importantForAccessibility="no-hide-descendants"
+          pointerEvents="none"
+          style={[
+            styles.barTitle,
+            { opacity: seen, transform: [{ translateY: follow([late, late + 16], [8, 0]) }] },
+          ]}
+        >
+          <Txt size={17} weight={700} tone={color.white} numberOfLines={1}>
+            {title}
+          </Txt>
+        </Animated.View>
+        {children[1]}
+      </Animated.View>
+    </View>
+  )
+}
+
 // A page of the app: the green header, then cards that overlap it.
 export function Screen({
   title,
@@ -129,6 +182,7 @@ export function Screen({
   const store = useStore()
   const [pulling, setPulling] = useState(false)
   const count = unread + messages
+  const [scrolled] = useState(() => new Animated.Value(0))
   const pull = async () => {
     setPulling(true)
     await store.refresh()
@@ -136,11 +190,36 @@ export function Screen({
   }
   return (
     <KeyboardAvoidingView behavior="padding" enabled={installed} style={styles.page}>
-      <ScrollView
+      <TopBar title={title} scrolled={scrolled} late={home ? 44 : 36}>
+        {tab ? (
+          <Logo />
+        ) : (
+          <Round aria-label="Back" onPress={back}>
+            <ChevronLeft size={22} color={color.white} />
+          </Round>
+        )}
+        {aside || (
+          <Press
+            aria-label={count ? `Profile, ${count} new` : 'Profile'}
+            onPress={() => go('profile')}
+            style={styles.me}
+          >
+            <Txt size={18} weight={800} tone={color.green}>
+              {firstName(person)[0]?.toUpperCase()}
+            </Txt>
+            {count > 0 && <View style={styles.dot} />}
+          </Press>
+        )}
+      </TopBar>
+      <Animated.ScrollView
         ref={scroller}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrolled } } }], {
+          useNativeDriver: installed,
+        })}
         role="main"
         style={styles.page}
-        contentContainerStyle={{ paddingBottom: foot ? 16 : 116 + insets.bottom }}
+        contentContainerStyle={{ paddingBottom: foot ? 16 : 100 + menuEdge(insets.bottom) }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         onContentSizeChange={onGrow}
@@ -157,27 +236,7 @@ export function Screen({
         }
       >
         <Header home={home} scene={parent ? school : home ? wave : student}>
-          <View style={styles.top}>
-            {tab ? (
-              <Logo />
-            ) : (
-              <Round aria-label="Back" onPress={back}>
-                <ChevronLeft size={22} color={color.white} />
-              </Round>
-            )}
-            {aside || (
-              <Press
-                aria-label={count ? `Profile, ${count} new` : 'Profile'}
-                onPress={() => go('profile')}
-                style={styles.me}
-              >
-                <Txt size={18} weight={800} tone={color.green}>
-                  {firstName(person)[0]?.toUpperCase()}
-                </Txt>
-                {count > 0 && <View style={styles.dot} />}
-              </Press>
-            )}
-          </View>
+          <View style={styles.top} />
           <View style={{ marginTop: home ? 24 : 12 }}>
             <Heading
               level={1}
@@ -204,7 +263,7 @@ export function Screen({
           </View>
         </Header>
         <View style={[styles.cards, home && { marginTop: -40, gap: 16 }]}>{children}</View>
-      </ScrollView>
+      </Animated.ScrollView>
       {foot}
     </KeyboardAvoidingView>
   )
@@ -698,6 +757,15 @@ export const styles = StyleSheet.create({
   },
   scene: { position: 'absolute', right: 0, bottom: 0 },
   top: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bar: { position: 'absolute', top: 0, right: 0, left: 0, zIndex: 1 },
+  barFill: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: '#0d5b42',
+    borderBottomLeftRadius: 26,
+    borderBottomRightRadius: 26,
+  },
+  barRow: { position: 'absolute', right: 20, left: 20 },
+  barTitle: { flex: 1, alignItems: 'center', paddingHorizontal: 12 },
   logo: {
     width: 50,
     height: 40,

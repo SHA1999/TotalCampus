@@ -15,7 +15,7 @@ import {
 } from './glyphs'
 import type { Family, FamilyChild, FamilyInbox, FamilyRecord, Messages } from '@campus/contracts'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
-import { color, installed, lifted } from '../theme'
+import { color, installed, menuEdge, lifted } from '../theme'
 import { AlertsScreen } from './AlertsScreen'
 import { AttendanceScreen } from './AttendanceScreen'
 import { Button, Fill, Heading, Note, Press, TextButton, Txt, easeOut } from './basics'
@@ -257,7 +257,7 @@ function Menu({ tabs, active, go }: { tabs: Tab[]; active: number; go: Phone['go
       role="navigation"
       aria-label="Main"
       onLayout={measure}
-      style={[styles.menu, { bottom: 16 + bottom }]}
+      style={[styles.menu, { bottom: menuEdge(bottom) }]}
     >
       {tabs.map((tab, i) => (
         <Press
@@ -325,7 +325,7 @@ function useToast() {
       style={[
         styles.toast,
         {
-          bottom: 100 + bottom,
+          bottom: 84 + menuEdge(bottom),
           opacity: up,
           transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
         },

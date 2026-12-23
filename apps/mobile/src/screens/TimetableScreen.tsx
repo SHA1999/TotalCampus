@@ -60,7 +60,7 @@ export function TimetableScreen() {
                     aria-label={longDay(x)}
                     state={{ selected: on }}
                     onPress={() => setPicked(x)}
-                    style={[styles.day, x === now.day && styles.today]}
+                    style={[styles.day, x === now.day && !on && styles.today]}
                   >
                     {on && (
                       <View style={styles.dayFill}>

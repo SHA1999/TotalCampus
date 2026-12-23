@@ -1,3 +1,4 @@
+const { request } = require('node:http')
 const { getDefaultConfig } = require('expo/metro-config')
 
 const config = getDefaultConfig(__dirname)
@@ -8,4 +9,18 @@ config.resolver.resolveRequest = (context, name, platform) => {
   const own = /^react(\/|$)/.test(name)
   return resolve(own ? { ...context, originModulePath: __filename } : context, name, platform)
 }
+
+// `pnpm start:wifi`: passes the app's calls on to the demo, which only this computer can reach.
+if (process.env.TC_APP_WIFI === '1')
+  config.server.enhanceMiddleware = (metro) => (req, res, next) => {
+    if (!req.url.startsWith('/api/')) return metro(req, res, next)
+    const target = { host: '127.0.0.1', port: 3000, path: req.url, method: req.method }
+    const headers = { ...req.headers, host: '127.0.0.1:3000' }
+    const call = request({ ...target, headers }, (answer) => {
+      res.writeHead(answer.statusCode, answer.headers)
+      answer.pipe(res)
+    })
+    call.on('error', () => res.destroy())
+    req.pipe(call)
+  }
 module.exports = config

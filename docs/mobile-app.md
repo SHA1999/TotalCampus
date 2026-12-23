@@ -46,14 +46,26 @@ On an Android phone or an Android Studio virtual phone, install the test file. E
 
 ### See a change at once with Expo Go
 
-Install Expo Go on the phone, start the demo as above, then run:
+Start the demo as above. A saved file then shows on the phone within a second or two.
+
+**Android, by USB.** Expo installs the right Expo Go when you press **a**:
 
 ```
 adb reverse tcp:3000 tcp:3000
-pnpm --filter @campus/mobile start
+cd apps/mobile
+pnpm start
 ```
 
-Scan the code that it shows. The phone and the computer need the same Wi-Fi. A saved file shows on the phone within a second or two. An iPhone has no `adb`, so there change the server to the https address of a test site. The sign-in through Keycloak needs an installed app, because Expo Go does not own the address that the browser returns to.
+**iPhone, or Android without a cable.** Install Expo Go from the store and join the same Wi-Fi as the computer. Then:
+
+```
+cd apps/mobile
+pnpm start:wifi
+```
+
+Scan the code with the iPhone's camera, or inside Expo Go on Android. Expo passes the app's calls on to the demo, so anyone on that Wi-Fi can reach the demo's API while it runs. Use it on a network you trust and stop it when you finish. Pages of the full website do not open this way.
+
+The sign-in through Keycloak needs an installed app, because Expo Go does not own the address that the browser returns to.
 
 ### Build it yourself
 
@@ -82,6 +94,8 @@ Back goes one screen back and ends at Home. A menu item replaces what was open a
 
 - Green (`#0f6b4d` to `#0a4532`) is the only main colour. Icons use the same greens with one gold accent. The profile button shows the first letter of the name.
 - The motion rules follow Emil Kowalski's public [design engineering skill](https://github.com/emilkowalski/skills): custom ease-out curves, under 300 ms for controls, a small press on every button, and sheets that follow the finger and close on a flick.
+- The logo and the profile button stay at the top. As a page scrolls they move into a slim green bar, and its title appears between them.
+- The menu floats 16 points above the bottom, as in the design. On an iPhone with a line at the bottom it is 21, and on Android it stays clear of the system buttons.
 - Menu tabs only fade, because people use them all day.
 - Screens arrive and leave the way the phone's own apps do.
 
