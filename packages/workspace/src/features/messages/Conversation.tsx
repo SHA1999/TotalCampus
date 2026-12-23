@@ -5,17 +5,9 @@ import { Button } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '../../layouts/workspace'
 import { LoadingPanel } from '../../layouts/Loading'
+import { when } from '../../lib/format'
 import { useReport } from '../forms/shared'
 import './messages.css'
-
-const stamp = new Intl.DateTimeFormat('en-IN', {
-  day: 'numeric',
-  month: 'short',
-  hour: 'numeric',
-  minute: '2-digit',
-  timeZone: 'Asia/Kolkata',
-})
-export const when = (iso: string) => stamp.format(new Date(iso))
 
 // Threads for staff or a family. Each side names the other person.
 export function ThreadList({

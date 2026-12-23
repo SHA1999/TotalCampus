@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Platform } from 'react-native'
+import {
+  CommonActions,
+  StackActions,
+  createNavigationContainerRef,
+  type LinkingOptions,
+} from '@react-navigation/native'
 
 export const views = [
   'home',
@@ -18,70 +24,62 @@ export const views = [
   'profile',
 ] as const
 export type View = (typeof views)[number]
-// How a screen arrives: from the menu, one level deeper, or back.
-export type Move = 'first' | 'tab' | 'push' | 'pop'
-export type Route = { view: View; id?: string; move: Move; depth: number }
+export type Pages = Record<View, { id?: string } | undefined>
 
-// Where the back button goes when the screen was opened from a link.
+// The screen that lies under another when that one was opened from a link.
 const parents: Partial<Record<View, View>> = { subject: 'lessons', task: 'work', chat: 'messages' }
+export const under = (view: View): View => parents[view] ?? view
 
-const read = (move: Move): Route => {
-  const query = new URLSearchParams(window.location.search)
-  const view = views.find((x) => x === query.get('view')) ?? 'home'
-  return { view, id: query.get('id') ?? undefined, move, depth: window.history.state?.depth ?? 0 }
+export const pages = createNavigationContainerRef<Pages>()
+
+// Home, then what lies above it. Back always ends at Home, as on every phone.
+export const stack = (view: View, id?: string) => {
+  const above = [parents[view], view].filter((x): x is View => !!x && x !== 'home')
+  const routes = [
+    { name: 'home' as View },
+    ...above.map((name) => ({ name, params: name === view && id ? { id } : undefined })),
+  ]
+  return { index: routes.length - 1, routes }
 }
-const address = (view: View, id?: string) => {
-  const query = new URLSearchParams()
-  if (view !== 'home') query.set('view', view)
-  if (id) query.set('id', id)
-  return window.location.pathname + (query.size ? '?' + query : '')
-}
 
-// Each screen has an address, so the phone's own back button and links to a screen both work.
-export function useRoute() {
-  const [route, setRoute] = useState<Route>(() => read('first'))
-  const current = useRef(route)
-  const scrolls = useRef(new Map<number, number>())
-  const show = useCallback((next: Route) => {
-    scrolls.current.set(current.current.depth, window.scrollY)
-    current.current = next
-    setRoute(next)
-  }, [])
-
-  useEffect(() => {
-    const before = window.history.scrollRestoration
-    window.history.scrollRestoration = 'manual'
-    const moved = () => {
-      const next = read('pop')
-      show({ ...next, move: next.depth > current.current.depth ? 'push' : 'pop' })
-    }
-    window.addEventListener('popstate', moved)
-    return () => {
-      window.history.scrollRestoration = before
-      window.removeEventListener('popstate', moved)
-    }
-  }, [show])
-  // A new screen starts at the top. Going back returns to where it was.
-  useLayoutEffect(() => {
-    window.scrollTo(0, route.move === 'pop' ? (scrolls.current.get(route.depth) ?? 0) : 0)
-  }, [route])
-
-  const go = useCallback(
-    (view: View, id?: string, move: 'tab' | 'push' = 'push') => {
-      const at = current.current
-      if (at.view === view && at.id === id) return window.scrollTo({ top: 0, behavior: 'smooth' })
-      const depth = at.depth + 1
-      window.history.pushState({ depth }, '', address(view, id))
-      show({ view, id, move, depth })
-    },
-    [show],
+export function go(view: View, id: string | undefined, tab: boolean) {
+  const at = pages.getCurrentRoute()
+  if (at?.name === view && (at.params as { id?: string } | undefined)?.id === id) return
+  if (!tab) return pages.dispatch(StackActions.push(view, id ? { id } : undefined))
+  if (view === 'home') return pages.dispatch(StackActions.popToTop())
+  // A menu item replaces what was open above Home, so the app does not grow all day.
+  pages.dispatch((state) =>
+    CommonActions.reset({
+      ...state,
+      index: 1,
+      routes: [
+        state.routes[0],
+        { key: `${view}-${Date.now()}`, name: view, params: id ? { id } : undefined },
+      ],
+    }),
   )
-  const back = useCallback(() => {
-    const at = current.current
-    if (at.depth > 0) return window.history.back()
-    const view = parents[at.view] ?? 'home'
-    window.history.replaceState({ depth: 0 }, '', address(view))
-    show({ view, move: 'pop', depth: 0 })
-  }, [show])
-  return { route, go, back }
 }
+export const back = () => {
+  if (pages.canGoBack()) pages.goBack()
+}
+
+// On the website each screen has an address, such as /m?view=fees.
+export const linking: LinkingOptions<Pages> | undefined =
+  Platform.OS === 'web'
+    ? {
+        prefixes: [],
+        getStateFromPath: (path) => {
+          const query = new URLSearchParams(path.split('?')[1])
+          const view = views.find((x) => x === query.get('view')) ?? 'home'
+          return stack(view, query.get('id') ?? undefined)
+        },
+        getPathFromState: (state) => {
+          const { name, params } = state.routes[state.index ?? state.routes.length - 1]
+          const { id } = (params ?? {}) as { id?: string }
+          const query = new URLSearchParams()
+          if (name !== 'home') query.set('view', name)
+          if (id) query.set('id', id)
+          return '/m' + (query.size ? '?' + query : '')
+        },
+      }
+    : undefined

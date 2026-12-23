@@ -15,7 +15,7 @@ import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { ActionDialog, useNotice, useReport } from '@campus/workspace/features/forms/shared'
-import { when } from '@campus/workspace/features/messages/Conversation'
+import { when } from '@campus/workspace/lib/format'
 
 const tones: Record<DeliveryStatus, string> = {
   Delivered: 's4',

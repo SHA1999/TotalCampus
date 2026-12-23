@@ -11,7 +11,7 @@ import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useReport } from '@campus/workspace/features/forms/shared'
-import { when } from '@campus/workspace/features/messages/Conversation'
+import { when } from '@campus/workspace/lib/format'
 
 // Alerts for every linked child, and the events this parent wants on each channel.
 export function AlertsView({ changed }: { changed: () => void }) {

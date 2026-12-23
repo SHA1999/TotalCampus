@@ -3,17 +3,18 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  # Builds the Android test app and uses it on an emulator.
   android:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { level: '35', target: google_apis }
+          - { level: '35' }
+          - { level: '29' }
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       NEXT_TELEMETRY_DISABLED: "1"
+      EXPO_NO_TELEMETRY: "1"
       TURBO_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
@@ -26,17 +27,19 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
+          cache-dependency-path: pnpm-lock.yaml
       - run: npm install --global pnpm@11.25.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
       - run: pnpm --filter @campus/mobile run android
-      - run: ./gradlew assembleDebug --no-daemon
+      - run: ./gradlew assembleRelease --no-daemon
         working-directory: apps/mobile/android
       - uses: actions/upload-artifact@v4
         with:
           name: campusweave-test-app-${{ matrix.level }}
-          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 30
       - name: Let the emulator use the processor
         run: |
@@ -47,10 +50,10 @@ jobs:
         with:
           api-level: ${{ matrix.level }}
           arch: x86_64
-          target: ${{ matrix.target }}
+          target: google_apis
           profile: pixel_7
           disable-animations: true
-          script: pnpm test:android && node tests/android/look.mjs && adb shell dumpsys webviewupdate
+          script: "pnpm test:android; code=$?; node tests/android/look.mjs; exit $code"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

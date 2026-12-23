@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState } from 'react'
+import { View, type TextInputInstance } from 'react-native'
 import { request } from '@campus/api-client'
 import type { AppSettings, SchoolEntry, SignInResult } from '@campus/contracts'
-import { Problem } from '../screens/ui'
-import { beginSignIn } from './device'
-import type { Kept } from './kept'
-import { installed } from './server'
+import { Button, Field, Note, Small, TextButton, Txt } from '../screens/basics'
+import { Card, Initial, Problem, styles } from '../screens/ui'
+import { installed } from '../theme'
 import { Welcome } from './Welcome'
 
 export function SignIn({
@@ -12,7 +12,7 @@ export function SignIn({
   settings,
   notice,
   setNotice,
-  save,
+  begin,
   enter,
   change,
 }: {
@@ -20,11 +20,15 @@ export function SignIn({
   settings: AppSettings
   notice: string
   setNotice: (text: string) => void
-  save: (kept: Partial<Kept>) => Promise<void>
+  // Opens the school's sign-in page.
+  begin: () => Promise<void>
   enter: (token: string) => Promise<void>
   change: () => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
+  const [login, setLogin] = useState('')
+  const [password, setPassword] = useState('')
+  const second = useRef<TextInputInstance>(null)
   async function attempt(work: () => Promise<void>) {
     if (busy) return
     setBusy(true)
@@ -38,12 +42,7 @@ export function SignIn({
     }
   }
   // The built-in sign-in of a demo on this computer.
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const { login, password } = Object.fromEntries(new FormData(event.currentTarget)) as Record<
-      string,
-      string
-    >
+  function submit() {
     if (!login.trim() || !password) return setNotice('Enter your username and password.')
     void attempt(async () => {
       const result = await request<SignInResult>('login', undefined, {
@@ -59,59 +58,64 @@ export function SignIn({
   }
   return (
     <Welcome title={school.name} sub="Sign in as a parent or a student">
-      <section className="m-card">
-        <div className="m-school">
-          <span className="m-initial" aria-hidden>
-            {school.name[0].toUpperCase()}
-          </span>
-          <span className="m-row-text">
-            <strong>{school.name}</strong>
-            <small>Code {school.code}</small>
-          </span>
-          <button className="m-link" onClick={() => void change()}>
+      <Card label="Sign in" style={{ gap: 16 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Initial name={school.name} />
+          <View style={styles.rowText}>
+            <Txt weight={600}>{school.name}</Txt>
+            <Small>Code {school.code}</Small>
+          </View>
+          <TextButton style={{ alignSelf: 'center' }} onPress={() => void change()}>
             Change
-          </button>
-        </div>
+          </TextButton>
+        </View>
         {settings.signIn === 'local' ? (
-          <form className="m-form" onSubmit={submit} noValidate>
-            <label>
-              Username
-              <input
-                name="login"
-                autoComplete="username"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-              />
-            </label>
-            <label>
-              Password
-              <input name="password" type="password" autoComplete="current-password" />
-            </label>
+          <>
+            <Field
+              start
+              label="Username"
+              value={login}
+              onChangeText={setLogin}
+              onSubmitEditing={() => second.current?.focus()}
+              submitBehavior="submit"
+              enterKeyHint="next"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect={false}
+              spellCheck={false}
+            />
+            <Field
+              start
+              ref={second}
+              label="Password"
+              value={password}
+              onChangeText={setPassword}
+              onSubmitEditing={submit}
+              enterKeyHint="go"
+              secureTextEntry
+              autoCapitalize="none"
+              autoComplete="current-password"
+            />
             <Problem>{notice}</Problem>
-            <button className="m-button" disabled={busy}>
+            <Button disabled={busy} onPress={submit}>
               {busy ? 'Signing in…' : 'Sign in'}
-            </button>
-          </form>
+            </Button>
+          </>
         ) : (
-          <div className="m-form">
-            <p className="m-text">
+          <>
+            <Txt size={15.5}>
               Your school’s sign-in page opens in the browser. It brings you back here.
-            </p>
+            </Txt>
             <Problem>{notice}</Problem>
-            <button
-              className="m-button"
-              disabled={busy}
-              onClick={() => void attempt(() => beginSignIn(school, save))}
-            >
+            <Button disabled={busy} onPress={() => void attempt(begin)}>
               Sign in
-            </button>
-          </div>
+            </Button>
+          </>
         )}
-      </section>
-      <p className="m-note m-aside">
+      </Card>
+      <Note style={[styles.center, { paddingHorizontal: 14 }]}>
         Forgot your password or have no username? Ask the school office.
-      </p>
+      </Note>
     </Welcome>
   )
 }

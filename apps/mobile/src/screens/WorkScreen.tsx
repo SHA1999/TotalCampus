@@ -4,7 +4,7 @@ import { addDays, count, missed, waiting } from '@campus/workspace/lib/lectures'
 import { pretty } from '@campus/workspace/lib/format'
 import { firstName, usePhone } from './phone'
 import { useData } from './store'
-import { Card, Empty, Icon, Pending, Pill, Row, Screen, Segments, type Tone } from './ui'
+import { Card, Empty, Icon, List, Pending, Pill, Row, Screen, Segments, type Tone } from './ui'
 
 export function DuePill({ work: x, today }: { work: LearnerWork; today: string }) {
   const [tone, text]: [Tone, string] =
@@ -32,10 +32,10 @@ const kinds: Record<string, { title: string; kind: string }> = {
 }
 
 export function WorkScreen() {
-  const { child, parent, today, route, go } = usePhone()
+  const { child, parent, today, id, go } = usePhone()
   const { data, error, reload } = useData<Learning>('learning/students/' + child.id)
   const [view, setView] = useState<'todo' | 'done'>('todo')
-  const only = kinds[route.id ?? '']
+  const only = kinds[id ?? '']
   const work = (data?.work ?? []).filter((x) => !only || x.kind === only.kind)
   const todo = work.filter((x) => waiting(x, today)).sort((a, b) => a.due.localeCompare(b.due))
   const done = work
@@ -54,7 +54,7 @@ export function WorkScreen() {
         <Pending error={error} reload={reload} />
       ) : (
         <>
-          <Card label="Show" className="m-tight">
+          <Card label="Show" style={{ padding: 8 }}>
             <Segments
               label="Show"
               value={view}
@@ -67,7 +67,7 @@ export function WorkScreen() {
           </Card>
           {shown.length ? (
             <Card label={view === 'todo' ? 'To do' : 'Done'}>
-              <ul className="m-list">
+              <List>
                 {shown.map((x) => (
                   <Row
                     key={x.id}
@@ -81,7 +81,7 @@ export function WorkScreen() {
                     open={() => go('task', x.id)}
                   />
                 ))}
-              </ul>
+              </List>
             </Card>
           ) : (
             <Empty icon={only?.kind === 'Quiz' ? 'quiz' : 'homework'}>

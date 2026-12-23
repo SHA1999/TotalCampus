@@ -1,10 +1,27 @@
+import { StyleSheet, View } from 'react-native'
+import { Check } from './glyphs'
 import type { FamilyBill, FamilyInbox } from '@campus/contracts'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { count } from '@campus/workspace/lib/lectures'
 import { usePayment } from '@campus/workspace/features/payments/usePayment'
+import { color } from '../theme'
+import { Button, Heading, Note, Press, Small, Txt } from './basics'
 import { daysBetween, firstName, shortDay, usePhone } from './phone'
+import { Sheet } from './Sheet'
 import { useData } from './store'
-import { Card, Done, Empty, Icon, Pill, Problem, Row, Screen, Sheet } from './ui'
+import {
+  Card,
+  Disclosure,
+  Done,
+  Empty,
+  Icon,
+  List,
+  Pill,
+  Problem,
+  Row,
+  Screen,
+  styles as shared,
+} from './ui'
 
 const paidBy = (bill: FamilyBill) => {
   const last = bill.payments[bill.payments.length - 1]
@@ -34,88 +51,58 @@ export function FeesScreen() {
     >
       {!record.bills.length && <Empty icon="fees">No fee bills yet.</Empty>}
       {open.length > 0 && (
-        <Card label="To pay" className="m-due">
-          <div>
-            <small>{left < 0 ? `Was due ${shortDay(first)}` : `Due by ${shortDay(first)}`}</small>
+        <Card label="To pay">
+          <View style={styles.pair}>
+            <Small>{left < 0 ? `Was due ${shortDay(first)}` : `Due by ${shortDay(first)}`}</Small>
             <Pill tone={left < 0 ? 'bad' : 'warn'}>
               {left < 0 ? 'Overdue' : left ? count(left, 'day') + ' left' : 'Due today'}
             </Pill>
-          </div>
-          <strong>{exactMoney(due)}</strong>
+          </View>
+          <Txt size={36} weight={800} style={styles.sum}>
+            {exactMoney(due)}
+          </Txt>
           <Problem>{pay.error}</Problem>
           {canPay ? (
-            <button
-              className="m-button"
-              disabled={!chosen.length || pay.starting}
-              onClick={() => void pay.start()}
-            >
+            <Button disabled={!chosen.length || pay.starting} onPress={() => void pay.start()}>
               {pay.starting ? 'Opening payment…' : `Pay ${exactMoney(total)}`}
-            </button>
+            </Button>
           ) : (
-            <p className="m-note">
+            <Note>
               {parent
                 ? 'Pay at the school office.'
                 : 'A parent pays the fees from their own phone.'}
-            </p>
+            </Note>
           )}
         </Card>
       )}
       {open.length > 0 && (
         <Card title="Bills to pay">
-          <ul className="m-list">
+          <List>
             {open.map((bill) => (
-              <li key={bill.id}>
-                <label className="m-row m-bill">
-                  {canPay && (
-                    <input
-                      type="checkbox"
-                      checked={chosen.includes(bill)}
-                      onChange={(event) => pay.choose(bill.id, event.target.checked)}
-                    />
-                  )}
-                  <span className="m-row-text">
-                    <strong>{bill.label}</strong>
-                    <small>
-                      {bill.due < today ? 'Was due ' : 'Due '}
-                      {shortDay(bill.due)}
-                      {bill.paid > 0 && `, ${exactMoney(bill.paid)} already paid`}
-                    </small>
-                  </span>
-                  <b>{exactMoney(bill.outstanding)}</b>
-                </label>
-                <details className="m-details">
-                  <summary>What is in this bill</summary>
-                  {bill.items.map((item, i) => (
-                    <p key={i}>
-                      <span>{item.name}</span>
-                      <span>{exactMoney(item.amount)}</span>
-                    </p>
-                  ))}
-                  {bill.payments.map((x, i) => (
-                    <p key={'paid' + i}>
-                      <span>{x.kind === 'Payment' ? 'Paid' : 'Concession'}</span>
-                      <span>−{exactMoney(x.amount)}</span>
-                    </p>
-                  ))}
-                </details>
-              </li>
+              <Bill
+                key={bill.id}
+                bill={bill}
+                today={today}
+                chosen={canPay ? chosen.includes(bill) : undefined}
+                choose={(on) => pay.choose(bill.id, on)}
+              />
             ))}
-          </ul>
+          </List>
         </Card>
       )}
       {settled.length > 0 && (
         <Card title="Paid">
-          <ul className="m-list">
+          <List>
             {settled.map((bill) => (
               <Row
                 key={bill.id}
                 start={<Icon name="fees" />}
                 title={bill.label}
                 sub={paidBy(bill)}
-                end={<b className="m-amount">{exactMoney(bill.amount)}</b>}
+                end={<Txt weight={700}>{exactMoney(bill.amount)}</Txt>}
               />
             ))}
-          </ul>
+          </List>
         </Card>
       )}
       {(checkout || paid !== undefined) && (
@@ -130,36 +117,30 @@ export function FeesScreen() {
           {(dismiss) =>
             checkout ? (
               <>
-                <h2>Sandbox payment</h2>
-                <p>
+                <Heading size={22} weight={800}>
+                  Sandbox payment
+                </Heading>
+                <Txt tone={color.muted}>
                   This school uses the payment sandbox. It copies Razorpay test mode, and no money
                   moves.
-                </p>
-                <strong className="m-sum">{exactMoney(checkout.order.amount)}</strong>
+                </Txt>
+                <Txt size={36} weight={800} style={styles.sum}>
+                  {exactMoney(checkout.order.amount)}
+                </Txt>
                 <Problem>{checkout.error}</Problem>
-                <button
-                  className="m-button"
-                  disabled={checkout.busy}
-                  onClick={() => void pay.simulate('success')}
-                >
+                <Button disabled={checkout.busy} onPress={() => void pay.simulate('success')}>
                   {checkout.busy ? 'Paying…' : 'Pay (test)'}
-                </button>
-                <button
-                  className="m-button soft"
-                  disabled={checkout.busy}
-                  onClick={() => void pay.simulate('failure')}
-                >
+                </Button>
+                <Button soft disabled={checkout.busy} onPress={() => void pay.simulate('failure')}>
                   Make it fail
-                </button>
+                </Button>
               </>
             ) : (
               <>
                 <Done title={exactMoney(paid ?? 0) + ' paid'}>
                   Fees for {firstName(child.name)}. The receipt is in Alerts.
                 </Done>
-                <button className="m-button" onClick={dismiss}>
-                  Done
-                </button>
+                <Button onPress={dismiss}>Done</Button>
               </>
             )
           }
@@ -168,3 +149,88 @@ export function FeesScreen() {
     </Screen>
   )
 }
+
+function Bill({
+  bill,
+  today,
+  chosen,
+  choose,
+}: {
+  bill: FamilyBill
+  today: string
+  // Undefined when this person cannot pay.
+  chosen?: boolean
+  choose: (on: boolean) => void
+}) {
+  const line = (
+    <>
+      {chosen !== undefined && (
+        <View style={[styles.box, chosen && styles.ticked]}>
+          {chosen && <Check size={16} strokeWidth={3.5} color={color.white} />}
+        </View>
+      )}
+      <View style={shared.rowText}>
+        <Txt weight={600}>{bill.label}</Txt>
+        <Small>
+          {bill.due < today ? 'Was due ' : 'Due '}
+          {shortDay(bill.due)}
+          {bill.paid > 0 && `, ${exactMoney(bill.paid)} already paid`}
+        </Small>
+      </View>
+      <Txt weight={700}>{exactMoney(bill.outstanding)}</Txt>
+    </>
+  )
+  const parts = [
+    ...bill.items.map((x) => [x.name, exactMoney(x.amount)]),
+    ...bill.payments.map((x) => [
+      x.kind === 'Payment' ? 'Paid' : 'Concession',
+      '−' + exactMoney(x.amount),
+    ]),
+  ]
+  return (
+    <View style={{ paddingBottom: 6 }}>
+      {chosen === undefined ? (
+        <View style={shared.row}>{line}</View>
+      ) : (
+        <Press
+          fade
+          role="checkbox"
+          state={{ checked: chosen }}
+          onPress={() => choose(!chosen)}
+          style={shared.row}
+        >
+          {line}
+        </Press>
+      )}
+      <Disclosure title="What is in this bill">
+        {parts.map(([name, amount], i) => (
+          <View key={i} style={styles.pair}>
+            <Note style={{ flex: 1 }}>{name}</Note>
+            <Note>{amount}</Note>
+          </View>
+        ))}
+      </Disclosure>
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  pair: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingVertical: 3,
+  },
+  sum: { letterSpacing: -0.7 },
+  box: {
+    width: 24,
+    height: 24,
+    borderWidth: 2,
+    borderColor: '#9aa6bc',
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ticked: { borderColor: color.green, backgroundColor: color.green },
+})

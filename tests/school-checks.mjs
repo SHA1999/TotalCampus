@@ -131,16 +131,11 @@ export async function schoolTests({ t, call, url, a, b }) {
     assert.equal((await call('auth/app/login?school=MAPLE')).status, 404)
   })
 
-  await t.test('Only the phone app may call from another origin, without cookies', async () => {
-    const ask = (origin, method = 'OPTIONS') =>
-      fetch(url + '/public/schools/MAPLE', { method, headers: { origin } })
-    for (const origin of ['https://localhost', 'capacitor://localhost']) {
-      const answer = await ask(origin)
-      assert.equal(answer.status, 204)
-      assert.equal(answer.headers.get('access-control-allow-origin'), origin)
-      assert.equal(answer.headers.get('access-control-allow-credentials'), null)
+  await t.test('No web page of another address may read the API', async () => {
+    // The phone app is no web page, so it needs no exception.
+    for (const origin of ['https://evil.example', 'https://localhost', 'null']) {
+      const answer = await fetch(url + '/public/schools/MAPLE', { headers: { origin } })
+      assert.equal(answer.headers.get('access-control-allow-origin'), null)
     }
-    for (const origin of ['https://evil.example', 'https://localhost.evil.example', 'null'])
-      assert.equal((await ask(origin, 'GET')).headers.get('access-control-allow-origin'), null)
   })
 }

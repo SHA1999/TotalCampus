@@ -8,9 +8,14 @@ export const sessionEnded = 'campus:session-ended'
 let server = ''
 // Set by the phone app, where a file or web page opens outside the app.
 let outside: ((url: string) => void) | undefined
+// Told when the server no longer accepts the sign-in. The website listens for `sessionEnded` instead.
+let ended: (() => void) | undefined
 export function connect(origin: string, open: (url: string) => void) {
   server = origin
   outside = open
+}
+export function whenEnded(listener?: () => void) {
+  ended = listener
 }
 export const apiUrl = (path: string) => server + '/api/' + path
 export const openOutside = () => outside
@@ -62,16 +67,25 @@ export async function request<T>(
   if (!response.ok) {
     const info = await response.json().catch(() => null)
     const message = info?.message || unavailable
-    if (response.status === 401 || /membership is inactive/.test(message))
+    if (response.status === 401 || /membership is inactive/.test(message)) {
+      ended?.()
       globalThis.dispatchEvent?.(new Event(sessionEnded))
+    }
     throw new Refused(message, response.status)
   }
   return response.json()
 }
 
+// A browser's File fits this. The phone app reads each part from the phone's storage.
+export type Source = {
+  name: string
+  size: number
+  slice: (from: number, to: number) => Blob | Promise<BodyInit>
+}
+
 // Sends a file in parts, so a video does not depend on one long request. Returns the ID of the stored file.
 export async function upload(
-  file: File,
+  file: Source,
   token: string,
   id: string,
   progress: (done: number) => void,
@@ -84,7 +98,7 @@ export async function upload(
   })
   for (let at = 0, part = 0; at < file.size; at += size, part++) {
     for (let attempt = 1; ; attempt++) {
-      signal.throwIfAborted()
+      if (signal.aborted) throw Error('Stopped')
       const response = await fetch(apiUrl(`learning/files/${id}/parts/${part}`), {
         method: 'POST',
         headers: {
@@ -92,7 +106,7 @@ export async function upload(
           ...(token ? { Authorization: 'Bearer ' + token } : {}),
           'Content-Type': 'application/octet-stream',
         },
-        body: file.slice(at, at + size),
+        body: await file.slice(at, Math.min(file.size, at + size)),
         signal,
       }).catch(() => null)
       if (response?.ok) break

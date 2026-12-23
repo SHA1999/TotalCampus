@@ -1,0 +1,97 @@
+// Uses an Android phone the way a person does: finds words on the screen, taps and types.
+import { execFileSync } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
+
+export const adb = (...args) =>
+  execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: 'pipe' })
+export const quiet = (...args) => {
+  try {
+    return adb(...args)
+  } catch (err) {
+    return String(err.stdout ?? '') + String(err.stderr ?? '')
+  }
+}
+
+const plain = (text) =>
+  text
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replaceAll('&quot;', '"')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&apos;', "'")
+    .replaceAll('&amp;', '&')
+
+// Everything on the screen that has words, with its place.
+export function read() {
+  const said = quiet('shell', 'uiautomator', 'dump', '/data/local/tmp/screen.xml')
+  if (!/dumped/i.test(said)) return []
+  return [...quiet('shell', 'cat', '/data/local/tmp/screen.xml').matchAll(/<node [^>]*>/g)].map(
+    ([node]) => {
+      const get = (name) => plain(node.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? '')
+      const [left, top, right, bottom] = get('bounds').match(/\d+/g).map(Number)
+      return {
+        words: [get('text'), get('content-desc')].filter(Boolean),
+        kind: get('class').split('.').pop(),
+        checked: get('checked') === 'true',
+        x: Math.round((left + right) / 2),
+        y: Math.round((top + bottom) / 2),
+        top,
+        height: bottom - top,
+      }
+    },
+  )
+}
+const fits = (node, wanted) =>
+  node.height > 0 &&
+  node.words.some((x) => (typeof wanted === 'string' ? x === wanted : wanted.test(x)))
+
+export async function see(wanted, { seconds = 45, kind } = {}) {
+  const end = Date.now() + seconds * 1000
+  let screen = []
+  while (Date.now() < end) {
+    screen = read()
+    const found = screen.find((x) => fits(x, wanted) && (!kind || x.kind === kind))
+    if (found) return found
+    await delay(400)
+  }
+  const words = screen.flatMap((x) => x.words).join(' | ')
+  throw Error(`"${wanted}" did not appear. On the screen: ${words}`)
+}
+export async function gone(wanted, seconds = 20) {
+  const end = Date.now() + seconds * 1000
+  while (Date.now() < end) {
+    const screen = read()
+    if (screen.length && !screen.some((x) => fits(x, wanted))) return
+    await delay(400)
+  }
+  throw Error(`"${wanted}" stayed on the screen`)
+}
+
+const [, width, height] = adb('shell', 'wm', 'size')
+  .match(/(\d+)x(\d+)/)
+  .map(Number)
+// Taps something. Scrolls first when it lies under the menu at the bottom.
+export async function tap(wanted, { low = false, ...options } = {}) {
+  for (let turn = 0; ; turn++) {
+    const { x, y } = await see(wanted, options)
+    if (low || y < height * 0.86 || turn === 4) return void adb('shell', 'input', 'tap', x, y)
+    const middle = String(width / 2)
+    adb('shell', 'input', 'swipe', middle, height * 0.6, middle, height * 0.35, '400')
+    await delay(700)
+  }
+}
+export async function type(label, text) {
+  await tap(label, { kind: 'EditText' })
+  await delay(800)
+  adb('shell', 'input', 'text', text)
+  await delay(500)
+}
+export const back = () => adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+export async function shot(path) {
+  await delay(900)
+  writeFileSync(
+    path,
+    execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 }),
+  )
+}

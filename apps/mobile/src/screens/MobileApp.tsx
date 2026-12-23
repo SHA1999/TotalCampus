@@ -1,34 +1,40 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
+import { Animated, AppState, StyleSheet, View as Box } from 'react-native'
+import { NavigationContainer, type ParamListBase, type RouteProp } from '@react-navigation/native'
+import { createNativeStackNavigator } from '@react-navigation/native-stack'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
-  BarChart3,
   BookOpen,
   CalendarDays,
+  ChartColumn,
   Check,
   ClipboardList,
   House,
   WalletCards,
   type LucideIcon,
-} from 'lucide-react'
+} from './glyphs'
 import type { Family, FamilyChild, FamilyInbox, FamilyRecord, Messages } from '@campus/contracts'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { color, installed, lifted } from '../theme'
 import { AlertsScreen } from './AlertsScreen'
 import { AttendanceScreen } from './AttendanceScreen'
+import { Button, Fill, Heading, Note, Press, TextButton, Txt, easeOut } from './basics'
 import { FeesScreen } from './FeesScreen'
 import { HomeScreen } from './HomeScreen'
 import { LessonsScreen, SubjectScreen } from './LessonsScreen'
 import { ChatScreen, MessagesScreen } from './MessagesScreen'
-import { PhoneContext, type Phone } from './phone'
+import { PhoneContext, usePhone, type Phone } from './phone'
 import { ProfileScreen } from './ProfileScreen'
 import { ResultsScreen } from './ResultsScreen'
-import { useRoute, type View } from './route'
+import { back, go, linking, pages, stack, under, views, type Pages, type View } from './route'
 import { BusScreen, NoticesScreen } from './SchoolScreens'
 import { Store, StoreContext, useData, useToken } from './store'
 import { TaskScreen } from './TaskScreen'
 import { TimetableScreen } from './TimetableScreen'
-import { Pending } from './ui'
+import { Alone, Card, Pending, styles as shared, useSlide } from './ui'
 import { WorkScreen } from './WorkScreen'
 
-const screens: Record<View, () => React.ReactNode> = {
+const screens: Record<View, ComponentType> = {
   home: HomeScreen,
   timetable: TimetableScreen,
   lessons: LessonsScreen,
@@ -58,10 +64,12 @@ const parentTabs: Tab[] = [
   home,
   { view: 'attendance', label: 'Attendance', Icon: CalendarDays },
   { view: 'fees', label: 'Fees', Icon: WalletCards },
-  { view: 'results', label: 'Results', Icon: BarChart3 },
+  { view: 'results', label: 'Results', Icon: ChartColumn },
 ]
-// Screens below a menu item keep that item marked.
-const under: Partial<Record<View, View>> = { subject: 'lessons', task: 'work' }
+const isTab = (parent: boolean, view: View) =>
+  (parent ? parentTabs : studentTabs).some((x) => x.view === view)
+
+const Stack = createNativeStackNavigator<Pages>()
 
 // The phone app for students and parents. It uses the same records and rules as the portal and LMS.
 export function MobileApp() {
@@ -69,48 +77,60 @@ export function MobileApp() {
   const store = useMemo(() => new Store(token), [token])
   return (
     <StoreContext.Provider value={store}>
-      <div className="m-app">
-        <FamilyApp />
-      </div>
+      <FamilyApp />
     </StoreContext.Provider>
   )
 }
 
-const remembered = 'tc-phone-student'
+// The child that was last shown. A reload of the web page keeps it, and so does the running app.
+const key = 'tc-phone-student'
+let last: string | null = null
+const remembered = () => (installed ? last : sessionStorage.getItem(key))
+const remember = (id: string) => {
+  if (installed) last = id
+  else sessionStorage.setItem(key, id)
+}
+
 function FamilyApp() {
   const { data, error, reload } = useData<Family>('portal')
-  const [chosen, setChosen] = useState(() => sessionStorage.getItem(remembered))
+  const [chosen, setChosen] = useState(() => ({
+    id: remembered(),
+    view: undefined as View | undefined,
+  }))
   const { signOut } = useWorkspace()
   if (!data)
     return (
-      <div className="m-start">
+      <Alone>
         <Pending error={error} reload={reload} />
-      </div>
+      </Alone>
     )
-  const child = data.children.find((x) => x.id === chosen) ?? data.children[0]
+  const child = data.children.find((x) => x.id === chosen.id) ?? data.children[0]
   if (!child)
     return (
-      <div className="m-start">
-        <section className="m-card m-empty">
-          <h1>No student linked yet</h1>
-          <p>Ask the school office to verify your sign-in and link it to a student.</p>
-          <button className="m-button soft" onClick={() => void reload()}>
+      <Alone>
+        <Card label="No student" style={shared.empty}>
+          <Heading level={1}>No student linked yet</Heading>
+          <Note style={shared.center}>
+            Ask the school office to verify your sign-in and link it to a student.
+          </Note>
+          <Button soft style={shared.wide} onPress={() => void reload()}>
             Check again
-          </button>
-          <button className="m-link" onClick={() => void signOut()}>
+          </Button>
+          <TextButton style={{ alignSelf: 'center' }} onPress={() => void signOut()}>
             Sign out
-          </button>
-        </section>
-      </div>
+          </TextButton>
+        </Card>
+      </Alone>
     )
   return (
     <ChildApp
       key={child.id}
       family={data}
       child={child}
-      choose={(id) => {
-        sessionStorage.setItem(remembered, id)
-        setChosen(id)
+      start={chosen.view}
+      choose={(id, view) => {
+        remember(id)
+        setChosen({ id, view })
       }}
     />
   )
@@ -119,27 +139,28 @@ function FamilyApp() {
 function ChildApp({
   family,
   child,
+  start,
   choose,
 }: {
   family: Family
   child: FamilyChild
-  choose: (id: string) => void
+  start?: View
+  choose: Phone['choose']
 }) {
   const { data: session } = useWorkspace()
-  const { route, go, back } = useRoute()
   const record = useData<FamilyRecord>('portal/students/' + child.id)
   const inbox = useData<FamilyInbox>('portal/notifications')
   const messages = useData<Messages>('messages')
-  const { shown, toast } = useToast()
+  const { toast, shown } = useToast()
+  const [view, setView] = useState<View>(start ?? 'home')
   const parent = child.relationship !== null
-  const tabs = parent ? parentTabs : studentTabs
-  const tab = tabs.some((x) => x.view === route.view)
+  const look = () => setView((pages.getCurrentRoute()?.name as View | undefined) ?? 'home')
   useFresh(['portal', 'portal/students/' + child.id, 'portal/notifications', 'messages'])
   if (!record.data)
     return (
-      <div className="m-start">
+      <Alone>
         <Pending error={record.error} reload={record.reload} />
-      </div>
+      </Alone>
     )
   const phone: Phone = {
     family,
@@ -155,81 +176,167 @@ function ChildApp({
     messages: parent
       ? (messages.data?.threads.filter((x) => x.unread && x.studentId === child.id).length ?? 0)
       : 0,
-    route,
-    tab,
-    go: (view, id) => go(view, id, tabs.some((x) => x.view === view) ? 'tab' : 'push'),
+    tab: false,
+    go: (next, id) => go(next, id, isTab(parent, next)),
     back,
     choose,
     toast,
   }
-  const Current = screens[route.view]
   return (
     <PhoneContext.Provider value={phone}>
-      <Current key={route.view + (route.id ?? '') + route.depth} />
-      {route.view !== 'chat' && (
+      <NavigationContainer
+        ref={pages}
+        linking={linking}
+        initialState={start && stack(start)}
+        documentTitle={{ enabled: false }}
+        onReady={look}
+        onStateChange={look}
+      >
+        <Stack.Navigator
+          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.ground } }}
+        >
+          {views.map((name) => (
+            <Stack.Screen
+              key={name}
+              name={name}
+              component={Page}
+              // Menu items only fade, because people use them all day.
+              options={isTab(parent, name) ? { animation: 'fade' } : undefined}
+            />
+          ))}
+        </Stack.Navigator>
+      </NavigationContainer>
+      {view !== 'chat' && (
         <Menu
-          tabs={tabs}
-          active={tabs.findIndex((x) => x.view === (under[route.view] ?? route.view))}
+          tabs={parent ? parentTabs : studentTabs}
+          active={(parent ? parentTabs : studentTabs).findIndex((x) => x.view === under(view))}
           go={phone.go}
         />
       )}
-      <div className="m-toast" role="status" data-shown={shown.on}>
-        <Check size={17} aria-hidden />
-        {shown.text}
-      </div>
+      {shown}
     </PhoneContext.Provider>
   )
 }
 
-// The floating menu. A green copy of the items lies on top and is cut to the active one,
-// so the label and its background change colour together while the pill slides.
+// Tells each screen which one it is.
+function Page({ route }: { route: RouteProp<ParamListBase> }) {
+  const phone = usePhone()
+  const view = route.name as View
+  const Current = screens[view]
+  const { id } = (route.params ?? {}) as { id?: string }
+  return (
+    <PhoneContext.Provider value={{ ...phone, id, tab: isTab(phone.parent, view) }}>
+      <Current />
+    </PhoneContext.Provider>
+  )
+}
+
+// The floating menu. A green copy of the items slides inside the pill in the other direction,
+// so the label and its background change colour together.
 function Menu({ tabs, active, go }: { tabs: Tab[]; active: number; go: Phone['go'] }) {
+  const { bottom } = useSafeAreaInsets()
   const last = useRef(0)
   if (active >= 0) last.current = active
-  const items = (copy: boolean) =>
-    tabs.map(({ view, label, Icon }, i) => {
-      const inside = (
-        <>
-          <Icon size={22} strokeWidth={copy ? 2 : 1.8} aria-hidden />
-          {label}
-        </>
-      )
-      return copy ? (
-        <span key={view}>{inside}</span>
-      ) : (
-        <button
-          key={view}
-          aria-current={i === active ? 'page' : undefined}
-          onClick={() => go(view)}
-        >
-          {inside}
-        </button>
-      )
-    })
-  return (
-    <nav className="m-menu" aria-label="Main">
-      <div>{items(false)}</div>
-      <div
-        className="m-menu-active"
-        aria-hidden
-        data-shown={active >= 0}
-        style={{ '--at': last.current, '--rest': tabs.length - 1 - last.current } as CSSProperties}
+  const { width, measure, place } = useSlide(last.current, tabs.length, 12)
+  const item = ({ label, Icon }: Tab, on: boolean) => (
+    <>
+      <Icon size={22} strokeWidth={on ? 2 : 1.8} color={on ? color.white : color.muted} />
+      <Txt
+        size={11.5}
+        weight={600}
+        tone={on ? color.white : color.muted}
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.15}
       >
-        {items(true)}
-      </div>
-    </nav>
+        {label}
+      </Txt>
+    </>
+  )
+  return (
+    <Box
+      role="navigation"
+      aria-label="Main"
+      onLayout={measure}
+      style={[styles.menu, { bottom: 16 + bottom }]}
+    >
+      {tabs.map((tab, i) => (
+        <Press
+          key={tab.view}
+          fade
+          aria-label={tab.label}
+          state={{ selected: i === active }}
+          onPress={() => go(tab.view)}
+          style={[styles.item, { flex: 1 }]}
+        >
+          {item(tab, false)}
+        </Press>
+      ))}
+      <Animated.View
+        aria-hidden
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+        style={[
+          styles.window,
+          { width, opacity: active >= 0 ? 1 : 0, transform: [{ translateX: place }] },
+        ]}
+      >
+        <Fill />
+        <Animated.View
+          style={[styles.copy, { transform: [{ translateX: Animated.multiply(place, -1) }] }]}
+        >
+          {tabs.map((tab) => (
+            <Box key={tab.view} style={[styles.item, { width }]}>
+              {item(tab, true)}
+            </Box>
+          ))}
+        </Animated.View>
+      </Animated.View>
+    </Box>
   )
 }
 
 function useToast() {
-  const [shown, setShown] = useState({ text: '', on: false })
+  const [text, setText] = useState('')
+  const { bottom } = useSafeAreaInsets()
+  const up = useRef(new Animated.Value(0)).current
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const toast = useCallback((text: string) => {
-    clearTimeout(timer.current)
-    setShown({ text, on: true })
-    timer.current = setTimeout(() => setShown({ text, on: false }), 2600)
-  }, [])
+  const toast = useCallback(
+    (next: string) => {
+      clearTimeout(timer.current)
+      const move = (toValue: number) =>
+        Animated.timing(up, {
+          toValue,
+          duration: 220,
+          easing: easeOut,
+          useNativeDriver: installed,
+        }).start()
+      setText(next)
+      move(1)
+      timer.current = setTimeout(() => move(0), 2600)
+    },
+    [up],
+  )
   useEffect(() => () => clearTimeout(timer.current), [])
+  const shown = (
+    <Animated.View
+      role="status"
+      aria-live="polite"
+      pointerEvents="none"
+      style={[
+        styles.toast,
+        {
+          bottom: 100 + bottom,
+          opacity: up,
+          transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
+        },
+      ]}
+    >
+      <Check size={17} color={color.white} />
+      <Txt weight={600} tone={color.white}>
+        {text}
+      </Txt>
+    </Animated.View>
+  )
   return { shown, toast }
 }
 
@@ -240,11 +347,53 @@ function useFresh(paths: string[]) {
   latest.current = loads
   useEffect(() => {
     let left = 0
-    const changed = () => {
-      if (document.hidden) left = Date.now()
-      else if (left && Date.now() - left > 60000) latest.current.forEach((load) => void load())
-    }
-    document.addEventListener('visibilitychange', changed)
-    return () => document.removeEventListener('visibilitychange', changed)
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') left ||= Date.now()
+      else {
+        if (left && Date.now() - left > 60000) latest.current.forEach((load) => void load())
+        left = 0
+      }
+    })
+    return () => listener.remove()
   }, [])
 }
+
+const styles = StyleSheet.create({
+  menu: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    flexDirection: 'row',
+    padding: 6,
+    borderRadius: 999,
+    backgroundColor: color.white,
+    boxShadow: lifted,
+  },
+  item: {
+    minHeight: 54,
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  window: {
+    position: 'absolute',
+    top: 6,
+    bottom: 6,
+    left: 6,
+    overflow: 'hidden',
+    borderRadius: 999,
+  },
+  copy: { flexDirection: 'row' },
+  toast: {
+    position: 'absolute',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 11,
+    paddingHorizontal: 18,
+    borderRadius: 999,
+    backgroundColor: color.text,
+  },
+})

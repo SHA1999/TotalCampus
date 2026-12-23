@@ -1,96 +1,127 @@
-// Installs the test build on a connected Android phone or emulator and signs in as a parent.
-// Run pnpm build and gradlew assembleDebug first. Needs adb and, for the demo server, free ports.
+// Installs the test build on a connected Android phone or emulator and uses it as a family does.
+// Build it first, as docs/mobile-app.md shows. Needs adb and, for the demo server, free ports.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import { _android } from 'playwright'
 import { addLearningDemo, logins } from '../../tools/learning-demo.mjs'
 import { origin, password, startCampus } from '../e2e/harness.mjs'
+import { adb, back, gone, quiet, see, shot, tap, type } from './phone.mjs'
 
 const pkg = 'app.campusweave.family'
-const apk = 'apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk'
+const apk = 'apps/mobile/android/app/build/outputs/apk/release/app-release.apk'
 const shots = '.local/android'
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8' })
+const picture = (name) => shot(`${shots}/${name}.png`)
 
 mkdirSync(shots, { recursive: true })
 const campus = await startCampus()
-let device
-const shot = (name) => device.screenshot({ path: `${shots}/${name}.png` })
 try {
   await addLearningDemo(campus.call)
-  ;[device] = await _android.devices()
-  assert.ok(device, 'No Android device. Start an emulator or connect a phone.')
-  device.setDefaultTimeout(60000)
-  console.log('Device', device.model(), adb('shell', 'getprop', 'ro.build.version.release').trim())
-  // The app's usual test address, 127.0.0.1:3000, reaches the demo on this computer.
-  adb('reverse', 'tcp:3000', 'tcp:' + new URL(origin).port)
-  spawnQuiet('uninstall', pkg)
+  console.log('Android', adb('shell', 'getprop', 'ro.build.version.release').trim())
+  quiet('uninstall', pkg)
   adb('install', '-r', apk)
-  const open = async () => {
-    adb('shell', 'am', 'start', '-W', '-n', pkg + '/.MainActivity')
-    const view = await device.webView({ pkg })
-    const page = await view.page()
-    page.setDefaultTimeout(60000)
-    return page
+  quiet('logcat', '-c')
+  const open = () => adb('shell', 'am', 'start', '-W', '-n', pkg + '/.MainActivity')
+  // The app's usual test address, 127.0.0.1:3000, reaches the demo on this computer.
+  const plug = () => adb('reverse', 'tcp:3000', 'tcp:' + new URL(origin).port)
+  const unplug = () => quiet('reverse', '--remove', 'tcp:3000')
+  const step = (name) => console.log('✔', name)
+  const signIn = async (login) => {
+    await type('Username', login)
+    await type('Password', password)
+    adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
   }
 
-  let page = await open()
-  await page.getByRole('heading', { name: 'Find your school' }).waitFor()
-  await delay(1500)
-  await shot('1-school-code')
-  await page.getByLabel('School code').fill('maple')
-  await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('heading', { name: 'Maple Grove School' }).waitFor()
-  await delay(1000)
-  await shot('2-sign-in')
-  await page.getByLabel('Username').fill(logins.parent)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await page.getByRole('heading', { name: 'Hello Suresh' }).waitFor()
-  await delay(1500)
-  await shot('3-home')
-  // The header must stay clear of the phone's own status bar.
-  const top = await page.locator('.m-top').evaluate((x) => x.getBoundingClientRect().top)
-  console.log('Header starts at', top)
+  unplug()
+  open()
+  await see('Find your school', { seconds: 90 })
+  await picture('01-school-code')
+  await type('School code', 'maple')
+  adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
+  await see(/cannot be reached/)
+  plug()
+  await tap('Continue')
+  await see('Maple Grove School')
+  await picture('02-sign-in')
+  step('Finds the school with its code, also after a lost connection')
 
-  // Android's back button goes one screen back, then leaves the app.
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Fees' }).click()
-  await page.getByRole('heading', { name: 'Fees', level: 1 }).waitFor()
-  await delay(800)
-  await shot('4-fees')
-  adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
-  await page.getByRole('heading', { name: 'Hello Suresh' }).waitFor()
+  await signIn(logins.parent)
+  await see('Hello Suresh')
+  await picture('03-home')
+  await tap('Fees', { low: true })
+  await see('Bills to pay')
+  await picture('04-fees')
+  await tap(/^Pay ₹/)
+  await tap('Pay (test)')
+  await see(/₹.* paid$/)
+  await picture('05-paid')
+  await tap('Done')
+  await see(/^Paid online on/)
+  step('Pays a bill in the sandbox')
 
-  // Closed by the phone and opened again: no sign-in.
+  // Android's back button goes one screen back.
+  back()
+  await see('Hello Suresh')
+  await tap('Attendance', { low: true })
+  await picture('06-attendance')
+  await tap('Ask for leave')
+  await tap('Not well')
+  await picture('07-leave')
+  await tap('Send request')
+  await see('Leave asked for')
+  // The back button closes the sheet and stays on the page.
+  back()
+  await gone('Leave asked for')
+  await see('Attendance')
+  step('Asks for leave')
+
+  // Closed by the phone and opened again without a connection, then with one.
   adb('shell', 'am', 'force-stop', pkg)
-  await delay(2000)
-  page = await open()
-  await page.getByRole('heading', { name: 'Hello Suresh' }).waitFor()
+  unplug()
+  open()
+  await see(/cannot be reached/, { seconds: 60 })
+  plug()
+  await tap('Try again')
+  await see('Hello Suresh')
+  step('Stays signed in')
 
   // The address that the sign-in page returns to opens this app, and a made-up one does nothing.
   const link = 'campusweave://signed-in?state=unknown'
   const started = adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', link)
   assert.match(started, new RegExp(pkg.replaceAll('.', '\\.')))
-  await page.getByRole('heading', { name: 'Hello Suresh' }).waitFor()
+  await see('Hello Suresh')
+  step('Ignores a sign-in that it did not start')
 
-  await page.getByRole('button', { name: /^Profile/ }).click()
-  await page.getByRole('button', { name: 'Sign out' }).click()
-  await page.getByLabel('Username').waitFor()
+  await tap(/^Profile/)
+  await tap('Sign out')
+  await see('Username')
+  await signIn(logins.student)
+  await see('Hello Tanvi')
+  await picture('08-student')
+  await tap('Timetable', { low: true })
+  await see('Classes', { seconds: 5 }).catch(() => see(/^Week of/))
+  await picture('09-timetable')
+  step('Signs out, and in as someone else')
+
+  writeFileSync(shots + '/torch.txt', 'A torch, a ruler and thick card.')
+  adb('push', shots + '/torch.txt', '/sdcard/Download/torch.txt')
+  await tap('Classwork', { low: true })
+  await tap('Draw a shadow experiment')
+  await tap('Add a photo or file')
+  await delay(3000)
+  await picture('10-files')
+  await tap(/^torch(\.txt)?$/, { low: true })
+  await see('torch.txt')
+  await see('1 KB')
+  await picture('11-answer')
+  await tap('Hand in')
+  await see('Handed in')
+  await picture('12-handed-in')
+  step('Hands in a file')
   console.log('Android app passed')
 } catch (err) {
-  if (device) await shot('failure').catch(() => undefined)
-  console.error(spawnQuiet('logcat', '-d', '-t', '400', '*:W'))
+  await shot(shots + '/failure.png').catch(() => undefined)
+  console.error(quiet('logcat', '-d', '-t', '300', '*:W'))
   throw err
 } finally {
-  await device?.close()
   await campus.stop()
-}
-
-function spawnQuiet(...args) {
-  try {
-    return adb(...args)
-  } catch (err) {
-    return String(err.stdout ?? '')
-  }
 }

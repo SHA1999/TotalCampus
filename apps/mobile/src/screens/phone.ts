@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { Family, FamilyChild, FamilyRecord } from '@campus/contracts'
-import type { Route, View } from './route'
+import type { View } from './route'
 
 // What every screen of the phone app needs to know.
 export type Phone = {
@@ -16,12 +16,14 @@ export type Phone = {
   person: string
   unread: number
   messages: number
-  route: Route
+  // What this screen is about, such as a subject or a conversation.
+  id?: string
   // Whether this screen is one of the four in the menu.
   tab: boolean
   go: (view: View, id?: string) => void
   back: () => void
-  choose: (childId: string) => void
+  // Shows another child, starting at the given screen.
+  choose: (childId: string, view: View) => void
   toast: (text: string) => void
 }
 export const PhoneContext = createContext<Phone | null>(null)
@@ -65,3 +67,6 @@ export const times = (from: string, to: string) =>
   from < '12:00' === to < '12:00'
     ? `${time(from).slice(0, -3)} to ${time(to)}`
     : `${time(from)} to ${time(to)}`
+// The pieces of a line under a title, without the empty ones.
+export const joined = (parts: (string | number | false | null | undefined)[], by = ', ') =>
+  parts.filter(Boolean).join(by)

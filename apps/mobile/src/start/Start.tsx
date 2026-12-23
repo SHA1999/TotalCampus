@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Refused, request, sessionEnded, signInUrl } from '@campus/api-client'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Refused, request, signInUrl, whenEnded } from '@campus/api-client'
 import type { AppSettings, SchoolEntry, Workspace } from '@campus/contracts'
 import { WorkspaceContext } from '@campus/workspace/layouts/workspace'
+import { Button, Heading, Note, TextButton } from '../screens/basics'
 import { MobileApp } from '../screens/MobileApp'
-import { Pending } from '../screens/ui'
-import { finishSignIn, onReturn, showBars, watchBack } from './device'
+import { Alone, Card, Pending, styles } from '../screens/ui'
+import { installed } from '../theme'
+import { beginSignIn, finishSignIn, onReturn } from './device'
 import { keep, readKept, type Kept } from './kept'
 import { SchoolCode } from './SchoolCode'
-import { installed, readSettings, serverOf, tooOld, use, website } from './server'
+import { defaultHome, readSettings, serverOf, tooOld, use, website } from './server'
 import { SignIn } from './SignIn'
 
-const defaultHome = import.meta.env.HOME_SERVER
 const ended = 'Your sign-in has ended. Sign in again.'
 
 // Decides what opens first: the school code, the sign-in, or the school itself.
@@ -42,7 +43,7 @@ export function Start() {
   const leave = useCallback(
     async (message = '') => {
       await save({ token: undefined, waiting: undefined })
-      window.history.replaceState({ depth: 0 }, '', window.location.pathname)
+      if (!installed) window.history.replaceState(null, '', window.location.pathname)
       setOpen(undefined)
       setNotice(message)
     },
@@ -79,29 +80,33 @@ export function Start() {
       use(serverOf(found.school, base))
       void connect()
     })
-    if (!installed) return
-    showBars()
-    return watchBack()
   }, [connect])
 
-  // The phone's browser comes back here after signing in.
+  // The phone's browser comes back here after signing in. A code works once, so it is used once.
+  const arrive = useCallback(
+    async (address: string) => {
+      const { waiting } = kept.current
+      if (!waiting || !address.includes(waiting.state)) return
+      kept.current = { ...kept.current, waiting: undefined }
+      const token = await finishSignIn(address, waiting)
+      if (token) await enter(token)
+    },
+    [enter],
+  )
   useEffect(() => {
     if (!installed || !ready) return
     return onReturn((address) => {
-      finishSignIn(address, kept.current.waiting)
-        .then((token) => (token ? enter(token) : undefined))
-        .catch((err: Error) => setNotice(err.message))
+      arrive(address).catch((err: Error) => setNotice(err.message))
     })
-  }, [ready, enter])
+  }, [ready, arrive])
 
   useEffect(() => {
     if (!open) return
-    const over = () => {
+    whenEnded(() => {
       if (open.token) void leave(ended)
       else window.location.assign(signInUrl('/m' + window.location.search))
-    }
-    window.addEventListener(sessionEnded, over)
-    return () => window.removeEventListener(sessionEnded, over)
+    })
+    return () => whenEnded(undefined)
   }, [open, leave])
 
   async function choose(entry: SchoolEntry) {
@@ -113,6 +118,10 @@ export function Start() {
     setSettings(found)
     setNotice('')
     setSchool(entry)
+  }
+  async function begin() {
+    const address = await beginSignIn(school!, save)
+    if (address) await arrive(address)
   }
   async function change() {
     await save({ school: undefined, waiting: undefined })
@@ -133,40 +142,42 @@ export function Start() {
 
   if (problem)
     return (
-      <Frame>
+      <Alone>
         <Pending error={problem} reload={connect} />
         {installed && (
-          <button
-            className="m-link"
-            onClick={() => {
+          <TextButton
+            style={{ alignSelf: 'center' }}
+            onPress={() => {
               setProblem('')
               void leave().then(change)
               setReady(true)
             }}
           >
             Use another school code
-          </button>
+          </TextButton>
         )}
-      </Frame>
+      </Alone>
     )
   if (!ready)
     return (
-      <Frame>
+      <Alone>
         <Pending error="" reload={connect} />
-      </Frame>
+      </Alone>
     )
   if (installed && settings && tooOld(settings.minimumVersion))
     return (
-      <Frame>
-        <section className="m-card m-empty">
-          <h1>Update the app</h1>
-          <p>This version is too old for your school. Install the new one from the app store.</p>
-        </section>
-      </Frame>
+      <Alone>
+        <Card label="Update" style={styles.empty}>
+          <Heading level={1}>Update the app</Heading>
+          <Note style={styles.center}>
+            This version is too old for your school. Install the new one from the app store.
+          </Note>
+        </Card>
+      </Alone>
     )
   if (!open)
     return school && settings ? (
-      <SignIn {...{ school, settings, notice, setNotice, save, enter, change }} />
+      <SignIn {...{ school, settings, notice, setNotice, begin, enter, change }} />
     ) : (
       <SchoolCode
         home={home}
@@ -180,15 +191,17 @@ export function Start() {
   const { data, token } = open
   if (!data.permissions.family)
     return (
-      <Frame>
-        <section className="m-card m-empty">
-          <h1>For students and parents</h1>
-          <p>Your account is for school staff. Use the CampusWeave website instead.</p>
-          <button className="m-button soft" onClick={() => void signOut()}>
+      <Alone>
+        <Card label="School staff" style={styles.empty}>
+          <Heading level={1}>For students and parents</Heading>
+          <Note style={styles.center}>
+            Your account is for school staff. Use the CampusWeave website instead.
+          </Note>
+          <Button soft style={styles.wide} onPress={() => void signOut()}>
             Sign out
-          </button>
-        </section>
-      </Frame>
+          </Button>
+        </Card>
+      </Alone>
     )
   const refresh = () =>
     enter(token).then(
@@ -219,13 +232,5 @@ export function Start() {
     >
       <MobileApp />
     </WorkspaceContext.Provider>
-  )
-}
-
-function Frame({ children }: { children: ReactNode }) {
-  return (
-    <div className="m-app">
-      <div className="m-start">{children}</div>
-    </div>
   )
 }

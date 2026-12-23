@@ -7,8 +7,7 @@ import { useWorkspace } from '../../layouts/workspace'
 import { useQuery } from '../../lib/useQuery'
 import './finance.css'
 
-export const academicLabel = (year: number) =>
-  year + '–' + String((year + 1) % 100).padStart(2, '0')
+export { academicLabel } from '../../lib/format'
 
 export const useReport = <T,>(path: string) => useQuery<T>(path)
 

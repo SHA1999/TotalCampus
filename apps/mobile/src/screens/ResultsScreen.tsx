@@ -1,94 +1,83 @@
 import { useState } from 'react'
-import { useWorkspace } from '@campus/workspace/layouts/workspace'
-import { ReportCards, resultOf } from '@campus/workspace/features/exams/ReportCards'
-import { academicLabel } from '@campus/workspace/features/forms/shared'
-import { installed, website } from '../start/server'
-import { classOf, firstName, shortDay, times, usePhone } from './phone'
-import { Card, Empty, Icon, Meter, Pill, Row, Screen } from './ui'
+import { StyleSheet, View } from 'react-native'
+import { academicLabel, resultOf } from '@campus/workspace/lib/format'
+import { color } from '../theme'
+import { website } from '../start/server'
+import { Button, Note, Txt } from './basics'
+import { classOf, firstName, joined, shortDay, times, usePhone } from './phone'
+import { Card, Chips, Empty, Icon, List, Meter, Pill, Row, Score, Screen } from './ui'
 
 export function ResultsScreen() {
   const { record, child, parent } = usePhone()
-  const { data } = useWorkspace()
   const [chosen, setChosen] = useState<string>()
-  const [printing, setPrinting] = useState(false)
   const report = record.reports.find((x) => x.examId === chosen) ?? record.reports[0]
   const card = report?.card
   return (
-    <Screen
-      title="Results"
-      sub={[parent && firstName(child.name), classOf(child)].filter(Boolean).join(', ')}
-    >
+    <Screen title="Results" sub={joined([parent && firstName(child.name), classOf(child)])}>
       {record.reports.length > 1 && (
-        <Card label="Choose an exam" className="m-tight">
-          <div className="m-chips scroll">
-            {record.reports.map((x) => (
-              <button
-                key={x.examId}
-                aria-pressed={x === report}
-                onClick={() => setChosen(x.examId)}
-              >
-                {x.exam} {academicLabel(x.year)}
-              </button>
-            ))}
-          </div>
+        <Card label="Choose an exam" style={{ padding: 8 }}>
+          <Chips
+            scroll
+            value={report.examId}
+            choose={setChosen}
+            options={record.reports.map((x) => ({
+              value: x.examId,
+              label: `${x.exam} ${academicLabel(x.year)}`,
+            }))}
+          />
         </Card>
       )}
       {!card ? (
         <Empty icon="results">Report cards appear here when the school publishes them.</Empty>
       ) : (
-        <div className="m-swap" key={report.examId}>
+        <>
           <Card label="Total">
-            <div className="m-score">
-              <Icon name="results" size={64} />
-              <div>
-                <strong>
-                  {card.total} of {card.maximum}
-                </strong>
-                <small>
-                  {card.percent}%, grade {card.grade}
-                </small>
-              </div>
-            </div>
+            <Score
+              start={<Icon name="results" size={64} />}
+              title={`${card.total} of ${card.maximum}`}
+              sub={`${card.percent}%, grade ${card.grade}`}
+            />
           </Card>
           <Card
             title={report.exam}
             aside={<Pill tone={card.passed ? 'good' : 'warn'}>{resultOf(card)}</Pill>}
           >
-            <ul className="m-marks">
-              {card.papers.map((x) => (
-                <li key={x.subject}>
-                  <span>
-                    <strong>{x.subject}</strong>
-                    <span>
-                      {x.absent
-                        ? 'Absent'
-                        : x.marks === null
-                          ? 'Not marked'
-                          : `${x.marks} of ${x.maximum}`}
-                      {x.grade && <b>{x.grade}</b>}
-                    </span>
-                  </span>
-                  <Meter
-                    value={x.marks ?? 0}
-                    max={x.maximum}
-                    label={`Pass mark ${x.pass} of ${x.maximum}`}
-                  />
-                </li>
-              ))}
-            </ul>
-            <button
-              className="m-button soft"
-              onClick={() => (installed ? website('/portal') : setPrinting(true))}
-            >
-              {/* An app has no print window, so the website does it. */}
-              {installed ? 'Save or print on the website' : 'Save or print report card'}
-            </button>
+            {card.papers.map((x) => (
+              <View key={x.subject} style={{ marginBottom: 4 }}>
+                <View style={styles.mark}>
+                  <Txt weight={600} style={{ flex: 1 }}>
+                    {x.subject}
+                  </Txt>
+                  <Txt>
+                    {x.absent
+                      ? 'Absent'
+                      : x.marks === null
+                        ? 'Not marked'
+                        : `${x.marks} of ${x.maximum}`}
+                  </Txt>
+                  {!!x.grade && (
+                    <Txt weight={700} tone={color.green} style={styles.grade}>
+                      {x.grade}
+                    </Txt>
+                  )}
+                </View>
+                <Meter
+                  value={x.marks ?? 0}
+                  max={x.maximum}
+                  label={`Pass mark ${x.pass} of ${x.maximum}`}
+                />
+              </View>
+            ))}
+            {/* The website has the printed report card. */}
+            <Button soft onPress={() => website('/portal')}>
+              Save or print on the website
+            </Button>
           </Card>
-        </div>
+        </>
       )}
       <Card title="Coming exams">
         {record.papers.length ? (
-          <ul className="m-list">
+          <List>
             {record.papers.map((x) => (
               <Row
                 key={x.exam + x.subject}
@@ -97,20 +86,16 @@ export function ResultsScreen() {
                 sub={`${x.exam}, ${shortDay(x.held)}, ${times(x.starts, x.ends)}`}
               />
             ))}
-          </ul>
+          </List>
         ) : (
-          <p className="m-note">No exams planned.</p>
+          <Note>No exams planned.</Note>
         )}
       </Card>
-      {printing && card && (
-        <ReportCards
-          cards={[card]}
-          school={data.name}
-          exam={{ name: report.exam, grade: report.grade, issue: report.issue }}
-          year={report.year}
-          done={() => setPrinting(false)}
-        />
-      )}
     </Screen>
   )
 }
+
+const styles = StyleSheet.create({
+  mark: { flexDirection: 'row', gap: 12 },
+  grade: { minWidth: 26, textAlign: 'right' },
+})

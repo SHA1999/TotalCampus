@@ -1,49 +1,100 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, ExternalLink, FileText } from 'lucide-react'
+import {
+  Children,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+  type Ref,
+} from 'react'
+import {
+  Animated,
+  KeyboardAvoidingView,
+  Linking,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+  type ScrollViewInstance,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native'
+import { Image } from 'expo-image'
+import { LinearGradient } from 'expo-linear-gradient'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FileText } from './glyphs'
 import type { FileRef } from '@campus/contracts'
 import { fileSize, useOpenFile } from '@campus/workspace/features/files/files'
-import mark from '@campus/workspace/layouts/campus-weave.svg'
-import arrival from './art/arrival.svg'
-import attendance from './art/attendance.svg'
-import bus from './art/bus.svg'
-import fees from './art/fees.svg'
-import homework from './art/homework.svg'
-import leave from './art/leave.svg'
-import lessons from './art/lessons.svg'
-import messages from './art/messages.svg'
-import notices from './art/notices.svg'
-import quiz from './art/quiz.svg'
-import results from './art/results.svg'
-import school from './art/school.svg'
-import student from './art/student.svg'
-import wave from './art/student-wave.svg'
-import timetable from './art/timetable.svg'
+import { color, fill, installed, shadow } from '../theme'
+import { icons, mark, school, student, wave, type IconName } from './art'
+import { Button, Heading, Note, Press, Round, Small, Txt, easeOut } from './basics'
 import { firstName, usePhone } from './phone'
+import { Player } from './Player'
+import { useStore } from './store'
 
-const icons = {
-  arrival,
-  attendance,
-  bus,
-  fees,
-  homework,
-  leave,
-  lessons,
-  messages,
-  notices,
-  quiz,
-  results,
-  timetable,
-}
-export type IconName = keyof typeof icons
+export type { IconName }
+
 export function Icon({ name, size = 40 }: { name: IconName; size?: number }) {
-  return <img className="m-icon" src={icons[name].src} width={size} height={size} alt="" />
+  return <Image source={icons[name]} style={{ width: size, height: size }} alt="" />
 }
 
 export function Initial({ name }: { name: string }) {
   return (
-    <span className="m-initial" aria-hidden>
-      {firstName(name)[0]?.toUpperCase()}
-    </span>
+    <View style={styles.initial} aria-hidden>
+      <Txt size={18} weight={800} tone={color.green}>
+        {firstName(name)[0]?.toUpperCase()}
+      </Txt>
+    </View>
+  )
+}
+
+// The green header with its drawing. The cards of the page overlap its lower edge.
+export function Header({
+  home,
+  scene,
+  children,
+}: {
+  home?: boolean
+  scene: number
+  children: ReactNode
+}) {
+  const top = useSafeAreaInsets().top
+  const width = home ? 212 : 150
+  return (
+    <LinearGradient
+      colors={fill}
+      start={{ x: 0.3, y: 0 }}
+      end={{ x: 0.7, y: 1 }}
+      style={[
+        styles.header,
+        { minHeight: (home ? 304 : 186) + top, paddingTop: 18 + top },
+        home && { paddingBottom: 62 },
+      ]}
+    >
+      <Image
+        source={scene}
+        style={[styles.scene, { width, height: width }]}
+        contentFit="contain"
+        contentPosition="bottom right"
+        alt=""
+      />
+      <LinearGradient
+        colors={['#0d5b42', 'rgba(12, 88, 63, 0)']}
+        start={{ x: home ? 0.4 : 0.44, y: 0 }}
+        end={{ x: home ? 0.7 : 0.82, y: 0 }}
+        style={StyleSheet.absoluteFill}
+      />
+      {children}
+    </LinearGradient>
+  )
+}
+export function Logo() {
+  return (
+    <View style={styles.logo}>
+      <Image source={mark} style={{ width: 34, height: 34 }} alt="CampusWeave" />
+    </View>
   )
 }
 
@@ -54,6 +105,9 @@ export function Screen({
   home,
   aside,
   lead,
+  foot,
+  scroller,
+  onGrow,
   children,
 }: {
   title: string
@@ -63,52 +117,96 @@ export function Screen({
   aside?: ReactNode
   // Sits in the header under the title.
   lead?: ReactNode
+  // Stays at the bottom of the screen in place of the menu.
+  foot?: ReactNode
+  scroller?: Ref<ScrollViewInstance>
+  // Called when the page gets longer or shorter.
+  onGrow?: () => void
   children: ReactNode
 }) {
-  const { route, tab, back, go, parent, person, unread, messages } = usePhone()
-  const heading = useRef<HTMLHeadingElement>(null)
+  const { tab, back, go, parent, person, unread, messages } = usePhone()
+  const insets = useSafeAreaInsets()
+  const store = useStore()
+  const [pulling, setPulling] = useState(false)
   const count = unread + messages
-  // Screen readers start at the title of the new screen.
-  useEffect(() => {
-    if (route.move !== 'first') heading.current?.focus({ preventScroll: true })
-  }, [])
-  const scene = parent ? school : home ? wave : student
+  const pull = async () => {
+    setPulling(true)
+    await store.refresh()
+    setPulling(false)
+  }
   return (
-    <main className={'m-screen' + (home ? ' home' : '')} data-move={route.move}>
-      <header className="m-header">
-        <img className="m-scene" src={scene.src} alt="" />
-        <div className="m-shade" />
-        <div className="m-top">
-          {tab ? (
-            <span className="m-logo">
-              <img src={mark.src} alt="CampusWeave" />
-            </span>
-          ) : (
-            <button className="m-round" aria-label="Back" onClick={back}>
-              <ChevronLeft size={22} aria-hidden />
-            </button>
-          )}
-          {aside ?? (
-            <button
-              className="m-me"
-              aria-label={count ? `Profile, ${count} new` : 'Profile'}
-              onClick={() => go('profile')}
+    <KeyboardAvoidingView behavior="padding" enabled={installed} style={styles.page}>
+      <ScrollView
+        ref={scroller}
+        role="main"
+        style={styles.page}
+        contentContainerStyle={{ paddingBottom: foot ? 16 : 116 + insets.bottom }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        onContentSizeChange={onGrow}
+        refreshControl={
+          installed ? (
+            <RefreshControl
+              refreshing={pulling}
+              onRefresh={() => void pull()}
+              progressViewOffset={insets.top}
+              colors={[color.green]}
+              tintColor={color.green}
+            />
+          ) : undefined
+        }
+      >
+        <Header home={home} scene={parent ? school : home ? wave : student}>
+          <View style={styles.top}>
+            {tab ? (
+              <Logo />
+            ) : (
+              <Round aria-label="Back" onPress={back}>
+                <ChevronLeft size={22} color={color.white} />
+              </Round>
+            )}
+            {aside || (
+              <Press
+                aria-label={count ? `Profile, ${count} new` : 'Profile'}
+                onPress={() => go('profile')}
+                style={styles.me}
+              >
+                <Txt size={18} weight={800} tone={color.green}>
+                  {firstName(person)[0]?.toUpperCase()}
+                </Txt>
+                {count > 0 && <View style={styles.dot} />}
+              </Press>
+            )}
+          </View>
+          <View style={{ marginTop: home ? 24 : 12 }}>
+            <Heading
+              level={1}
+              size={home ? 28 : 26}
+              weight={800}
+              tone={color.white}
+              numberOfLines={2}
+              style={[styles.title, !home && { marginRight: 84 }]}
             >
-              {firstName(person)[0]?.toUpperCase()}
-              {count > 0 && <i />}
-            </button>
-          )}
-        </div>
-        <div className="m-title">
-          <h1 ref={heading} tabIndex={-1}>
-            {title}
-          </h1>
-          {sub && <div className="m-sub">{sub}</div>}
-          {lead}
-        </div>
-      </header>
-      <div className="m-cards">{children}</div>
-    </main>
+              {title}
+            </Heading>
+            {typeof sub === 'string' ? (
+              <Txt
+                size={14.5}
+                tone={color.mint}
+                style={[{ marginTop: 5 }, !home && { marginRight: 96 }]}
+              >
+                {sub}
+              </Txt>
+            ) : (
+              sub
+            )}
+            {lead}
+          </View>
+        </Header>
+        <View style={[styles.cards, home && { marginTop: -40, gap: 16 }]}>{children}</View>
+      </ScrollView>
+      {foot}
+    </KeyboardAvoidingView>
   )
 }
 
@@ -116,31 +214,58 @@ export function Card({
   title,
   aside,
   label,
-  className = '',
+  style,
   children,
 }: {
   title?: string
   aside?: ReactNode
   label?: string
-  className?: string
+  style?: StyleProp<ViewStyle>
   children: ReactNode
 }) {
   return (
-    <section className={'m-card ' + className} aria-label={label ?? title}>
+    <View role="region" aria-label={label ?? title} style={[styles.card, style]}>
       {title && (
-        <div className="m-card-top">
-          <h2>{title}</h2>
+        <View style={styles.cardTop}>
+          <Heading style={{ flexShrink: 1 }}>{title}</Heading>
           {aside}
-        </div>
+        </View>
       )}
       {children}
-    </section>
+    </View>
   )
 }
 
 export type Tone = 'good' | 'warn' | 'bad' | 'solid' | 'quiet'
+const tones: Record<Tone, [string, string]> = {
+  good: [color.tint, color.green],
+  warn: [color.warnTint, color.warn],
+  bad: [color.badTint, color.bad],
+  solid: [color.green, color.white],
+  quiet: [color.soft, color.muted],
+}
 export function Pill({ tone = 'good', children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={'m-pill ' + tone}>{children}</span>
+  const [backgroundColor, text] = tones[tone]
+  return (
+    <View style={[styles.pill, { backgroundColor }]}>
+      <Txt size={12.5} weight={700} tone={text} numberOfLines={1}>
+        {children}
+      </Txt>
+    </View>
+  )
+}
+
+// Lines with a thin rule between them.
+export function List({ children, label }: { children: ReactNode; label?: string }) {
+  return (
+    <View role="list" aria-label={label} style={styles.list}>
+      {Children.toArray(children).map((x, i) => (
+        <View key={i} role="listitem" style={i > 0 && styles.rule}>
+          {x}
+        </View>
+      ))}
+    </View>
+  )
 }
 
 // One line of a list. It is a button when something happens on tap.
@@ -153,8 +278,8 @@ export function Row({
   children,
 }: {
   start?: ReactNode
-  title: ReactNode
-  sub?: ReactNode
+  title: string
+  sub?: string
   end?: ReactNode
   open?: () => void
   children?: ReactNode
@@ -162,83 +287,122 @@ export function Row({
   const body = (
     <>
       {start}
-      <span className="m-row-text">
-        <strong>{title}</strong>
-        {sub && <small>{sub}</small>}
+      <View style={styles.rowText}>
+        <Txt weight={600}>{title}</Txt>
+        {!!sub && <Small numberOfLines={3}>{sub}</Small>}
         {children}
-      </span>
+      </View>
       {end}
-      {open && !end && <ChevronRight className="m-chevron" size={20} aria-hidden />}
+      {open && !end && <ChevronRight size={20} color={color.muted} />}
     </>
   )
-  return (
-    <li>
-      {open ? (
-        <button className="m-row" onClick={open}>
-          {body}
-        </button>
-      ) : (
-        <div className="m-row">{body}</div>
-      )}
-    </li>
+  return open ? (
+    <Press fade onPress={open} style={styles.row}>
+      {body}
+    </Press>
+  ) : (
+    <View style={styles.row}>{body}</View>
   )
 }
 
 export function Meter({ value, max, label }: { value: number; max: number; label: string }) {
   const part = max ? Math.min(1, value / max) : 0
   return (
-    <span className="m-meter" role="img" aria-label={label}>
-      <i style={{ transform: `scaleX(${part})` }} />
-    </span>
+    <View style={styles.meter} role="img" aria-label={label} accessible>
+      <LinearGradient
+        colors={['#5cb992', color.green]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={{ width: `${part * 100}%`, height: 8, borderRadius: 4 }}
+      />
+    </View>
   )
 }
 
 export function Empty({ icon, children }: { icon: IconName; children: ReactNode }) {
   return (
-    <Card label="Nothing here" className="m-empty">
+    <Card label="Nothing here" style={styles.empty}>
       <Icon name={icon} size={72} />
-      <p>{children}</p>
+      <Txt tone={color.muted} style={styles.center}>
+        {children}
+      </Txt>
     </Card>
   )
 }
 
 // While a screen loads for the first time, or when it cannot load.
 export function Pending({ error, reload }: { error: string; reload: () => Promise<void> }) {
+  const glow = useRef(new Animated.Value(1)).current
+  useEffect(() => {
+    if (error) return
+    const step = (toValue: number) =>
+      Animated.timing(glow, { toValue, duration: 1400, useNativeDriver: installed })
+    const pulse = Animated.loop(Animated.sequence([step(0.55), step(1)]))
+    pulse.start()
+    return () => pulse.stop()
+  }, [error, glow])
   if (error)
     return (
-      <Card label="Problem" className="m-empty">
-        <p role="alert">{error}</p>
-        <button className="m-button soft" onClick={() => void reload()}>
+      <Card label="Problem" style={styles.empty}>
+        <Txt role="alert" tone={color.muted} style={styles.center}>
+          {error}
+        </Txt>
+        <Button soft style={styles.wide} onPress={() => void reload()}>
           Try again
-        </button>
+        </Button>
       </Card>
     )
   return (
-    <section className="m-card m-skeleton" role="status" aria-label="Loading">
+    <Animated.View
+      role="status"
+      aria-label="Loading"
+      style={[styles.card, { gap: 18, opacity: glow }]}
+    >
       {[0, 1, 2].map((x) => (
-        <span key={x}>
-          <i />
-          <b />
-        </span>
+        <View key={x} style={{ gap: 8 }}>
+          <View style={[styles.bone, { width: '62%' }]} />
+          <View style={[styles.bone, { width: '38%' }]} />
+        </View>
       ))}
-    </section>
+    </Animated.View>
   )
 }
 
 export function Problem({ children }: { children: string }) {
   return children ? (
-    <p className="m-problem" role="alert">
-      {children}
-    </p>
+    <View role="alert" aria-live="assertive" style={styles.problem}>
+      <Txt size={14.5} tone={color.bad}>
+        {children}
+      </Txt>
+    </View>
   ) : null
 }
 
-export function OutsideLink({ href, children }: { href: string; children: ReactNode }) {
+function FileButton({
+  Mark,
+  open,
+  link,
+  children,
+}: {
+  Mark: ComponentType<{ size: number; color: string }>
+  open: () => void
+  link?: boolean
+  children: ReactNode
+}) {
   return (
-    <a className="m-file" href={href} target="_blank" rel="noopener noreferrer">
-      <ExternalLink size={18} aria-hidden />
-      <span>{children}</span>
-    </a>
+    <Press role={link ? 'link' : 'button'} onPress={open} style={styles.file}>
+      <Mark size={18} color={color.green} />
+      {children}
+    </Press>
+  )
+}
+export function OutsideLink({ href, children }: { href: string; children: string }) {
+  return (
+    <FileButton link Mark={ExternalLink} open={() => void Linking.openURL(href)}>
+      <Txt weight={600} style={styles.fill}>
+        {children}
+      </Txt>
+    </FileButton>
   )
 }
 
@@ -246,33 +410,44 @@ export function FileList({ files }: { files: FileRef[] }) {
   const { shown, open, problem, setProblem } = useOpenFile()
   if (!files.length) return null
   return (
-    <div className="m-files">
+    <View style={{ gap: 8 }}>
       {files.map((file) => (
-        <div key={file.id}>
-          <button type="button" className="m-file" onClick={() => void open(file)}>
-            <FileText size={18} aria-hidden />
-            <span>{file.name}</span>
-            <small>{fileSize(file.bytes)}</small>
-          </button>
+        <View key={file.id} style={{ gap: 8 }}>
+          <FileButton Mark={FileText} open={() => void open(file)}>
+            <Txt weight={600} style={styles.fill}>
+              {file.name}
+            </Txt>
+            <Small>{fileSize(file.bytes)}</Small>
+          </FileButton>
           {shown?.id === file.id &&
-            (file.kind.startsWith('video/') ? (
-              <video
+            (/^(video|audio)\//.test(file.kind) ? (
+              <Player
                 src={shown.src}
-                controls
-                autoPlay
-                playsInline
-                aria-label={file.name}
-                onError={() => setProblem('This video cannot play here. Open the page again.')}
+                name={file.name}
+                sound={file.kind.startsWith('audio/')}
+                failed={() => setProblem('This cannot play here. Open the page again.')}
               />
-            ) : file.kind.startsWith('audio/') ? (
-              <audio src={shown.src} controls autoPlay aria-label={file.name} />
             ) : (
-              <img src={shown.src} alt={file.name} />
+              <Picture src={shown.src} name={file.name} />
             ))}
-        </div>
+        </View>
       ))}
       <Problem>{problem}</Problem>
-    </div>
+    </View>
+  )
+}
+function Picture({ src, name }: { src: string; name: string }) {
+  const [shape, setShape] = useState(4 / 3)
+  return (
+    <Image
+      source={src}
+      alt={name}
+      contentFit="contain"
+      // A student's work stays off the phone's storage.
+      cachePolicy="memory"
+      onLoad={({ source }) => source.height && setShape(source.width / source.height)}
+      style={{ width: '100%', aspectRatio: shape, borderRadius: 18 }}
+    />
   )
 }
 
@@ -289,133 +464,196 @@ export function Segments<T extends string>({
   choose: (value: T) => void
 }) {
   const at = options.findIndex((x) => x.value === value)
+  const { width, measure, place } = useSlide(at, options.length, 8)
   return (
-    <div className="m-segments" role="group" aria-label={label}>
-      <i
-        style={{
-          width: `calc((100% - 8px) / ${options.length})`,
-          transform: `translateX(${at * 100}%)`,
-        }}
-      />
+    <View role="group" aria-label={label} style={styles.segments} onLayout={measure}>
+      <Animated.View style={[styles.slider, { width, transform: [{ translateX: place }] }]} />
       {options.map((x) => (
-        <button
+        <Press
           key={x.value}
-          type="button"
-          aria-pressed={x.value === value}
-          onClick={() => choose(x.value)}
+          fade
+          state={{ selected: x.value === value }}
+          onPress={() => choose(x.value)}
+          style={styles.segment}
         >
-          {x.label}
-        </button>
+          <Txt
+            size={14.5}
+            weight={x.value === value ? 700 : 600}
+            tone={x.value === value ? color.green : color.muted}
+          >
+            {x.label}
+          </Txt>
+        </Press>
       ))}
-    </div>
+    </View>
+  )
+}
+// Moves something to one of a few equal places, such as the pill of the menu.
+export function useSlide(at: number, places: number, padding: number) {
+  const [whole, setWhole] = useState(0)
+  const width = Math.max(0, (whole - padding) / places)
+  const place = useRef(new Animated.Value(0)).current
+  const placed = useRef(false)
+  useEffect(() => {
+    if (!width) return
+    if (!placed.current) place.setValue(at * width)
+    else
+      Animated.timing(place, {
+        toValue: at * width,
+        duration: 260,
+        easing: easeOut,
+        useNativeDriver: installed,
+      }).start()
+    placed.current = true
+  }, [at, width, place])
+  const measure = (event: LayoutChangeEvent) => setWhole(event.nativeEvent.layout.width)
+  return { width, measure, place }
+}
+
+export function Chips({
+  options,
+  value,
+  choose,
+  scroll,
+}: {
+  options: { value: string; label: string }[]
+  value?: string
+  choose: (value: string) => void
+  scroll?: boolean
+}) {
+  const chips = options.map((x) => {
+    const on = x.value === value
+    return (
+      <Press
+        key={x.value}
+        state={{ selected: on }}
+        onPress={() => choose(x.value)}
+        style={[styles.chip, on && { backgroundColor: color.green }]}
+      >
+        <Txt size={14.5} weight={600} tone={on ? color.white : color.text}>
+          {x.label}
+        </Txt>
+      </Press>
+    )
+  })
+  return scroll ? (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ gap: 8 }}
+    >
+      {chips}
+    </ScrollView>
+  ) : (
+    <View style={styles.chips}>{chips}</View>
   )
 }
 
-const closing = 220
-const rubber = (distance: number) => Math.sqrt(distance) * 2
+// A line that opens to show more.
+export function Disclosure({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const Mark = open ? ChevronDown : ChevronRight
+  return (
+    <View>
+      <Press
+        fade
+        state={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={{ alignSelf: 'flex-start', minHeight: 36, gap: 4 }}
+      >
+        <Txt size={14} weight={600} tone={color.green}>
+          {title}
+        </Txt>
+        <Mark size={16} color={color.green} />
+      </Press>
+      {open && children}
+    </View>
+  )
+}
 
-// A sheet from the bottom of the screen. It follows the finger and closes on a flick or a long pull.
-export function Sheet({
-  label,
-  close,
-  busy = false,
+// The numbered or ticked circle at the start of a line.
+export function Step({
+  state,
   children,
 }: {
-  label: string
-  close: () => void
-  // Stops the sheet from closing while something is being saved.
-  busy?: boolean
-  children: (dismiss: () => void) => ReactNode
+  state: 'done' | 'open' | 'later' | 'right' | 'wrong'
+  children: (tone: string) => ReactNode
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
-  const dim = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ id: number; y: number; at: number; moved: number } | null>(null)
-  const [state, setState] = useState<'start' | 'open' | 'closing'>('start')
-  useEffect(() => {
-    const element = dialog.current!
-    if (!element.open) element.showModal()
-    // Focus starts on the sheet, so a phone does not open its keyboard at once.
-    panel.current!.focus({ preventScroll: true })
-    // The first frame paints the sheet below the screen, so it has somewhere to come from.
-    const frame = requestAnimationFrame(() => requestAnimationFrame(() => setState('open')))
-    return () => cancelAnimationFrame(frame)
-  }, [])
-  useEffect(() => {
-    if (state !== 'closing') return
-    const timer = setTimeout(close, closing)
-    return () => clearTimeout(timer)
-  }, [state])
-  const dismiss = () => {
-    if (!busy) setState('closing')
-  }
-  const move = (moved: number, live: boolean) => {
-    const height = panel.current!.offsetHeight
-    panel.current!.style.transition = live ? 'none' : ''
-    dim.current!.style.transition = live ? 'none' : ''
-    panel.current!.style.transform = live
-      ? `translateY(${moved > 0 ? moved : -rubber(-moved)}px)`
-      : ''
-    dim.current!.style.opacity = live ? String(1 - Math.max(0, moved) / height) : ''
-  }
-  const release = (event: React.PointerEvent) => {
-    const from = drag.current
-    if (!from || from.id !== event.pointerId) return
-    drag.current = null
-    const speed = from.moved / Math.max(1, event.timeStamp - from.at)
-    move(0, false)
-    if (event.type === 'pointerup' && (from.moved > 120 || (from.moved > 12 && speed > 0.11)))
-      dismiss()
-  }
+  const [backgroundColor, tone] = {
+    done: [color.green, color.white],
+    open: [color.white, color.green],
+    later: [color.soft, color.muted],
+    right: [color.tint, color.green],
+    wrong: [color.badTint, color.bad],
+  }[state]
   return (
-    <dialog
-      ref={dialog}
-      className="m-sheet"
-      aria-label={label}
-      data-state={state}
-      onCancel={(event) => {
-        event.preventDefault()
-        dismiss()
-      }}
+    <View
+      style={[
+        styles.step,
+        { backgroundColor },
+        state === 'open' && { borderWidth: 2, borderColor: color.green },
+      ]}
     >
-      <div ref={dim} className="m-dim" onClick={dismiss} />
-      <div ref={panel} className="m-panel" tabIndex={-1}>
-        <div
-          className="m-grip"
-          onPointerDown={(event) => {
-            if (busy || drag.current) return
-            event.currentTarget.setPointerCapture(event.pointerId)
-            drag.current = { id: event.pointerId, y: event.clientY, at: event.timeStamp, moved: 0 }
-          }}
-          onPointerMove={(event) => {
-            const from = drag.current
-            if (!from || from.id !== event.pointerId) return
-            from.moved = event.clientY - from.y
-            move(from.moved, true)
-          }}
-          onPointerUp={release}
-          onPointerCancel={release}
-        >
-          <i />
-        </div>
-        <div className="m-panel-body">{children(dismiss)}</div>
-      </div>
-    </dialog>
+      {children(tone)}
+    </View>
   )
 }
 
-// The tick that draws itself when something important is done.
-export function Done({ title, children }: { title: string; children?: ReactNode }) {
+export function Score({
+  start,
+  title,
+  sub,
+  children,
+}: {
+  start: ReactNode
+  title: string
+  sub?: string
+  children?: ReactNode
+}) {
   return (
-    <div className="m-done" role="status">
-      <span>
-        <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden>
-          <path d="M13 25l8 8 15-17" pathLength={1} />
-        </svg>
-      </span>
-      <h2>{title}</h2>
-      {children && <p>{children}</p>}
-    </div>
+    <View style={styles.score}>
+      {start}
+      <View style={styles.fill}>
+        <Txt size={26} weight={800}>
+          {title}
+        </Txt>
+        {!!sub && <Small size={14.5}>{sub}</Small>}
+        {children}
+      </View>
+    </View>
+  )
+}
+
+// The tick that appears when something important is done.
+export function Done({ title, children }: { title: string; children?: ReactNode }) {
+  const pop = useRef(new Animated.Value(0)).current
+  useEffect(() => {
+    Animated.timing(pop, {
+      toValue: 1,
+      duration: 320,
+      delay: 120,
+      easing: easeOut,
+      useNativeDriver: installed,
+    }).start()
+  }, [pop])
+  return (
+    <View style={styles.done}>
+      <Animated.View
+        style={[
+          styles.tick,
+          {
+            opacity: pop,
+            transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }],
+          },
+        ]}
+      >
+        <Check size={36} strokeWidth={3.5} color={color.white} />
+      </Animated.View>
+      <Heading size={22} weight={800} style={styles.center}>
+        {title}
+      </Heading>
+      {children && <Note style={styles.center}>{children}</Note>}
+    </View>
   )
 }
 
@@ -435,5 +673,156 @@ export function useAction() {
       setBusy(false)
     }
   }
-  return { busy, problem, run }
+  return { busy, problem, setProblem, run }
 }
+
+// A page without a menu, such as while the app loads.
+export function Alone({ children }: { children: ReactNode }) {
+  const { height } = useWindowDimensions()
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={[styles.alone, { minHeight: height }]}>
+      {children}
+    </ScrollView>
+  )
+}
+
+export const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: color.ground },
+  alone: { justifyContent: 'center', paddingVertical: 24, paddingHorizontal: 16, gap: 14 },
+  header: {
+    paddingHorizontal: 20,
+    paddingBottom: 52,
+    overflow: 'hidden',
+    borderBottomLeftRadius: 38,
+    borderBottomRightRadius: 38,
+  },
+  scene: { position: 'absolute', right: 0, bottom: 0 },
+  top: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  logo: {
+    width: 50,
+    height: 40,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.white,
+  },
+  me: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 2,
+    borderColor: color.white,
+    backgroundColor: color.tint,
+  },
+  dot: {
+    position: 'absolute',
+    top: -5,
+    right: -5,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 2,
+    borderColor: color.green,
+    backgroundColor: color.orange,
+  },
+  title: { letterSpacing: -0.5 },
+  cards: { marginTop: -36, paddingHorizontal: 16, gap: 14 },
+  card: {
+    padding: 18,
+    borderRadius: 30,
+    backgroundColor: color.white,
+    boxShadow: shadow,
+    gap: 10,
+  },
+  cardTop: {
+    minHeight: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  empty: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 22 },
+  center: { textAlign: 'center' },
+  wide: { alignSelf: 'stretch' },
+  fill: { flex: 1 },
+  pill: { flexShrink: 0, paddingVertical: 2, paddingHorizontal: 10, borderRadius: 999 },
+  list: { marginVertical: -8 },
+  rule: { borderTopWidth: 1, borderTopColor: color.line },
+  row: {
+    minHeight: 60,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: 12,
+  },
+  rowText: { flex: 1, gap: 1 },
+  initial: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.tint,
+  },
+  meter: {
+    height: 8,
+    marginTop: 6,
+    borderRadius: 4,
+    overflow: 'hidden',
+    backgroundColor: color.track,
+  },
+  bone: { height: 14, borderRadius: 7, backgroundColor: color.track },
+  problem: {
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    backgroundColor: color.badTint,
+  },
+  file: {
+    minHeight: 46,
+    paddingVertical: 10,
+    paddingHorizontal: 15,
+    gap: 11,
+    borderRadius: 18,
+    backgroundColor: color.tint,
+  },
+  segments: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: 999,
+    backgroundColor: color.track,
+  },
+  slider: {
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    left: 4,
+    borderRadius: 999,
+    backgroundColor: color.white,
+    boxShadow: '0px 2px 8px rgba(15, 27, 51, 0.12)',
+  },
+  segment: { flex: 1, minHeight: 42 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    minHeight: 42,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    backgroundColor: color.soft,
+  },
+  step: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  score: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  done: { alignItems: 'center', gap: 6, paddingTop: 4, paddingBottom: 8 },
+  tick: {
+    width: 92,
+    height: 92,
+    marginBottom: 10,
+    borderWidth: 13,
+    borderColor: color.tint,
+    borderRadius: 46,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.green,
+  },
+})

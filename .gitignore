@@ -1,7 +1,11 @@
 node_modules/
 .next/
 dist/
-dist-app/
+# Made by Expo from apps/mobile/app.config.ts.
+apps/mobile/android/
+apps/mobile/ios/
+.expo/
+expo-env.d.ts
 # The built phone app. See apps/web/phone.mjs.
 apps/web/public/m/
 *.tsbuildinfo

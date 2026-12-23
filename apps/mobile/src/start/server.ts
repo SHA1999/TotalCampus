@@ -1,13 +1,15 @@
-import { Browser } from '@capacitor/browser'
+import Constants from 'expo-constants'
+import { openBrowserAsync } from 'expo-web-browser'
 import { connect, request } from '@campus/api-client'
 import type { AppSettings, SchoolEntry } from '@campus/contracts'
+import { installed } from '../theme'
 
-// True inside the Android and iPhone app. False for the same screens at /m of the website.
-export const installed = import.meta.env.INSTALLED
-export const testBuild = installed && import.meta.env.TEST_BUILD
+const { version = '0.0.0', extra } = Constants.expoConfig ?? {}
+export const defaultHome = extra?.server as string
+export const testBuild = installed && !!extra?.testBuild
 
 let current = ''
-const outside = (url: string) => void Browser.open({ url })
+const outside = (url: string) => void openBrowserAsync(url)
 
 // Sends every later request to this server. The website always uses its own.
 export function use(server: string) {
@@ -32,8 +34,8 @@ export const readSettings = () => request<AppSettings>('public/app')
 
 // True when the server needs a newer app than this one.
 export function tooOld(minimum: string) {
-  const parts = (version: string) => version.split('.').map(Number)
-  const [mine, needed] = [parts(import.meta.env.VERSION), parts(minimum)]
+  const parts = (text: string) => text.split('.').map(Number)
+  const [mine, needed] = [parts(version), parts(minimum)]
   const at = needed.findIndex((part, i) => part !== (mine[i] ?? 0))
   return at >= 0 && needed[at] > (mine[at] ?? 0)
 }

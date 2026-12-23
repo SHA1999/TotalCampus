@@ -747,10 +747,10 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 **Who:** Parent or student. **Where:** `/m` → **Find your school**.
 **Example:** Tanvi mistypes the code and is told that no school uses it. She enters `CEDAR`, sees Cedar Heights School, and her Maple Grove username is refused there. She presses **Change**, enters `MAPLE` and signs in. After signing out, the phone still knows her school.
 
-### PHN-08 Stay signed in inside the installed app
+### PHN-08 Come back after the connection drops
 
-**Who:** Parent. **Where:** the installed app.
-**Example:** Suresh enters the code and signs in. The next day the app opens on Home without asking. Without a connection it says that the server cannot be reached, and **Try again** works once the connection is back. After he signs out, the app asks for his username again.
+**Who:** Parent. **Where:** `/m`, or the installed app.
+**Example:** Suresh opens the app without a connection. It says that the server cannot be reached, and **Try again** works once the connection is back. He does not have to sign in again. After he signs out, the app asks for his username.
 
 ## Online admissions and certificates
 

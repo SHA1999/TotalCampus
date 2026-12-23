@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { filesPerPlace, fileTypes, type FileRef } from '@campus/contracts'
-import { apiUrl, openOutside, request, upload } from '@campus/api-client'
+import { apiUrl, openOutside, request, upload, type Source } from '@campus/api-client'
 import { useWorkspace } from '../../layouts/workspace'
 
 export const fileSize = (bytes: number) =>
@@ -24,7 +24,7 @@ export function useUploads(saved: FileRef[] = []) {
   }, [])
   const change = (id: string, fields: Partial<Item>) =>
     setItems((list) => list.map((x) => (x.id === id ? { ...x, ...fields } : x)))
-  function add(files: File[], limit: number) {
+  function add(files: Source[], limit: number) {
     for (const file of files.slice(0, filesPerPlace - items.length)) {
       const id = crypto.randomUUID()
       const item = { id, name: file.name, bytes: file.size, done: 0 }

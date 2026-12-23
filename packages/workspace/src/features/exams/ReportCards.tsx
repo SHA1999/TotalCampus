@@ -2,13 +2,8 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReportCard } from '@campus/contracts'
-import { academicLabel } from '../forms/shared'
+import { academicLabel, resultOf } from '../../lib/format'
 import './reportCards.css'
-
-export function resultOf(card: ReportCard) {
-  if (card.papers.some((p) => p.marks === null && !p.absent)) return 'Incomplete'
-  return card.passed ? 'Pass' : 'Needs improvement'
-}
 
 export function ReportCards({
   cards,
