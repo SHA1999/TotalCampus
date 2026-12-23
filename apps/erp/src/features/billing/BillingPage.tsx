@@ -162,6 +162,15 @@ export function BillingPage() {
                             </td>
                             <td data-label="Charges" className="wrap">
                               {plan.items.map((item) => item.name).join(', ')}
+                              {plan.items.some((item) => item.goods.length > 0) && (
+                                <small>
+                                  Includes{' '}
+                                  {plan.items
+                                    .flatMap((item) => item.goods)
+                                    .map((x) => `${x.quantity} × ${x.name}`)
+                                    .join(', ')}
+                                </small>
+                              )}
                               {(plan.instalments.length > 0 || plan.lateFee) && (
                                 <small>
                                   {plan.instalments.length > 0 &&
@@ -334,6 +343,7 @@ export function BillingPage() {
           {creating && (
             <PlanDialog
               accounts={data.accounts}
+              products={data.products}
               today={data.today}
               close={() => setCreating(false)}
               done={() => {

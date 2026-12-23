@@ -10,6 +10,8 @@ Open **ERP → Fee billing** to bill a class and record what families pay. Open 
 4. Open a bill to record a payment or give a concession. Part payments are allowed. An amount above the balance is rejected.
 5. Use **Print receipt** beside a payment. Use **Reverse** to correct a mistake. A bill can be cancelled once its payments and concessions are reversed.
 
+A fee can include uniforms or books for each student to collect. See [selling uniforms and books](supplies.md#sell-uniforms-and-books).
+
 The admission workflow still raises its nominal ₹2,500 charge. It now appears as an **Admission** bill and posts to the ledger. The **Fees** screen settles the remaining admission balance in cash.
 
 ## Keep the accounts

@@ -54,7 +54,7 @@ Ranking considers three questions: can a real school go live without it, how man
 | # | Gap | Upstream reference |
 | --- | --- | --- |
 | 12 | Accounting depth: account tree, cost centres, budgets, bank reconciliation, GST invoices, multi-branch | ERPNext Accounts |
-| 13 | Supplies depth: purchase approvals, quotations, warehouses, selling uniforms and books to students (point of sale) | ERPNext Buying, Stock, POS |
+| 13 | Supplies depth: purchase approvals, quotations, warehouses. Selling uniforms and books to students is built, see [supplies](supplies.md) | ERPNext Buying, Stock, POS |
 | 14 | Transport and campus: bus attendance, GPS tracking, vehicle maintenance, visitor and gate passes, hostel attendance and mess | ERPNext Vehicle; common school practice |
 | 15 | Moodle-style learning extras not in the LMS workstream: rubrics, competencies and learning outcomes, badges, activity completion rules, at-risk analytics, SCORM and H5P, plagiarism checks | Moodle core and plugins |
 | 16 | CRM depth: Outlook and IMAP, Facebook lead forms, territories, business-hour SLAs, ERPNext sync | Frappe CRM |

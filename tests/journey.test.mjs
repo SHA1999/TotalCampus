@@ -7,6 +7,7 @@ import { schoolDayTests } from './school-day-checks.mjs'
 import { examTests } from './exam-checks.mjs'
 import { staffTests } from './staff-checks.mjs'
 import { supplyTests } from './supply-checks.mjs'
+import { shopTests } from './shop-checks.mjs'
 import { serviceTests } from './service-checks.mjs'
 import { portalTests } from './portal-checks.mjs'
 import { learningTests } from './learning-checks.mjs'
@@ -358,6 +359,7 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await learningTests({ t, call, read, a, b, db: api.db, scoped, sql, url, clean })
   await securityTests({ t, call, read, a, b, db: api.db, scoped, sql, totp })
   await onlineFeeTests({ t, call, read, a, b, url })
+  const book = await shopTests({ t, call, read, a, b, db: api.db, scoped, sql })
   await notificationTests({ t, call, read, a, b, worker, processEvents })
   await admissionTests({ t, call, read, a, b })
   await assignmentTests({ t, call, read, a, b, db: api.db, scoped, sql, worker })
@@ -365,6 +367,7 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await growthTests({ t, call, read, a, b, worker })
   await onboardingTests({
     t,
+    book,
     call,
     read,
     a,

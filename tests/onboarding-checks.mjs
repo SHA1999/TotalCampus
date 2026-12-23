@@ -10,6 +10,8 @@ const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
 // Automated admission and KYC onboarding: from a won deal to an active student. See docs/admission-onboarding.md.
 export async function onboardingTests({
   t,
+  // Comes with the admission fee.
+  book,
   call,
   read,
   a,
@@ -232,7 +234,12 @@ export async function onboardingTests({
           grade: 3,
           name: 'Admission ' + year,
           items: [
-            { name: 'Admission fee', account: '4000', amount: 150_000 },
+            {
+              name: 'Admission fee',
+              account: '4000',
+              amount: 150_000,
+              goods: [{ productId: book.id, quantity: 1 }],
+            },
             { name: 'Caution deposit', account: '4090', amount: 50_000 },
           ],
         }),
@@ -537,6 +544,10 @@ export async function onboardingTests({
         outstanding: 0,
         student_number: c.studentNumber,
       },
+    ])
+    const waiting = await ok(call('erp/shop/bills?view=Waiting&q=Anaya+Kulkarni', a))
+    assert.deepEqual(waiting.bills[0].goods, [
+      { name: book.name, size: '', quantity: 1, handed: 0 },
     ])
     // Guardians are linked and verified; the second parent is on file too.
     const links = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>

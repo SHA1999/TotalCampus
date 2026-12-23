@@ -14,6 +14,7 @@ export const payable = '2000'
 export const depreciation = '5040'
 export const assetResult = '5050'
 export const stockAdjustments = '5060'
+export const costOfGoods = '5070'
 export const generalFund = '3000'
 export const concessions = '5900'
 export const bank = { Cash: '1000', UPI: '1010', 'Bank transfer': '1010', Cheque: '1010' } as const

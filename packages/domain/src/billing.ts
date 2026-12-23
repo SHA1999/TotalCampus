@@ -8,6 +8,7 @@ import {
   reversalCommand,
   settleBill,
   type Billing,
+  type BillGoods,
   type BillDetail,
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
@@ -50,7 +51,10 @@ export async function billing(tx: Tx, input: unknown): Promise<Billing> {
   const { rows: plans } = await tx.execute(sql`SELECT p.id,p.year,p.grade,p.name,p.active,p.version,
       (SELECT sum(i.amount)::float8 FROM campus.fee_plan_items i WHERE (i.school_id,i.plan_id)=(p.school_id,p.id)) AS total,
       (SELECT count(*)::int FROM campus.annual_enrolments a WHERE a.active AND (a.school_id,a.year,a.grade)=(p.school_id,p.year,p.grade)) AS students,
-      (SELECT jsonb_agg(jsonb_build_object('name',i.name,'account',i.account,'amount',i.amount) ORDER BY i.line)
+      (SELECT jsonb_agg(jsonb_build_object('name',i.name,'account',i.account,'amount',i.amount,'goods',
+          (SELECT coalesce(jsonb_agg(jsonb_build_object('productId',g.product_id,'name',k.name,'quantity',g.quantity) ORDER BY k.name),'[]')
+            FROM campus.fee_plan_goods g JOIN campus.sale_products k ON (k.school_id,k.id)=(g.school_id,g.product_id)
+            WHERE (g.school_id,g.plan_id,g.item_line)=(i.school_id,i.plan_id,i.line))) ORDER BY i.line)
         FROM campus.fee_plan_items i WHERE (i.school_id,i.plan_id)=(p.school_id,p.id)) AS items,
       (SELECT coalesce(jsonb_agg(jsonb_build_object('line',x.line,'label',x.label,'due',x.due,'share',x.share) ORDER BY x.line),'[]')
         FROM campus.fee_instalments x WHERE (x.school_id,x.plan_id)=(p.school_id,p.id)) AS instalments,
@@ -58,6 +62,9 @@ export async function billing(tx: Tx, input: unknown): Promise<Billing> {
       FROM campus.fee_plans p ORDER BY p.active DESC,p.year DESC,p.grade,p.name`)
   const { rows: accounts } = await tx.execute(
     sql`SELECT code,name FROM campus.accounts WHERE active AND type='Income' ORDER BY code`,
+  )
+  const { rows: products } = await tx.execute(
+    sql`SELECT id,name FROM campus.sale_products WHERE active ORDER BY kind DESC,name`,
   )
   const [totals] = (
     await tx.execute(sql`WITH live AS (
@@ -87,7 +94,17 @@ export async function billing(tx: Tx, input: unknown): Promise<Billing> {
     { label: '61–90 days', amount: a3 },
     { label: 'Over 90 days', amount: a4 },
   ]
-  return { today, plans, accounts, summary, ageing, bills, total, pageSize } as unknown as Billing
+  return {
+    today,
+    plans,
+    accounts,
+    products,
+    summary,
+    ageing,
+    bills,
+    total,
+    pageSize,
+  } as unknown as Billing
 }
 
 async function readBill(tx: Tx, id: string) {
@@ -96,6 +113,21 @@ async function readBill(tx: Tx, id: string) {
   ).rows
   if (!bill) throw missing()
   return bill
+}
+
+// The uniforms and books on a bill. A size counts as out until it is taken back.
+export async function billGoods(tx: Tx, billId: string): Promise<BillGoods[]> {
+  const { rows } = await tx.execute(sql`SELECT g.id,p.name,g.quantity,g.item_id AS "itemId",
+      coalesce((SELECT -sum(m.quantity) FROM campus.stock_movements m WHERE (m.school_id,m.goods_id)=(g.school_id,g.id)),0)::int AS handed,
+      (SELECT jsonb_agg(jsonb_build_object('id',i.id,'size',i.size,'active',i.active,
+          'quantity',coalesce((SELECT m.balance_quantity FROM campus.stock_movements m
+            WHERE (m.school_id,m.item_id)=(i.school_id,i.id) ORDER BY m.seq DESC LIMIT 1),0),
+          'out',coalesce((SELECT -sum(m.quantity) FROM campus.stock_movements m
+            WHERE (m.school_id,m.item_id,m.goods_id)=(i.school_id,i.id,g.id)),0)) ORDER BY i.code)
+        FROM campus.stock_items i WHERE (i.school_id,i.product_id)=(g.school_id,g.product_id)) AS sizes
+    FROM campus.fee_bill_goods g JOIN campus.sale_products p ON (p.school_id,p.id)=(g.school_id,g.product_id)
+    WHERE g.bill_id=${billId} ORDER BY g.line`)
+  return rows as unknown as BillGoods[]
 }
 
 export async function billDetail(tx: Tx, key: string): Promise<BillDetail> {
@@ -113,7 +145,14 @@ export async function billDetail(tx: Tx, key: string): Promise<BillDetail> {
       JOIN campus.journal_entries e ON (e.school_id,e.id)=(p.school_id,p.entry_id)
       WHERE p.bill_id=${id} ORDER BY p.posted,e.created,e.number`)
   const today = await schoolToday(tx)
-  return { ...bill, school: school.name, today, items, payments } as unknown as BillDetail
+  return {
+    ...bill,
+    school: school.name,
+    today,
+    items,
+    goods: await billGoods(tx, id),
+    payments,
+  } as unknown as BillDetail
 }
 
 export async function addFeePlan(tx: Tx, input: unknown) {
@@ -130,6 +169,13 @@ export async function addFeePlan(tx: Tx, input: unknown) {
   if (c.instalments.some((x, i) => i && x.due < c.instalments[i - 1].due))
     throw invalid('List the instalments in order of their due dates.')
   if (c.lateFee === null && c.lateAfter) throw invalid('Enter the late fee amount.')
+  const goods = c.items.flatMap((item, i) => item.goods.map((x) => ({ ...x, line: i + 1 })))
+  if (goods.length) {
+    const { rows: sold } = await tx.execute(sql`SELECT id FROM campus.sale_products WHERE active`)
+    const known = new Set(sold.map((row) => row.id))
+    if (goods.some((x) => !known.has(x.productId)))
+      throw invalid('Choose uniforms and books that the school still sells.')
+  }
   const added =
     await tx.execute(sql`INSERT INTO campus.fee_plans(school_id,id,year,grade,name,actor,late_fee,late_after)
     VALUES(campus.school_ctx(),${c.id},${c.year},${c.grade},${c.name},campus.user_ctx(),${c.lateFee},${c.lateAfter})
@@ -137,7 +183,9 @@ export async function addFeePlan(tx: Tx, input: unknown) {
   if (!added.rowCount) {
     const [old] = (
       await tx.execute(sql`SELECT p.year,p.grade,p.name,p.late_fee,p.late_after,
-        (SELECT jsonb_agg(jsonb_build_array(i.name,i.account,i.amount) ORDER BY i.line)
+        (SELECT jsonb_agg(jsonb_build_array(i.name,i.account,i.amount,
+          (SELECT coalesce(jsonb_agg(jsonb_build_array(g.product_id,g.quantity) ORDER BY g.product_id),'[]') FROM campus.fee_plan_goods g
+            WHERE (g.school_id,g.plan_id,g.item_line)=(i.school_id,i.plan_id,i.line))) ORDER BY i.line)
         FROM campus.fee_plan_items i WHERE (i.school_id,i.plan_id)=(p.school_id,p.id)) AS items,
         (SELECT coalesce(jsonb_agg(jsonb_build_array(x.label,x.due::text,x.share) ORDER BY x.line),'[]')
         FROM campus.fee_instalments x WHERE (x.school_id,x.plan_id)=(p.school_id,p.id)) AS instalments
@@ -145,7 +193,14 @@ export async function addFeePlan(tx: Tx, input: unknown) {
     ).rows
     if (!old)
       throw new Problem(409, 'This class already has a fee plan with that name for this year.')
-    const items = c.items.map((item) => [item.name, item.account, item.amount])
+    const items = c.items.map((item) => [
+      item.name,
+      item.account,
+      item.amount,
+      item.goods
+        .map((x) => [x.productId, x.quantity] as const)
+        .sort(([x], [y]) => (x < y ? -1 : 1)),
+    ])
     const instalments = c.instalments.map((x) => [x.label, x.due, x.share])
     if (
       digest(
@@ -165,6 +220,10 @@ export async function addFeePlan(tx: Tx, input: unknown) {
   await tx.execute(sql`INSERT INTO campus.fee_plan_items(school_id,plan_id,line,name,account,amount)
     SELECT campus.school_ctx(),${c.id}::uuid,x.line,x.name,x.account,x.amount
     FROM jsonb_to_recordset(${items}::jsonb) x(line smallint,name text,account text,amount int)`)
+  if (goods.length)
+    await tx.execute(sql`INSERT INTO campus.fee_plan_goods(school_id,plan_id,item_line,product_id,quantity)
+      SELECT campus.school_ctx(),${c.id}::uuid,x.line,x."productId",x.quantity
+      FROM jsonb_to_recordset(${JSON.stringify(goods)}::jsonb) x(line smallint,"productId" uuid,quantity int)`)
   if (c.instalments.length) {
     const parts = JSON.stringify(c.instalments.map((x, i) => ({ ...x, line: i + 1 })))
     await tx.execute(sql`INSERT INTO campus.fee_instalments(school_id,plan_id,line,label,due,share)
@@ -188,6 +247,16 @@ export async function changeFeePlan(tx: Tx, key: string, input: unknown) {
 }
 
 type Charge = { name: string; account: string; amount: number }
+// Uniforms or books that come with a bill. The size is empty until it is chosen.
+export type Goods = { productId: string; itemId?: string; quantity: number }
+
+// What each student collects for a plan, whichever charge it is listed under.
+export async function planGoods(tx: Tx, planId: string): Promise<Goods[]> {
+  const { rows } =
+    await tx.execute(sql`SELECT g.product_id,sum(g.quantity)::int AS quantity FROM campus.fee_plan_goods g
+      WHERE g.plan_id=${planId} GROUP BY 1 ORDER BY min(g.item_line),1`)
+  return rows.map((row) => ({ productId: String(row.product_id), quantity: Number(row.quantity) }))
+}
 
 // Returns the earlier result when the same bills are issued again.
 export async function earlierIssue(tx: Tx, requestId: string, hash: string) {
@@ -214,7 +283,13 @@ export async function chargeStudents(
     memo: string
     planId?: string
     service?: string
-    pupils: { id: string; studentId: string; items: Charge[]; lateFor?: string }[]
+    pupils: {
+      id: string
+      studentId: string
+      items: Charge[]
+      lateFor?: string
+      goods?: Goods[]
+    }[]
   },
 ) {
   if (c.due < c.posted) throw invalid('The due date cannot be before the bill date.')
@@ -229,6 +304,13 @@ export async function chargeStudents(
     amount: pupil.items.reduce((sum, item) => sum + item.amount, 0),
     items: pupil.items.map((item, line) => ({ ...item, line: line + 1 })),
     late: pupil.lateFor ?? null,
+    goods: (pupil.goods ?? []).map((x, line) => ({
+      id: randomUUID(),
+      line: line + 1,
+      product: x.productId,
+      item: x.itemId ?? null,
+      quantity: x.quantity,
+    })),
   }))
   const total = rows.reduce((sum, row) => sum + row.amount, 0)
   const schedule = randomUUID()
@@ -251,6 +333,11 @@ export async function chargeStudents(
       ${c.posted}::date,${c.due}::date,x.amount,x.entry,x.late FROM ${batch}`)
   await tx.execute(sql`INSERT INTO campus.fee_bill_items(school_id,bill_id,line,name,account,amount)
     SELECT campus.school_ctx(),x.bill,y.line,y.name,y.account,y.amount FROM ${charges}`)
+  const goods = rows.flatMap((row) => row.goods.map((x) => ({ ...x, bill: row.bill })))
+  if (goods.length)
+    await tx.execute(sql`INSERT INTO campus.fee_bill_goods(school_id,id,bill_id,line,product_id,item_id,quantity)
+      SELECT campus.school_ctx(),x.id,x.bill,x.line,x.product,x.item,x.quantity
+      FROM jsonb_to_recordset(${JSON.stringify(goods)}::jsonb) x(id uuid,bill uuid,line smallint,product uuid,item uuid,quantity int)`)
   return { students: rows.length }
 }
 
@@ -286,7 +373,9 @@ export async function issuePlan(tx: Tx, key: string, input: unknown) {
     throw new Problem(409, 'An income account in this plan is inactive.')
   const { rows: pupils } =
     await tx.execute(sql`SELECT a.id,a.student_id,EXISTS(SELECT FROM campus.fee_bills b WHERE (b.school_id,b.enrolment_id)=(a.school_id,a.id)
-        AND b.plan_id=${planId} AND lower(b.label)=lower(${c.label}) AND b.cancel_entry IS NULL) AS billed
+        AND b.plan_id=${planId} AND lower(b.label)=lower(${c.label}) AND b.cancel_entry IS NULL) AS billed,
+        EXISTS(SELECT FROM campus.fee_bills b JOIN campus.fee_bill_goods g ON (g.school_id,g.bill_id)=(b.school_id,b.id)
+          WHERE (b.school_id,b.enrolment_id)=(a.school_id,a.id) AND b.plan_id=${planId} AND b.cancel_entry IS NULL) AS supplied
       FROM campus.annual_enrolments a WHERE a.active AND a.year=${plan.year} AND a.grade=${plan.grade} ORDER BY a.created,a.id`)
   if (!pupils.length)
     throw new Problem(409, 'No students are placed in this class and academic year yet.')
@@ -308,6 +397,7 @@ export async function issuePlan(tx: Tx, key: string, input: unknown) {
     }))
     .filter((item) => item.amount > 0)
   if (!charges.length) throw invalid('This instalment is too small to bill.')
+  const goods = await planGoods(tx, planId)
   return chargeStudents(tx, {
     ...c,
     hash,
@@ -317,6 +407,8 @@ export async function issuePlan(tx: Tx, key: string, input: unknown) {
       id: String(pupil.id),
       studentId: String(pupil.student_id),
       items: charges,
+      // Instalments pay for the same uniforms and books, so only the first one brings them.
+      goods: part && pupil.supplied ? [] : goods,
     })),
   })
 }
@@ -415,6 +507,8 @@ export async function cancelBill(tx: Tx, key: string, input: unknown) {
   if (bill.status === 'Cancelled') throw new Problem(409, 'This bill is already cancelled.')
   if (Number(bill.outstanding) !== Number(bill.amount))
     throw new Problem(409, 'Reverse the payments and concessions on this bill first.')
+  if ((await billGoods(tx, id)).some((x) => x.handed))
+    throw new Problem(409, 'Take back the uniforms and books on this bill first.')
   const entry = await reverse(tx, String(bill.entry_id), c.reason, request)
   await tx.execute(sql`UPDATE campus.fee_bills SET cancel_entry=${entry} WHERE id=${id}`)
   return { id }
