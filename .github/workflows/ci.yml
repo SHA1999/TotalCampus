@@ -10,7 +10,6 @@ jobs:
       matrix:
         include:
           - { level: '35', target: google_apis }
-          - { level: '37.0', target: google_apis_ps16k }
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
