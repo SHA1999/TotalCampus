@@ -6,6 +6,8 @@ import { connectStorage } from '@campus/domain'
 import { db } from './session'
 import { checkIdentity, installGate } from './gate'
 import { installBodyLimits, installLimits, trustedProxies } from './limits'
+import { allowPhoneApp } from './appAccess'
+import { AppController } from './app.controller'
 import { OidcController } from './oidc.controller'
 import { AuthController } from './auth.controller'
 import { CRMController } from './crm.controller'
@@ -36,6 +38,7 @@ import { AiController } from './ai.controller'
   controllers: [
     AuthController,
     OidcController,
+    AppController,
     CRMController,
     IntegrationsController,
     AdmissionsController,
@@ -87,13 +90,20 @@ export async function start(port = Number(process.env.TC_API_PORT || 4010)) {
       (_req, body, done) => done(null, body),
     )
   installBodyLimits(server.getHttpAdapter().getInstance())
+  allowPhoneApp(server.getHttpAdapter().getInstance())
   installLimits(server.getHttpAdapter().getInstance())
   installGate(server.getHttpAdapter().getInstance())
   server.use(
-    (_req: unknown, res: { setHeader: (key: string, val: string) => void }, next: () => void) => {
+    (
+      req: { url?: string; originalUrl?: string },
+      res: { setHeader: (key: string, val: string) => void },
+      next: () => void,
+    ) => {
       res.setHeader('Cache-Control', 'private, no-store')
       res.setHeader('X-Content-Type-Options', 'nosniff')
-      res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+      // The phone app shows videos and pictures from its own origin. Their addresses are signed.
+      const media = /^\/learning\/media\//.test(req.originalUrl ?? req.url ?? '')
+      res.setHeader('Cross-Origin-Resource-Policy', media ? 'cross-origin' : 'same-origin')
       next()
     },
   )

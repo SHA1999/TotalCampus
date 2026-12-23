@@ -51,7 +51,7 @@ import { navGroups, sections, settingsPages, allowed, Page } from './navigation'
 import { Logo } from './Logo'
 
 const icons: Record<
-  Exclude<Page, 'Apps' | App | 'Team access' | 'Audit log' | 'AI' | 'Security' | 'Phone app'>,
+  Exclude<Page, 'Apps' | App | 'Team access' | 'Audit log' | 'AI' | 'Security'>,
   LucideIcon
 > = {
   Leads: Inbox,

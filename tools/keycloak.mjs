@@ -114,7 +114,8 @@ async function apply() {
     username: production ? need('KC_BOOTSTRAP_ADMIN_USERNAME') : values.KC_BOOTSTRAP_ADMIN_USERNAME,
     password: production ? need('KC_BOOTSTRAP_ADMIN_PASSWORD') : values.KC_BOOTSTRAP_ADMIN_PASSWORD,
     issuer: publicUrl + '/realms/' + realm,
-    origins: origins(),
+    // The phone app signs in at the shell's address, as a client of its own.
+    origins: { ...origins(), mobile: origins().web },
     // Where Keycloak reaches the API to say that a session has ended.
     backchannel:
       process.env.TC_BACKCHANNEL_URL ||

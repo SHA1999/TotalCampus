@@ -29,6 +29,8 @@ import {
 import { scoped, sql } from '@campus/database'
 import {
   staffOnly,
+  findSchool,
+  localSchools,
   demoSelector,
   tooMany,
   passwordSignIn,
@@ -92,6 +94,12 @@ export class AuthController {
     const mode = identityMode() === 'keycloak' ? 'keycloak' : staffOnly() ? 'staff' : 'demo'
     return { service: 'campus-api', mode, demo: demoSelector() }
   }
+  // For the offline sign-in form on this computer. Keycloak mode has no list of schools.
+  @UseGuards(LocalOnly)
+  @Get('demo/schools')
+  schools() {
+    return localSchools()
+  }
   @UseGuards(LocalOnly)
   @Post('demo')
   async demo(@Body() body: unknown, @Headers('user-agent') agent?: string) {
@@ -100,6 +108,8 @@ export class AuthController {
     if (!result.success) throw new HttpException('Unknown demo school.', 400)
     const school = result.data.school
     const user = 'staff-' + school
+    if (!localSchools().some((s) => s.id === school))
+      throw new HttpException('Unknown demo school.', 400)
     try {
       const opened = await scoped(db, { school, user }, (tx) =>
         openSession(tx, 'Demo', device(agent)),
@@ -117,7 +127,9 @@ export class AuthController {
   ): Promise<SignInResult> {
     const parsed = credentials.safeParse(body)
     if (!parsed.success) throw invalidLogin()
-    const { school, login: user, password } = parsed.data
+    const { code, login: user, password, app } = parsed.data
+    const school = parsed.data.school ?? (await findSchool(db, code!))?.school
+    if (!school) throw invalidLogin()
     const key = 'login:' + school + ':' + user
     brake(key)
     let result
@@ -127,7 +139,10 @@ export class AuthController {
         if (!check.ok) return check
         if (check.twoStep)
           return { ok: true as const, challenge: challenge(school, user, check.revision) }
-        return { ok: true as const, opened: await openSession(tx, 'Password', device(agent)) }
+        return {
+          ok: true as const,
+          opened: await openSession(tx, app ? 'Phone app' : 'Password', device(agent)),
+        }
       })
     } catch (err) {
       failure(err)
@@ -135,7 +150,7 @@ export class AuthController {
     if (!result.ok) throw result.locked ? new HttpException(tooMany, 429) : invalidLogin()
     if (result.challenge) return { challenge: result.challenge }
     release(key)
-    return ticket(school, user, result.opened!)
+    return ticket(school, user, result.opened!, app)
   }
   @UseGuards(LocalOnly)
   @Post('login/code')

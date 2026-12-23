@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path'
 import { randomBytes, createHash, scryptSync } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import pg from 'pg'
+import { writeSchools } from './schools.mjs'
 const home = resolve(process.env.TC_HOME || '.local/demo')
 const cluster = join(home, 'postgres')
 const cmd = process.argv[2]
@@ -128,6 +129,7 @@ try {
     }
   }
   await client.query('COMMIT')
+  await writeSchools(client, put)
   put('api.json', JSON.stringify({ ...config, user: 'campus_api', password: read('app.key') }))
   put(
     'worker.json',

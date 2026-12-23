@@ -46,7 +46,8 @@ function hostApp(request: FastifyRequest) {
     .trim()
     .toLowerCase()
   const { apps } = provider().settings
-  const names = Object.keys(apps) as KeycloakApp[]
+  // The phone app has no address of its own. It never uses cookies.
+  const names = (Object.keys(apps) as KeycloakApp[]).filter((name) => name !== 'mobile')
   return names.find((name) => new URL(apps[name]!.origin).host === host)
 }
 export const knownHost = (request: FastifyRequest) => !!hostApp(request)
@@ -88,7 +89,7 @@ const margin = 30000
 
 // Keeps the Keycloak side of a cookie session current. Keycloak then confirms at least every few
 // minutes that the account is enabled, the session is open and the roles still match.
-export async function keepFresh(who: ReturnType<typeof actor>) {
+export async function keepFresh(who: Omit<ReturnType<typeof actor>, 'app'>) {
   const { oidc, settings } = provider()
   const run = <T>(work: Parameters<typeof scoped<T>>[2]) => scoped(db, who, work)
   if ((fresh.get(who.session) ?? 0) - margin > Date.now()) return
@@ -138,16 +139,23 @@ export function checkOrigin(request: FastifyRequest) {
 }
 
 // A provider signature or a one-time link protects these. They never carry a staff session.
-const open = /^\/(health|public\/|hooks\/|auth\/oidc\/|learning\/media\/)/
+const open = /^\/(health|public\/|hooks\/|auth\/oidc\/|auth\/app\/|learning\/media\/)/
 
 // Turns a session cookie or a Keycloak access token into the internal ticket the controllers read.
-// Nothing else is accepted: a ticket sent by a client is read as a token and refused.
+// The phone app sends its own ticket. Any other ticket in a header is read as a token and refused.
 export async function authenticate(request: FastifyRequest) {
   const header = request.headers.authorization
   if (open.test(request.url)) return
   delete request.headers.authorization
   const { oidc, settings } = provider()
   if (header !== undefined) {
+    if (/^Bearer [\w-]+(\.[\w-]+){6}$/.test(header)) {
+      const who = actor(header)
+      if (!who.app) throw signInAgain()
+      await keepFresh(who)
+      request.headers.authorization = header
+      return
+    }
     const token = /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/i.exec(header)?.[1]
     if (!token) throw signInAgain()
     try {
@@ -170,7 +178,9 @@ export async function authenticate(request: FastifyRequest) {
   if (!cookie) throw signInAgain()
   checkOrigin(request)
   const ticketHeader = 'Bearer ' + cookie
-  await keepFresh(actor(ticketHeader))
+  const who = actor(ticketHeader)
+  if (who.app) throw signInAgain()
+  await keepFresh(who)
   request.headers.authorization = ticketHeader
 }
 

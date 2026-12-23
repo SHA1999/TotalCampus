@@ -4,7 +4,7 @@
 // Fixed ids let the API look up role mappings without permission to read clients and their secrets.
 export const apiClientUuid = '6f0c1d5e-2f1b-4f57-9d53-7c0a3a6f0a10'
 // The browser-facing clients. Each address of the product signs in as its own client.
-export const appClients = ['web', 'crm', 'erp', 'lms', 'hrms', 'portal']
+export const appClients = ['web', 'crm', 'erp', 'lms', 'hrms', 'portal', 'mobile']
 export const clientId = (app) => 'campus-' + app
 export const serviceClient = 'campus-provisioner'
 export const cliClient = 'campus-cli'
@@ -54,8 +54,10 @@ export function realmSettings({ production, idleMinutes, sessionHours, accessSec
     accessCodeLifespanUserAction: 300,
     ssoSessionIdleTimeout: idleMinutes * 60,
     ssoSessionMaxLifespan: sessionHours * 3600,
+    // Only the phone app may ask for these. The same limits as appSession in packages/domain.
+    offlineSessionIdleTimeout: 30 * 86400,
     offlineSessionMaxLifespanEnabled: true,
-    offlineSessionMaxLifespan: sessionHours * 3600,
+    offlineSessionMaxLifespan: 180 * 86400,
     revokeRefreshToken: true,
     refreshTokenMaxReuse: 0,
     defaultSignatureAlgorithm: 'RS256',
@@ -182,13 +184,18 @@ export function clients({ origins, backchannel, production }) {
       ...common,
       ...scopes,
       clientId: clientId(app),
-      name: 'CampusWeave ' + (app === 'web' ? 'shell' : app.toUpperCase()),
+      name:
+        'CampusWeave ' +
+        (app === 'web' ? 'shell' : app === 'mobile' ? 'phone app' : app.toUpperCase()),
       baseUrl: origin,
       publicClient: false,
       clientAuthenticatorType: 'client-secret',
       standardFlowEnabled: true,
       serviceAccountsEnabled: false,
-      redirectUris: [origin + '/api/auth/oidc/callback'],
+      redirectUris: [
+        origin + (app === 'mobile' ? '/api/auth/app/callback' : '/api/auth/oidc/callback'),
+      ],
+      optionalClientScopes: app === 'mobile' ? ['offline_access'] : [],
       // Tokens never reach the browser, so no origin may call Keycloak from a page.
       webOrigins: [],
       attributes: {

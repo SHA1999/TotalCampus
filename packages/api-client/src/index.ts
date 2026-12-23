@@ -3,6 +3,28 @@
 const own = { 'X-Campus-Request': '1' }
 export const sessionEnded = 'campus:session-ended'
 
+// Empty on the website, where the API has the same address as the page.
+// The phone app sets the server of the school that someone chose.
+let server = ''
+// Set by the phone app, where a file or web page opens outside the app.
+let outside: ((url: string) => void) | undefined
+export function connect(origin: string, open: (url: string) => void) {
+  server = origin
+  outside = open
+}
+export const apiUrl = (path: string) => server + '/api/' + path
+export const openOutside = () => outside
+
+// A refusal by the server, so a caller can tell it from a dropped connection.
+export class Refused extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message)
+  }
+}
+
 // Where signing in starts. Keycloak returns to the same page afterwards.
 export function signInUrl(
   back: string,
@@ -27,7 +49,7 @@ export async function request<T>(
   data?: unknown,
   method?: string,
 ): Promise<T> {
-  const response = await reach('/api/' + url, {
+  const response = await reach(apiUrl(url), {
     method: method ?? (data ? 'POST' : 'GET'),
     cache: 'no-store',
     headers: {
@@ -40,9 +62,9 @@ export async function request<T>(
   if (!response.ok) {
     const info = await response.json().catch(() => null)
     const message = info?.message || unavailable
-    if (!token && (response.status === 401 || /membership is inactive/.test(message)))
+    if (response.status === 401 || /membership is inactive/.test(message))
       globalThis.dispatchEvent?.(new Event(sessionEnded))
-    throw Error(message)
+    throw new Refused(message, response.status)
   }
   return response.json()
 }
@@ -63,7 +85,7 @@ export async function upload(
   for (let at = 0, part = 0; at < file.size; at += size, part++) {
     for (let attempt = 1; ; attempt++) {
       signal.throwIfAborted()
-      const response = await fetch(`/api/learning/files/${id}/parts/${part}`, {
+      const response = await fetch(apiUrl(`learning/files/${id}/parts/${part}`), {
         method: 'POST',
         headers: {
           ...own,
@@ -88,7 +110,7 @@ export async function upload(
 
 // Photos travel as plain bytes, with the same session as every other request.
 async function photo(path: string, token: string, body?: Blob) {
-  const response = await reach('/api/photos/' + path, {
+  const response = await reach(apiUrl('photos/' + path), {
     method: body ? 'POST' : 'GET',
     cache: 'no-store',
     headers: {

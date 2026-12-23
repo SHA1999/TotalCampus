@@ -113,7 +113,7 @@ Teachers can draft quizzes and lessons with [AI](ai.md).
 - Uploaded files are not scanned for viruses. A live school needs this before students share files.
 - Meetings run in Google Meet, Zoom or Teams. A teacher pastes the link. CampusWeave does not create meetings, import recordings or take attendance from them.
 - Pages need an internet connection. There is no offline copy of lessons or books.
-- The phone app at /m does not have the library yet. Phones can open it in the LMS pages.
+- The phone app does not have the library yet. Phones can open it in the LMS pages.
 - Private messages, a fixed start time for a test and typed quiz answers.
 
 Classwork marks do not change report cards. A class that leaves the timetable is no longer listed, although its records stay.

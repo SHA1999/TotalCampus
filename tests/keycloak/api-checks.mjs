@@ -18,6 +18,9 @@ const openRoutes = [
   /^GET \/auth\/oidc\/(login|callback)$/,
   /^POST \/auth\/oidc\/(logout|backchannel)$/,
   /^GET \/learning\/media\//,
+  // The phone app: a sealed cookie and a one-time code with its proof.
+  /^GET \/auth\/app\/(login|callback)$/,
+  /^POST \/auth\/app\/token$/,
 ]
 export function routes() {
   const found = []
@@ -432,6 +435,43 @@ export async function apiChecks(t, stack) {
         [role],
       )
     }
+  })
+
+  await t.test('The phone app signs in with a school code and stays signed in', async () => {
+    const exchange = async (body) => {
+      const response = await fetch(stack.api + '/auth/app/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      return { status: response.status, token: (await response.json()).token }
+    }
+    const phone = visitor(stack)
+    assert.equal((await phone.appSignIn('NOSUCH')).error, 'unknown-school')
+    const wrong = await visitor(stack).appSignIn('CEDAR', users.parent, password)
+    assert.deepEqual([wrong.error, wrong.code], ['other-school', undefined])
+    const { code, verifier, ours, error } = await phone.appSignIn('MAPLE', users.parent, password)
+    assert.deepEqual([error, ours], [undefined, true])
+    // Another app that caught the address cannot use it, and it works once.
+    const other = 'x'.repeat(43)
+    assert.equal((await exchange({ code, verifier: other })).status, 400)
+    const { status, token } = await exchange({ code, verifier })
+    assert.equal(status, 200)
+    assert.equal((await exchange({ code, verifier })).status, 400)
+    const open = (value) => call('workspace', value)
+    assert.equal((await open(token)).status, 200)
+    // The app's token is no cookie, and a changed one is worth nothing.
+    const cookie = await fetch(stack.api + '/workspace', {
+      headers: { cookie: 'tc_session_web=' + token },
+    })
+    assert.equal(cookie.status, 401)
+    assert.equal((await open(token.replace('maple', 'cedar'))).status, 401)
+    // Keycloak renews it without the person, also after its browser session has ended.
+    await delay((accessSeconds + 2) * 1000)
+    assert.equal((await open(token)).status, 200)
+    const out = await call('auth/app/logout', token, { method: 'POST' })
+    assert.equal(out.status, 200)
+    assert.equal((await open(token)).status, 401)
   })
 
   await t.test('Nobody can sign in as the automation member', async () => {

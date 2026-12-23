@@ -35,6 +35,8 @@ Stop the app with Ctrl+C and run `pnpm db:stop`, `pnpm auth:stop` and `pnpm stor
 4. On **Fees**, record the simulated payment and check its status. Open the student's details again to see recent activity once the worker has processed it.
 5. Sign out and sign in as `staff-cedar@cedar`, or switch schools in `pnpm dev:local`. Search for the new student and verify the record is absent. Switch back to see it again.
 
+To add a third school, see [schools and school codes](docs/schools.md).
+
 ## What runs
 
 See [the code structure and shared UI guide](docs/code-structure.md) for routes, package boundaries and an example change.
@@ -44,6 +46,7 @@ See [the code structure and shared UI guide](docs/code-structure.md) for routes,
 | apps/web | Unified launcher and shell on port 3000 |
 | apps/crm, apps/erp, apps/lms, apps/hrms | Separate Next.js projects with [standalone commands](docs/code-structure.md#running-individual-apps) |
 | packages/workspace | Shared session, layouts, navigation, record controls and styles |
+| apps/mobile | The [phone app](docs/mobile-app.md) for students and parents, as a page at `/m` and an Android app |
 | apps/api | NestJS with Fastify, Keycloak sign-in, sessions and HTTP routes on 4010 |
 | apps/worker | Processes school events into local activity entries |
 | packages/ui | Shared React controls and base styles, including an adapted shadcn/ui Button |

@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CampusWeave</string>
+    <string name="title_activity_main">CampusWeave</string>
+    <string name="package_name">app.campusweave.family</string>
+</resources>

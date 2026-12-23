@@ -129,6 +129,34 @@ export async function browserChecks(t, stack, users) {
       await context.close()
     })
 
+    await t.test('The phone app opens at /m, and its sign-in page knows the school', async () => {
+      const { context, page } = await person({ viewport: { width: 390, height: 844 } })
+      await page.goto(shell + '/m?view=profile')
+      await page.waitForURL(keycloak + '/**')
+      await enter(page, users.parent)
+      await page.waitForURL(shell + '/m?view=profile')
+      // This parent has no child yet, which is as far as the app goes.
+      await page.getByRole('heading', { name: 'No student linked yet' }).waitFor()
+      await shot(page, 'phone-app')
+      await page.getByRole('button', { name: 'Sign out' }).click()
+      await page.waitForURL(/\/signed-out$/)
+
+      // What the installed app opens in the phone's browser.
+      const query = new URLSearchParams({
+        school: 'MAPLE',
+        state: 's'.repeat(43),
+        challenge: 'c'.repeat(43),
+      })
+      await page.goto(shell + '/api/auth/app/login?' + query)
+      assert.equal(await page.getByLabel('Username').inputValue(), '')
+      await shot(page, 'phone-sign-in')
+      const back = page.waitForResponse((r) => r.url().includes('/api/auth/app/callback'))
+      await enter(page, users.parent.split('@')[0])
+      const { location } = (await back).headers()
+      assert.match(location, /^campusweave:\/\/signed-in\?state=s{43}&code=/)
+      await context.close()
+    })
+
     await t.test('Roles decide which apps and pages open', async () => {
       const cases = [
         [users.teacher, ['ERP', 'LMS'], '/erp', '/hrms'],

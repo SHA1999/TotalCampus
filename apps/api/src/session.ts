@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { createHmac } from 'node:crypto'
 import { sessionChoice, login } from '@campus/contracts'
 import { home, connection, undoable, type Tx } from '@campus/database'
-import { Problem, staffOnly, equal, asStaff, identityMode } from '@campus/domain'
+import { Problem, staffOnly, equal, asStaff, identityMode, schoolExists } from '@campus/domain'
 
 const key = readFileSync(join(home, 'session.key'))
 export const db = connection('api')
@@ -18,8 +18,10 @@ export function ticket(
   school: string,
   user: string,
   opened: { id: string; expires: number; revision: number },
+  app = false,
 ) {
-  const data = [school, user, opened.revision, opened.expires, mode(), opened.id].join('.')
+  const kind = mode() + (app ? '-app' : '')
+  const data = [school, user, opened.revision, opened.expires, kind, opened.id].join('.')
   return { token: data + '.' + sign(data) }
 }
 export function actor(header?: string) {
@@ -31,13 +33,13 @@ export function actor(header?: string) {
     !sig ||
     !sessionChoice.safeParse({ school }).success ||
     !login.safeParse(user).success ||
-    kind !== mode() ||
+    (kind !== mode() && kind !== mode() + '-app') ||
     !uuid.test(session) ||
     !equal(sig, sign([school, user, revision, expiry, kind, session].join('.'))) ||
     Number(expiry) <= Date.now()
   )
     throw new HttpException('Sign in again to renew your session.', 401)
-  return { school, user, revision: Number(revision), session }
+  return { school, user, revision: Number(revision), session, app: kind.endsWith('-app') }
 }
 
 // A short-lived proof that the password was right, exchanged for a session with a two-step code.
@@ -57,7 +59,7 @@ export function readChallenge(value: string) {
     Number(expiry) <= Date.now()
   )
     throw new HttpException('Sign in again. The code request has expired.', 401)
-  return { school: school as 'maple' | 'cedar', user, revision: Number(revision) }
+  return { school, user, revision: Number(revision) }
 }
 
 // Names the fields a person can fix, such as "guardian phone". Record IDs and versions mean nothing to them.
@@ -100,7 +102,7 @@ export function failure(err: unknown): never {
 }
 // A video player cannot send the session header, so it gets an address that opens one file for a few hours.
 // Access and the session are checked again on every request, so signing out closes the file too.
-type Session = ReturnType<typeof actor>
+type Session = Omit<ReturnType<typeof actor>, 'app'>
 export function fileTicket({ school, user, revision, session }: Session, file: string) {
   const data = [school, user, revision, session, Date.now() + 14400000, file].join('.')
   return data + '.' + sign('file.' + data)
@@ -134,7 +136,11 @@ export async function runPublic<T>(school: string, fn: (tx: Tx, school: string) 
   if (!sessionChoice.safeParse({ school }).success)
     throw new HttpException('Record not found for this school.', 404)
   try {
-    return await undoable(db, (tx) => fn(tx, school))
+    return await undoable(db, async (tx) => {
+      if (!(await schoolExists(tx, school)))
+        throw new Problem(404, 'Record not found for this school.')
+      return fn(tx, school)
+    })
   } catch (err) {
     failure(err)
   }

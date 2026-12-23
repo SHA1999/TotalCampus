@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { filesPerPlace, fileTypes, type FileRef } from '@campus/contracts'
-import { request, upload } from '@campus/api-client'
+import { apiUrl, openOutside, request, upload } from '@campus/api-client'
 import { useWorkspace } from '../../layouts/workspace'
 
 export const fileSize = (bytes: number) =>
@@ -68,13 +68,15 @@ export function useOpenFile() {
     if (shown?.id === file.id) return setShown(undefined)
     const media = /^(video|audio|image)\//.test(file.kind)
     const download = /^application\/(vnd|epub)/.test(file.kind)
+    const outside = openOutside()
     // Browsers allow a new tab only directly after the click.
-    const tab = media || download ? null : window.open('', '_blank')
+    const tab = media || download || outside ? null : window.open('', '_blank')
     if (tab) tab.opener = null
     try {
       const { path } = await request<{ path: string }>('learning/files/' + file.id, token)
-      const src = '/api/' + path
+      const src = apiUrl(path)
       if (media) setShown({ ...file, src })
+      else if (outside) outside(src)
       else if (tab) tab.location.replace(src)
       else window.location.assign(src)
     } catch (err) {

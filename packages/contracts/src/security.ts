@@ -1,8 +1,9 @@
 import { z } from 'zod'
 import { contactPhone, credentials, login } from './crm'
 import type { Permissions, School } from './index'
+import { schoolId } from './schools'
 
-const school = credentials.shape.school
+const school = schoolId
 const password = credentials.shape.password
 const mobile = contactPhone.pipe(z.string().regex(/^[6-9]\d{9}$/))
 const code = z
@@ -44,7 +45,13 @@ export const auditQuery = z.strictObject({
 export type SignInResult = { token: string } | { challenge: string }
 export type CodeSent = { message: string; preview?: string }
 export type SessionMethod =
-  'Password' | 'Password and code' | 'Mobile code' | 'Demo' | 'Keycloak' | 'Access token'
+  | 'Password'
+  | 'Password and code'
+  | 'Mobile code'
+  | 'Demo'
+  | 'Keycloak'
+  | 'Access token'
+  | 'Phone app'
 export type SignInSession = {
   id: string
   login: string

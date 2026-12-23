@@ -1,17 +1,27 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { logins } from '../../tools/learning-demo.mjs'
 import { origin, password } from './harness.mjs'
+
+async function findSchool({ page, press }, code) {
+  await page.getByLabel('School code').fill(code)
+  await press('Continue')
+}
+async function signIn({ page, press }, login) {
+  await page.getByLabel('Username').fill(login)
+  await page.getByLabel('Password').fill(password)
+  await press('Sign in')
+}
 
 // Opens the phone app at phone size and signs in as someone from the learning demo family.
 async function phone(openTab, login, view = '') {
   const tab = await openTab({ width: 390, height: 844 })
   const { page, press } = tab
   await page.goto(origin + '/m')
-  await press('Sign in')
-  await page.getByLabel('Username').fill(login)
-  await page.getByLabel('Password').fill(password)
-  await page.locator('form').getByRole('button', { name: 'Sign in', exact: true }).click()
+  await findSchool(tab, 'maple')
+  await signIn(tab, login)
   await page.getByRole('navigation', { name: 'Main' }).waitFor()
   if (view) await page.goto(origin + '/m?view=' + view)
   const menu = (name) =>
@@ -215,5 +225,84 @@ export default function phoneUseCases(useCase) {
     await page.keyboard.press('Escape')
     await page.getByText('Bouncing back is called reflection.').waitFor()
     await fits('Quiz answers')
+  })
+
+  useCase('PHN-07', 'Find your school with its code', async ({ openTab }) => {
+    const tab = await openTab({ width: 390, height: 844 })
+    const { page, press, alert, fits } = tab
+    await page.goto(origin + '/m')
+    await page.getByRole('heading', { name: 'Find your school' }).waitFor()
+    await fits('School code')
+    await findSchool(tab, 'ab')
+    await alert('4 to 10 letters or numbers', page)
+    await findSchool(tab, 'NOSUCH')
+    await alert('No school uses that code', page)
+    await findSchool(tab, 'cedar')
+    await page.getByRole('heading', { name: 'Cedar Heights School' }).waitFor()
+    await fits('Sign in')
+    // Tanvi is at Maple Grove, so the same username does not work here.
+    await signIn(tab, logins.student)
+    await alert('Invalid login or password', page)
+    await press('Change')
+    await findSchool(tab, 'MAPLE')
+    // The phone keeps the school, not the person.
+    await page.getByRole('heading', { name: 'Maple Grove School' }).waitFor()
+    await page.reload()
+    await page.getByRole('heading', { name: 'Maple Grove School' }).waitFor()
+    await signIn(tab, 'staff-maple')
+    await alert('Invalid login or password', page)
+    await signIn(tab, logins.student)
+    await page.getByRole('heading', { name: 'Hello Tanvi' }).waitFor()
+    await page.goto(origin + '/m?view=profile')
+    await press('Sign out')
+    await page.getByLabel('Username').waitFor()
+  })
+
+  useCase('PHN-08', 'Stay signed in inside the installed app', async ({ openTab }) => {
+    // The files that go into the Android app, at the address that Android gives them.
+    const app = 'https://localhost'
+    const inside = (page) =>
+      page.route(app + '/**', (route) => {
+        const file = join('apps/mobile/dist-app', new URL(route.request().url()).pathname)
+        return route.fulfill({
+          path: existsSync(file) && !file.endsWith('/') ? file : 'apps/mobile/dist-app/index.html',
+        })
+      })
+    const tab = await openTab({ width: 390, height: 844 })
+    // Desktop Chrome asks before an https page may call this computer.
+    await tab.page.context().grantPermissions(['local-network-access'])
+    await inside(tab.page)
+    await tab.page.goto(app)
+    // A test build can be pointed at any server.
+    await tab.page.getByText('Test build: change the server').click()
+    await tab.page.getByLabel('Server address').fill('http://somewhere.example')
+    await tab.press('Use this server')
+    await tab.alert('Enter an https address', tab.page)
+    await tab.page.getByLabel('Server address').fill(origin)
+    await tab.press('Use this server')
+    await tab.page.getByText('Now using ' + origin).waitFor()
+    await findSchool(tab, 'maple')
+    await signIn(tab, logins.parent)
+    await tab.page.getByRole('heading', { name: 'Hello Suresh' }).waitFor()
+    await tab.fits('Home')
+
+    // Closed and opened again, as on the next day.
+    const again = await tab.page.context().newPage()
+    await inside(again)
+    await tab.page.close()
+    await again.goto(app)
+    await again.getByRole('heading', { name: 'Hello Suresh' }).waitFor()
+    // Without a connection it says so and keeps the sign-in.
+    await again.route(origin + '/**', (route) => route.abort())
+    await again.reload()
+    await again.getByRole('alert').filter({ hasText: 'cannot be reached' }).waitFor()
+    await again.unroute(origin + '/**')
+    await again.getByRole('button', { name: 'Try again' }).click()
+    await again.getByRole('heading', { name: 'Hello Suresh' }).waitFor()
+    await again.getByRole('button', { name: /^Profile/ }).click()
+    await again.getByRole('button', { name: 'Sign out' }).click()
+    await again.getByLabel('Username').waitFor()
+    await again.reload()
+    await again.getByLabel('Username').waitFor()
   })
 }

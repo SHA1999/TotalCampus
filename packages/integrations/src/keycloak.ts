@@ -1,7 +1,7 @@
 import * as oidc from 'openid-client'
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose'
 
-export type KeycloakApp = 'web' | 'crm' | 'erp' | 'lms' | 'hrms' | 'portal'
+export type KeycloakApp = 'web' | 'crm' | 'erp' | 'lms' | 'hrms' | 'portal' | 'mobile'
 // Written by tools/keycloak.mjs. Holds the client secrets, so it lives in the server home.
 export type KeycloakSettings = {
   issuer: string
@@ -53,6 +53,9 @@ export function keycloak(settings: KeycloakSettings) {
     if (!found) throw new KeycloakRefused('unknown_client')
     return found
   }
+  // The phone app shares the address of the shell, so it returns to a path of its own.
+  const callback = (name: KeycloakApp) =>
+    app(name).origin + (name === 'mobile' ? '/api/auth/app/callback' : '/api/auth/oidc/callback')
   function config(name: KeycloakApp) {
     const { clientId, secret } = app(name)
     let found = configs.get(clientId)
@@ -129,20 +132,25 @@ export function keycloak(settings: KeycloakSettings) {
 
   return {
     settings,
-    callback: (name: KeycloakApp) => app(name).origin + '/api/auth/oidc/callback',
-    async begin(name: KeycloakApp, options: { action?: string; switchAccount?: boolean } = {}) {
+    callback,
+    async begin(
+      name: KeycloakApp,
+      options: { action?: string; switchAccount?: boolean; hint?: string } = {},
+    ) {
       const verifier = oidc.randomPKCECodeVerifier()
       const state = oidc.randomState()
       const nonce = oidc.randomNonce()
       const url = oidc.buildAuthorizationUrl(await config(name), {
-        redirect_uri: app(name).origin + '/api/auth/oidc/callback',
-        scope: 'openid',
+        redirect_uri: callback(name),
+        // A phone stays signed in long after the browser session at Keycloak has ended.
+        scope: name === 'mobile' ? 'openid offline_access' : 'openid',
         code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
         code_challenge_method: 'S256',
         state,
         nonce,
         ...(options.action ? { kc_action: options.action } : {}),
         ...(options.switchAccount ? { prompt: 'login' } : {}),
+        ...(options.hint ? { login_hint: options.hint } : {}),
       })
       return { url: url.href, verifier, state, nonce }
     },
@@ -152,7 +160,7 @@ export function keycloak(settings: KeycloakSettings) {
       expected: { verifier: string; state: string; nonce: string },
     ): Promise<Grant> {
       try {
-        const address = new URL(app(name).origin + '/api/auth/oidc/callback')
+        const address = new URL(callback(name))
         address.search = query
         const tokens = await oidc.authorizationCodeGrant(await config(name), address, {
           pkceCodeVerifier: expected.verifier,

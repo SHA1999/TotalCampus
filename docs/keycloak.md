@@ -77,6 +77,7 @@ The browser also hides what a role cannot open. That is a convenience, not a che
 | Refresh token | Used once and replaced each time. Sealed with AES-256-GCM (`oidc.key`) in `campus.oidc_sessions`, and erased when the session ends |
 | Idle limit | 120 minutes, `TC_SESSION_IDLE_MINUTES` from 5 to 720. Run `pnpm auth:apply` after a change |
 | Longest session | 12 hours |
+| Phone app | 30 days without use and 180 days at most, with an offline token that stays on the server. See the [phone app](mobile-app.md) |
 | Lockout | Five wrong attempts lock the account for 15 minutes. An administrator can unlock it in **Audit log → Accounts** |
 | Passwords | At least 12 characters, not the username, not one of the last three |
 
@@ -186,5 +187,5 @@ pnpm test:keycloak
 
 The suite starts its own Keycloak, PostgreSQL, API and app servers, uses real accounts and tokens, and removes everything afterwards. Set `TC_KEYCLOAK_PART` to `api` or `browser` to run one half, and `TC_SCREENSHOTS` to a folder to keep pictures.
 
-- [API checks](../tests/keycloak/api-checks.mjs): every route without a session, cross-site requests, forged and foreign tokens, roles, school separation, renewal under load, expiry, single sign-on and sign-out, back-channel logout, changes made in Keycloak, deactivation, lockout, unknown accounts, what the database stores, an outage with restart, and applying the realm twice.
+- [API checks](../tests/keycloak/api-checks.mjs): the phone app's sign-in, every route without a session, cross-site requests, forged and foreign tokens, roles, school separation, renewal under load, expiry, single sign-on and sign-out, back-channel logout, changes made in Keycloak, deactivation, lockout, unknown accounts, what the database stores, an outage with restart, and applying the realm twice.
 - [Browser checks](../tests/keycloak/browser-checks.mjs): sign-in on every app address, denied pages, an ended session in an open tab, password change, two-step sign-in, an administrator reset, a phone-sized screen and keyboard use.

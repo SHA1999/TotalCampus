@@ -188,6 +188,25 @@ export function visitor(stack, app = 'web') {
       const done = await visit('app', stack.api + '/auth/oidc/callback' + new URL(result).search)
       return { location: done.headers.get('location'), setCookie: done.headers.getSetCookie() }
     },
+    // Signs in the way the phone app does. Returns what the app gets back and the proof it kept.
+    async appSignIn(school, username, password) {
+      const verifier = randomBytes(32).toString('base64url')
+      const state = randomBytes(32).toString('base64url')
+      const challenge = createHash('sha256').update(verifier).digest('base64url')
+      const start = await visit(
+        'app',
+        stack.api + '/auth/app/login?' + new URLSearchParams({ school, state, challenge }),
+      )
+      let back = start.headers.get('location')
+      if (!back.startsWith('campusweave:')) {
+        const result = await keycloak(back, username, password)
+        if (typeof result !== 'string') return result
+        const done = await visit('app', stack.api + '/auth/app/callback' + new URL(result).search)
+        back = done.headers.get('location')
+      }
+      const answer = Object.fromEntries(new URL(back).searchParams)
+      return { ...answer, ours: answer.state === state, verifier }
+    },
     async call(path, body, method = body ? 'POST' : 'GET') {
       const response = await visit('app', stack.api + '/' + path, {
         method,

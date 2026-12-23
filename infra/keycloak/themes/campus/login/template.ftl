@@ -301,6 +301,26 @@
     <p class="campus-note">${msg("campusNote")}</p>
   </div>
 </div>
+<script>
+  // The phone app passes the end of the username, such as @maple, because the family already chose
+  // their school. People then type only the first part.
+  (() => {
+    const field = document.getElementById("username");
+    if (!field || !field.form || !field.value.startsWith("@")) return;
+    const ending = field.value;
+    field.value = "";
+    field.setAttribute("autocapitalize", "none");
+    document.addEventListener("submit", (event) => {
+      if (event.target !== field.form) return;
+      const name = field.value.trim();
+      if (!name) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        field.focus();
+      } else if (!name.includes("@")) field.value = name + ending;
+    }, true);
+  })();
+</script>
 </body>
 </html>
 </#macro>

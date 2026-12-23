@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { assignmentMethods, stages } from './leads'
+import { schoolCode, schoolId } from './schools'
 import type { CaptureSettings } from './capture'
 import { messagingCommands, type Messaging } from './messaging'
 export const escalations = ['None', 'Alert managers', 'Reassign'] as const
@@ -111,11 +112,17 @@ const link = { lead: id },
     name: title,
     active: z.boolean(),
   }
-export const credentials = z.strictObject({
-  school: z.enum(['maple', 'cedar']),
-  login,
-  password: z.string().min(12).max(128),
-})
+export const credentials = z
+  .strictObject({
+    school: schoolId.optional(),
+    // The phone app knows its school only by the code.
+    code: schoolCode.optional(),
+    login,
+    password: z.string().min(12).max(128),
+    // The phone app stays signed in for longer.
+    app: z.literal(true).optional(),
+  })
+  .refine((x) => !x.school !== !x.code)
 export const crmCommand = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('staff'),

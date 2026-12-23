@@ -1,6 +1,6 @@
 # TotalCampus development
 
-This file applies to this repository only. The runnable project is a synthetic two-school demo. See README.md for startup and docs/first-workflows.md for what is still planned. Keep the demo on loopback and use fictional data.
+This file applies to this repository only. The runnable project is a synthetic demo with two schools, and `pnpm school` can add more. See README.md for startup and docs/first-workflows.md for what is still planned. Keep the demo on loopback and use fictional data.
 
 ## Change a workflow
 

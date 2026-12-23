@@ -2,7 +2,7 @@
 import type { FamilyBill, FamilyChild, FamilyPayments, FamilyRecord } from '@campus/contracts'
 import { Button, Dialog } from '@campus/ui'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
-import { usePayment } from './usePayment'
+import { usePayment } from '@campus/workspace/features/payments/usePayment'
 
 const state = (bill: FamilyBill, today: string) =>
   !bill.outstanding

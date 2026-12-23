@@ -1,4 +1,5 @@
 export * from './base'
+export * from './schools'
 export * from './crm'
 export * from './media'
 export * from './objects'

@@ -1,3 +1,4 @@
+export * from './schools'
 export * from './crm'
 export * from './reports'
 export * from './students'
@@ -21,6 +22,7 @@ export * from './messaging'
 export * from './workflow'
 export * from './onboarding'
 import { contactEmail, contactPhone, type CRM } from './crm'
+import { schoolId } from './schools'
 import { stages, sources } from './leads'
 import { z } from 'zod'
 export const grades = Array.from({ length: 12 }, (_, i) => 'Class ' + (i + 1))
@@ -76,7 +78,7 @@ export const changeEnquiry = enquiry.extend({
   lostReason: z.string().trim().max(200).optional(),
   version: z.number().int().positive(),
 })
-export const sessionChoice = z.strictObject({ school: z.enum(['maple', 'cedar']) })
+export const sessionChoice = z.strictObject({ school: schoolId })
 export type School = z.infer<typeof sessionChoice>['school']
 export type Draft = z.input<typeof createEnquiry>
 export type Edit = z.infer<typeof changeEnquiry>

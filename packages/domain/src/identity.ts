@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { home, scoped, sql, type DB, type Tx } from '@campus/database'
-import { login as loginName, type SessionMethod } from '@campus/contracts'
+import { login as loginName, schoolId, type SessionMethod } from '@campus/contracts'
 import type { Grant, KeycloakEvent, KeycloakSettings, Verified } from '@campus/integrations'
 import { Problem } from './base'
 import { openSession } from './security'
@@ -38,7 +38,7 @@ export const keycloakUsername = (school: string, login: string) => login + '@' +
 export function parseUsername(username = '') {
   const [login, school, ...extra] = username.toLowerCase().split('@')
   if (extra.length || !loginName.safeParse(login).success) return
-  return school === 'maple' || school === 'cedar' ? { school, login } : undefined
+  return schoolId.safeParse(school).success ? { school, login } : undefined
 }
 
 let key: Buffer | undefined

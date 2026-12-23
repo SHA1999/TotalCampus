@@ -4,7 +4,7 @@ import { writeFileSync, readFileSync, renameSync } from 'node:fs'
 import { resolve } from 'node:path'
 const school = process.argv[2]
 const key = process.env.TC_CONNECTOR_KEY
-if (!['maple', 'cedar'].includes(school) || !key || !/^[a-f0-9]{64}$/i.test(key))
+if (!/^[a-z][a-z0-9-]{1,29}$/.test(school) || !key || !/^[a-f0-9]{64}$/i.test(key))
   throw Error('Expected school and a 32-byte hex TC_CONNECTOR_KEY')
 const cfg = JSON.parse(readFileSync(0, 'utf8'))
 const keys = {
@@ -24,7 +24,7 @@ for (const [provider, c] of Object.entries(cfg)) {
     throw Error('Expected phone ID and graph version')
   if (
     ['Twilio', 'Exotel'].includes(provider) &&
-    (!/^https:\/\/[a-z0-9.-]+(?::\d+)?\/api\/hooks\/(maple|cedar)\/(Twilio|Exotel)$/i.test(
+    (!/^https:\/\/[a-z0-9.-]+(?::\d+)?\/api\/hooks\/[a-z][a-z0-9-]{1,29}\/(Twilio|Exotel)$/i.test(
       c.callback,
     ) ||
       !c.callback.endsWith('/' + school + '/' + provider) ||

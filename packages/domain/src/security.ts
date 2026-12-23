@@ -43,6 +43,8 @@ export async function passwordMatches(stored: unknown, password: string) {
 
 // Session lifetime. Every request inside the idle window keeps a session open, up to the absolute limit.
 export const sessionHours = 12
+// A phone belongs to one person, so the app stays signed in while it is used at least monthly.
+export const appSession = { idleDays: 30, longestDays: 180 }
 export const idleMinutes = () => {
   const value = Number(process.env.TC_SESSION_IDLE_MINUTES)
   return Number.isInteger(value) && value >= 5 && value <= 720 ? value : 120
@@ -207,7 +209,7 @@ export async function openSession(
     await tx.execute(
       sql`INSERT INTO campus.sessions(school_id,login,method,client,expires)
        VALUES (campus.school_ctx(),campus.user_ctx(),${method},${label},
-        now()+make_interval(hours=>${sessionHours}))
+        now()+${method === 'Phone app' ? sql`make_interval(days=>${appSession.longestDays})` : sql`make_interval(hours=>${sessionHours})`})
        RETURNING id,(extract(epoch FROM expires)*1000)::bigint AS expires`,
     )
   ).rows
@@ -216,13 +218,15 @@ export async function openSession(
   return { id: String(row.id), expires: Number(row.expires), revision: Number(m.revision) }
 }
 
+const openSessions = sql`s.ended IS NULL AND s.expires>now() AND s.seen>now()-CASE s.method
+ WHEN 'Phone app' THEN make_interval(days=>${appSession.idleDays}) ELSE make_interval(mins=>${idleMinutes()}) END`
+
 // Called on every authenticated request. Refreshes the idle timer at most once a minute.
 export async function touchSession(tx: Tx, id: string) {
   const [row] = (
     await tx.execute(
-      sql`SELECT seen < now()-interval '1 minute' AS stale FROM campus.sessions
-       WHERE school_id=campus.school_ctx() AND id=${id} AND login=campus.user_ctx() AND ended IS NULL
-        AND expires>now() AND seen>now()-make_interval(mins=>${idleMinutes()})`,
+      sql`SELECT s.seen < now()-interval '1 minute' AS stale FROM campus.sessions s
+       WHERE s.school_id=campus.school_ctx() AND s.id=${id} AND s.login=campus.user_ctx() AND ${openSessions}`,
     )
   ).rows
   if (!row) throw new Problem(401, 'Sign in again to renew your session.')
@@ -244,7 +248,6 @@ const asSession = (row: Record<string, unknown>, current: string): SignInSession
   expires: new Date(String(row.expires)).toISOString(),
   current: row.id === current,
 })
-const openSessions = sql`s.ended IS NULL AND s.expires>now() AND s.seen>now()-make_interval(mins=>${idleMinutes()})`
 
 export async function endSession(tx: Tx, id: string, current: string) {
   const [row] = (

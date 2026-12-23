@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
-    "build": "next build --webpack",
+    "build": "node phone.mjs && next build --webpack",
     "dev": "next dev --turbopack --hostname 127.0.0.1 --port 3000",
     "start": "next start --hostname 127.0.0.1 --port 3000"
   },
@@ -19,6 +19,7 @@
     "@campus/workspace": "workspace:*"
   },
   "devDependencies": {
+    "@campus/mobile": "workspace:*",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0"
   }

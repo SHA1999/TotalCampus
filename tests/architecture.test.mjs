@@ -13,6 +13,7 @@ const allowed = {
   'apps/lms': ['ui', 'workspace', 'contracts', 'api-client'],
   'apps/hrms': ['ui', 'workspace', 'contracts', 'api-client'],
   'apps/portal': ['ui', 'workspace', 'contracts', 'api-client'],
+  'apps/mobile': ['ui', 'workspace', 'contracts', 'api-client'],
   'packages/workspace': ['ui', 'contracts', 'api-client'],
   'packages/ui': [],
   'packages/api-client': ['contracts'],
@@ -54,6 +55,8 @@ test('The shell owns only the launcher and proxies each product to a distinct se
   const pages = ['/']
   const publicPages = []
   const routes = await shellConfig.rewrites()
+  // The phone app is served as files, not by a server of its own.
+  assert.ok(routes.some((r) => r.source === '/m' && r.destination === '/m/index.html'))
   const ports = new Set([3000])
   // Every server also has its own page for someone who signed out or has no access.
   const open = 'signed-out'
@@ -101,7 +104,7 @@ test('The shell owns only the launcher and proxies each product to a distinct se
 test('Default dev starts shell, every product, API and worker', () => {
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
   const match = scripts.dev.match(/turbo run dev --concurrency=(\d+)$/)
-  assert.ok(match && Number(match[1]) > Object.keys(zones).length + 3)
+  assert.ok(match && Number(match[1]) > Object.keys(zones).length + 4)
 })
 test('Every server checks the sign-in before it serves a page', () => {
   for (const app of ['web', ...Object.keys(zones)]) {

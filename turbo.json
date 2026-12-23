@@ -6,12 +6,15 @@
       ],
       "outputs": [
         "dist/**",
+        "dist-app/**",
         ".next/**",
         "!.next/cache/**"
       ],
       "env": [
         "TC_API_PORT",
-        "TC_WEB_PORT"
+        "TC_WEB_PORT",
+        "TC_APP_SERVER",
+        "TC_APP_RELEASE"
       ],
       "passThroughEnv": [
         "NEXT_TELEMETRY_DISABLED"

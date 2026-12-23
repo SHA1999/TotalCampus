@@ -1,0 +1,33 @@
+{
+  "name": "@campus/mobile",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build && vite build --mode app",
+    "dev": "vite build --watch --outDir ../web/public/m --emptyOutDir",
+    "android": "vite build --mode app && cap sync android"
+  },
+  "dependencies": {
+    "@campus/api-client": "workspace:*",
+    "@campus/contracts": "workspace:*",
+    "@campus/ui": "workspace:*",
+    "@campus/workspace": "workspace:*",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/browser": "^9.0.3",
+    "@capacitor/core": "^9.2.0",
+    "@fontsource-variable/figtree": "^5.3.1",
+    "capacitor-secure-storage-plugin": "^0.15.0",
+    "lucide-react": "^0.562.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.5"
+  }
+}

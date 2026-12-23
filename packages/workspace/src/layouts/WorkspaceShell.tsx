@@ -14,7 +14,7 @@ import {
   LoaderCircle,
   Settings,
 } from 'lucide-react'
-import { type App, type School, type Workspace } from '@campus/contracts'
+import { type App, type LocalSchool, type School, type Workspace } from '@campus/contracts'
 import { useRouter, usePathname } from 'next/navigation'
 import { Button, Dialog, ThemeSelector, Tooltip } from '@campus/ui'
 import { request, sessionEnded, signInUrl } from '@campus/api-client'
@@ -32,7 +32,6 @@ const StaffLogin = dynamic(() => import('../features/auth/StaffLogin').then((m) 
   loading: () => <LoadingPanel />,
 })
 
-const names = { maple: 'Maple Grove School', cedar: 'Cedar Heights School' }
 // Families apply without signing in. Their pages skip the staff session entirely.
 export function WorkspaceShell({ children, app }: { children: ReactNode; app?: App }) {
   const pathname = usePathname()
@@ -43,8 +42,6 @@ export function WorkspaceShell({ children, app }: { children: ReactNode; app?: A
 function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   const router = useRouter()
   const pathname = usePathname()
-  // Families have a phone app of their own, with its own header and menu.
-  const phone = pathname === paths['Phone app']
   const section = (Object.keys(paths) as Page[]).find((p) => paths[p] === pathname) ?? 'Apps'
   // The same product build can be opened directly or through the shell origin.
   const standalone =
@@ -63,6 +60,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     [ended, setEnded] = useState(false)
   const [inboxLead, setInboxLead] = useState<string>()
   const [schoolMenu, setSchoolMenu] = useState(false),
+    [schools, setSchools] = useState<LocalSchool[]>([]),
     [drawer, setDrawer] = useState(false),
     [compact, setCompact] = useState(false)
   const [error, setError] = useState(''),
@@ -110,7 +108,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           sessionStorage.setItem('tc-session', ticket)
         }
         sessionStorage.setItem('tc-school', payload.school)
-        if (data || auth) open(phone ? 'Phone app' : (standalone ?? 'Apps'))
+        if (data || auth) open(standalone ?? 'Apps')
         setSchoolMenu(false)
       }
       return true
@@ -163,7 +161,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
         if (session) void load(undefined, session, true)
         else if (r.mode === 'staff' || r.demo === false || sessionStorage.getItem('tc-staff'))
           setRequireLogin(true)
-        else void load(sessionStorage.getItem('tc-school') === 'cedar' ? 'cedar' : 'maple')
+        else void load(sessionStorage.getItem('tc-school') ?? 'maple')
       })
       .catch(() =>
         setError('The server cannot be reached. Check your connection and refresh the page.'),
@@ -197,7 +195,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   }, [])
   if (!data && requireLogin && !sso)
     return (
-      <div className={'loading' + (phone ? ' phone' : '')}>
+      <div className="loading">
         <Logo />
         <ThemeSelector />
         <section className="panel sign">
@@ -208,7 +206,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     )
   if (!data)
     return (
-      <div className={'loading' + (phone ? ' phone' : '')}>
+      <div className="loading">
         <Logo />
         {error ? (
           <>
@@ -268,7 +266,10 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   const accountMenu = () => {
     if (sso) setAccount(true)
     else if (data.crm.staffOnly || sessionStorage.getItem('tc-staff')) setLogin(true)
-    else setSchoolMenu(true)
+    else {
+      setSchoolMenu(true)
+      request<LocalSchool[]>('demo/schools').then(setSchools, (err: Error) => setError(err.message))
+    }
   }
   // My apps is a launcher: the app cards are the navigation, so it has no sidebar.
   const home = !app
@@ -343,11 +344,11 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           {accountCard}
           <div className="switcher">
             <p>Each fictional school has its own records. Use sample data only.</p>
-            {(['maple', 'cedar'] as const).map((key) => (
-              <button key={key} disabled={busy} onClick={() => load(key)}>
+            {schools.map(({ id, name }) => (
+              <button key={id} disabled={busy} onClick={() => load(id)}>
                 <SchoolIcon size={20} />
-                {names[key]}
-                {key === data.school ? <Check size={18} /> : <ArrowRight size={18} />}
+                {name}
+                {id === data.school ? <Check size={18} /> : <ArrowRight size={18} />}
               </button>
             ))}
             <button
@@ -365,23 +366,6 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
       )}
     </>
   )
-  if (phone)
-    return (
-      <>
-        {allowed(section, data.permissions) ? (
-          <WorkspaceContext.Provider key={token} value={session}>
-            {children}
-          </WorkspaceContext.Provider>
-        ) : (
-          <div className="loading phone">
-            <Logo />
-            <p>Sign in as a parent or a student to use the phone app.</p>
-            <Button onClick={() => (sso ? setAccount(true) : setLogin(true))}>Sign in</Button>
-          </div>
-        )}
-        {dialogs}
-      </>
-    )
   return (
     <div
       className={

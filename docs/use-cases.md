@@ -697,7 +697,7 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 
 ## Phone app: students and parents
 
-Families open `/m` on a phone. It shows the same records as the portal and LMS, and follows the same rules. These use cases follow the learning demo family: **Tanvi Rao** in Class 7 LMS and her father **Suresh Rao**.
+Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter the code of their school. It shows the same records as the portal and LMS, and follows the same rules. These use cases follow the learning demo family: **Tanvi Rao** in Class 7 LMS and her father **Suresh Rao**.
 
 ### PHN-01 Use the phone app as a student
 
@@ -729,6 +729,16 @@ Families open `/m` on a phone. It shows the same records as the portal and LMS, 
 
 **Who:** Student. **Where:** `/m` → **Lessons** → the subject → the lesson → **Take the quiz**.
 **Example:** Tanvi reads Mirrors and reflection, takes Mirrors check and hands it in. The answers appear with the reason for each, and the lesson is finished.
+
+### PHN-07 Find your school with its code
+
+**Who:** Parent or student. **Where:** `/m` → **Find your school**.
+**Example:** Tanvi mistypes the code and is told that no school uses it. She enters `CEDAR`, sees Cedar Heights School, and her Maple Grove username is refused there. She presses **Change**, enters `MAPLE` and signs in. After signing out, the phone still knows her school.
+
+### PHN-08 Stay signed in inside the installed app
+
+**Who:** Parent. **Where:** the installed app.
+**Example:** Suresh enters the code and signs in. The next day the app opens on Home without asking. Without a connection it says that the server cannot be reached, and **Try again** works once the connection is back. After he signs out, the app asks for his username again.
 
 ## Online admissions and certificates
 

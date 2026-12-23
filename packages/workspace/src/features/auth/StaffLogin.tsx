@@ -1,14 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Button, Select, Form, Tabs } from '@campus/ui'
 import { request } from '@campus/api-client'
-import type { CodeSent, School, SignInResult } from '@campus/contracts'
+import type { CodeSent, LocalSchool, School, SignInResult } from '@campus/contracts'
 import './auth.css'
 
 type Step = 'password' | 'code' | 'mobile' | 'reset'
-const schools = [
-  { value: 'maple', label: 'Maple Grove School' },
-  { value: 'cedar', label: 'Cedar Heights School' },
-]
 const modes = ['Username', 'Parent mobile'] as const
 
 // Signs in with a password (and a two-step code when it is on), or a parent's mobile code.
@@ -20,6 +16,7 @@ export function StaffLogin({
   close?: () => void
 }) {
   const [step, setStep] = useState<Step>('password')
+  const [schools, setSchools] = useState<LocalSchool[]>([])
   const [school, setSchool] = useState<School>('maple')
   const [challenge, setChallenge] = useState('')
   const [sent, setSent] = useState<CodeSent & { to: string }>()
@@ -27,6 +24,9 @@ export function StaffLogin({
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
 
+  useEffect(() => {
+    request<LocalSchool[]>('demo/schools').then(setSchools, (err: Error) => setError(err.message))
+  }, [])
   const go = (next: Step) => {
     setStep(next)
     setSent(undefined)
@@ -55,8 +55,8 @@ export function StaffLogin({
       <Select
         label="School"
         value={school}
-        options={schools}
-        onChange={(v) => setSchool(v as School)}
+        options={schools.map((x) => ({ value: x.id, label: x.name }))}
+        onChange={(v) => setSchool(v)}
       />
     </label>
   )

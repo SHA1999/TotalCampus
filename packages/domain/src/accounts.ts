@@ -73,7 +73,7 @@ export function saveAccount(school: string, provider: Provider, c: Account) {
     throw invalid('Check the directory (tenant) ID.')
   if (provider === 'Twilio' || provider === 'Exotel') {
     if (
-      !/^https:\/\/[a-z0-9.-]+(?::\d+)?\/api\/hooks\/(maple|cedar)\/(Twilio|Exotel)$/i.test(
+      !/^https:\/\/[a-z0-9.-]+(?::\d+)?\/api\/hooks\/[a-z][a-z0-9-]{1,29}\/(Twilio|Exotel)$/i.test(
         c.callback,
       ) ||
       !c.callback.endsWith('/' + school + '/' + provider)

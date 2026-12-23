@@ -1,6 +1,9 @@
 node_modules/
 .next/
 dist/
+dist-app/
+# The built phone app. See apps/web/phone.mjs.
+apps/web/public/m/
 *.tsbuildinfo
 *.log
 .turbo/
