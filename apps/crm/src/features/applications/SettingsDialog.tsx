@@ -1,6 +1,11 @@
 'use client'
 import { useState } from 'react'
-import { grades, type AdmissionSettings, type ApplicationDesk } from '@campus/contracts'
+import {
+  classNumbers,
+  classTitle,
+  type AdmissionSettings,
+  type ApplicationDesk,
+} from '@campus/contracts'
 import { Checkbox } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -63,17 +68,15 @@ export function SettingsDialog({
       </label>
       <fieldset className="full grade-picker">
         <legend>Classes open for applications</legend>
-        {grades.map((label, i) => (
-          <label className="check" key={label}>
+        {classNumbers.map((n) => (
+          <label className="check" key={n}>
             <Checkbox
-              checked={chosen.includes(i + 1)}
+              checked={chosen.includes(n)}
               onCheckedChange={(value) =>
-                setChosen((list) =>
-                  value === true ? [...list, i + 1] : list.filter((g) => g !== i + 1),
-                )
+                setChosen((list) => (value === true ? [...list, n] : list.filter((g) => g !== n)))
               }
             />
-            {label}
+            {classTitle(n)}
           </label>
         ))}
       </fieldset>

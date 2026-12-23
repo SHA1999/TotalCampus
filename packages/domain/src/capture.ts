@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { sql, type Tx } from '@campus/database'
 import {
+  gradeNumber,
   capturedLead,
   sources,
   type CapturedLead,
@@ -106,7 +107,25 @@ export function mobileNumber(raw: string) {
   return /^[6-9]\d{9}$/.test(local) ? local : ''
 }
 const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
+// Names schools use for the years before Class 1. "KG" alone could mean LKG or UKG, so it is left
+// for a counsellor to settle.
+const preschoolNames: [RegExp, number][] = [
+  [/^(playgroup|playschool|playclass|play|pg|prenursery|toddlers?)$/, -4],
+  [/^(nursery|nur|nry|prekg|prekindergarten|prek)$/, -3],
+  [/^(lkg|lowerkg|lowerkindergarten|juniorkg|jrkg|kg1|kgi|pp1|ppi|preprimary1)$/, -2],
+  [/^(ukg|upperkg|upperkindergarten|seniorkg|srkg|kg2|kgii|pp2|ppii|preprimary2)$/, -1],
+]
+export function preschoolFrom(raw: string) {
+  const plain = raw.toLowerCase().replace(/\b(class|std|standard|grade)\b/g, '')
+  const words = plain.replace(/[^a-z0-9]/g, '')
+  const early = preschoolNames.find(([names]) => names.test(words))
+  return early?.[1] ?? 0
+}
 export function classFrom(raw: string) {
+  const early = preschoolFrom(raw)
+  if (early) return early
+  // Anything else that mentions a preschool class is unclear, such as "KG" or "Nursery 2".
+  if (/kg|kinder|nursery|play\s*(group|school)|pre[\s-]*(primary|school)/i.test(raw)) return 0
   const m = /(?:^|\D)(1[0-2]|[1-9])(?:st|nd|rd|th)?(?:\D|$)/i.exec(raw)
   if (m) return Number(m[1])
   // Many schools write Class VI or Std. X.
@@ -141,8 +160,10 @@ export function leadFromAnswers(
   for (const [k, v] of Object.entries(answers))
     if (/class|grade|standard/i.test(k) && v) {
       grade = classFrom(String(v))
+      // An answer that names no class stays in the note for the counsellor.
+      if (!grade) continue
       used.add(k)
-      if (grade) break
+      break
     }
   const rest = Object.entries(answers)
     .filter(([k, v]) => v && !used.has(k))
@@ -182,9 +203,7 @@ export function webhookLead(body: unknown): CapturedLead {
     utmMedium: meta('utmMedium') || meta('utm_medium'),
   })
   const grade = Number(answers.grade)
-  if (Number.isInteger(grade) && grade >= 1 && grade <= 12) {
-    lead.grade = grade
-  }
+  if (gradeNumber.safeParse(grade).success) lead.grade = grade
   return lead
 }
 

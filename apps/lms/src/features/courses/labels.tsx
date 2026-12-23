@@ -1,9 +1,7 @@
-import type { CourseCard, LearnerCourseCard } from '@campus/contracts'
+import { classRange as rangeOf, type CourseCard, type LearnerCourseCard } from '@campus/contracts'
 
 export const classRange = (x: Pick<CourseCard, 'firstGrade' | 'lastGrade'>) =>
-  x.firstGrade === x.lastGrade
-    ? `Class ${x.firstGrade}`
-    : `Classes ${x.firstGrade} to ${x.lastGrade}`
+  rangeOf(x.firstGrade, x.lastGrade)
 
 export function CourseBadge({ course: x }: { course: LearnerCourseCard }) {
   const [tone, text] = x.certificate

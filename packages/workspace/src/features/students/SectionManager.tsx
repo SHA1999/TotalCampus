@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Search, Trash2, UserPlus } from 'lucide-react'
-import type {
-  Enrollment,
-  SectionEdit,
-  SectionSeats,
-  SectionStudents,
-  StudentPage,
+import {
+  classTitle,
+  type Enrollment,
+  type SectionEdit,
+  type SectionSeats,
+  type SectionStudents,
+  type StudentPage,
 } from '@campus/contracts'
 import {
   Button,
@@ -299,8 +300,8 @@ function AddStudents({ section, changed, back }: Manager & { back: () => void })
           <ArrowLeft size={15} /> Back to the section
         </button>
         <p className="section-note">
-          Class {section.grade} students who have no section yet. Roll numbers follow the last one
-          in the section, in name order. {seats(free)} left.
+          {classTitle(section.grade)} students who have no section yet. Roll numbers follow the last
+          one in the section, in name order. {seats(free)} left.
         </p>
         <StudentPicker
           path={{ section: 'pending', grade: section.grade, year: section.year }}
@@ -308,7 +309,7 @@ function AddStudents({ section, changed, back }: Manager & { back: () => void })
           chosen={chosen}
           set={set}
           busy={saving}
-          empty={`Every Class ${section.grade} student already has a section.`}
+          empty={`Every ${classTitle(section.grade)} student already has a section.`}
         />
       </div>
       {(error || over) && (
@@ -406,8 +407,8 @@ function SectionDetails({
               <small>{people(section.enrolled)} in it now.</small>
             </label>
             <p className="full student-dialog-copy">
-              Class {section.grade}, {academicYear(section.year)}. The class and year cannot change.
-              If they are wrong, delete the empty section and create a new one.
+              {classTitle(section.grade)}, {academicYear(section.year)}. The class and year cannot
+              change. If they are wrong, delete the empty section and create a new one.
             </p>
             <div className="full">
               <Button

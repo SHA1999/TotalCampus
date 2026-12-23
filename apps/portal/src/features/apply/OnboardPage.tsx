@@ -1,8 +1,8 @@
 'use client'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import {
+  classTitle,
   admissionTypes,
-  grades,
   onboardingStateLabels,
   type FamilyApplication,
   type FamilyCase,
@@ -253,7 +253,7 @@ export function OnboardPage({ school }: { school: string }) {
           <dd>{c.reference}</dd>
           <dt>Class</dt>
           <dd>
-            {grades[c.grade - 1]}, {c.year}
+            {classTitle(c.grade)}, {c.year}
           </dd>
         </dl>
       </section>

@@ -219,4 +219,22 @@ export default function studentUseCases(useCase) {
     assert.equal(await page.getByRole('dialog').count(), 0)
     await closed()
   })
+
+  useCase('STU-10', 'Run a preschool class beside the school', async ({ openTab }) => {
+    const tab = await students(openTab)
+    const { page, dialog, choose } = tab
+    // The class picked in the filter is already chosen in the new section.
+    await choose(page, 'Filter class', 'LKG')
+    await page.getByRole('button', { name: 'Create section' }).click()
+    assert.match(await dialog.getByRole('combobox', { name: 'Class' }).innerText(), /^LKG/)
+    await dialog.getByLabel('Academic year').fill('2026')
+    await dialog.getByLabel('Section name').fill('Bees')
+    await dialog.getByLabel('Capacity').fill('15')
+    await dialog.getByRole('button', { name: 'Create section' }).click()
+    await tab.closed()
+    await page.getByRole('button', { name: /View students in LKG · BEES.*15 seats/ }).waitFor()
+    await page.getByRole('button', { name: /^Manage LKG · BEES/ }).click()
+    await dialog.getByRole('heading', { name: /LKG · BEES/ }).waitFor()
+    await deleteSection(tab)
+  })
 }

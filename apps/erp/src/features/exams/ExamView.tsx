@@ -2,7 +2,7 @@
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
-import type { Exam, ExamPaper, Subject } from '@campus/contracts'
+import { classTitle, type Exam, type ExamPaper, type Subject } from '@campus/contracts'
 import { Button, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -67,7 +67,8 @@ export function ExamView({
           </button>
           <h2>{exam.name}</h2>
           <p>
-            Class {exam.grade} · {exam.published ? `Published, issue ${exam.issue}` : 'In progress'}
+            {classTitle(exam.grade)} ·{' '}
+            {exam.published ? `Published, issue ${exam.issue}` : 'In progress'}
           </p>
         </div>
         <div className="finance-actions">

@@ -10,7 +10,7 @@ The working demo uses fictional Maple Grove and Cedar Heights administrators. Bo
 
 | Staff action | What the application does | Boundary or policy still to decide |
 | --- | --- | --- |
-| Add an enquiry | Stores a student, guardian, mobile, class, source, date and note. A repeated ID with different data triggers a conflict. | Only Classes 1–12. No nursery or interest in multiple years. Families can apply online and check progress; documents are listed by name only. |
+| Add an enquiry | Stores a student, guardian, mobile, class, source, date and note. A repeated ID with different data triggers a conflict. | Playgroup, Nursery, LKG, UKG and Classes 1–12. No interest in multiple years. Families can apply online and check progress; documents are listed by name only. |
 | Follow up | Sorts open enquiries by date in India. The counter includes today and overdue items. Board cards open the same editor as list rows. | Staff can change between open stages and admit directly. Online applications add interview slots, a waitlist and offers; see [admissions](admissions.md). |
 | Confirm admission | Locks the enquiry, checks the submitted version, clears the follow-up, creates a class enrolment and one ₹2,500 fee, and records an event in the same transaction. | The price is illustrative. Admission numbers use a shared sequence. A production school needs its own numbering policy. |
 | [Place a student](erp.md) | An administrator selects a section in the admitted class and assigns a roll. The school can limit seats and change placements. | Placement follows admission. A full section blocks assignment while the enrolment, fee and course remain active. |

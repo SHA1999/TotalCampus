@@ -4,7 +4,13 @@ import { useState } from 'react'
 import NextLink from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Bookmark, Plus, Search, X } from 'lucide-react'
-import { grades, toQuery, type LibraryCard, type LibraryPage as Shelf } from '@campus/contracts'
+import {
+  grades,
+  classFromTitle,
+  toQuery,
+  type LibraryCard,
+  type LibraryPage as Shelf,
+} from '@campus/contracts'
 import { Button, Pagination, Select, Tabs } from '@campus/ui'
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -85,7 +91,7 @@ function Shelves({
         kind: kindTabs[tab],
         shelf: tab === 'Saved' ? 'saved' : undefined,
         subject: subject === everySubject ? undefined : subject,
-        grade: grade === everyClass ? undefined : grade.slice(6),
+        grade: classFromTitle(grade),
         student,
         sort,
         page,

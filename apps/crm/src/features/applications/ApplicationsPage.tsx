@@ -4,7 +4,8 @@ import { Person } from '@campus/workspace/features/photos/Photos'
 import { useState } from 'react'
 import { CalendarClock, Copy, Search, Settings2, Upload, X } from 'lucide-react'
 import {
-  grades,
+  classList,
+  classTitle,
   type Application,
   type ApplicationDesk,
   type ApplicationStatus,
@@ -71,7 +72,7 @@ export function ApplicationsPage() {
           <h1>Applications</h1>
           <p>
             {data.settings.open
-              ? `Open for ${data.settings.grades.map((g) => grades[g - 1]).join(', ')} in ${data.settings.year}.`
+              ? `Open for ${classList(data.settings.grades)} in ${data.settings.year}.`
               : 'Online applications are closed.'}{' '}
             Families apply at{' '}
             <a href={link} target="_blank" rel="noreferrer">
@@ -165,7 +166,7 @@ export function ApplicationsPage() {
                         <small>{a.reference}</small>
                       </Person>
                     </td>
-                    <td data-label="Class">{grades[a.grade - 1]}</td>
+                    <td data-label="Class">{classTitle(a.grade)}</td>
                     <td data-label="Guardian">
                       <span>
                         {a.guardian}

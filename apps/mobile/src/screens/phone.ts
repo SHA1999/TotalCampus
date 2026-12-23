@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Family, FamilyChild, FamilyRecord } from '@campus/contracts'
+import { classTitle, type Family, type FamilyChild, type FamilyRecord } from '@campus/contracts'
 import type { View } from './route'
 
 // What every screen of the phone app needs to know.
@@ -35,7 +35,7 @@ export function usePhone() {
 
 export const firstName = (name: string) => name.trim().split(/\s+/)[0]
 export const classOf = (child: FamilyChild) =>
-  `Grade ${child.grade}${child.section ? '-' + child.section : ''}`
+  `${child.grade < 0 ? classTitle(child.grade) : 'Grade ' + child.grade}${child.section ? '-' + child.section : ''}`
 const long = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
   weekday: 'long',

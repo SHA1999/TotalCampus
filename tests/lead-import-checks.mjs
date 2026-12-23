@@ -163,7 +163,7 @@ export async function leadImportTests({ t, call, read, a, b }) {
       active: true,
       priority: 1,
       sources: ['Uploaded list'],
-      gradeFrom: 1,
+      gradeFrom: -4,
       gradeTo: 12,
       campaign: '',
       days: [],

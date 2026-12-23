@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { classNumbers, gradeNumber } from './classes'
 import type { HistoryEntry, InstanceStatus, WorkflowTask } from './workflow'
 import { paymentMethods } from './finance'
 
@@ -103,7 +104,7 @@ export const requirementCommand = z
     needsExpiry: z.boolean(),
     verification: z.enum(verificationModes),
     year: z.number().int().min(2000).max(2100).nullable(),
-    grades: z.array(z.number().int().min(1).max(12)).max(12),
+    grades: z.array(gradeNumber).max(classNumbers.length),
     admissionType: z.enum(admissionTypes).nullable(),
     position: z.number().int().min(1).max(99),
     active: z.boolean(),

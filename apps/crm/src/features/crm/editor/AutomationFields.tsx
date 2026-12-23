@@ -1,5 +1,12 @@
 import { Select, Checkbox, DatePicker } from '@campus/ui'
-import { stages, sources, assignmentMethods } from '@campus/contracts'
+import {
+  classOptions,
+  firstClass,
+  lastClass,
+  stages,
+  sources,
+  assignmentMethods,
+} from '@campus/contracts'
 import { day } from '@campus/workspace/lib/format'
 import type { EditorModel } from './useEditor'
 
@@ -59,16 +66,16 @@ export function AutomationFields({ model }: { model: EditorModel }) {
             From class
             <Select
               name="gradeFrom"
-              defaultValue={String(rule?.gradeFrom ?? 1)}
-              options={Array.from({ length: 12 }, (_, i) => String(i + 1))}
+              defaultValue={String(rule?.gradeFrom ?? firstClass)}
+              options={classOptions}
             />
           </label>
           <label>
             To class
             <Select
               name="gradeTo"
-              defaultValue={String(rule?.gradeTo ?? 12)}
-              options={Array.from({ length: 12 }, (_, i) => String(i + 1))}
+              defaultValue={String(rule?.gradeTo ?? lastClass)}
+              options={classOptions}
             />
           </label>
           <label>

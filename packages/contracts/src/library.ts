@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { gradeNumber } from './classes'
 import type { FileRef } from './learning'
 
 export const libraryKinds = ['Book', 'Document', 'Video', 'Audio', 'Article'] as const
@@ -14,7 +15,7 @@ export const libraryFiles: Record<LibraryKind, readonly string[]> = {
 }
 
 const id = z.uuid().toLowerCase()
-const grade = z.number().int().min(1).max(12)
+const grade = gradeNumber
 export const libraryCommand = z
   .strictObject({
     id,
@@ -55,7 +56,7 @@ export const libraryQuery = z.strictObject({
   q: z.string().trim().max(140).default(''),
   kind: z.enum(libraryKinds).optional(),
   subject: z.guid().optional(),
-  grade: z.coerce.number().int().min(1).max(12).optional(),
+  grade: z.coerce.number().pipe(gradeNumber).optional(),
   // Shows only what this child's class can use. A parent can have several children.
   student: z.guid().optional(),
   // What this person saved, or has started and not finished.

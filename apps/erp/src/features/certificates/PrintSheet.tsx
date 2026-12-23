@@ -1,7 +1,7 @@
 'use client'
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { grades, type Certificate, type CertificateStudent } from '@campus/contracts'
+import { classTitle, type Certificate, type CertificateStudent } from '@campus/contracts'
 import { pretty } from '@campus/workspace/lib/format'
 import { IdCard } from './IdCard'
 
@@ -15,7 +15,7 @@ const long = (date: string) =>
 
 function CertificateText({ c }: { c: Certificate }) {
   const d = c.details
-  const klass = d.grade ? grades[d.grade - 1] + (d.section ? ', section ' + d.section : '') : ''
+  const klass = d.grade ? classTitle(d.grade) + (d.section ? ', section ' + d.section : '') : ''
   const guardians = d.guardians.length ? d.guardians.join(', ') : 'not recorded'
   if (c.kind === 'Bonafide')
     return (

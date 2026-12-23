@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import { Select } from '@campus/ui'
-import { classLabel, sources, type AssignmentRule } from '@campus/contracts'
+import {
+  classOptions,
+  classRange,
+  isEveryClass,
+  classLabel,
+  sources,
+  type AssignmentRule,
+} from '@campus/contracts'
 import { day, pretty } from '@campus/workspace/lib/format'
 import { previewAssignment } from './assignmentPreview'
 import type { CRMModel } from './useCRM'
@@ -37,8 +44,10 @@ export function RulesTab({ model }: { model: CRMModel }) {
               <div className="cell">
                 <b>{r.name}</b>
                 <small>
-                  {r.sources.length ? r.sources.join(', ') : 'Any source'} · Class {r.gradeFrom}
-                  {r.gradeTo !== r.gradeFrom ? '–' + r.gradeTo : ''}
+                  {r.sources.length ? r.sources.join(', ') : 'Any source'} ·{' '}
+                  {isEveryClass(r.gradeFrom, r.gradeTo)
+                    ? 'Any class'
+                    : classRange(r.gradeFrom, r.gradeTo)}
                   {r.campaign ? ' · campaign “' + r.campaign + '”' : ''} · {when(r)}
                 </small>
                 <small>
@@ -80,13 +89,7 @@ export function RulesTab({ model }: { model: CRMModel }) {
               label="Test class"
               value={grade}
               onChange={setGrade}
-              options={[
-                ...Array.from({ length: 12 }, (_, i) => ({
-                  value: String(i + 1),
-                  label: classLabel(i + 1),
-                })),
-                { value: '0', label: classLabel(null) },
-              ]}
+              options={[...classOptions, { value: '0', label: classLabel(null) }]}
             />
             <input
               aria-label="Test campaign"

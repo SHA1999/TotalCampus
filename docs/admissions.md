@@ -56,7 +56,7 @@ The **ID cards** tab picks a class section and previews the cards. **Print** lay
 
 ## Import students and staff from CSV
 
-- **CRM → Applications → Import students** expects `student, birthDate, grade, guardian, relationship, phone, email`. Optional columns: `previousSchool`, `address`. Dates may be `2016-02-14`, `14/02/2016` or `14-02-2016`. `grade` may be `5` or `Class 5`. Phones may carry `+91` or spaces.
+- **CRM → Applications → Import students** expects `student, birthDate, grade, guardian, relationship, phone, email`. Optional columns: `previousSchool`, `address`. Dates may be `2016-02-14`, `14/02/2016` or `14-02-2016`. `grade` may be `5`, `Class 5`, `Playgroup`, `Nursery`, `LKG` or `UKG`. Phones may carry `+91` or spaces.
 - **HRMS → Staff → Import staff** expects `code, name, designation, department, joined`. It needs HR Manager.
 - Choosing a file checks every row and lists the line numbers and what to fix. Nothing is saved while any row has an error. Up to 500 rows per file.
 - An imported student goes through the same admission step as an online application, including the demo admission charge. A row whose child and phone already exist as a lead is refused.

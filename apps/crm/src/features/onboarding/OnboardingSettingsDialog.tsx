@@ -2,9 +2,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
 import {
+  classList,
+  className,
+  classNumbers,
   admissionTypes,
   documentFormats,
-  grades,
   verificationModes,
   type DocumentRequirement,
   type OnboardingSettings,
@@ -205,14 +207,14 @@ export function OnboardingSettingsDialog({
                   </label>
                   <fieldset className="full onboarding-checks">
                     <legend>Only for classes (none ticked means every class)</legend>
-                    {grades.map((g, i) => (
-                      <label key={g}>
+                    {classNumbers.map((n) => (
+                      <label key={n}>
                         <Checkbox
                           name="grades"
-                          value={String(i + 1)}
-                          defaultChecked={editing.grades.includes(i + 1)}
+                          value={String(n)}
+                          defaultChecked={editing.grades.includes(n)}
                         />
-                        {i + 1}
+                        {className(n)}
                       </label>
                     ))}
                   </fieldset>
@@ -423,7 +425,7 @@ export function OnboardingSettingsDialog({
                               ? 'identity provider'
                               : 'staff'}{' '}
                           check
-                          {r.grades.length ? ` · classes ${r.grades.join(', ')}` : ''}
+                          {r.grades.length ? ` · ${classList(r.grades)}` : ''}
                           {r.admissionType ? ` · ${r.admissionType} only` : ''}
                         </small>
                       </span>

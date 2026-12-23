@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Select, Checkbox } from '@campus/ui'
-import { grades, stages } from '@campus/contracts'
+import { classOptions, stages } from '@campus/contracts'
 import type { EditorModel } from './useEditor'
 import { mailProvider } from '../format'
 
@@ -20,14 +20,14 @@ export function BulkFields({ model }: { model: EditorModel }) {
           {check('open', 'Accept enquiries from the public form', crm.capture.open)}
           <fieldset className="full role-grid">
             <legend>Classes on the form</legend>
-            {grades.map((g, i) => (
-              <label key={g} className="check">
+            {classOptions.map(({ value, label }) => (
+              <label key={value} className="check">
                 <Checkbox
                   name="grades"
-                  value={String(i + 1)}
-                  defaultChecked={crm.capture.grades.includes(i + 1)}
+                  value={value}
+                  defaultChecked={crm.capture.grades.includes(Number(value))}
                 />
-                {g}
+                {label}
               </label>
             ))}
           </fieldset>

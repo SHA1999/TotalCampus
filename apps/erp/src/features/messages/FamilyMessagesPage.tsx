@@ -2,7 +2,13 @@
 import { useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { SearchSelect } from '@campus/workspace/features/forms/SearchSelect'
-import type { MessageGuardian, Messages, StudentOption, ThreadCommand } from '@campus/contracts'
+import {
+  classTitle,
+  type MessageGuardian,
+  type Messages,
+  type StudentOption,
+  type ThreadCommand,
+} from '@campus/contracts'
 import { Button, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -125,7 +131,7 @@ function NewThreadDialog({ close, done }: { close: () => void; done: (id: string
         onChange={setStudent}
         choice={(s) => ({
           value: s.id,
-          label: `${s.name} · Class ${s.grade}${s.section ? ' ' + s.section : ''}`,
+          label: `${s.name} · ${classTitle(s.grade)}${s.section ? ' ' + s.section : ''}`,
         })}
       />
       <label className="full">

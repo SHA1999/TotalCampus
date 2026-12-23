@@ -41,7 +41,7 @@ Submit a validated form from your website backend to `POST /api/enquiries` with 
 }
 ```
 
-Generate a fresh UUID for each submission and reuse it for retries of the same request. Student, guardian, class (1–12) and source are required. Include email, phone or both. Omit any unavailable contact method. The system accepts Indian mobile numbers with or without +91. It validates both fields when supplied. The older nested `contact.email` format is also supported. WhatsApp opt-in and call recording consent default to off. Assignment rules and stage automations apply to these leads.
+Generate a fresh UUID for each submission and reuse it for retries of the same request. Student, guardian, class (1–12, or -4 to -1 for Playgroup, Nursery, LKG and UKG) and source are required. Include email, phone or both. Omit any unavailable contact method. The system accepts Indian mobile numbers with or without +91. It validates both fields when supplied. The older nested `contact.email` format is also supported. WhatsApp opt-in and call recording consent default to off. Assignment rules and stage automations apply to these leads.
 
 Use **Edit lead** to correct the email or phone. The contact and inbox use the same email address. A phone change resets phone consent. In **Tasks**, use **Mark as completed** to move an item to **Completed**, or **Reopen** to return it to **Open**.
 

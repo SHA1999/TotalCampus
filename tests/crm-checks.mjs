@@ -187,7 +187,7 @@ export async function crmTests({
       priority: 10,
       active: true,
       sources: ['Referral'],
-      gradeFrom: 1,
+      gradeFrom: -4,
       gradeTo: 12,
       campaign: '',
       days: [],

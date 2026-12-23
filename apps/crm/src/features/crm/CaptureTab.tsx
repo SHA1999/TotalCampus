@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
-import { grades } from '@campus/contracts'
+import { classList, classNumbers } from '@campus/contracts'
 import type { CRMModel } from './useCRM'
 
 // Where new leads come from without staff typing them in: the public form, ad webhooks and unknown numbers.
@@ -47,9 +47,7 @@ export function CaptureTab({ model }: { model: CRMModel }) {
             <small>
               {c.open
                 ? 'Open for ' +
-                  (c.grades.length === 12
-                    ? 'all classes'
-                    : c.grades.map((g) => grades[g - 1]).join(', '))
+                  (c.grades.length === classNumbers.length ? 'all classes' : classList(c.grades))
                 : 'Closed. Families who open the link see a closed message.'}
             </small>
           </div>

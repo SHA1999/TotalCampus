@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import {
-  grades,
+  classTitle,
   type ApplicationCommand,
   type ApplicationDesk,
   type ApplicationDetail,
@@ -92,7 +92,7 @@ export function ApplicationDialog({
             <div className="application-summary">
               <ApplicationBadge status={app.status} />
               <span>
-                {app.reference} · {grades[app.grade - 1]} · received {pretty(app.created, true)}
+                {app.reference} · {classTitle(app.grade)} · received {pretty(app.created, true)}
               </span>
             </div>
             <dl className="application-facts">
@@ -170,7 +170,7 @@ export function ApplicationDialog({
                 {app.matches.map((m) => (
                   <p key={m.studentId}>
                     {m.name}, {m.admissionNo}
-                    {m.grade && `, last in ${grades[m.grade - 1]}`}
+                    {m.grade && `, last in ${classTitle(m.grade)}`}
                     {m.leftOn ? `, left on ${pretty(m.leftOn, true)}` : ', still enrolled'} ·
                     matched by {m.reason.toLowerCase()}
                   </p>

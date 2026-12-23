@@ -2,8 +2,9 @@
 import { useState } from 'react'
 import { Pin, Plus } from 'lucide-react'
 import {
+  classOptions,
+  classTitle,
   audiences,
-  grades,
   noticeKinds,
   type Audience,
   type Notice,
@@ -83,7 +84,7 @@ export function NoticesPage() {
                     </td>
                     <td data-label="For">
                       {notice.audience}
-                      {notice.grade && `, Class ${notice.grade}`}
+                      {notice.grade && `, ${classTitle(notice.grade)}`}
                     </td>
                     <td data-label="Dates">
                       <span>
@@ -211,10 +212,7 @@ function NoticeDialog({
             name="grade"
             label="Class"
             defaultValue={String(notice?.grade ?? 0)}
-            options={[
-              { value: '0', label: 'All classes' },
-              ...grades.map((label, i) => ({ value: String(i + 1), label })),
-            ]}
+            options={[{ value: '0', label: 'All classes' }, ...classOptions]}
           />
         </label>
       )}

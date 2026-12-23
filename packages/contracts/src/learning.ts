@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { gradeNumber } from './classes'
 import type { FamilyChild } from './portal'
 
 const id = z.uuid().toLowerCase()
@@ -152,7 +153,7 @@ export const bankCommand = z.strictObject({
   version,
 })
 export const copyCommand = z.strictObject(inClass)
-const grade = z.number().int().min(1).max(12)
+const grade = gradeNumber
 export const courseCommand = z
   .strictObject({
     id,

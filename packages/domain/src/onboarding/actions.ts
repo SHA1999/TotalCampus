@@ -2,6 +2,8 @@
 // with its job, and checks what is already done so that a retry is safe.
 import { randomUUID } from 'node:crypto'
 import {
+  className,
+  classTitle,
   fillMessage,
   type FamilyApplication,
   type FeeQuote,
@@ -42,7 +44,7 @@ async function facts(tx: Tx, c: CaseRow, extra: Record<string, string>) {
     guardian: c.guardian,
     student: c.student,
     first_name: firstName(c.student),
-    class: String(c.grade),
+    class: className(c.grade),
     school: await schoolName(tx),
     link: '{link}',
     until: pretty(c.link_expires),
@@ -253,7 +255,8 @@ async function quote(ctx: JobContext) {
   const c = await caseOf(ctx.tx, ctx.instance.subjectId, true)
   const { quote: q, net } = await quoteFee(ctx.tx, c)
   await ctx.setFacts({ feeNet: net })
-  if (!q.plan) return `No admission fee plan for Class ${c.grade}, ${c.year}. No payment is needed.`
+  if (!q.plan)
+    return `No admission fee plan for ${classTitle(c.grade)}, ${c.year}. No payment is needed.`
   return `Admission fee ${rupees(net)}${c.concession ? ' after a concession of ' + rupees(Number(c.concession)) : ''}`
 }
 
@@ -457,7 +460,7 @@ async function createStudent(ctx: JobContext) {
   else
     await ctx.note(
       'Action',
-      `No section for Class ${c.grade} in ${c.year} has room. Place the student by hand.`,
+      `No section for ${classTitle(c.grade)} in ${c.year} has room. Place the student by hand.`,
     )
   if (c.application_id)
     await tx.execute(sql`UPDATE campus.applications SET status='Admitted',enquiry_id=${c.lead_id},version=version+1,updated=now()
@@ -620,7 +623,7 @@ async function activate(ctx: JobContext) {
     name: data.student.name,
     studentNumber: c.student_number,
     admissionNo: admissionNumber(Number(c.admission_no)),
-    grade: 'Class ' + c.grade,
+    grade: classTitle(c.grade),
     year: c.year,
     guardianPhone: '••••••' + main.phone.slice(-4),
     issued: today,

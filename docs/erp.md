@@ -35,6 +35,16 @@ Use the [local demo](../README.md#start) with fictional data. Open **ERP → Stu
 
 Education User can inspect the roster and section availability. Accounts profiles see fee information only. An account with several roles receives their combined access. See the [role matrix](app-access.md).
 
+## Preschool classes
+
+Every school has Playgroup, Nursery, LKG and UKG before Class 1. They work like any other class in leads, online applications, document rules, sections, promotion, fee plans, attendance, the timetable, exams, notices, transport and the LMS. UKG is promoted to Class 1. A school that has no preschool leaves them unused: public forms show only the classes the school ticks.
+
+- They are stored as -4 to -1, so ordering and ranges need no special case. 0 is never a class. Lists use it for a lead whose class is not known. Take names, options and the next class from `packages/contracts/src/classes.ts`, or `campus.class_title()` in SQL.
+- A new grade column needs `CHECK(campus.is_class(grade))` or a foreign key to `campus.courses`.
+- Imported lists also understand names such as Pre-KG, Jr. KG, KG 1 and PP2. "KG" alone could be LKG or UKG, so the lead keeps the text in its note and has no class.
+- Migration `055_preschool.sql` widened assignment rules for Classes 1 to 12 to every class, because that range meant any class before.
+- The four names are fixed. A school that calls them Junior KG or PP1 cannot rename them yet.
+
 ## Architecture and ownership
 
 Keep one transactional backend. The school is the current organization boundary. Session validation, active memberships, role checks, database context and the browser API client already exist. Reuse those for ERP. The Next.js product at port 3002 also runs through the launcher. Its home derives counts and simulated balances from the authorized workspace.
@@ -52,7 +62,7 @@ Migration `007_academic_placements.sql` adds sections, current placements and ap
 | API | Contract |
 | --- | --- |
 | GET /workspace and GET /students | Roster readers receive sections with the seats taken, and optional placement per enrolment. Absence means pending. |
-| POST /erp/sections | Supply a stable UUID, starting year (2000–2100), class (1–12), alphanumeric name (1–12 characters) and capacity (1–999). Names normalize to uppercase. Reusing a name within a school, year and class with a different ID conflicts. |
+| POST /erp/sections | Supply a stable UUID, starting year (2000–2100), class (1–12, or -4 to -1 for preschool), alphanumeric name (1–12 characters) and capacity (1–999). Names normalize to uppercase. Reusing a name within a school, year and class with a different ID conflicts. |
 | POST /erp/sections/:id | Rename a section or change its capacity. Supply the last observed version. Capacity cannot go below the seats taken, closed enrolments included. |
 | POST /erp/sections/:id/delete | Delete a section that no student was ever left in and that has no lessons, registers, marks or classwork. The academic history keeps its description. |
 | POST /erp/sections/:id/students | Add, move or remove up to 200 students. All of them change or none do. New roll numbers follow the highest one, in name order. A moved student keeps a roll number that is free in the new section. A removed student returns to pending placement. |

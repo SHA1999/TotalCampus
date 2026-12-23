@@ -25,10 +25,8 @@ import { contactEmail, contactPhone, type CRM } from './crm'
 import { schoolId } from './schools'
 import { stages, sources } from './leads'
 import { z } from 'zod'
-export const grades = Array.from({ length: 12 }, (_, i) => 'Class ' + (i + 1))
-// Leads from a bare list have no class until the counsellor asks.
-// A lead can arrive without a class, for example in an uploaded list.
-export const classLabel = (grade: number | null) => (grade ? 'Class ' + grade : 'Class not known')
+import { gradeNumber } from './classes'
+export * from './classes'
 export const temperatures = ['Unrated', 'Cold', 'Warm', 'Hot'] as const
 const info = z.string().trim().max(120)
 const profile = z.strictObject({
@@ -50,7 +48,7 @@ export const enquiry = z.strictObject({
   guardian: name,
   phone: contactPhone,
   email: contactEmail.optional(),
-  grade: z.number().int().min(1).max(12),
+  grade: gradeNumber,
   source: z.enum(sources),
   followUp: z.iso.date().nullable(),
   note: z.string().trim().max(500),
@@ -94,7 +92,7 @@ export type Enquiry = Edit & {
 export const createSection = z.strictObject({
   id: z.uuid(),
   year: z.number().int().min(2000).max(2100),
-  grade: z.number().int().min(1).max(12),
+  grade: gradeNumber,
   name: z
     .string()
     .trim()

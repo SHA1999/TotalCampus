@@ -1,9 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto'
 import {
   changePlacement,
+  classTitle,
   changeSectionStudents,
   createSection,
   editSection,
+  nextClass,
   progressEnrolment,
   removeSection,
   id as validId,
@@ -95,7 +97,7 @@ export async function deleteSection(tx: Tx, key: string, input: unknown) {
     throw err
   }
   await sectionEvent(tx, id, 'Section deleted',
-    `Class ${old.grade} ${old.name}, ${old.year}, ${old.capacity} seats`)
+    `${classTitle(Number(old.grade))} ${old.name}, ${old.year}, ${old.capacity} seats`)
   return { ok: true }
 }
 
@@ -238,7 +240,7 @@ export async function changeStudentsInSection(tx: Tx, key: string, input: unknow
   for (const s of waiting) {
     if (c.action === 'add') {
       if (s.section_id) throw new Problem(409, `${s.name} is already in another section.`)
-      if (s.grade !== to.grade) throw invalid(`${s.name} is in Class ${s.grade}, not Class ${to.grade}.`)
+      if (s.grade !== to.grade) throw invalid(`${s.name} is in ${classTitle(s.grade)}, not ${classTitle(Number(to.grade))}.`)
       if (s.year !== null && s.year !== to.year)
         throw invalid(`${s.name} is enrolled in a different academic year.`)
     } else if (s.section_id !== id || s.version !== versions.get(s.id)) throw conflict()
@@ -301,8 +303,8 @@ export async function progressStudent(tx: Tx, key: string, input: unknown) {
   const section = await targetSection(tx, c.sectionId)
   if (Number(section.year) <= Number(current.year))
     throw invalid('Choose a section in a later academic year.')
-  const grade = Number(current.grade) + (c.kind === 'Promotion' ? 1 : 0)
-  if (section.grade !== grade)
+  const grade = c.kind === 'Promotion' ? nextClass(Number(current.grade)) : Number(current.grade)
+  if (!grade || section.grade !== grade)
     throw invalid(c.kind === 'Promotion' ? 'Choose a section in the next class.' : 'Choose a section in the same class.')
   await reserveSeat(tx, id, c.sectionId, c.roll, Number(section.capacity))
 

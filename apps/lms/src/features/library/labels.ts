@@ -1,4 +1,4 @@
-import type { LibraryCard, LibraryKind } from '@campus/contracts'
+import { isEveryClass, type LibraryCard, type LibraryKind } from '@campus/contracts'
 import { classRange } from '../courses/labels'
 
 export const kindTabs: Record<string, LibraryKind | undefined> = {
@@ -24,7 +24,7 @@ export function formatLabel({ kind, fileKind }: Pick<LibraryCard, 'kind' | 'file
   return format ? `${kind}, ${format}` : kind
 }
 export const audience = (x: Pick<LibraryCard, 'firstGrade' | 'lastGrade'>) =>
-  x.firstGrade === 1 && x.lastGrade === 12 ? 'All classes' : classRange(x)
+  isEveryClass(x.firstGrade, x.lastGrade) ? 'All classes' : classRange(x)
 
 // The ID in a YouTube address, so that the video can play on our page.
 export function youtubeId(link: string) {

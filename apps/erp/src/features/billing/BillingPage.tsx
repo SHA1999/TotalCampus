@@ -2,7 +2,7 @@
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import { CircleAlert, Clock, HandCoins, Plus, ReceiptText, Search, Wallet, X } from 'lucide-react'
-import { billStatuses, type Billing, type FeePlan } from '@campus/contracts'
+import { classTitle, billStatuses, type Billing, type FeePlan } from '@campus/contracts'
 import { Button, DatePicker, Pagination, Select, Tabs } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -158,7 +158,7 @@ export function BillingPage() {
                               {!plan.active && <small>Archived</small>}
                             </td>
                             <td data-label="Class">
-                              Class {plan.grade} · {academicLabel(plan.year)}
+                              {classTitle(plan.grade)} · {academicLabel(plan.year)}
                             </td>
                             <td data-label="Charges" className="wrap">
                               {plan.items.map((item) => item.name).join(', ')}
@@ -282,7 +282,7 @@ export function BillingPage() {
                                 <span>
                                   <strong>{bill.student}</strong>
                                   <small>
-                                    {bill.admissionNo} · Class {bill.grade}
+                                    {bill.admissionNo} · {classTitle(bill.grade)}
                                   </small>
                                 </span>
                               </td>

@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
+  className,
+  classTitle,
   paymentMethods,
   type BillDetail,
   type FeePayment,
@@ -88,7 +90,7 @@ export function BillDialog({
               <div>
                 <strong>{bill.student}</strong>
                 <p className="finance-copy">
-                  {bill.admissionNo} · Class {bill.grade} · {bill.label}
+                  {bill.admissionNo} · {classTitle(bill.grade)} · {bill.label}
                 </p>
                 <p className="finance-copy">
                   Billed {pretty(bill.issued, true)}, due {pretty(bill.due, true)}
@@ -280,7 +282,7 @@ function Receipt({
     ['Receipt number', payment.voucher],
     ['Date', pretty(payment.posted, true)],
     ['Student', `${bill.student} (${bill.admissionNo})`],
-    ['Class', String(bill.grade)],
+    ['Class', className(bill.grade)],
     ['For', `${bill.label}, bill ${bill.voucher}`],
     ['Amount received', exactMoney(payment.amount)],
     ['Paid by', [payment.method, payment.reference].filter(Boolean).join(' · ')],

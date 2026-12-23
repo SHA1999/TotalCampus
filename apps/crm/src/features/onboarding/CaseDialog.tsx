@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Copy, FileText, Send } from 'lucide-react'
 import {
-  grades,
+  classTitle,
   onboardingStateLabels,
   paymentMethods,
   onboardingStates,
@@ -167,7 +167,7 @@ export function CaseDialog({
             <div className="application-summary">
               <StateBadge row={c} />
               <span>
-                {c.reference} · {grades[c.grade - 1]}, {c.year} · {c.admissionType} admission ·
+                {c.reference} · {classTitle(c.grade)}, {c.year} · {c.admissionType} admission ·
                 started {pretty(c.created, true)}
               </span>
             </div>

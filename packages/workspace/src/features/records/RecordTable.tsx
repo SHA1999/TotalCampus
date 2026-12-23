@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react'
-import { classLabel } from '@campus/contracts'
+import { classTitle, classLabel } from '@campus/contracts'
 import { Checkbox } from '@campus/ui'
 import { PersonAvatar } from '../photos/Photos'
 import { pretty, money } from '../../lib/format'
@@ -59,7 +59,7 @@ export function RecordTable({ model, selection }: { model: RecordsModel; selecti
                       </span>
                     </button>
                   </td>
-                  <td>Class {s.grade}</td>
+                  <td>{classTitle(s.grade)}</td>
                   <td>{pretty(s.enrolled, true)}</td>
                   <td>{section === 'Fees' ? money(s.amount!) : s.course}</td>
                   <td>

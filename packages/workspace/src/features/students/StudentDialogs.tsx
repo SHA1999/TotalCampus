@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import {
+  classFromTitle,
+  classOptions,
+  classTitle,
   type Enrollment,
   type SectionSeats,
   type SectionDraft,
   type PlacementEdit,
-  grades,
 } from '@campus/contracts'
 import { Button, Dialog, Form, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
@@ -28,7 +30,7 @@ export function CreateSection({
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [selectedGrade, setSelectedGrade] = useState(grade === 'All classes' ? '' : grade.slice(6))
+  const [selectedGrade, setSelectedGrade] = useState(String(classFromTitle(grade) ?? ''))
 
   return (
     <Dialog
@@ -90,7 +92,7 @@ export function CreateSection({
                 name="grade"
                 required
                 placeholder="Select class"
-                options={grades.map((label, i) => ({ label, value: String(i + 1) }))}
+                options={classOptions}
                 value={selectedGrade}
                 onChange={setSelectedGrade}
                 disabled={saving}
@@ -204,7 +206,7 @@ export function EditPlacement({
             <div className="full placement-student">
               <strong>{student.student}</strong>
               <small>
-                {student.admissionNo} · Class {student.grade}
+                {student.admissionNo} · {classTitle(student.grade)}
               </small>
             </div>
             {eligible.length ? (
@@ -232,8 +234,8 @@ export function EditPlacement({
                   />
                   <small>
                     {previous && currentYear
-                      ? `Placement corrections stay in Class ${student.grade}, ${academicYear(currentYear)}. Use annual history for a new year.`
-                      : `Available sections are limited to Class ${student.grade}.`}
+                      ? `Placement corrections stay in ${classTitle(student.grade)}, ${academicYear(currentYear)}. Use annual history for a new year.`
+                      : `Available sections are limited to ${classTitle(student.grade)}.`}
                   </small>
                 </label>
                 {full && (
@@ -271,7 +273,7 @@ export function EditPlacement({
               </>
             ) : (
               <p className="full student-dialog-copy">
-                There are no sections for Class {student.grade}
+                There are no sections for {classTitle(student.grade)}
                 {currentYear ? ` in ${academicYear(currentYear)}` : ''} yet. Create a section before
                 assigning this student.
               </p>
