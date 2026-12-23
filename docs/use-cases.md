@@ -244,6 +244,18 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** ERP Admin. **Where:** ERP → **Students** → a student → the round photo beside the name.
 **Example:** The office adds Tejas's photo. It shows in the roster, on the **Certificates** page and on his ID card.
 
+### STU-08 Rename a section and change its seats
+
+**Who:** ERP Admin. **Where:** ERP → **Students** → **Manage section** on the section's card → **Details**.
+**Example:** The office created section RSE of Class 5 with one seat. They correct the name to ROSE and give it 20 seats.
+**Checks:** a name that the class already uses is refused.
+
+### STU-09 Fill a section, move students and empty it again
+
+**Who:** ERP Admin. **Where:** **Manage section** → **Students**.
+**Example:** The office selects every Class 10 student who has no section and adds them to ROSE in one step. Roll numbers follow the last one, in name order. Anaya Gupta and Neha Shah are then moved together to section LILY, where Anaya is given roll number 15. When they are taken out of LILY they wait for a section again, and the office deletes both empty sections.
+**Checks:** a section with students in it cannot be deleted.
+
 ## ERP: fees and accounting
 
 ### FIN-01 Set up a fee plan for a class

@@ -33,6 +33,130 @@
   margin-top: 5px;
 }
 
+.student-panel-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.section-tabs {
+  padding: 16px 23px 0;
+}
+
+.section-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px 23px 20px;
+}
+
+.section-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.section-summary button {
+  flex-shrink: 0;
+}
+
+.section-note,
+.section-hint {
+  color: var(--sub);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.section-hint {
+  margin-top: 7px;
+}
+
+.section-body section > .section-note {
+  padding: 18px 0 6px;
+}
+
+.section-search {
+  max-width: none;
+}
+
+.section-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  font-size: 12.5px;
+  font-weight: 560;
+}
+
+.section-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.section-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 52px;
+  border-top: 1px solid var(--edge);
+  font-size: 13px;
+}
+
+.section-all {
+  min-height: 42px;
+  margin-top: 6px;
+  border-top: 0;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+
+.section-row label.check {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex: 1;
+  min-width: 0;
+  padding: 7px 0;
+}
+
+.section-row label.check > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.section-row strong {
+  font-weight: 570;
+}
+
+.section-row small {
+  display: block;
+  margin-top: 1px;
+  color: var(--sub);
+  font-size: 11.5px;
+}
+
+.section-row .text-action {
+  min-height: 32px;
+  padding-inline: 6px;
+  font-size: 12.5px;
+  font-weight: 560;
+}
+
+.modal footer.section-actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.section-actions strong {
+  margin-right: auto;
+  font-size: 13px;
+}
+
 .student-toolbar .tools .select-trigger {
   max-width: 230px;
 }
@@ -220,8 +344,29 @@
   background: var(--surface);
 }
 
+.academic-card-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+  text-align: left;
+}
+
+.academic-card-manage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  min-height: 28px;
+  font-size: 12.5px;
+  font-weight: 560;
+}
+
+.academic-card-manage:hover {
+  text-decoration: underline;
+}
+
 .academic-card:hover,
-.academic-card[aria-pressed='true'] {
+.academic-card:has([aria-pressed='true']) {
   border-color: var(--ring);
   background: var(--muted);
 }
@@ -479,6 +624,11 @@
 
   .student-panel-header p {
     font-size: 12px;
+  }
+
+  .section-tabs,
+  .section-body {
+    padding-inline: 15px;
   }
 
   .student-toolbar .tools .select-trigger {

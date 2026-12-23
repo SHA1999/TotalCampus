@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LayoutGrid } from 'lucide-react'
+import { LayoutGrid, Pencil } from 'lucide-react'
 import type { Section, SectionSeats } from '@campus/contracts'
 import { Pagination } from '@campus/ui'
 
@@ -17,10 +17,13 @@ export function AcademicSections({
   sections,
   selected,
   view,
+  manage,
 }: {
   sections: SectionSeats[]
   selected: string
   view: (section: Section) => void
+  // Only for staff who may change sections.
+  manage?: (section: Section) => void
 }) {
   const [requestedPage, setPage] = useState(0)
   const count = 6
@@ -57,34 +60,46 @@ export function AcademicSections({
               const { enrolled: occupied, archived } = section
               const seats = availableSeats(section)
               return (
-                <button
-                  key={section.id}
-                  className="academic-card"
-                  onClick={() => view(section)}
-                  aria-pressed={selected === section.id}
-                  aria-label={`View students in ${sectionLabel(section)}, ${occupied} enrolled, ${seats} seats available${archived ? `, ${archived} archived` : ''}`}
-                >
-                  <span className="academic-card-title">
-                    <span>
-                      <strong>
-                        Class {section.grade} · {section.name}
-                      </strong>
-                      <small>{academicYear(section.year)}</small>
+                <article key={section.id} className="academic-card">
+                  <button
+                    className="academic-card-view"
+                    onClick={() => view(section)}
+                    aria-pressed={selected === section.id}
+                    aria-label={`View students in ${sectionLabel(section)}, ${occupied} enrolled, ${seats} seats available${archived ? `, ${archived} archived` : ''}`}
+                  >
+                    <span className="academic-card-title">
+                      <span>
+                        <strong>
+                          Class {section.grade} · {section.name}
+                        </strong>
+                        <small>{academicYear(section.year)}</small>
+                      </span>
+                      <span className={'badge ' + (seats > 0 ? 's4' : 's2')}>
+                        {seats > 0 ? `${seats} available` : 'Full'}
+                      </span>
                     </span>
-                    <span className={'badge ' + (seats > 0 ? 's4' : 's2')}>
-                      {seats > 0 ? `${seats} available` : 'Full'}
+                    <span className="academic-progress">
+                      <span style={{ width: `${(occupied / section.capacity) * 100}%` }} />
                     </span>
-                  </span>
-                  <span className="academic-progress">
-                    <span style={{ width: `${(occupied / section.capacity) * 100}%` }} />
-                  </span>
-                  <span className="academic-occupancy">
-                    <span>{occupied} enrolled{archived > 0 && ` · ${archived} archived`}</span>
-                    <span>
-                      {section.capacity} {section.capacity === 1 ? 'seat' : 'seats'}
+                    <span className="academic-occupancy">
+                      <span>
+                        {occupied} enrolled{archived > 0 && ` · ${archived} archived`}
+                      </span>
+                      <span>
+                        {section.capacity} {section.capacity === 1 ? 'seat' : 'seats'}
+                      </span>
                     </span>
-                  </span>
-                </button>
+                  </button>
+                  {manage && (
+                    <button
+                      className="text-action academic-card-manage"
+                      aria-label={'Manage ' + sectionLabel(section)}
+                      onClick={() => manage(section)}
+                    >
+                      <Pencil size={13} /> Manage section
+                    </button>
+                  )}
+                </article>
               )
             })}
           </div>

@@ -102,6 +102,34 @@ export const createSection = z.strictObject({
     .toUpperCase(),
   capacity: z.number().int().min(1).max(999),
 })
+// The class and year of a section are fixed, because its students, lessons and marks follow them.
+export const editSection = z.strictObject({
+  name: createSection.shape.name,
+  capacity: createSection.shape.capacity,
+  version: z.number().int().positive(),
+})
+export const removeSection = z.strictObject({ version: z.number().int().positive() })
+const placed = z
+  .array(z.strictObject({ id: z.uuid().toLowerCase(), version: z.number().int().positive() }))
+  .min(1)
+  .max(200, 'Choose up to 200 students at a time.')
+  .refine((list) => new Set(list.map((s) => s.id)).size === list.length)
+export const changeSectionStudents = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('add'),
+    students: z
+      .array(z.uuid().toLowerCase())
+      .min(1)
+      .max(200, 'Choose up to 200 students at a time.')
+      .refine((list) => new Set(list).size === list.length),
+  }),
+  z.strictObject({
+    action: z.literal('move'),
+    sectionId: z.uuid().toLowerCase(),
+    students: placed,
+  }),
+  z.strictObject({ action: z.literal('remove'), students: placed }),
+])
 export const changePlacement = z.strictObject({
   sectionId: z.uuid(),
   roll: z.number().int().min(1).max(999),
@@ -116,7 +144,9 @@ export const progressEnrolment = z.strictObject({
 })
 export type Section = z.infer<typeof createSection>
 // Seats taken in a section, closed enrolments included.
-export type SectionSeats = Section & { enrolled: number; archived: number }
+export type SectionSeats = Section & { enrolled: number; archived: number; version: number }
+export type SectionEdit = z.input<typeof editSection>
+export type SectionStudents = z.input<typeof changeSectionStudents>
 export type SectionDraft = z.input<typeof createSection>
 export type Placement = z.infer<typeof changePlacement>
 export type PlacementEdit = z.input<typeof changePlacement>

@@ -32,18 +32,21 @@ export async function listStudents(tx: Tx, input: unknown): Promise<StudentPage>
       f.section === 'pending' ? sql`p.enrolment_id IS NULL` : sql`p.section_id=${f.section}`,
     )
   }
+  if (f.year) conditions.push(sql`(a.year IS NULL OR a.year=${f.year})`)
   if (f.q)
     conditions.push(
       sql`strpos(lower(concat_ws(' ',s.name,${admissionNo},c.title${p.roster ? sql`,s.id::text` : sql``})),${f.q.toLowerCase()})>0`,
     )
   const where = sql.join(conditions, sql` AND `)
+  // One section reads like its register. Every other list starts with the newest admission.
+  const register = f.section && f.section !== 'pending'
   const [{ total }] = (
     await tx.execute(sql`SELECT count(*)::int AS total FROM ${current} WHERE ${where}`)
   ).rows
   const { rows } = await tx.execute(sql`WITH shown AS MATERIALIZED (
       SELECT a.school_id,a.id,a.student_id,a.grade,x.id AS admission,x.enquiry_id,x.enrolled,x.admission_no,s.name,c.title,
         ${admissionNo} AS number,p.section_id,p.roll,p.version,p.enrolment_id
-      FROM ${current} WHERE ${where} ORDER BY x.admission_no DESC LIMIT ${f.size} OFFSET ${f.page * f.size})
+      FROM ${current} WHERE ${where} ORDER BY ${register ? sql`p.roll` : sql`x.admission_no DESC`} LIMIT ${f.size} OFFSET ${f.page * f.size})
     SELECT a.id,a.student_id AS "studentId",a.name AS student,a.grade,a.enrolled::text,a.number AS "admissionNo",a.title AS course,
       CASE WHEN ${p.crmRead} THEN (SELECT e.id FROM campus.enquiries e JOIN campus.contacts k ON (k.school_id,k.lead)=(e.school_id,e.id)
         WHERE (e.school_id,e.id)=(a.school_id,a.enquiry_id)) END AS "enquiryId",
@@ -62,7 +65,7 @@ export async function listStudents(tx: Tx, input: unknown): Promise<StudentPage>
     -- Students admitted through online onboarding have no demo invoice; their admission bill comes from a fee plan.
     LEFT JOIN LATERAL (SELECT sum(b.amount) AS amount,sum(b.outstanding) AS outstanding FROM campus.fee_balances b
       WHERE i.enrolment_id IS NULL AND (b.school_id,b.student_id)=(a.school_id,a.student_id) AND NOT b.cancelled OFFSET 0) o ON true
-    ORDER BY a.admission_no DESC`)
+    ORDER BY ${register ? sql`a.roll` : sql`a.admission_no DESC`}`)
   return {
     total: Number(total),
     rows: rows.map(({ amount, due, enquiryId, placement, studentId, history, ...student }) => ({

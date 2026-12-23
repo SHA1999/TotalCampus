@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { Check, Clock3, GraduationCap, LayoutGrid, Plus, Search, X } from 'lucide-react'
+import { Check, Clock3, GraduationCap, LayoutGrid, Pencil, Plus, Search, X } from 'lucide-react'
 import {
   grades,
   toQuery,
@@ -17,6 +17,7 @@ import { LoadingPanel } from '../../layouts/Loading'
 import { useQuery, useSettled } from '../../lib/useQuery'
 import { CreateSection, EditPlacement } from './StudentDialogs'
 import { AcademicSections, academicYear, availableSeats, sectionLabel } from './AcademicSections'
+import { SectionManager } from './SectionManager'
 import { StudentRecordDialog } from './StudentRecordDialog'
 import { CopyIdentifier } from './CopyIdentifier'
 import './students.css'
@@ -37,10 +38,13 @@ export function StudentRoster() {
   const [filter, setFilter] = useState(all)
   const [creating, setCreating] = useState(false)
   const [placing, setPlacing] = useState<Enrollment | null>(null)
+  const [managingId, setManagingId] = useState<string>()
   const [recordId, setRecordId] = useState<string>()
   const [notice, setNotice] = useState('')
   const roster = useRef<HTMLElement>(null)
 
+  const managing = managingId ? byId.get(managingId) : undefined
+  const shownSection = byId.get(filter)
   const filteredSections = sections.filter(
     (s) => grade === 'All classes' || grade === 'Class ' + s.grade,
   )
@@ -165,9 +169,20 @@ export function StudentRoster() {
                 : 'View student enrolments and placements.'}
             </p>
           </div>
-          <span className="student-panel-count">
-            {total} {total === 1 ? 'student' : 'students'}
-          </span>
+          <div className="student-panel-side">
+            <span className="student-panel-count">
+              {total} {total === 1 ? 'student' : 'students'}
+            </span>
+            {shownSection && permissions.manageAcademics && (
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() => setManagingId(shownSection.id)}
+              >
+                <Pencil size={14} /> Edit section {shownSection.name}
+              </Button>
+            )}
+          </div>
         </div>
         <div className="toolbar student-toolbar">
           <label className="search">
@@ -357,7 +372,31 @@ export function StudentRoster() {
         )}
       </section>
 
-      <AcademicSections sections={sections} selected={filter} view={filterSection} />
+      <AcademicSections
+        sections={sections}
+        selected={filter}
+        view={filterSection}
+        manage={permissions.manageAcademics ? (section) => setManagingId(section.id) : undefined}
+      />
+      {/* Editing one placement takes over the screen and then returns to the section. */}
+      {managing && !placing && (
+        <SectionManager
+          section={managing}
+          sections={sections}
+          close={() => setManagingId(undefined)}
+          edit={setPlacing}
+          changed={async (message) => {
+            await reloadRoster()
+            setNotice(message)
+          }}
+          removed={async () => {
+            if (filter === managing.id) setFilter(all)
+            setManagingId(undefined)
+            setNotice('Section deleted')
+            await refresh()
+          }}
+        />
+      )}
       {creating && (
         <CreateSection token={token} grade={grade} close={() => setCreating(false)} done={done} />
       )}
@@ -376,6 +415,7 @@ export function StudentRoster() {
             setGrade('Class ' + placing.grade)
             setFilter(all)
             setPlacing(null)
+            setManagingId(undefined)
             setCreating(true)
           }}
         />
