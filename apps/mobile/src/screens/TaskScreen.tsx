@@ -130,7 +130,7 @@ export function TaskScreen() {
       )}
       {handed && (
         <Sheet label="Handed in" close={() => setHanded(undefined)}>
-          {() => (
+          {(dismiss) => (
             <>
               <Done title={handed === 'time' ? 'Time is over' : 'Handed in'}>
                 {handed === 'time'
@@ -139,14 +139,7 @@ export function TaskScreen() {
                     ? 'You can see your answers on this page.'
                     : 'You can change your answer until it is marked.'}
               </Done>
-              <Button
-                onPress={() => {
-                  setHanded(undefined)
-                  back()
-                }}
-              >
-                Back to classwork
-              </Button>
+              <Button onPress={() => dismiss(back)}>Back to classwork</Button>
             </>
           )}
         </Sheet>
@@ -333,7 +326,7 @@ function Quiz({
               <Button disabled={saving} onPress={() => void send()}>
                 {saving ? 'Handing in…' : 'Hand in'}
               </Button>
-              <Button soft disabled={saving} onPress={dismiss}>
+              <Button soft disabled={saving} onPress={() => dismiss()}>
                 Keep checking
               </Button>
             </>
@@ -473,10 +466,9 @@ function Answer({
             </Small>
             <Press
               fade
-              hitSlop={6}
               aria-label={'Remove ' + x.name}
               onPress={() => uploads.remove(x.id)}
-              style={{ width: 36, height: 36 }}
+              style={{ width: 44, height: 44, marginVertical: -6 }}
             >
               <X size={18} color={color.text} />
             </Press>

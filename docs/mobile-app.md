@@ -13,10 +13,10 @@ Only a student's own sign-in hands in work. Only a parent pays, asks for leave o
 
 `apps/mobile` is an [Expo](https://docs.expo.dev) project in React Native. One set of screens makes three things:
 
-| Where | How people sign in |
-| --- | --- |
-| The Android app | School code, then the phone's browser for the sign-in page |
-| The iPhone app. Not built or tested yet | The same |
+| Where                                                                                                   | How people sign in                                                                              |
+| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| The Android app                                                                                         | School code, then the phone's browser for the sign-in page                                      |
+| The iPhone app. Not built or tested yet                                                                 | The same                                                                                        |
 | The website, at `/m`. Plain files that the shell serves, and people can add the page to the home screen | The website's own sign-in. With Keycloak no code is asked, because the account names the school |
 
 The app does not depend on the portal or any other product. It calls the API and shares code without screens, such as payments and quiz answers, through `packages/workspace`.
@@ -79,10 +79,10 @@ cd apps/mobile/android && ./gradlew assembleRelease
 
 With a phone or emulator connected, `pnpm test:android` installs the file and uses it like a family does.
 
-| Setting at build time | Meaning |
-| --- | --- |
-| `TC_APP_SERVER` | The address that holds the school directory. A store build must name the public one |
-| `TC_APP_RELEASE=1` | Leaves out the server field and allows only https |
+| Setting at build time | Meaning                                                                             |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| `TC_APP_SERVER`       | The address that holds the school directory. A store build must name the public one |
+| `TC_APP_RELEASE=1`    | Leaves out the server field and allows only https                                   |
 
 `TC_APP_MINIMUM_VERSION` on the API asks older apps to update. The version comes from `apps/mobile/package.json`.
 
@@ -95,19 +95,22 @@ Back goes one screen back and ends at Home. A menu item replaces what was open a
 - Green (`#0f6b4d` to `#0a4532`) is the only main colour. Icons use the same greens with one gold accent. The profile button shows the first letter of the name.
 - The motion rules follow Emil Kowalski's public [design engineering skill](https://github.com/emilkowalski/skills): custom ease-out curves, under 300 ms for controls, a small press on every button, and sheets that follow the finger and close on a flick.
 - The logo and the profile button stay at the top. As a page scrolls they move into a slim green bar, and its title appears between them.
+- After signing in or opening the app, a green screen with the school bus and a short phrase covers the app until Home is ready. The phrases are in `apps/mobile/src/start/Opening.tsx`.
+- Home shows a banner for each notice of the kind **Event** that is still to come, for the child's class or for everyone. Its drawing follows from the words in the title: sport, learning or a celebration. Without events there is no banner. Staff publish events on the **Notices** screen.
+- The app follows Apple's [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) on these points: everything that can be pressed is at least 44 points high, except days in a calendar. Text grows with the phone's text size, up to 1.7 times. Text has a contrast of 4.5 to 1. Every sheet has a close button next to the pull-down, and asks before it throws away something written. The menu item of the open screen scrolls it to the top. The phone gives a short tap when something is done, fails or a choice changes. With **Reduce Motion** on, sheets and the opening screen fade instead of moving.
 - The menu floats 16 points above the bottom, as in the design. On an iPhone with a line at the bottom it is 22, and on Android it stays clear of the system buttons.
 - Menu tabs only fade, because people use them all day.
 - Screens arrive and leave the way the phone's own apps do.
 
 ## Code
 
-| Path | Holds |
-| --- | --- |
-| `src/start` | School code, sign-in, what the phone keeps, and the server in use |
-| `src/screens` | The screens. `basics.tsx` has text, buttons and fields, `ui.tsx` cards and lists, `Sheet.tsx` the sheet, `route.ts` the way between screens and `store.ts` the loaded data |
-| `src/theme.ts` | Colours, fonts and shadows |
-| `app.config.ts` | Name, icon, permissions and build settings |
-| `apps/api/src/app.controller.ts` | The directory and app sign-in |
+| Path                             | Holds                                                                                                                                                                      |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/start`                      | School code, sign-in, what the phone keeps, and the server in use                                                                                                          |
+| `src/screens`                    | The screens. `basics.tsx` has text, buttons and fields, `ui.tsx` cards and lists, `Sheet.tsx` the sheet, `route.ts` the way between screens and `store.ts` the loaded data |
+| `src/theme.ts`                   | Colours, fonts and shadows                                                                                                                                                 |
+| `app.config.ts`                  | Name, icon, permissions and build settings                                                                                                                                 |
+| `apps/api/src/app.controller.ts` | The directory and app sign-in                                                                                                                                              |
 
 ## Not done yet
 

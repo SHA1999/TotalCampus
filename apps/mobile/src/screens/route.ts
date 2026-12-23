@@ -1,8 +1,10 @@
+import { useEffect } from 'react'
 import { Platform } from 'react-native'
 import {
   CommonActions,
   StackActions,
   createNavigationContainerRef,
+  useRoute,
   type LinkingOptions,
 } from '@react-navigation/native'
 
@@ -42,9 +44,21 @@ export const stack = (view: View, id?: string) => {
   return { index: routes.length - 1, routes }
 }
 
+// Pressing the menu item of the open screen goes to the top of it, as in the phone's own apps.
+const tops = new Map<string, () => void>()
+export function useToTop(tab: boolean, scroll: () => void) {
+  const { name } = useRoute()
+  useEffect(() => {
+    if (!tab) return
+    tops.set(name, scroll)
+    return () => void tops.delete(name)
+  })
+}
+
 export function go(view: View, id: string | undefined, tab: boolean) {
   const at = pages.getCurrentRoute()
-  if (at?.name === view && (at.params as { id?: string } | undefined)?.id === id) return
+  if (at?.name === view && (at.params as { id?: string } | undefined)?.id === id)
+    return tops.get(view)?.()
   if (!tab) return pages.dispatch(StackActions.push(view, id ? { id } : undefined))
   if (view === 'home') return pages.dispatch(StackActions.popToTop())
   // A menu item replaces what was open above Home, so the app does not grow all day.

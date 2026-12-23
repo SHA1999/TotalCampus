@@ -43,8 +43,15 @@ const long = new Intl.DateTimeFormat('en-GB', {
   month: 'long',
 })
 const short = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long' })
+const brief = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'UTC',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+})
 const at = (day: string) => new Date(day + 'T00:00:00Z')
 export const longDay = (day: string) => long.format(at(day))
+export const briefDay = (day: string) => brief.format(at(day)).replace(',', '')
 export const shortDay = (day: string) => short.format(at(day))
 export const daysBetween = (from: string, to: string) =>
   Math.round((at(to).getTime() - at(from).getTime()) / 86400000)

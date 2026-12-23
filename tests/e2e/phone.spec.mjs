@@ -153,6 +153,9 @@ export default function phoneUseCases(useCase) {
     await sheet.waitFor({ state: 'hidden' })
     await press('Ask for leave')
     await sheet.getByRole('button', { name: 'Not well' }).click()
+    // What is filled in is only thrown away after a question.
+    page.once('dialog', (question) => question.dismiss())
+    await sheet.getByRole('button', { name: 'Close' }).click()
     await sheet.getByRole('button', { name: 'Send request' }).click()
     await sheet.getByRole('heading', { name: 'Leave asked for' }).waitFor()
     await sheet.getByRole('button', { name: 'Done' }).click()
@@ -277,5 +280,39 @@ export default function phoneUseCases(useCase) {
     await page.getByLabel('Username').waitFor()
     await page.reload()
     await page.getByLabel('Username').waitFor()
+  })
+
+  useCase('PHN-09', 'See the school events on Home', async ({ openTab, call }) => {
+    const { page, title, menu, sheet, fits } = await phone(openTab, logins.parent)
+    await title('Hello Suresh')
+    const events = page.getByRole('region', { name: 'Upcoming events' })
+    const first = events.getByRole('button', { name: 'Inter-house sports day, Tomorrow' })
+    await first.click()
+    await sheet.getByText(/^Races, relays and tug of war/).waitFor()
+    await sheet.getByRole('button', { name: 'Done' }).click()
+    await sheet.waitFor({ state: 'hidden' })
+    assert.equal(await events.getByRole('button').count(), 3)
+    await fits('Home with events')
+    // The menu item of the open screen goes back to the top.
+    const scrolled = () =>
+      page.getByRole('main').evaluateAll((all) => Math.max(...all.map((x) => x.scrollTop)))
+    await page.mouse.move(195, 400)
+    await page.mouse.wheel(0, 300)
+    await page.waitForTimeout(300)
+    assert.ok((await scrolled()) > 0)
+    await menu('Home')
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('[role=main]')].every((x) => x.scrollTop === 0),
+    )
+    // Once the school takes an event away, its banner goes too.
+    const admin = (await call('demo', null, { school: 'maple' })).data.token
+    const { notices } = (await call('erp/notices', admin)).data
+    for (const x of notices.filter((x) => x.kind === 'Event'))
+      await call('erp/notices', admin, { ...x, active: false })
+    await page.reload()
+    await title('Hello Suresh')
+    await page.getByRole('region', { name: 'My school' }).waitFor()
+    await page.getByRole('status', { name: /^Opening/ }).waitFor({ state: 'detached' })
+    assert.equal(await events.count(), 0)
   })
 }

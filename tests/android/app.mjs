@@ -30,6 +30,11 @@ try {
     await type('Password', password)
     adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
   }
+  // Home is ready once the opening screen is gone, because that one covers it.
+  const home = async (name) => {
+    await see('Hello ' + name)
+    await gone(/^Opening/)
+  }
 
   unplug()
   open()
@@ -45,7 +50,7 @@ try {
   step('Finds the school with its code, also after a lost connection')
 
   await signIn(logins.parent)
-  await see('Hello Suresh')
+  await home('Suresh')
   await picture('03-home')
   await tapMenu('Fees')
   await see('Bills to pay')
@@ -60,7 +65,7 @@ try {
 
   // Android's back button goes one screen back.
   back()
-  await see('Hello Suresh')
+  await home('Suresh')
   await tapMenu('Attendance')
   await picture('06-attendance')
   await tap('Ask for leave')
@@ -81,21 +86,21 @@ try {
   await see(/cannot be reached/, { seconds: 60 })
   plug()
   await tap('Try again')
-  await see('Hello Suresh')
+  await home('Suresh')
   step('Stays signed in')
 
   // The address that the sign-in page returns to opens this app, and a made-up one does nothing.
   const link = 'campusweave://signed-in?state=unknown'
   const started = adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', link)
   assert.match(started, new RegExp(pkg.replaceAll('.', '\\.')))
-  await see('Hello Suresh')
+  await home('Suresh')
   step('Ignores a sign-in that it did not start')
 
   await tap(/^Profile/)
   await tap('Sign out')
   await see('Username')
   await signIn(logins.student)
-  await see('Hello Tanvi')
+  await home('Tanvi')
   await picture('08-student')
   await tapMenu('Timetable')
   await see(/^Week of/)

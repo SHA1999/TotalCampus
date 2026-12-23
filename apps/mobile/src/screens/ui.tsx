@@ -30,8 +30,10 @@ import { fileSize, useOpenFile } from '@campus/workspace/features/files/files'
 import { color, fill, installed, menuEdge, shadow } from '../theme'
 import { icons, mark, school, type IconName } from './art'
 import { Button, Heading, Note, Press, Round, Small, Txt, easeOut } from './basics'
+import { feel } from './feel'
 import { firstName, usePhone } from './phone'
 import { Player } from './Player'
+import { useToTop } from './route'
 import { useStore } from './store'
 
 export type { IconName }
@@ -174,6 +176,8 @@ export function Screen({
   const store = useStore()
   const [pulling, setPulling] = useState(false)
   const count = unread + messages
+  const own = useRef<ScrollViewInstance>(null)
+  useToTop(tab, () => own.current?.scrollTo({ y: 0, animated: true }))
   const [scrolled] = useState(() => new Animated.Value(0))
   const [onScroll] = useState(() =>
     Animated.event([{ nativeEvent: { contentOffset: { y: scrolled } } }], {
@@ -209,7 +213,7 @@ export function Screen({
         )}
       </TopBar>
       <Animated.ScrollView
-        ref={scroller}
+        ref={scroller ?? own}
         scrollEventThrottle={16}
         onScroll={onScroll}
         role="main"
@@ -423,6 +427,9 @@ export function Pending({ error, reload }: { error: string; reload: () => Promis
 }
 
 export function Problem({ children }: { children: string }) {
+  useEffect(() => {
+    if (children) feel.problem()
+  }, [children])
   return children ? (
     <View role="alert" aria-live="assertive" style={styles.problem}>
       <Txt size={14.5} tone={color.bad}>
@@ -527,7 +534,10 @@ export function Segments<T extends string>({
           key={x.value}
           fade
           state={{ selected: x.value === value }}
-          onPress={() => choose(x.value)}
+          onPress={() => {
+            if (x.value !== value) feel.choice()
+            choose(x.value)
+          }}
           style={styles.segment}
         >
           <Txt
@@ -581,7 +591,10 @@ export function Chips({
       <Press
         key={x.value}
         state={{ selected: on }}
-        onPress={() => choose(x.value)}
+        onPress={() => {
+          if (!on) feel.choice()
+          choose(x.value)
+        }}
         style={[styles.chip, on && { backgroundColor: color.green }]}
       >
         <Txt size={14.5} weight={600} tone={on ? color.white : color.text}>
@@ -613,7 +626,7 @@ export function Disclosure({ title, children }: { title: string; children: React
         fade
         state={{ expanded: open }}
         onPress={() => setOpen(!open)}
-        style={{ alignSelf: 'flex-start', minHeight: 36, gap: 4 }}
+        style={{ alignSelf: 'flex-start', minHeight: 44, gap: 4 }}
       >
         <Txt size={14} weight={600} tone={color.green}>
           {title}
@@ -682,6 +695,7 @@ export function Score({
 export function Done({ title, children }: { title: string; children?: ReactNode }) {
   const pop = useRef(new Animated.Value(0)).current
   useEffect(() => {
+    feel.done()
     Animated.timing(pop, {
       toValue: 1,
       duration: 320,
@@ -865,10 +879,10 @@ export const styles = StyleSheet.create({
     backgroundColor: color.white,
     boxShadow: '0px 2px 8px rgba(15, 27, 51, 0.12)',
   },
-  segment: { flex: 1, minHeight: 42 },
+  segment: { flex: 1, minHeight: 44 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
-    minHeight: 42,
+    minHeight: 44,
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 999,

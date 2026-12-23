@@ -30,7 +30,7 @@ export function Txt({
   return (
     <Text
       // The phone's own text size is respected, up to where the screens still fit.
-      maxFontSizeMultiplier={1.4}
+      maxFontSizeMultiplier={1.7}
       {...rest}
       style={[
         {
@@ -178,7 +178,7 @@ export function TextButton({
   ...rest
 }: Omit<PressProps, 'children'> & { children: string }) {
   return (
-    <Press {...rest} fade hitSlop={8} style={[styles.link, style]}>
+    <Press {...rest} fade style={[styles.link, style]}>
       <Txt size={14} weight={700} tone={color.green}>
         {children}
       </Txt>
@@ -188,13 +188,10 @@ export function TextButton({
 export function Round({ soft, style, ...rest }: PressProps & { soft?: boolean }) {
   return (
     <Press
-      hitSlop={4}
       {...rest}
       style={[
         styles.round,
-        soft
-          ? { width: 40, height: 40, backgroundColor: color.tint }
-          : { backgroundColor: 'rgba(255, 255, 255, 0.16)' },
+        soft ? { backgroundColor: color.tint } : { backgroundColor: 'rgba(255, 255, 255, 0.16)' },
         style,
       ]}
     />
@@ -221,8 +218,8 @@ export function Field({
       <TextInput
         ref={ref}
         aria-label={label}
-        maxFontSizeMultiplier={1.4}
-        placeholderTextColor="#6b7890"
+        maxFontSizeMultiplier={1.7}
+        placeholderTextColor="#5f6c85"
         selectionColor={color.green}
         {...rest}
         style={[
@@ -247,8 +244,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   raised: { boxShadow: '0px 10px 22px rgba(10, 69, 50, 0.2)' },
-  small: { alignSelf: 'flex-start', minHeight: 42, paddingVertical: 8, paddingHorizontal: 18 },
-  link: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'flex-start' },
+  small: { alignSelf: 'flex-start', minHeight: 44, paddingVertical: 8, paddingHorizontal: 18 },
+  link: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'flex-start' },
   round: { width: 44, height: 44, borderRadius: 22 },
   field: { gap: 6 },
   input: {

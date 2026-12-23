@@ -140,7 +140,7 @@ export function FeesScreen() {
                 <Done title={exactMoney(paid ?? 0) + ' paid'}>
                   Fees for {firstName(child.name)}. The receipt is in Alerts.
                 </Done>
-                <Button onPress={dismiss}>Done</Button>
+                <Button onPress={() => dismiss()}>Done</Button>
               </>
             )
           }
