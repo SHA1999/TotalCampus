@@ -150,17 +150,10 @@ export async function browserChecks(t, stack, users) {
       await page.goto(shell + '/api/auth/app/login?' + query)
       assert.equal(await page.getByLabel('Username').inputValue(), '')
       await shot(page, 'phone-sign-in')
-      // This browser has no app to open, so read the address instead of following it.
-      const back = Promise.withResolvers()
-      await page.route('**/api/auth/app/callback?*', async (route) => {
-        const answer = await route.fetch({ maxRedirects: 0 })
-        back.resolve(answer.headers().location)
-        await route.fulfill({ body: 'Back in the app' })
-      })
+      // This browser has no app to open. The API checks cover what happens after Keycloak agrees.
+      const back = page.waitForRequest((r) => r.url().includes('/api/auth/app/callback'))
       await enter(page, users.parent.split('@')[0])
-      await page.getByText('Back in the app').waitFor()
-      const location = await back.promise
-      assert.match(location, /^campusweave:\/\/signed-in\?state=s{43}&code=/)
+      assert.ok(new URL((await back).url()).searchParams.get('code'), 'Keycloak knew the school')
       await context.close()
     })
 

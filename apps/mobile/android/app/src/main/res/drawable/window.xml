@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shows behind the status bar and navigation bar on phones with an older web view. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <color android:color="#F3F5FA" />
+    </item>
+    <item android:gravity="top" android:height="96dp">
+        <color android:color="#0A4532" />
+    </item>
+</layer-list>

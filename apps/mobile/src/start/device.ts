@@ -1,4 +1,5 @@
 import { App } from '@capacitor/app'
+import { SystemBars, SystemBarsStyle, SystemBarType } from '@capacitor/core'
 import { Browser } from '@capacitor/browser'
 import { apiUrl, request } from '@campus/api-client'
 import { appReturn, type SchoolEntry } from '@campus/contracts'
@@ -55,6 +56,14 @@ export function onReturn(back: (address: string) => void) {
   const listener = App.addListener('appUrlOpen', ({ url }) => back(url))
   void App.getLaunchUrl().then((launch) => launch && back(launch.url))
   return () => void listener.then((x) => x.remove())
+}
+
+// White symbols on the green header, and a dark handle on the light page below.
+export function showBars() {
+  const show = (bar: SystemBarType, style: SystemBarsStyle) =>
+    void SystemBars.setStyle({ bar, style }).catch(() => undefined)
+  show(SystemBarType.StatusBar, SystemBarsStyle.Dark)
+  show(SystemBarType.NavigationBar, SystemBarsStyle.Light)
 }
 
 // The phone's back button closes an open sheet, goes one screen back, or leaves the app.
