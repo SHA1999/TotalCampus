@@ -4,6 +4,7 @@ import type { AppSettings, SchoolEntry, Workspace } from '@campus/contracts'
 import { WorkspaceContext } from '@campus/workspace/layouts/workspace'
 import { Button, Heading, Note, TextButton } from '../screens/basics'
 import { MobileApp } from '../screens/MobileApp'
+import { WorkApp } from '../work/WorkApp'
 import { Alone, Card, Pending, styles } from '../screens/ui'
 import { installed } from '../theme'
 import { beginSignIn, finishSignIn, onReturn } from './device'
@@ -12,6 +13,10 @@ import { OpeningProvider, useOpening } from './Opening'
 import { SchoolCode } from './SchoolCode'
 import { defaultHome, readSettings, serverOf, tooOld, use, website } from './server'
 import { SignIn } from './SignIn'
+
+// Someone with a child at the school who also drives a bus needs the driver's screens.
+const forFamily = ({ permissions: p }: Workspace) => p.family && !p.driver
+const forWork = ({ permissions: p }: Workspace) => p.driver || p.roster || p.fees
 
 const ended = 'Your sign-in has ended. Sign in again.'
 
@@ -103,8 +108,8 @@ function Gate() {
     })
   }, [connect, show])
 
-  // Nothing loads underneath when nobody is signed in, or when a member of staff is.
-  const idle = ready && !open?.data.permissions.family
+  // The app itself says when its first page is ready.
+  const idle = ready && !(open && (forFamily(open.data) || forWork(open.data)))
   useEffect(() => {
     if (idle) loaded()
   }, [idle, loaded])
@@ -218,13 +223,14 @@ function Gate() {
       />
     )
   const { data, token } = open
-  if (!data.permissions.family)
+  if (!forFamily(data) && !forWork(data))
     return (
       <Alone>
         <Card label="School staff" style={styles.empty}>
-          <Heading level={1}>For students and parents</Heading>
+          <Heading level={1}>Use the website</Heading>
           <Note style={styles.center}>
-            Your account is for school staff. Use the CampusWeave website instead.
+            The app is for families, teachers and bus drivers. Your work is on the CampusWeave
+            website.
           </Note>
           <Button soft style={styles.wide} onPress={() => void signOut()}>
             Sign out
@@ -259,7 +265,7 @@ function Gate() {
         openInbox: () => undefined,
       }}
     >
-      <MobileApp />
+      {forFamily(data) ? <MobileApp /> : <WorkApp />}
     </WorkspaceContext.Provider>
   )
 }

@@ -26,7 +26,7 @@ const common = {
       { source: '/:path*', headers: basics },
       {
         // Schools embed the public enquiry form in their own website. Nothing else may be framed.
-        source: '/((?!apply/).*)',
+        source: '/((?!apply/|m/map/).*)',
         headers: [
           {
             key: 'Content-Security-Policy',
@@ -34,6 +34,18 @@ const common = {
           },
         ],
       },
+      {
+        // The map sits in a frame on the phone app page and on the Transport page.
+        source: '/m/map/:path*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+          },
+        ],
+      },
+      // A driver can share where the bus is from the phone app page as well.
+      { source: '/m', headers: [{ key: 'Permissions-Policy', value: 'geolocation=(self)' }] },
     ]
   },
 }

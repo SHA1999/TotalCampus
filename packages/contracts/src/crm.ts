@@ -37,6 +37,7 @@ export const roles = [
   'Employee',
   'Parent',
   'Student',
+  'Driver',
 ] as const
 export const providers = ['Gmail', 'WhatsApp', 'Twilio', 'Exotel', 'Outlook', 'MSG91'] as const
 // The connectors that send and receive email.

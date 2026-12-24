@@ -11,7 +11,7 @@ test('Each membership profile opens only its assigned apps', () => {
     HRMS: ['HR Manager', 'HR User', 'Leave Approver', 'Employee'],
     Portal: ['Parent', 'Student'],
   }
-  assert.deepEqual([...roles].sort(), ['Admin', ...Object.values(groups).flat()].sort())
+  assert.deepEqual([...roles].sort(), ['Admin', 'Driver', ...Object.values(groups).flat()].sort())
   assert.deepEqual(permissions([]).apps, [])
   assert.deepEqual(permissions(['Admin']).apps, ['CRM', 'ERP', 'LMS', 'HRMS'])
   for (const [app, profiles] of Object.entries(groups)) {
@@ -39,6 +39,14 @@ test('Each membership profile opens only its assigned apps', () => {
       assert.equal(access.family, app === 'Portal', role)
     }
   }
+  // A driver has the phone app only, and nobody else drives by default.
+  const driver = permissions(['Driver'])
+  assert.deepEqual(
+    Object.entries(driver).filter(([, value]) => value === true),
+    [['driver', true]],
+  )
+  assert.deepEqual(driver.apps, [])
+  assert.equal(permissions(['Admin']).driver, false)
   const teacher = permissions(['Course Creator', 'Employee', 'Education User'])
   assert.deepEqual(teacher.apps, ['ERP', 'LMS', 'HRMS'])
   assert.ok(teacher.lessons && !teacher.grade && !teacher.fees && !teacher.crmRead)

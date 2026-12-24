@@ -24,6 +24,7 @@ export function website(path: string) {
   if (installed) outside(current + path)
   else window.location.assign(path)
 }
+export const serverNow = () => current
 export const serverOf = (school: SchoolEntry, home: string) => school.server ?? home
 
 // Asks the directory which school a code belongs to. Only the code is sent.

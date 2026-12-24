@@ -506,6 +506,12 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** Transport officer. **Where:** **Transport** → **Add student**, **Routes** → **Issue bills**.
 **Example:** A student is given a seat from Old Market, so the route shows 1 of 1 seats used. The officer issues "Bus, April" bills, which appear in Fee billing.
 
+### SVC-06 Put the school and the stops on a map
+
+**Who:** Transport officer. **Where:** **Transport** → **School location**, and **Routes** → **Edit**.
+**Example:** The officer clicks the school on the map, then corrects it by pasting 17.4319, 78.4073. On North route Lake View gets a pasted location, Old Market is placed with a click, and Imran Shaikh, who has the Driver role, is chosen as the driver.
+**Checks:** words in place of the two numbers are refused, and everything is still there when the route is opened again.
+
 ### SVC-03 Give a student a hostel bed and end the place
 
 **Who:** Hostel warden (administrator). **Where:** ERP → **Hostel**.
@@ -808,6 +814,11 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 
 **Who:** Parent or student. **Where:** `/m` → **Home** → **Upcoming events**.
 **Example:** The school published a sports day, a science exhibition and an annual day as notices of the kind Event. Suresh sees them as banners, the nearest first, swipes through them and opens the sports day to read about it. When the school switches the events off, the banners disappear.
+
+### PHN-10 Follow the school bus on a live map
+
+**Who:** Driver, parent and teacher. **Where:** `/m`, or the installed app.
+**Example:** Suresh opens **School bus** and sees when the next bus starts, without a map. The driver Raju signs in and presses **Start afternoon trip** at the school. Suresh's page turns into a map with the bus, "11 min away" and "1 stop before yours". When the bus reaches Film Nagar, his stop is next. A teacher opens the same bus from the list of school buses. Raju presses **Reached Darga Road** and finishes the trip early, and Suresh sees the next start time again.
 
 ## Online admissions and certificates
 

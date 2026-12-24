@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { mapPlace } from './buses'
 import { gradeNumber } from './classes'
 
 export const serviceKinds = ['Transport', 'Hostel'] as const
@@ -19,6 +20,8 @@ export const serviceStop = z.strictObject({
   name: z.string().trim().min(2).max(80),
   pickup: time,
   drop: time,
+  // Where the stop is on the map. The live bus needs it for distances.
+  place: mapPlace.nullable().optional(),
 })
 // Version 0 creates the record.
 export const serviceCommand = z.strictObject({
@@ -30,6 +33,8 @@ export const serviceCommand = z.strictObject({
   // Driver of a route, or warden of a room.
   contact: text,
   phone: z.string().trim().max(20),
+  // The sign-in that starts the trips of a route on a phone.
+  driver: z.string().min(1).max(80).nullable().default(null),
   capacity: z.number().int().min(1).max(500),
   fee: z.number().int().min(0).max(100_000_000),
   stops: z.array(serviceStop).max(40),

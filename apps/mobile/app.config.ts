@@ -29,6 +29,20 @@ const config: ExpoConfig = {
   plugins: [
     'expo-font',
     'expo-image',
+    // Only a driver is asked, when a trip starts. A trip goes on while the phone is locked, and a
+    // notice stays on the phone until it ends. The app never asks to follow a phone at other times.
+    [
+      'expo-location',
+      {
+        locationWhenInUsePermission:
+          'CampusWeave shows families and teachers where the school bus is, from when a driver starts a trip until it ends.',
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+        motionUsagePermission: false,
+        isIosBackgroundLocationEnabled: true,
+        isAndroidForegroundServiceEnabled: true,
+      },
+    ],
     // Dark buttons on the phone's own bar, which lies over a light page.
     ['expo-navigation-bar', { style: 'dark' }],
     'expo-secure-store',

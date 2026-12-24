@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { password } from './harness.mjs'
 
 async function erp(openTab, section) {
   const tab = await openTab()
@@ -58,6 +59,59 @@ export default function serviceUseCases(useCase) {
     await page.getByText('1 bill issued').waitFor()
     await open('Fee billing')
     await page.getByText('Bus, April').first().waitFor()
+  })
+
+  useCase('SVC-06', 'Put the school and the stops on a map', async ({ openTab, call }) => {
+    const { token } = (await call('demo', null, { school: 'maple' })).data
+    const made = await call('crm', token, {
+      action: 'staff',
+      login: 'northdriver',
+      name: 'Imran Shaikh',
+      active: true,
+      password,
+      role: 'Driver',
+      additional: [],
+    })
+    assert.ok(made.status < 400, JSON.stringify(made.data))
+    const tab = await erp(openTab, 'Transport')
+    const { page, dialog, press, choose, closed, alert, row } = tab
+    const map = dialog.locator('iframe')
+    const ready = () => dialog.frameLocator('iframe').locator('canvas').waitFor()
+    await press('School location')
+    await ready()
+    const place = dialog.getByLabel('Map location')
+    assert.equal(await place.inputValue(), '')
+    await map.click({ position: { x: 200, y: 120 } })
+    await page.waitForFunction(() =>
+      /^-?[\d.]+, -?[\d.]+$/.test(document.querySelector('[role=dialog] [name=place]').value),
+    )
+    await place.fill('Jubilee Hills')
+    await press('Save location')
+    await alert('two numbers')
+    await place.fill('17.4319, 78.4073')
+    await press('Save location')
+    await closed()
+    await page.getByText('School location saved').waitFor()
+
+    await press('Routes')
+    await row('North route').getByRole('button', { name: 'Edit' }).click()
+    await ready()
+    const stop = (n) => dialog.getByRole('group', { name: 'Stop ' + n })
+    await stop(1).getByLabel('Map location').fill('17.4401, 78.3489')
+    // A click on the map places the stop that is being edited.
+    await stop(2).getByLabel('Pickup').focus()
+    await map.click({ position: { x: 300, y: 150 } })
+    await dialog.frameLocator('iframe').getByText('Old Market').waitFor()
+    const chosen = await stop(2).getByLabel('Map location').inputValue()
+    assert.match(chosen, /^17\.\d+, 78\.\d+$/)
+    await choose(dialog, 'Driver’s sign-in', 'Imran Shaikh (northdriver)')
+    await press('Save route')
+    await closed()
+    // Everything is still there the next time.
+    await row('North route').getByRole('button', { name: 'Edit' }).click()
+    assert.equal(await stop(1).getByLabel('Map location').inputValue(), '17.4401, 78.3489')
+    assert.equal(await stop(2).getByLabel('Map location').inputValue(), chosen)
+    await dialog.getByRole('combobox', { name: 'Driver’s sign-in' }).getByText('Imran').waitFor()
   })
 
   useCase('SVC-03', 'Give a student a hostel bed and end the place', async ({ openTab }) => {

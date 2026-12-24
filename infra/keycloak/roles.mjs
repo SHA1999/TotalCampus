@@ -22,4 +22,5 @@ export const roleDescriptions = {
   Employee: 'Own leave, attendance and payslips',
   Parent: 'Students whose guardian link is verified',
   Student: 'Own record',
+  Driver: 'Starts bus trips and shares where the bus is in the phone app',
 }

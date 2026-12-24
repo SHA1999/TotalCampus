@@ -14,6 +14,8 @@ export { default as ExternalLink } from 'lucide-react-native/icons/external-link
 export { default as FileText } from 'lucide-react-native/icons/file-text'
 export { default as FileUp } from 'lucide-react-native/icons/file-up'
 export { default as House } from 'lucide-react-native/icons/house'
+export { default as LocateFixed } from 'lucide-react-native/icons/locate-fixed'
+export { default as LogOut } from 'lucide-react-native/icons/log-out'
 export { default as Phone } from 'lucide-react-native/icons/phone'
 export { default as Video } from 'lucide-react-native/icons/video'
 export { default as WalletCards } from 'lucide-react-native/icons/wallet-cards'

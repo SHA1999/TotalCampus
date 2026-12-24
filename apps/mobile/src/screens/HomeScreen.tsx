@@ -2,10 +2,14 @@ import { useState, type ReactNode } from 'react'
 import { StyleSheet, View as Box } from 'react-native'
 import { ArrowRight, ChevronDown } from './glyphs'
 import { Events } from './Events'
-import type { FamilyInbox, Learning, Messages } from '@campus/contracts'
+import { useIsFocused } from '@react-navigation/native'
+import type { FamilyBus, FamilyInbox, Learning, Messages } from '@campus/contracts'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { count, lectureState, nextLabel, useNow, waiting } from '@campus/workspace/lib/lectures'
 import { color } from '../theme'
+import { usePolled } from './bus/poll'
+import { liveWords } from './bus/words'
+import { busPath } from './SchoolScreens'
 import { Heading, Note, Press, TextButton, Txt } from './basics'
 import { classOf, daysBetween, firstName, shortDay, time, usePhone, type Phone } from './phone'
 import type { View } from './route'
@@ -52,6 +56,7 @@ export function HomeScreen() {
   const { child, parent, go } = phone
   const [choosing, setChoosing] = useState(false)
   const learning = useData<Learning>('learning/students/' + child.id)
+  const bus = usePolled<FamilyBus>(busPath(child.id), 20, useIsFocused()).data?.bus
   const about = `Parent of ${firstName(child.name)}, ${classOf(child)}`
   const several = phone.family.children.length > 1
   let sub: ReactNode = parent ? about : `${classOf(child)}, ${phone.school}`
@@ -69,7 +74,20 @@ export function HomeScreen() {
       home
       title={'Hello ' + firstName(phone.person)}
       sub={sub}
-      lead={parent ? <FeesLead phone={phone} /> : <ClassLead data={learning.data} />}
+      lead={
+        bus?.trip ? (
+          <Lead
+            icon="bus"
+            small="School bus, live"
+            big={liveWords(bus).title}
+            open={() => go('bus')}
+          />
+        ) : parent ? (
+          <FeesLead phone={phone} />
+        ) : (
+          <ClassLead data={learning.data} />
+        )
+      }
     >
       <Card title="My school">
         <Box style={styles.grid}>

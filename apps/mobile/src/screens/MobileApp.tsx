@@ -13,7 +13,14 @@ import {
   WalletCards,
   type LucideIcon,
 } from './glyphs'
-import type { Family, FamilyChild, FamilyInbox, FamilyRecord, Messages } from '@campus/contracts'
+import type {
+  Family,
+  FamilyBus,
+  FamilyChild,
+  FamilyInbox,
+  FamilyRecord,
+  Messages,
+} from '@campus/contracts'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { useOpening } from '../start/Opening'
 import { color, installed, menuEdge, lifted } from '../theme'
@@ -28,7 +35,7 @@ import { PhoneContext, usePhone, type Phone } from './phone'
 import { ProfileScreen } from './ProfileScreen'
 import { ResultsScreen } from './ResultsScreen'
 import { back, go, linking, pages, stack, under, views, type Pages, type View } from './route'
-import { BusScreen, NoticesScreen } from './SchoolScreens'
+import { BusScreen, NoticesScreen, busPath } from './SchoolScreens'
 import { Store, StoreContext, useData, useToken } from './store'
 import { TaskScreen } from './TaskScreen'
 import { TimetableScreen } from './TimetableScreen'
@@ -158,6 +165,7 @@ function ChildApp({
   const record = useData<FamilyRecord>('portal/students/' + child.id)
   const inbox = useData<FamilyInbox>('portal/notifications')
   const messages = useData<Messages>('messages')
+  const bus = useData<FamilyBus>(busPath(child.id))
   const { toast, shown } = useToast()
   const [view, setView] = useState<View>(start ?? 'home')
   const parent = child.relationship !== null
@@ -218,7 +226,8 @@ function ChildApp({
           ))}
         </Stack.Navigator>
       </NavigationContainer>
-      {view !== 'chat' && (
+      {/* The live map fills the screen. */}
+      {view !== 'chat' && !(view === 'bus' && bus.data?.bus?.trip) && (
         <Menu
           tabs={parent ? parentTabs : studentTabs}
           active={(parent ? parentTabs : studentTabs).findIndex((x) => x.view === under(view))}

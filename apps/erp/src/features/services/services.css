@@ -1,0 +1,27 @@
+/* A stop has one more field than other rows: its place on the map. */
+.stop-line {
+  grid-template-columns: minmax(0, 1.5fr) 118px 118px minmax(0, 1.3fr) 32px;
+}
+/* The stop that a click on the map places. */
+.stop-line.on > label:first-child input {
+  border-color: var(--ring);
+}
+.map-picker {
+  display: block;
+  width: 100%;
+  height: 300px;
+  margin-top: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+@media (max-width: 650px) {
+  .stop-line {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .stop-line > .icon {
+    justify-self: start;
+  }
+  .map-picker {
+    height: 240px;
+  }
+}

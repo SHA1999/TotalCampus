@@ -34,6 +34,7 @@ export function permissions(profiles: Role[]): Permissions {
     hrLeave: has('HR Manager', 'Leave Approver'),
     hrSelf: has('Employee'),
     family,
+    driver: profiles.includes('Driver'),
     teach,
     lessons,
     grade,

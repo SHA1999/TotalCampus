@@ -1,0 +1,297 @@
+import {
+  busPositionCommand,
+  busProgressCommand,
+  id as validId,
+  schoolPlaceCommand,
+  startTripCommand,
+  type Bus,
+  type Buses,
+  type BusStop,
+  type FamilyBus,
+  type MapPlace,
+  type NextTrip,
+  type ServiceStop,
+  type TransportSetup,
+  type TripDirection,
+} from '@campus/contracts'
+import { sql, type Tx } from '@campus/database'
+import { denied, invalid, member, missing, Problem, requireAccess } from './base'
+import { conflict } from './conflict'
+import { familyChildren } from './portal'
+
+// The free OpenFreeMap style. A school server can name another one, such as its own copy.
+const mapStyle = () => process.env.TC_MAP_STYLE || 'https://tiles.openfreemap.org/styles/positron'
+
+// The estimate is plain on purpose: straight lines between the stops, made longer because roads bend,
+// at one average speed. It knows nothing about traffic.
+export const averageSpeed = 20
+export const roadFactor = 1.3
+// A stop counts as reached when the bus is this near, in kilometres.
+const near = 0.12
+// How long after the last planned stop a trip that never started is still expected, in minutes.
+const patience = 60
+
+const radians = (degrees: number) => (degrees * Math.PI) / 180
+export function kilometres(a: MapPlace, b: MapPlace) {
+  const [lat, lng] = [radians(b.lat - a.lat) / 2, radians(b.lng - a.lng) / 2]
+  const h =
+    Math.sin(lat) ** 2 + Math.cos(radians(a.lat)) * Math.cos(radians(b.lat)) * Math.sin(lng) ** 2
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)))
+}
+
+type TripStop = { name: string; time: string | null; place: MapPlace | null; school: boolean }
+// What campus.bus_state returns.
+export type BusState = {
+  today: string
+  time: string
+  route: Bus['route']
+  stops: ServiceStop[]
+  school: MapPlace | null
+  days: number[]
+  holidays: string[]
+  done: TripDirection[]
+  trip: {
+    id: string
+    direction: TripDirection
+    started: string
+    stops: TripStop[]
+    passed: number
+    lat: number | null
+    lng: number | null
+    heading: number | null
+    age: number | null
+  } | null
+  stop?: string
+  riders?: Record<string, number>
+}
+
+// The stops in the order of a trip. The morning trip ends at the school.
+export function tripStops(stops: ServiceStop[], direction: TripDirection, school: MapPlace | null) {
+  const key = direction === 'Pickup' ? 'pickup' : 'drop'
+  const list: TripStop[] = [...stops]
+    .sort((a, b) => a[key].localeCompare(b[key]))
+    .map((x) => ({ name: x.name, time: x[key], place: x.place ?? null, school: false }))
+  if (direction === 'Pickup') list.push({ name: 'School', time: null, place: school, school: true })
+  return list
+}
+
+// Distance and time from the bus to each stop ahead, along the stops in between.
+export function ahead(from: MapPlace | null, stops: TripStop[], passed: number) {
+  let at = from
+  let sum = 0
+  return stops.map((stop, i) => {
+    if (i < passed || !at || !stop.place) return { km: null, minutes: null }
+    sum += kilometres(at, stop.place) * roadFactor
+    at = stop.place
+    return {
+      km: Math.round(sum * 10) / 10,
+      minutes: Math.max(1, Math.ceil((sum / averageSpeed) * 60)),
+    }
+  })
+}
+
+// The bus may miss a stop, so the two after the next one count as well. A bus that has not been
+// anywhere yet cannot be at the end of its trip: the morning bus often sets off from the school.
+export function reached(at: MapPlace, stops: TripStop[], passed: number) {
+  for (let i = passed; i < Math.min(stops.length, passed + 3); i++) {
+    const { place } = stops[i]
+    if (!passed && i && i === stops.length - 1) break
+    if (place && kilometres(at, place) <= near) return i + 1
+  }
+  return passed
+}
+
+const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+const dayAfter = (day: string, days: number) =>
+  new Date(Date.parse(day + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10)
+
+export function nextTrip(state: BusState): NextTrip | null {
+  const { stops, stop, today, time } = state
+  if (!stops.length) return null
+  const own = stops.find((x) => x.name === stop)
+  for (let i = 0; i <= 60; i++) {
+    const day = dayAfter(today, i)
+    const weekday = new Date(day + 'T00:00:00Z').getUTCDay() || 7
+    if (!state.days.includes(weekday) || state.holidays.includes(day)) continue
+    for (const direction of ['Pickup', 'Drop'] as const) {
+      const key = direction === 'Pickup' ? 'pickup' : 'drop'
+      const times = stops.map((x) => x[key]).sort()
+      if (
+        !i &&
+        (state.done.includes(direction) ||
+          minutesOf(time) > minutesOf(times[times.length - 1]) + patience)
+      )
+        continue
+      const starts = times[0]
+      return { day, direction, starts, stopTime: own?.[key] ?? null, late: !i && time > starts }
+    }
+  }
+  return null
+}
+
+export function busView(state: BusState): Bus {
+  const { trip, riders } = state
+  const count = (name: string) => (riders ? (riders[name] ?? 0) : null)
+  const at =
+    trip && trip.lat !== null && trip.lng !== null ? { lat: trip.lat, lng: trip.lng } : null
+  const distances = trip ? ahead(at, trip.stops, trip.passed) : []
+  return {
+    today: state.today,
+    route: state.route,
+    school: state.school,
+    stop: state.stop ?? null,
+    trip: trip && {
+      id: trip.id,
+      direction: trip.direction,
+      started: new Date(trip.started).toISOString(),
+      passed: trip.passed,
+      stops: trip.stops.map((x, i): BusStop => ({
+        ...x,
+        ...distances[i],
+        riders: x.school ? null : count(x.name),
+      })),
+      position: at && { ...at, heading: trip.heading, age: Math.max(0, trip.age ?? 0) },
+    },
+    next: trip ? null : nextTrip(state),
+    stops: state.stops.map(({ name, pickup, drop }) => ({
+      name,
+      pickup,
+      drop,
+      riders: count(name),
+    })),
+  }
+}
+
+export async function familyBus(tx: Tx, key: string): Promise<FamilyBus> {
+  await requireAccess(tx, 'family')
+  const id = validId.parse(key).toLowerCase()
+  const [row] = (await tx.execute(sql`SELECT campus.family_bus(${id}) AS state`)).rows
+  // No place on a bus is an answer. Someone else's child is not.
+  if (!row?.state && !(await familyChildren(tx)).some((x) => x.id === id)) throw missing()
+  return { map: mapStyle(), bus: row?.state ? busView(row.state as BusState) : null }
+}
+
+const views = (rows: Record<string, unknown>[]): Buses => ({
+  map: mapStyle(),
+  buses: rows.filter((x) => x.state).map((x) => busView(x.state as BusState)),
+})
+export async function buses(tx: Tx): Promise<Buses> {
+  const { permissions: p } = await member(tx)
+  if (!p.roster && !p.fees) throw denied()
+  const { rows } = await tx.execute(sql`SELECT campus.work_bus(g.id) AS state
+    FROM campus.service_groups g WHERE g.kind='Transport' AND g.active ORDER BY g.name,g.id`)
+  return views(rows)
+}
+export async function driverBuses(tx: Tx): Promise<Buses> {
+  await requireAccess(tx, 'driver')
+  const { rows } = await tx.execute(
+    sql`SELECT campus.work_bus(id) AS state FROM campus.driver_routes()`,
+  )
+  return views(rows)
+}
+
+export async function startTrip(tx: Tx, input: unknown) {
+  await requireAccess(tx, 'driver')
+  const c = startTripCommand.parse(input)
+  // Two taps, or a tap on two phones, start one trip.
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(60,hashtext(campus.school_ctx()||${c.routeId}::text))`,
+  )
+  const [old] = (
+    await tx.execute(
+      sql`SELECT route_id,direction,driver=campus.user_ctx() AS mine FROM campus.bus_trips WHERE id=${c.id}`,
+    )
+  ).rows
+  if (old) {
+    if (!old.mine || old.route_id !== c.routeId || old.direction !== c.direction)
+      throw new Problem(409, 'This request ID is already in use.')
+    return { id: c.id }
+  }
+  const [row] = (
+    await tx.execute(
+      sql`SELECT campus.work_bus(${c.routeId}) AS state WHERE campus.drives(${c.routeId})`,
+    )
+  ).rows
+  if (!row?.state) throw missing()
+  const state = row.state as BusState
+  // A driver has one bus. Whatever was left open ends here.
+  await tx.execute(sql`UPDATE campus.bus_trips SET ended=now(),lat=NULL,lng=NULL,heading=NULL,located=NULL
+    WHERE ended IS NULL AND (route_id=${c.routeId} OR driver=campus.user_ctx())`)
+  const stops = JSON.stringify(tripStops(state.stops, c.direction, state.school))
+  const saved =
+    await tx.execute(sql`INSERT INTO campus.bus_trips(school_id,id,route_id,direction,driver,stops)
+    VALUES(campus.school_ctx(),${c.id},${c.routeId},${c.direction},campus.user_ctx(),${stops}::jsonb)
+    ON CONFLICT DO NOTHING`)
+  if (!saved.rowCount) throw new Problem(409, 'This request ID is already in use.')
+  return { id: c.id }
+}
+
+async function openTrip(tx: Tx, key: string) {
+  await requireAccess(tx, 'driver')
+  const id = validId.parse(key).toLowerCase()
+  const [trip] = (
+    await tx.execute(sql`SELECT stops,passed,ended IS NOT NULL OR started<=now()-interval '4 hours' AS over
+      FROM campus.bus_trips WHERE id=${id} AND driver=campus.user_ctx()`)
+  ).rows
+  if (!trip) throw missing()
+  return {
+    id,
+    stops: trip.stops as TripStop[],
+    passed: Number(trip.passed),
+    over: Boolean(trip.over),
+  }
+}
+const over = () => new Problem(409, 'This trip has ended. Start a new one.')
+
+export async function moveBus(tx: Tx, key: string, input: unknown) {
+  const trip = await openTrip(tx, key)
+  const c = busPositionCommand.parse(input)
+  if (trip.over) throw over()
+  const passed = reached(c, trip.stops, trip.passed)
+  // The driver can correct the stop at the same moment, so this only ever adds to it.
+  const saved = await tx.execute(sql`UPDATE campus.bus_trips SET lat=${c.lat},lng=${c.lng},
+    heading=${c.heading},located=now(),passed=CASE WHEN passed=${trip.passed} THEN ${passed} ELSE passed END
+    WHERE id=${trip.id} AND ended IS NULL`)
+  if (!saved.rowCount) throw over()
+  return { passed }
+}
+
+export async function passStops(tx: Tx, key: string, input: unknown) {
+  const trip = await openTrip(tx, key)
+  const { passed } = busProgressCommand.parse(input)
+  if (trip.over) throw over()
+  if (passed > trip.stops.length) throw invalid('This trip has fewer stops.')
+  const saved = await tx.execute(
+    sql`UPDATE campus.bus_trips SET passed=${passed} WHERE id=${trip.id} AND ended IS NULL`,
+  )
+  if (!saved.rowCount) throw over()
+  return { passed }
+}
+
+export async function endTrip(tx: Tx, key: string) {
+  const { id } = await openTrip(tx, key)
+  await tx.execute(sql`UPDATE campus.bus_trips SET ended=now(),lat=NULL,lng=NULL,heading=NULL,located=NULL
+    WHERE id=${id} AND ended IS NULL`)
+  return { id }
+}
+
+export async function transportSetup(tx: Tx): Promise<TransportSetup> {
+  await requireAccess(tx, 'manageAcademics')
+  const [school] = (await tx.execute(sql`SELECT lat,lng,version FROM campus.school_places`)).rows
+  const { rows: drivers } = await tx.execute(sql`SELECT login,name FROM campus.bus_drivers()`)
+  return { map: mapStyle(), school: school ?? null, drivers } as unknown as TransportSetup
+}
+export async function placeSchool(tx: Tx, input: unknown) {
+  await requireAccess(tx, 'manageAcademics')
+  const c = schoolPlaceCommand.parse(input)
+  const same = await tx.execute(sql`SELECT 1 FROM campus.school_places
+    WHERE lat=${c.lat} AND lng=${c.lng} AND version IN (${c.version},${c.version + 1})`)
+  if (same.rowCount) return { saved: true }
+  const saved = c.version
+    ? await tx.execute(sql`UPDATE campus.school_places SET lat=${c.lat},lng=${c.lng},version=version+1
+        WHERE version=${c.version}`)
+    : await tx.execute(sql`INSERT INTO campus.school_places(school_id,lat,lng)
+        VALUES(campus.school_ctx(),${c.lat},${c.lng}) ON CONFLICT DO NOTHING`)
+  if (!saved.rowCount) throw conflict()
+  return { saved: true }
+}

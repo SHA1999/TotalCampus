@@ -1,7 +1,13 @@
 'use client'
 import { useRef, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
-import type { ServiceCommand, ServiceGroup, ServiceKind, ServiceStop } from '@campus/contracts'
+import type {
+  ServiceCommand,
+  ServiceGroup,
+  ServiceKind,
+  ServiceStop,
+  TransportSetup,
+} from '@campus/contracts'
 import { Button, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -10,34 +16,56 @@ import {
   rupeeInput,
   toPaise,
   toRupees,
+  useReport,
 } from '@campus/workspace/features/forms/shared'
 
-export function GroupDialog({
-  kind,
-  group,
-  close,
-  done,
-}: {
+import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
+import { MapPicker, placeText, readPlace, tryPlace } from './MapPicker'
+
+// `where` is the map location as it is typed.
+type Line = Pick<ServiceStop, 'name' | 'pickup' | 'drop'> & { key: number; where: string }
+type Props = {
   kind: ServiceKind
   group?: ServiceGroup
   close: () => void
   done: () => void
-}) {
+}
+
+export function GroupDialog(props: Props) {
+  return props.kind === 'Transport' ? <RouteDialog {...props} /> : <Fields {...props} />
+}
+function RouteDialog(props: Props) {
+  const { data, error } = useReport<TransportSetup>('erp/transport')
+  // Without the map a route can still be edited.
+  if (!data && !error) return <LoadingOverlay />
+  return <Fields {...props} setup={data} />
+}
+
+function Fields({ kind, group, close, done, setup }: Props & { setup?: TransportSetup }) {
   const { token } = useWorkspace()
   const bus = kind === 'Transport'
   const next = useRef(100)
-  const [stops, setStops] = useState<(ServiceStop & { key: number })[]>(() =>
-    (group?.stops ?? (bus ? [{ name: '', pickup: '', drop: '' }] : [])).map((stop, key) => ({
-      ...stop,
-      key,
-    })),
+  const [stops, setStops] = useState<Line[]>(() =>
+    (group?.stops ?? (bus ? [{ name: '', pickup: '', drop: '', place: null }] : [])).map(
+      ({ name, pickup, drop, place }, key) => ({
+        name,
+        pickup,
+        drop,
+        where: placeText(place),
+        key,
+      }),
+    ),
   )
-  const change = (key: number, fields: Partial<ServiceStop>) =>
+  // The stop that a click on the map places.
+  const [active, setActive] = useState(0)
+  const at = Math.min(active, stops.length - 1)
+  const change = (key: number, fields: Partial<Line>) =>
     setStops(stops.map((stop) => (stop.key === key ? { ...stop, ...fields } : stop)))
   return (
     <ActionDialog
       title={`${group ? 'Edit' : 'New'} ${bus ? 'route' : 'room'}`}
       action={bus ? 'Save route' : 'Save room'}
+      size={bus ? 'wide' : undefined}
       close={close}
       submit={async (form, id) => {
         const text = (name: string) => String(form.get(name) ?? '')
@@ -50,7 +78,13 @@ export function GroupDialog({
           phone: text('phone'),
           capacity: Number(text('capacity')),
           fee: toPaise(text('fee')),
-          stops: stops.map(({ name, pickup, drop }) => ({ name, pickup, drop })),
+          driver: text('driver') || null,
+          stops: stops.map(({ name, pickup, drop, where }) => ({
+            name,
+            pickup,
+            drop,
+            place: readPlace(where),
+          })),
           active: text('status') !== 'Inactive',
           version: group?.version ?? 0,
         } satisfies ServiceCommand
@@ -101,10 +135,54 @@ export function GroupDialog({
         <input {...rupeeInput} name="fee" defaultValue={toRupees(group?.fee ?? 0)} />
         <small>Use 0 for no charge.</small>
       </label>
+      {bus && setup && (
+        <label>
+          Driver’s sign-in
+          <Select
+            name="driver"
+            label="Driver’s sign-in"
+            defaultValue={group?.driver ?? ''}
+            options={[
+              { value: '', label: 'None, no live bus' },
+              ...setup.drivers.map((x) => ({ value: x.login, label: `${x.name} (${x.login})` })),
+              // Someone who lost the role stays visible until the office chooses again.
+              ...(group?.driver && !setup.drivers.some((x) => x.login === group.driver)
+                ? [{ value: group.driver, label: `${group.driver} (no longer a driver)` }]
+                : []),
+            ]}
+          />
+          <small>Give someone the Driver role in Team access first.</small>
+        </label>
+      )}
+      {bus && setup && (
+        <div className="full">
+          <p className="finance-copy">
+            Click the map to place {stops[at]?.name || `Stop ${at + 1}`}, or choose another stop
+            below. The live bus and its arrival times use these places.
+          </p>
+          <MapPicker
+            style={setup.map}
+            school={setup.school}
+            active={at}
+            pins={stops.map((x, i) => ({
+              place: tryPlace(x.where),
+              text: String(i + 1),
+              name: x.name || `Stop ${i + 1}`,
+            }))}
+            pick={(place) => stops[at] && change(stops[at].key, { where: placeText(place) })}
+          />
+        </div>
+      )}
       {bus && (
         <div className="full finance-lines">
           {stops.map((stop, i) => (
-            <div className="finance-line" key={stop.key} role="group" aria-label={`Stop ${i + 1}`}>
+            <div
+              className={'finance-line stop-line' + (i === at ? ' on' : '')}
+              key={stop.key}
+              role="group"
+              aria-label={`Stop ${i + 1}`}
+              onFocus={() => setActive(i)}
+            >
               <label>
                 Stop
                 <input
@@ -134,6 +212,14 @@ export function GroupDialog({
                   onChange={(event) => change(stop.key, { drop: event.target.value })}
                 />
               </label>
+              <label>
+                Map location
+                <input
+                  placeholder="17.4401, 78.3489"
+                  value={stop.where}
+                  onChange={(event) => change(stop.key, { where: event.target.value })}
+                />
+              </label>
               <button
                 type="button"
                 className="icon"
@@ -150,9 +236,13 @@ export function GroupDialog({
               type="button"
               variant="secondary"
               disabled={stops.length >= 40}
-              onClick={() =>
-                setStops([...stops, { key: next.current++, name: '', pickup: '', drop: '' }])
-              }
+              onClick={() => {
+                setStops([
+                  ...stops,
+                  { key: next.current++, name: '', pickup: '', drop: '', where: '' },
+                ])
+                setActive(stops.length)
+              }}
             >
               <Plus size={16} /> Add stop
             </Button>

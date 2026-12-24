@@ -125,6 +125,53 @@ try {
   await see('Handed in')
   await picture('12-handed-in')
   step('Hands in a file')
+
+  // A driver shares the bus, also while the app is not on the screen.
+  back()
+  await gone('Handed in')
+  await tapMenu('Home')
+  await home('Tanvi')
+  await tap(/^Profile/)
+  await tap('Sign out')
+  await see('Username')
+  for (const name of ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'POST_NOTIFICATIONS'])
+    quiet('shell', 'pm', 'grant', pkg, 'android.permission.' + name)
+  // Only an emulator can be told where it is.
+  const drive = (lat, lng) => quiet('emu', 'geo', 'fix', String(lng), String(lat))
+  const { data } = await campus.call('login', null, {
+    school: 'maple',
+    login: logins.teacher,
+    password,
+  })
+  const trip = async () =>
+    (await campus.call('transport/buses', data.token)).data.buses.find((x) => x.trip)?.trip
+  drive(17.4319, 78.4073)
+  await signIn(logins.driver)
+  await home('Raju')
+  await picture('13-driver')
+  await tap('Start afternoon trip')
+  await see('Film Nagar', { seconds: 30 })
+  await see('Sharing', { seconds: 60 })
+  await delay(8000)
+  await gone(/map pictures cannot load/)
+  await picture('14-trip')
+  adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+  await delay(10_000)
+  drive(17.4146, 78.4029)
+  await delay(20_000)
+  const { position, passed } = await trip()
+  console.log('In the background', JSON.stringify({ position, passed }))
+  assert.ok(position?.age < 15, 'The place of the bus is old')
+  open()
+  await see('Darga Road', { seconds: 30 })
+  await picture('15-next-stop')
+  await tap('Reached Darga Road')
+  await tap('Reached Khajaguda Lake')
+  await see('All stops done')
+  await tap('Finish trip')
+  await see('Hello Raju')
+  assert.equal(await trip(), undefined)
+  step('Shares the bus from the background')
   console.log('Android app passed')
 } catch (err) {
   await shot(shots + '/failure.png').catch(() => undefined)

@@ -13,13 +13,18 @@ async function signIn({ page, press }, login) {
   await press('Sign in')
 }
 
-// Opens the phone app at phone size and signs in as someone from the learning demo family.
-async function phone(openTab, login, view = '') {
-  const tab = await openTab({ width: 390, height: 844 })
-  const { page, press } = tab
-  await page.goto(origin + '/m')
+// Opens the phone app at phone size and signs in.
+async function enter(openTab, login, options = {}) {
+  const tab = await openTab({ width: 390, height: 844, ...options })
+  await tab.page.goto(origin + '/m')
   await findSchool(tab, 'maple')
   await signIn(tab, login)
+  return tab
+}
+// The same as someone from the learning demo family, who has a menu.
+async function phone(openTab, login, view = '') {
+  const tab = await enter(openTab, login)
+  const { page } = tab
   await page.getByRole('navigation', { name: 'Main' }).waitFor()
   if (view) await page.goto(origin + '/m?view=' + view)
   const menu = (name) =>
@@ -315,5 +320,53 @@ export default function phoneUseCases(useCase) {
     await page.getByRole('region', { name: 'My school' }).waitFor()
     await page.getByRole('status', { name: /^Opening/ }).waitFor({ state: 'detached' })
     assert.equal(await events.count(), 0)
+  })
+
+  useCase('PHN-10', 'Follow the school bus on a live map', async ({ openTab }) => {
+    const at = (latitude, longitude) => ({ latitude, longitude })
+    const parent = await phone(openTab, logins.parent, 'bus')
+    const map = (tab) => tab.page.frameLocator('iframe').locator('canvas')
+    // Without a bus on the road there is a time and no map.
+    await parent.title('School bus')
+    await parent.page.getByText(/^(Next bus starts|Not started yet)/).waitFor()
+    assert.equal(await parent.page.locator('iframe').count(), 0)
+
+    // The driver starts at the school and shares the place of the phone.
+    const driver = await enter(openTab, logins.driver, {
+      geolocation: at(17.4319, 78.4073),
+      permissions: ['geolocation'],
+    })
+    await driver.page.getByRole('heading', { name: 'Hello Raju' }).waitFor()
+    await driver.fits('Driver')
+    await driver.page.getByRole('button', { name: 'Start afternoon trip' }).click()
+    await driver.page.getByRole('heading', { name: 'Film Nagar', level: 1 }).waitFor()
+    await driver.page.getByText('Sharing', { exact: true }).waitFor()
+
+    // The parent's page turns into the map by itself.
+    const slow = { timeout: 25_000 }
+    await map(parent).waitFor(slow)
+    await parent.page.getByRole('heading', { name: /^\d+ min away$/ }).waitFor(slow)
+    await parent.page.getByText(/^1 stop before yours, [\d.]+ km, about /).waitFor()
+    await parent.page.frameLocator('iframe').getByText('Your stop').waitFor()
+
+    // At the first stop, only the child's own stop is ahead.
+    await driver.page.context().setGeolocation(at(17.4146, 78.4029))
+    await driver.page.getByRole('heading', { name: 'Darga Road', level: 1 }).waitFor(slow)
+    await parent.page.getByText(/^Your stop is next/).waitFor(slow)
+    // A teacher sees every bus of the school.
+    const teacher = await enter(openTab, logins.teacher)
+    await teacher.page.getByRole('heading', { name: 'On the road now' }).waitFor()
+    await teacher.page.getByRole('button', { name: /Lake route/ }).click()
+    await map(teacher).waitFor()
+    await teacher.page.getByRole('heading', { name: 'Next: Darga Road' }).waitFor()
+
+    // The driver can also tap a stop, and then finishes the trip.
+    await driver.page.getByRole('button', { name: 'Reached Darga Road' }).click()
+    await parent.page.getByRole('heading', { name: 'At your stop' }).waitFor(slow)
+    await driver.page.getByRole('button', { name: 'Finish trip' }).click()
+    await driver.dialog.getByRole('button', { name: 'Finish trip' }).click()
+    await driver.page.getByRole('heading', { name: 'Hello Raju' }).waitFor()
+    await parent.page.getByText(/^(Next bus starts|Not started yet)/).waitFor(slow)
+    assert.equal(await parent.page.locator('iframe').count(), 0)
   })
 }
