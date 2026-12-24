@@ -1,13 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  ahead,
-  busView,
-  kilometres,
-  nextTrip,
-  reached,
-  tripStops,
-} from '../packages/domain/dist/buses.js'
+import { decodeLine, encodeLine, simplify } from '../packages/integrations/dist/roads.js'
+import { kilometres } from '../packages/domain/dist/roads.js'
+import { ahead, busView, nextTrip, reached, tripStops } from '../packages/domain/dist/buses.js'
 
 const at = (lat, lng = 78.4) => ({ lat, lng })
 const stops = [
@@ -79,4 +74,64 @@ test('A view hides the numbers of students unless the answer has them', () => {
   assert.equal(busView(state).stops[0].riders, null)
   assert.equal(busView({ ...state, riders: { 'Lake View': 3 } }).stops[1].riders, 3)
   assert.equal(busView({ ...state, riders: {} }).stops[1].riders, 0)
+})
+
+test('A line along the roads is packed small and comes back the same', () => {
+  // The example of the format's own description.
+  const line = [at(38.5, -120.2), at(40.7, -120.95), at(43.252, -126.453)]
+  assert.equal(encodeLine(line), '_p~iF~ps|U_ulLnnqC_mqNvxq`@')
+  assert.deepEqual(decodeLine(encodeLine(line)), line)
+  assert.deepEqual(decodeLine(''), [])
+  // A bend of one metre goes, one of a hundred metres stays.
+  const bend = (lng) => [at(17.4), at(17.41, lng), at(17.42)]
+  assert.equal(simplify(bend(78.40001)).length, 2)
+  assert.equal(simplify(bend(78.401)).length, 3)
+})
+test('The bus follows the road, and its length decides the minutes', () => {
+  // From Lake View to Old Market the road first goes east, then north, then back west.
+  const east = 78.41
+  const lines = [
+    [at(17.4), at(17.4, east), at(17.42, east), at(17.42)],
+    [at(17.42), at(17.46)],
+  ]
+  const road = {
+    points: [at(17.4), at(17.42), at(17.46)],
+    legs: lines.map((x) => ({ km: 5, line: encodeLine(x) })),
+  }
+  const view = (place, passed, change = {}) => {
+    const trip = {
+      id: '1',
+      direction: 'Pickup',
+      started: '2026-12-24T01:40:00Z',
+      stops: tripStops(stops, 'Pickup', state.school),
+      passed,
+      lat: place?.lat ?? null,
+      lng: place?.lng ?? null,
+      heading: null,
+      age: 1,
+    }
+    return busView({ ...state, road, trip, ...change }).trip
+  }
+  // Half way up the eastern road there are 1.1 km north and 1.1 km west to go.
+  const half = view(at(17.41, east), 1)
+  assert.equal(half.road.on, true)
+  assert.equal(half.stops[1].km, 2.2)
+  assert.equal(half.stops[3].km, 7.2)
+  assert.deepEqual(decodeLine(half.road.done), [at(17.4), at(17.4, east), at(17.41, east)])
+  assert.deepEqual(decodeLine(half.road.ahead)[0], at(17.41, east))
+  // Before the first stop, or on another road, the way to the next stop is a guess.
+  const early = view(at(17.39), 0)
+  assert.deepEqual([early.road.on, early.road.done], [false, ''])
+  assert.deepEqual([early.stops[0].km, early.stops[1].km], [1.4, 6.4])
+  const lost = view(at(17.409, 78.39), 1)
+  assert.equal(lost.road.on, false)
+  // It counts the way back to the nearest place on the road, and the road from there.
+  assert.equal(lost.stops[1].km, 6.2)
+  assert.deepEqual(decodeLine(lost.road.ahead)[0], at(17.4))
+  assert.equal(view(at(17.46), 4).road.ahead, '')
+  assert.equal(view(null, 1).road.on, true)
+  // The road of older stops is not used.
+  const older = { ...road, points: [at(17.4), at(17.42), at(17.5)] }
+  assert.equal(view(half.position, 1, { road: older }).road, null)
+  assert.equal(view(at(17.41, east), 1, { road: null }).road, null)
 })

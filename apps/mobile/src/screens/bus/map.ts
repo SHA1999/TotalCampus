@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import type { Bus, MapPlace } from '@campus/contracts'
+import type { Bus, BusRoad, MapPlace } from '@campus/contracts'
 
 // Messages between the app and apps/mobile/public/map/map.js.
 type MapStop = {
@@ -12,6 +12,7 @@ export type MapMessage = {
   style: string
   stops: MapStop[]
   school: MapPlace | null
+  road: BusRoad | null
   bus: (MapPlace & { heading: number | null; quiet: boolean }) | null
   pad: { top: number; bottom: number }
 }
@@ -61,6 +62,7 @@ export function mapMessage(bus: Bus, style: string, pad: MapMessage['pad']): Map
     style,
     stops,
     school: bus.school,
+    road: trip?.road ?? null,
     bus: position
       ? {
           lat: position.lat,

@@ -38,6 +38,9 @@ export type BusStop = {
   // Students who use the stop. Only the driver and staff see it.
   riders: number | null
 }
+// Encoded polylines along the roads: what the bus has driven and what is ahead. `on` is false when the
+// bus is not on that road, so the way from it to where `ahead` begins is a guess.
+export type BusRoad = { done: string; ahead: string; on: boolean }
 export type BusTrip = {
   id: string
   direction: TripDirection
@@ -45,6 +48,8 @@ export type BusTrip = {
   // Stops the bus has reached.
   passed: number
   stops: BusStop[]
+  // Null until the road is known. Straight lines take its place.
+  road: BusRoad | null
   // `age` is in seconds.
   position: (MapPlace & { heading: number | null; age: number }) | null
 }

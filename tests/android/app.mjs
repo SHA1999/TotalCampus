@@ -157,7 +157,7 @@ try {
   await picture('14-trip')
   adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
   await delay(10_000)
-  drive(17.4146, 78.4029)
+  drive(17.4151, 78.4038)
   await delay(20_000)
   const { position, passed } = await trip()
   console.log('In the background', JSON.stringify({ position, passed }))

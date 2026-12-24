@@ -350,7 +350,7 @@ export default function phoneUseCases(useCase) {
     await parent.page.frameLocator('iframe').getByText('Your stop').waitFor()
 
     // At the first stop, only the child's own stop is ahead.
-    await driver.page.context().setGeolocation(at(17.4146, 78.4029))
+    await driver.page.context().setGeolocation(at(17.4151, 78.4038))
     await driver.page.getByRole('heading', { name: 'Darga Road', level: 1 }).waitFor(slow)
     await parent.page.getByText(/^Your stop is next/).waitFor(slow)
     // A teacher sees every bus of the school.

@@ -51,7 +51,7 @@ The database enforces the same rules.
 
 Migration `015_services.sql` adds the tables. It lets a fee bill come from a service as well as a fee plan or admission. Code is in `packages/domain/src/{services,notices}.ts`, `packages/contracts/src/services.ts`, `apps/api/src/services.controller.ts` and `apps/erp/src/features/{services,notices}`. Staff notices are drawn by `packages/workspace/src/features/notices`. Checks are in [service-checks.mjs](../tests/service-checks.mjs) and [service-browser.mjs](../tests/service-browser.mjs).
 
-Migration `060_live_buses.sql` adds the driver, the places and `bus_trips`. A trip keeps a copy of its stops and only the newest place of the bus, which is erased when the trip ends. A trip that nobody finishes stops counting after four hours. Rules and estimates are in `packages/domain/src/buses.ts`, the API in `apps/api/src/buses.controller.ts`, and checks in [bus.test.mjs](../tests/bus.test.mjs) and [bus-checks.mjs](../tests/bus-checks.mjs).
+Migration `060_live_buses.sql` adds the driver, the places and `bus_trips`. A trip keeps a copy of its stops and only the newest place of the bus, which is erased when the trip ends. A trip that nobody finishes stops counting after four hours. Migration `061_bus_roads.sql` keeps the way along the roads of each route, which the worker fetches (`packages/domain/src/roads.ts`). Rules and estimates are in `packages/domain/src/buses.ts`, the API in `apps/api/src/buses.controller.ts`, and checks in [bus.test.mjs](../tests/bus.test.mjs) and [bus-checks.mjs](../tests/bus-checks.mjs).
 
 The list shows up to 1,000 places and 200 notices. There is no paging yet.
 

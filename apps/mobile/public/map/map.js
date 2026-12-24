@@ -1,5 +1,5 @@
 // Draws what the page around it sends, and tells that page what happens on the map.
-//   In:  { type: 'show', style, stops, school, bus, pad }  the route and the bus
+//   In:  { type: 'show', style, stops, school, road, bus, pad }  the route and the bus
 //        { type: 'center' }                                go back to the bus
 //   Out: ready, moved (someone dragged the map), picked (lat and lng), failed (no map pictures)
 ;(() => {
@@ -90,6 +90,23 @@
       })
   }
 
+  // Reads a line along the roads, an encoded polyline with five decimals.
+  function decode(text) {
+    const points = []
+    const sums = [0, 0]
+    for (let i = 0, axis = 0; i < text.length; axis = 1 - axis) {
+      let value = 0
+      let byte = 32
+      for (let shift = 0; byte >= 32; shift += 5) {
+        byte = text.charCodeAt(i++) - 63
+        value |= (byte & 31) << shift
+      }
+      sums[axis] += value & 1 ? ~(value >> 1) : value >> 1
+      if (axis) points.push([sums[1] / 1e5, sums[0] / 1e5])
+    }
+    return points
+  }
+
   function line() {
     const places = shown.stops.filter((x) => x.place)
     const behind = places.filter((x) => x.state === 'done').map((x) => point(x.place))
@@ -100,10 +117,21 @@
       properties: { state },
       geometry: { type: 'LineString', coordinates },
     })
-    const features = [
-      feature([...behind, ...(behind.length ? from : [])], 'done'),
-      feature([...from, ...front], 'ahead'),
-    ].filter((x) => x.geometry.coordinates.length > 1)
+    const { road } = shown
+    const ahead = road ? decode(road.ahead) : []
+    const features = (
+      road
+        ? [
+            feature(decode(road.done), 'done'),
+            feature(ahead, 'ahead'),
+            // Away from its road, the way back to it is only a guess.
+            feature(road.on ? [] : [...from, ...ahead.slice(0, 1)], 'guess'),
+          ]
+        : [
+            feature([...behind, ...(behind.length ? from : [])], 'done'),
+            feature([...from, ...front], 'ahead'),
+          ]
+    ).filter((x) => x.geometry.coordinates.length > 1)
     const data = { type: 'FeatureCollection', features }
     const source = map.getSource('route')
     if (source) return source.setData(data)
@@ -120,6 +148,11 @@
     look('route-done', 'done', { 'line-color': '#9aa6b8', 'line-width': 4 })
     look('route-edge', 'ahead', { 'line-color': '#ffffff', 'line-width': 9 })
     look('route-ahead', 'ahead', { 'line-color': '#0f6b4d', 'line-width': 5 })
+    look('route-guess', 'guess', {
+      'line-color': '#0f6b4d',
+      'line-width': 4,
+      'line-dasharray': [0.1, 2],
+    })
   }
 
   function stops() {
@@ -190,6 +223,13 @@
     if (!places.length || (pick && framed)) return
     const box = new maplibregl.LngLatBounds()
     for (const place of places) box.extend(point(place))
+    // Roads bend, so the way to that stop has to fit as well.
+    if (shown.bus && aim && shown.road) {
+      const way = decode(shown.road.ahead)
+      const far = ([lng, lat]) => Math.hypot(lng - aim.place.lng, lat - aim.place.lat)
+      const end = way.reduce((best, x, i) => (far(x) < far(way[best]) ? i : best), 0)
+      for (const x of way.slice(0, end + 1)) box.extend(x)
+    }
     const { top = 60, bottom = 60 } = shown.pad ?? {}
     map.fitBounds(box, {
       padding: { top, bottom, left: 56, right: 56 },

@@ -34,6 +34,7 @@ export async function startCampus() {
   process.env.TC_DB_PORT = process.env.TC_DB_PORT || String(await freePort())
   process.env.TC_REQUESTS_PER_SESSION = '1000000'
   process.env.TC_MAP_STYLE = 'plain'
+  process.env.TC_ROUTE_SERVER = 'none'
   const db = (cmd) =>
     execFileSync(process.execPath, ['tools/database.mjs', cmd], { stdio: 'inherit' })
   const processes = []

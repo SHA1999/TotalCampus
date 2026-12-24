@@ -157,7 +157,7 @@ export async function addLearningDemo(call, school = 'maple') {
       stops: [
         stop('Khajaguda Lake', '07:20', '16:20', 17.4179, 78.3702),
         stop('Darga Road', '07:30', '16:10', 17.4149, 78.3853),
-        stop('Film Nagar', '07:40', '16:00', 17.4146, 78.4029),
+        stop('Film Nagar', '07:40', '16:00', 17.4151, 78.4038),
       ],
       active: true,
       version: 0,

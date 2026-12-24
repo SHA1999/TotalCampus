@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
 
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
 
-export async function busTests({ t, call, a, b, db, scoped, sql }) {
+export async function busTests({ t, call, a, b, db, worker, scoped, sql }) {
   const ok = async (promise) => {
     const result = await promise
     assert.ok([200, 201].includes(result.status), JSON.stringify(result.data))
@@ -212,6 +214,98 @@ export async function busTests({ t, call, a, b, db, scoped, sql }) {
     assert.ok(cedar.buses[0].trip)
   })
 
+  await t.test('The worker finds the way along the roads once and keeps it', async () => {
+    const { drawRoads, decodeLine, encodeLine } = await import('../packages/domain/dist/index.js')
+    const asked = []
+    let mood = 'busy'
+    // Answers like an OSRM server. Every road makes a corner to the east.
+    const server = createServer((req, res) => {
+      asked.push(decodeURIComponent(req.url))
+      const places = req.url.split('/driving/')[1].split('?')[0].split(';')
+      const legs = places.slice(1).map((x, i) => {
+        const [from, to] = [places[i], x].map((y) => y.split(',').map(Number))
+        const line = [from, [from[0] + 0.01, from[1]], [to[0] + 0.01, to[1]], to]
+        const geometry = encodeLine(line.map(([lng, lat]) => ({ lat, lng })))
+        return { distance: 5000, steps: [{ geometry }] }
+      })
+      res.statusCode = { busy: 429, lost: 400, fine: 200 }[mood]
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify(mood === 'fine' ? { code: 'Ok', routes: [{ legs }] } : { code: 'No' }))
+    }).listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const before = process.env.TC_ROUTE_SERVER
+    process.env.TC_ROUTE_SERVER = 'none'
+    assert.equal(await drawRoads(worker), false)
+    process.env.TC_ROUTE_SERVER = `http://127.0.0.1:${server.address().port}/`
+    const wanted = (school) =>
+      scoped(worker, { school, user: 'worker' }, async (tx) => {
+        const { rows } = await tx.execute(
+          sql`SELECT route_id,direction,legs IS NOT NULL AS found,tries,due>now() AS later,due='infinity' AS never
+            FROM campus.bus_roads WHERE route_id=${route.id} ORDER BY direction DESC`,
+        )
+        return rows
+      })
+    const again = (school) =>
+      scoped(worker, { school, user: 'worker' }, (tx) =>
+        tx.execute(sql`UPDATE campus.bus_roads SET due=now()`),
+      )
+    try {
+      assert.equal((await wanted('maple')).length, 2)
+      // Each call asks at most once, and a busy server is asked again later.
+      while (await drawRoads(worker));
+      const tried = asked.length
+      assert.ok(tried >= 4)
+      for (const x of await wanted('cedar'))
+        assert.deepEqual([x.found, x.tries, x.later, x.never], [false, 1, true, false])
+      assert.equal(await drawRoads(worker), false)
+      assert.equal(asked.length, tried)
+      // Nothing about the school goes out, only places.
+      assert.match(asked[0], /^\/route\/v1\/driving\/[-\d.,;]+\?overview=false&steps=true/)
+
+      mood = 'lost'
+      await again('cedar')
+      while (await drawRoads(worker));
+      assert.ok((await wanted('cedar')).every((x) => x.never && !x.found))
+
+      mood = 'fine'
+      await again('maple')
+      while (await drawRoads(worker));
+      assert.ok((await wanted('maple')).every((x) => x.found))
+      const { driver, other, pupil, parent } = people.maple
+      const own = async () => (await ok(call(`portal/students/${pupil}/bus`, parent))).bus.trip
+      // The afternoon trip starts at the school, and its road does too.
+      const open = await own()
+      assert.equal(open.direction, 'Drop')
+      const ahead = decodeLine(open.road.ahead)
+      assert.deepEqual(ahead[0], { lat: 17.46, lng: 78.4 })
+      assert.deepEqual(ahead.at(-1), { lat: 17.4, lng: 78.4 })
+      const place = { lat: 17.44, lng: 78.41 }
+      await ok(call(`driver/trips/${open.id}/position`, other, place))
+      const { road, stops } = await own()
+      assert.equal(road.on, true)
+      assert.deepEqual(decodeLine(road.ahead)[0], place)
+      assert.deepEqual([stops[0].km, stops[1].km], [3.3, 8.3])
+      assert.equal((await ok(call('driver/buses', people.cedar.driver))).buses[0].trip.road, null)
+
+      // The same stops again ask nothing. A moved stop asks for its own way.
+      const count = asked.length
+      const change = { ...route, driver: 'busdriver2', capacity: 21, version: 2 }
+      await ok(call('erp/services', a, change))
+      assert.equal(await drawRoads(worker), false)
+      const moved = [{ ...route.stops[0], place: { lat: 17.41, lng: 78.4 } }, route.stops[1]]
+      await ok(call('erp/services', a, { ...change, stops: moved, version: 3 }))
+      while (await drawRoads(worker));
+      assert.equal(asked.length, count + 2)
+      // The trip on its way keeps its own stops, so the new road is not drawn for it.
+      assert.equal((await own()).road, null)
+      await fails(403, call('erp/services', driver, change))
+    } finally {
+      if (before === undefined) delete process.env.TC_ROUTE_SERVER
+      else process.env.TC_ROUTE_SERVER = before
+      server.close()
+    }
+  })
+
   await t.test('Database rules keep drivers out of school records', async () => {
     const as = (user, statement, school = 'maple') =>
       scoped(db, { school, user }, (tx) => tx.execute(sql.raw(statement)))
@@ -234,6 +328,7 @@ export async function busTests({ t, call, a, b, db, scoped, sql }) {
       ),
       code('42501'),
     )
+    await assert.rejects(as('busteacher', 'SELECT 1 FROM campus.bus_roads'), code('42501'))
     const moved = await as('busteacher', 'UPDATE campus.bus_trips SET passed=0')
     assert.equal(moved.rowCount, 0)
     const { rows } = await as('busteacher', 'SELECT DISTINCT school_id FROM campus.bus_trips')

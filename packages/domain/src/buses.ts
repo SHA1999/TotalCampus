@@ -18,26 +18,18 @@ import { sql, type Tx } from '@campus/database'
 import { denied, invalid, member, missing, Problem, requireAccess } from './base'
 import { conflict } from './conflict'
 import { familyChildren } from './portal'
+import { kilometres, roadFactor, tripRoad, type Road } from './roads'
 
 // The free OpenFreeMap style. A school server can name another one, such as its own copy.
 const mapStyle = () => process.env.TC_MAP_STYLE || 'https://tiles.openfreemap.org/styles/positron'
 
-// The estimate is plain on purpose: straight lines between the stops, made longer because roads bend,
-// at one average speed. It knows nothing about traffic.
+// The estimate is plain on purpose: the way along the roads at one average speed. Where the road is
+// not known, it takes straight lines and makes them longer, because roads bend. It knows nothing about traffic.
 export const averageSpeed = 20
-export const roadFactor = 1.3
 // A stop counts as reached when the bus is this near, in kilometres.
 const near = 0.12
 // How long after the last planned stop a trip that never started is still expected, in minutes.
 const patience = 60
-
-const radians = (degrees: number) => (degrees * Math.PI) / 180
-export function kilometres(a: MapPlace, b: MapPlace) {
-  const [lat, lng] = [radians(b.lat - a.lat) / 2, radians(b.lng - a.lng) / 2]
-  const h =
-    Math.sin(lat) ** 2 + Math.cos(radians(a.lat)) * Math.cos(radians(b.lat)) * Math.sin(lng) ** 2
-  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)))
-}
 
 type TripStop = { name: string; time: string | null; place: MapPlace | null; school: boolean }
 // What campus.bus_state returns.
@@ -61,6 +53,8 @@ export type BusState = {
     heading: number | null
     age: number | null
   } | null
+  // The way of the trip along the roads, once the worker has found it.
+  road?: Road | null
   stop?: string
   riders?: Record<string, number>
 }
@@ -75,13 +69,19 @@ export function tripStops(stops: ServiceStop[], direction: TripDirection, school
   return list
 }
 
-// Distance and time from the bus to each stop ahead, along the stops in between.
-export function ahead(from: MapPlace | null, stops: TripStop[], passed: number) {
+// Distance and time from the bus to each stop ahead, along the stops in between. `steps` holds the
+// kilometres of road up to each stop from the place before it, where they are known.
+export function ahead(
+  from: MapPlace | null,
+  stops: TripStop[],
+  passed: number,
+  steps: (number | null)[] = [],
+) {
   let at = from
   let sum = 0
   return stops.map((stop, i) => {
     if (i < passed || !at || !stop.place) return { km: null, minutes: null }
-    sum += kilometres(at, stop.place) * roadFactor
+    sum += steps[i] ?? kilometres(at, stop.place) * roadFactor
     at = stop.place
     return {
       km: Math.round(sum * 10) / 10,
@@ -134,7 +134,8 @@ export function busView(state: BusState): Bus {
   const count = (name: string) => (riders ? (riders[name] ?? 0) : null)
   const at =
     trip && trip.lat !== null && trip.lng !== null ? { lat: trip.lat, lng: trip.lng } : null
-  const distances = trip ? ahead(at, trip.stops, trip.passed) : []
+  const road = trip && tripRoad(trip, state.school, state.road, at)
+  const distances = trip ? ahead(at, trip.stops, trip.passed, road?.steps) : []
   return {
     today: state.today,
     route: state.route,
@@ -150,6 +151,7 @@ export function busView(state: BusState): Bus {
         ...distances[i],
         riders: x.school ? null : count(x.name),
       })),
+      road: road?.view ?? null,
       position: at && { ...at, heading: trip.heading, age: Math.max(0, trip.age ?? 0) },
     },
     next: trip ? null : nextTrip(state),
