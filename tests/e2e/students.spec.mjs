@@ -8,6 +8,13 @@ async function students(openTab, options) {
   await tab.page.getByText('Class 5 Foundations').first().waitFor()
   return tab
 }
+const classmate = 'Neha Shah'
+// The suggestion waits for the section's roll numbers to load.
+async function suggests(field, value) {
+  for (let i = 0; i < 50 && (await field.inputValue()) !== value; i++)
+    await new Promise((done) => setTimeout(done, 100))
+  assert.equal(await field.inputValue(), value)
+}
 const record = (tab, name) => tab.button('Open student record for ' + name).press('Enter')
 
 export default function studentUseCases(useCase) {
@@ -92,8 +99,12 @@ export default function studentUseCases(useCase) {
     const { page, dialog, press, choose, closed, row } = await students(openTab)
     const pupil = row('Fernandes')
     await pupil.getByRole('button', { name: 'Assign placement' }).press('Enter')
+    // Nothing is filled in until a section is chosen. An empty section starts at 1.
+    const roll = dialog.getByLabel('Roll number')
+    assert.equal(await roll.inputValue(), '')
     await choose(dialog, 'Section')
-    await dialog.getByLabel('Roll number').fill('7')
+    await suggests(roll, '1')
+    await roll.fill('7')
     await press('Save placement')
     await closed()
     await page.reload()
@@ -206,6 +217,37 @@ export default function studentUseCases(useCase) {
     await dialog.getByText('Roll no. 15', { exact: false }).waitFor()
     // The section lists its students by roll number.
     assert.equal(await dialog.locator('.section-list strong').last().innerText(), sibling)
+
+    // A returning student is offered the number after the highest, not the gap below it.
+    await dialog.getByLabel('Select ' + classmate).click()
+    await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
+    await confirm.getByRole('button', { name: 'Remove from section' }).click()
+    await dialog.getByText(classmate).waitFor({ state: 'detached' })
+    await page.keyboard.press('Escape')
+    await closed()
+    await tab.row(classmate).getByRole('button', { name: 'Assign placement' }).click()
+    const roll = dialog.getByLabel('Roll number')
+    await choose(dialog, 'Section')
+    await suggests(roll, '16')
+    await roll.fill('15')
+    await dialog
+      .getByText('This roll number is already in use in the section.', { exact: false })
+      .waitFor()
+    assert.ok(await dialog.getByRole('button', { name: 'Save placement' }).isDisabled())
+    await roll.fill('16')
+    await press('Save placement')
+    await closed()
+    // Moving to another section keeps a number that is free there.
+    await createSection(tab, 10, 'IRIS', '5')
+    await tab.row(classmate).getByRole('button', { name: 'Edit placement' }).click()
+    await choose(dialog, 'Section', 'IRIS · 2026–27 · 5 seats available')
+    await suggests(roll, '16')
+    await press('Cancel')
+    await closed()
+    await manage(tab, '10 · IRIS').click()
+    await deleteSection(tab)
+    await manage(tab, '10 · LILY').click()
+    await dialog.getByText('Roll no. 16', { exact: false }).waitFor()
     await page.setViewportSize({ width: 390, height: 844 })
     await dialog.getByLabel('Select everyone').click()
     assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth))

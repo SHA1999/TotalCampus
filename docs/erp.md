@@ -28,7 +28,7 @@ Use a fresh request UUID per intended write and reuse it only to retry the same 
 Use the [local demo](../README.md#start) with fictional data. Open **ERP → Students** as Admin or ERP Admin. Existing admissions start pending placement.
 
 1. Pick a student's class from the roster. Select **Create section** and enter the academic start year, that class, a name such as A, and the seat limit.
-2. Choose **Assign placement** on the student's row. Pick the section, enter an unused roll and save. Refresh to verify the assignment.
+2. Choose **Assign placement** on the student's row. Pick the section. The form fills in the next roll number, one after the highest in use. Keep it or enter another unused number, then save. Refresh to verify the assignment.
 3. Create a second section in the same class. Use **Edit placement** to move the student. The previous seat becomes available. A conflicting roll, full destination or stale edit leaves the previous placement intact. Refresh after another staff member's change.
 4. Choose **Manage section** on the section's card, or **Edit section** when the roster shows one section. Rename it or change its seats under **Details**. Under **Students**, add everyone who is waiting for a section, move several students to another section, or remove them.
 5. Check **Fees** and **Students**. The admission invoice, payment state and course stay the same. Switch schools to see a separate roster and independent sections.

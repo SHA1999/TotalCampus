@@ -3,6 +3,7 @@ import {
   classFromTitle,
   classOptions,
   classTitle,
+  nextRoll,
   type Enrollment,
   type SectionSeats,
   type SectionDraft,
@@ -154,11 +155,17 @@ export function EditPlacement({
 }) {
   const previous = student.placement
   const [sectionId, setSectionId] = useState(previous?.sectionId ?? '')
-  const [roll, setRoll] = useState(previous ? String(previous.roll) : '')
+  // What the person typed. Until then the form suggests a number for the chosen section.
+  const [typed, setTyped] = useState<string>()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   // Warns while typing. The server checks the number again when it saves.
-  const { data: rolls } = useQuery<{ id: string; roll: number }[]>(
+  const {
+    data: rolls,
+    error: rollsError,
+    loading: rollsLoading,
+    reload: reloadRolls,
+  } = useQuery<{ id: string; roll: number }[]>(
     sectionId ? 'erp/sections/' + sectionId + '/rolls' : undefined,
   )
   const currentYear = sections.find((section) => section.id === previous?.sectionId)?.year
@@ -168,9 +175,18 @@ export function EditPlacement({
   const selected = eligible.find((s) => s.id === sectionId)
   const current = previous?.sectionId === sectionId
   const full = selected && availableSeats(selected) <= 0 && !current
-  const taken = (rolls ?? []).some(
-    (record) => record.id !== student.id && record.roll === Number(roll),
-  )
+  // While another section loads, the last answer still belongs to the section before it.
+  const used =
+    rolls && !rollsLoading && !rollsError
+      ? rolls.filter((record) => record.id !== student.id).map((record) => record.roll)
+      : undefined
+  // A student keeps their number when it is free, as in Manage section.
+  const suggested =
+    previous && (current || (used && !used.includes(previous.roll)))
+      ? previous.roll
+      : used && nextRoll(used)
+  const roll = typed ?? String(suggested ?? '')
+  const taken = used?.includes(Number(roll)) ?? false
   const title = previous ? 'Edit placement' : 'Assign placement'
 
   return (
@@ -198,6 +214,8 @@ export function EditPlacement({
           } catch (err) {
             setError((err as Error).message)
             setSaving(false)
+            // Someone else may have just taken the number.
+            void reloadRolls()
           }
         }}
       >
@@ -221,6 +239,7 @@ export function EditPlacement({
                     value={sectionId}
                     onChange={(value) => {
                       setSectionId(value)
+                      setTyped(undefined)
                       setError('')
                     }}
                     disabled={saving}
@@ -258,12 +277,15 @@ export function EditPlacement({
                     step={1}
                     value={roll}
                     onChange={(event) => {
-                      setRoll(event.target.value)
+                      setTyped(event.target.value)
                       setError('')
                     }}
-                    placeholder="1"
                   />
-                  <small>Unique within the selected section, from 1 to 999.</small>
+                  <small>
+                    {previous
+                      ? 'Unique within the selected section, from 1 to 999.'
+                      : 'The next free number is filled in when you choose a section. You can change it to any unused number from 1 to 999.'}
+                  </small>
                 </label>
                 {taken && (
                   <p className="full" role="alert">

@@ -232,7 +232,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### STU-05 Place a student in a section with a roll number
 
 **Who:** ERP Admin. **Where:** the student's row → **Assign placement** or **Edit placement**.
-**Example:** Tejas is placed in Class 5 · A with roll number 7, which is corrected to 8. He no longer appears under **Pending placement**, and **View students in Class 5 · A** lists him alone.
+**Example:** The form suggests roll number 1 because Class 5 · A is empty. The office gives Tejas 7 instead, which is corrected to 8. He no longer appears under **Pending placement**, and **View students in Class 5 · A** lists him alone.
 
 ### STU-06 Record a payment for the admission fee
 
