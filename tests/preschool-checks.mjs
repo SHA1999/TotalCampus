@@ -1,3 +1,4 @@
+import { seedStudent } from './seed-student.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
@@ -32,7 +33,7 @@ export async function preschoolTests({ t, call, read, a, b, db, scoped, sql }) {
     const id = randomUUID()
     const lead = child(fields)
     await ok(call('enquiries', token, { ...lead, id }))
-    await ok(call('enquiries/' + id, token, { ...lead, stage: 'Admitted', version: 1 }, 'PATCH'))
+    await seedStudent({ db, scoped, sql }, id, token === b ? 'cedar' : 'maple')
     return (await read(token)).students.find((s) => s.enquiryId === id)
   }
   const section = async (token, grade, fields = {}) => {

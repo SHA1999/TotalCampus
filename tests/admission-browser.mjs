@@ -17,6 +17,7 @@ export async function admissionJourney({
   choose,
   switchProduct,
   openTab,
+  seed,
 }) {
   const narrow = async (target, name) => {
     await target.setViewportSize({ width: 390, height: 844 })
@@ -28,7 +29,9 @@ export async function admissionJourney({
     await target.setViewportSize({ width: 1440, height: 1000 })
   }
   await switchProduct('CRM')
-  await page.locator('aside nav').getByRole('button', { name: 'Applications', exact: true }).click()
+  // Online applications are a tab of the Admissions desk.
+  await page.locator('aside nav').getByRole('button', { name: 'Admissions', exact: true }).click()
+  await page.getByRole('button', { name: 'Online applications', exact: true }).click()
   await page.getByRole('heading', { name: 'Applications', exact: true }).waitFor()
   await page.getByText('Online applications are closed.').waitFor()
 
@@ -126,11 +129,13 @@ export async function admissionJourney({
   await page.getByRole('button', { name: 'Offers', exact: true }).first().click()
   await page.getByRole('button', { name: 'Open application of Rhea Kapur' }).click()
   await dialog.getByText('Family accepted the offer', { exact: false }).waitFor()
-  await button('Admit as a student').click()
-  await dialog.getByText('Admitted as a student', { exact: false }).waitFor()
+  await button('Start the admission case').click()
+  await dialog.getByText('Admission case opened', { exact: false }).waitFor()
   await snap('admission-admitted')
   await button('Close').click()
   await dialog.waitFor({ state: 'hidden' })
+  // The case creates Rhea's student record; a fixture stands in for it here.
+  await seed('Rhea Kapur')
 
   // Certificates and ID cards in ERP.
   await switchProduct('ERP')

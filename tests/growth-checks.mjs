@@ -1,8 +1,9 @@
+import { seedStudent } from './seed-student.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
 // Campaign spend, referrals, campus visits and nurture sequences.
-export async function growthTests({ t, call, read, a, b, worker }) {
+export async function growthTests({ t, call, read, a, b, worker, db, scoped, sql }) {
   const { runSequences } = await import('../packages/domain/dist/index.js')
   const ok = async (promise) => {
     const result = await promise
@@ -40,7 +41,12 @@ export async function growthTests({ t, call, read, a, b, worker }) {
     )
     return (await read(a)).enquiries.find((e) => e.id === id)
   }
+  // Edit lead cannot admit, so admission comes from the student fixture (the case does it for real).
   const move = (e, stage, extra = {}) =>
+    stage === 'Admitted'
+      ? seedStudent({ db, scoped, sql }, e.id).then(() => ({ status: 200, data: {} }))
+      : moveTo(e, stage, extra)
+  const moveTo = (e, stage, extra = {}) =>
     call(
       'enquiries/' + e.id,
       a,

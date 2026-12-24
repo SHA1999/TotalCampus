@@ -1,6 +1,6 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
-import { Copy, FileText, Send } from 'lucide-react'
+import { Copy, FileText, PenLine, Send } from 'lucide-react'
 import {
   classTitle,
   onboardingStateLabels,
@@ -27,6 +27,7 @@ const labels: Record<Step, string> = {
   resolve: 'Mark a check as reviewed',
   concession: 'Set a concession',
   share: 'Copy the family’s link',
+  fill_in: 'Fill in with the family',
   resend: 'Send a new link',
   activation: 'Copy the student’s activation link',
   retry: 'Retry the failed step',
@@ -38,7 +39,7 @@ const labels: Record<Step, string> = {
   record_payment: 'Record a payment received at the office',
 }
 // Copy link and Send link have their own buttons.
-const linkSteps = ['share', 'resend']
+const linkSteps = ['share', 'resend', 'fill_in']
 const today = () =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
 const when = (at: string) =>
@@ -70,7 +71,15 @@ export function CaseDialog({
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
   const load = useCallback(async () => {
     try {
-      const detail = await request<OnboardingCase>('onboarding/' + id, token)
+      // Right after Win the automation may still be opening the case, so wait for it briefly.
+      let detail: OnboardingCase | undefined
+      for (let tries = 0; !detail; tries++)
+        try {
+          detail = await request<OnboardingCase>('onboarding/' + id, token)
+        } catch (err) {
+          if (tries >= 10 || !/not found/i.test((err as Error).message)) throw err
+          await new Promise((done) => setTimeout(done, 1500))
+        }
       setCase(detail)
       const steps = detail.actions.filter((a) => !linkSteps.includes(a))
       setStep((s) => (s && steps.includes(s) ? s : (steps[0] as Step | undefined)))
@@ -143,6 +152,33 @@ export function CaseDialog({
       )
       await load()
     } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // For a family at the office: opens the form in a new tab, without a code by SMS.
+  const fillIn = async () => {
+    if (!c) return
+    const tab = window.open('', '_blank')
+    if (tab) tab.opener = null
+    setSaving(true)
+    setError('')
+    try {
+      const result = await request<{ link: string }>('onboarding/' + id, token, {
+        action: 'fill_in',
+        version: c.version,
+      })
+      // Staff are already on the school's site, so the form opens here, not at the public address.
+      const link = new URL(result.link)
+      const here = link.pathname + link.search + link.hash
+      if (tab) tab.location.href = here
+      else window.location.assign(here)
+      changed('Form opened in a new tab')
+      await load()
+    } catch (err) {
+      tab?.close()
       setError((err as Error).message)
     } finally {
       setSaving(false)
@@ -343,7 +379,8 @@ export function CaseDialog({
                   </p>
                 ) : (
                   <p className="finance-copy">
-                    The family fills in the form and uploads the documents from this link.
+                    The family fills in the form and uploads the documents from this link. For a
+                    family at the office, choose Fill in with the family.
                   </p>
                 )}
                 <div className="onboarding-doc-actions">
@@ -354,6 +391,16 @@ export function CaseDialog({
                   >
                     <Copy size={15} /> Copy link
                   </Button>
+                  {c.actions.includes('fill_in') && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={saving}
+                      onClick={() => void fillIn()}
+                    >
+                      <PenLine size={15} /> Fill in with the family
+                    </Button>
+                  )}
                   {c.actions.includes('resend') && (
                     <Button
                       type="button"

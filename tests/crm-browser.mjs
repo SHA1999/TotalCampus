@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-export async function crmJourney(page, button, snap, dialog, choose) {
+export async function crmJourney(page, button, snap, dialog, choose, seed) {
   const nav = async (label) => {
     await page.locator('nav button').filter({ hasText: label }).first().click()
     await page.getByRole('heading', { name: label, exact: true }).waitFor()
@@ -150,22 +150,22 @@ export async function crmJourney(page, button, snap, dialog, choose) {
   await choose(dialog, 'Deal stage', 'Won')
   await click('Save deal')
   await close()
-  await page.getByText('Review admission →').waitFor()
+  await page.getByText('Open admission case →').waitFor()
   await nav('Leads')
   await click('Review leads')
   await page.getByText('Aarav Sharma').click()
   await page.getByText(/Class 4 enrolment · ₹45,000/).waitFor()
   await page.reload()
   await page.getByRole('heading', { name: 'Aarav Sharma' }).waitFor()
-  await page.getByText(/Awaiting admission/).waitFor()
+  await page.getByText(/^Won\. The admission case/).waitFor()
   await page.setViewportSize({ width: 390, height: 844 })
   await snap('mobile-lead')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.setViewportSize({ width: 1440, height: 1000 })
-  await click('Review admission')
-  await choose(dialog, 'Stage', 'Admitted')
-  await click('Confirm admission')
-  await close()
+  await button('Open admission case').waitFor()
+  // The admission case creates the student; a fixture stands in for it here.
+  await seed(new URL(page.url()).searchParams.get('lead'))
+  await page.reload()
   await click('← Back to Leads')
   await page.getByRole('heading', { name: 'Leads', exact: true }).waitFor()
   assert.equal(await button('Review leads').count(), 0)

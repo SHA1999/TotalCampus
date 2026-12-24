@@ -202,7 +202,7 @@ Gateway: the existing `POST /hooks/:school/Razorpay` webhook settles onboarding 
 
 ## 1.10 UI
 
-- **CRM → Onboarding** (`/admissions/onboarding`): tiles for each queue and the two rates, a table filtered by queue, and a case page with stage, documents with **View**, **Verify**, **Reject** and **Ask for a correction**, the checks, the fee and concession, actions, and a timeline merging transitions, messages, checks, decisions and payment events.
+- **CRM → Admissions** (`/admissions/onboarding`, tab **Admission cases**; **Online applications** is the other tab, `/admissions/applications`): tiles for each queue and the two rates, a table filtered by queue, and a case page with stage, documents with **View**, **Verify**, **Reject** and **Ask for a correction**, the checks, the fee and concession, actions, and a timeline merging transitions, messages, checks, decisions and payment events.
 - **Onboarding settings** dialog on the same page: Student ID format with a preview, link lifetime and reminders, review policy, retention, consent text, and the document requirements.
 - **Family form** (`/apply/<school>/onboard?t=…`, in the portal zone with the other public admission pages): confirm the code, then one form with the child, guardians, address and previous school, the documents and consent. **Save and finish later** keeps a draft; each upload is saved at once. The page shows each document's status and reason, then the payment step and finally the Student ID, admission number and digital ID card. It works on a phone without sideways scrolling and refreshes itself while the school is working on the case.
 - **Activation** (`/apply/<school>/activate?t=…`): the student chooses a password once. With [Keycloak](keycloak.md) a new parent gets a link as well, because parents cannot sign in with a mobile code there. Staff can copy a fresh link from the case with **Copy the student’s activation link**.
@@ -261,13 +261,25 @@ Gateway: the existing `POST /hooks/:school/Razorpay` webhook settles onboarding 
 
 ## 2.1 Set up onboarding
 
-1. Open **CRM → Onboarding** as Admin or CRM Admin and choose **Onboarding settings**.
+1. Open **CRM → Admissions** as Admin or CRM Admin and choose **Onboarding settings**.
 2. Check the **Student ID** format. The preview shows the next number, for example `MGS-2027-000001`.
 3. Set the link lifetime, reminder days and payment window. **Staff review every case** is on by default; turn it off only if passing checks should go straight to the fee. Turn off **Send the form link to the family when a deal is won** if staff want to call the family first and share the link themselves.
 4. Add document requirements, for example *Birth certificate* (mandatory, PDF or image), *Address proof* (mandatory, needs an expiry date), *Transfer certificate* (mandatory for Transfer admissions, classes 2–12).
 5. In **ERP → Fees**, create an active fee plan for the class and year whose name contains "Admission". Its total (or its first instalment) is the admission fee. Without such a plan no fee is asked and the student is created after approval.
 
-## 2.2 What happens after a deal is won
+## 2.2 One admission case per family
+
+Every student now comes through one admission case, whose id is the family's lead id (and their online application's id, when they applied online). There are three ways in, and all three open the same case:
+
+- **Win** on the lead page. It moves the lead's deal to Won, or makes a deal called "Admission" if there is none, so **Deals** always agrees with **Admissions**.
+- A deal set to **Won** in **Deals**. The won deal shows **Open admission case →**.
+- **Start the admission case** on an online application the family accepted (**Admissions → Online applications**). Interviews, the application fee and the offer stay on the application; the case then carries its details. The application becomes Admitted when the case creates the student.
+
+**Edit lead** no longer offers Admitted, and bulk moves never did, so nothing skips the documents, checks and fee. Importing students the school already has (**Import students**) is the one direct path, for school records rather than new admissions.
+
+For a family at the counter, open the case and choose **Fill in with the family**. The form opens in a new tab without a code by SMS (staff check who the guardian is in person), already filled from the lead; the history records who opened it.
+
+## 2.3 What happens after a deal is won
 
 1. A counsellor moves a lead's deal to **Won**. Within seconds the case appears with a reference such as `ADM-2027-000014`, and the family receives the link by the first working channel in the school's [messaging rules](messaging.md). Without a connector (or with **Send the form link** turned off) the case shows **Link not sent yet** under **Needs a person**. Open it and press **Copy link**, then paste the link into WhatsApp or an SMS from the office phone. **Send link** sends a fresh link through the connected channels; the old link stops working.
 2. The guardian opens the link, enters the code sent to their mobile, checks the prefilled details, adds the rest, uploads the documents and gives consent.
@@ -275,11 +287,11 @@ Gateway: the existing `POST /hooks/:school/Razorpay` webhook settles onboarding 
 4. The family can pay online from the same link, or at the school office. For an office payment, Accounts or Admin opens the case under **Payment** and chooses **Record a payment received at the office**: the method, the UPI, cheque or transfer reference, the date and the amount (the full fee). This posts a fee receipt in Accounts.
 5. After the gateway confirms payment, or the office payment is recorded, the student is created with a Student ID, the advance is applied to the admission bill, the lead becomes **Admitted**, and the family receives the confirmation with the receipt number, Student ID, how the parent signs in with their mobile, and the student's activation link.
 
-## 2.3 Review a case
+## 2.4 Review a case
 
 Open a case from the dashboard. For each document choose **View**, then **Verify** or **Ask to fix** with a reason the family will see. Exceptions that need a person's look are cleared with **Mark a check as reviewed** (a possible duplicate student needs a CRM Manager or Admin). When every mandatory document is verified choose **Approve and ask for the fee**. To return the case to the family choose **Send back for corrections**. Counsellors can set a concession up to the limit in settings; larger ones need a manager.
 
-## 2.4 Fix a failed step
+## 2.5 Fix a failed step
 
 Cases with a failed automated step are under **Needs a person** with the error. Fix the cause and choose **Retry the failed step**. If the very first step failed (for example the lead had no mobile number), the lead is listed under **Won deals without onboarding** with the error; fix the lead and choose **Retry onboarding**. **Move to stage** is for managers and needs a reason.
 

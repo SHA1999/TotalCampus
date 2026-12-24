@@ -58,7 +58,7 @@ const icons: Record<
   Leads: Inbox,
   'Follow-ups': CalendarCheck,
   Applications: FileText,
-  Onboarding: BadgeCheck,
+  Admissions: BadgeCheck,
   Inbox: MessagesSquare,
   Contacts: ContactRound,
   Deals: Handshake,

@@ -53,6 +53,11 @@ export function OnboardingPage() {
   const [starting, setStarting] = useState('')
   const [problem, setProblem] = useState('')
   const { setNotice, toast } = useNotice()
+  // Opened from a lead with ?case=<id>.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('case')
+    if (id) setOpen(id)
+  }, [])
   // The automation moves cases in the background, so the desk refreshes while it is open.
   useEffect(() => {
     const timer = setInterval(() => {
@@ -108,7 +113,7 @@ export function OnboardingPage() {
     setProblem('')
     try {
       await request('onboarding/start', token, { lead })
-      setNotice('Onboarding started. The family gets a link in a moment.')
+      setNotice('Admission case opened.')
       await reload()
     } catch (err) {
       setProblem((err as Error).message)
@@ -120,10 +125,11 @@ export function OnboardingPage() {
     <div className="finance-page onboarding">
       <header className="heading">
         <div>
-          <h1>Onboarding</h1>
+          <h1>Admissions</h1>
           <p>
-            Won deals become admissions here: the family fills in the form and uploads documents,
-            checks run, the fee is paid online and the student is created.
+            Every admission is one case: a won lead or an accepted online application opens it, the
+            family fills in the form and uploads documents, staff check them, the fee is paid online
+            or at the office, and the case creates the student.
           </p>
         </div>
         {data.canConfigure && (

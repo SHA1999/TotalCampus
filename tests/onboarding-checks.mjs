@@ -818,7 +818,26 @@ export async function onboardingTests({
         email: 'priya.rao@example.test',
       })
       await ok(call('enquiries', a, ishaan))
-      await win(ishaan.id)
+      // Win on the lead: with no deal yet, one is made as Won and the case opens.
+      await ok(call('onboarding/start', a, { lead: ishaan.id }))
+      const deals = (await read(a)).crm.deals.filter((d) => d.lead === ishaan.id)
+      assert.deepEqual(
+        deals.map((d) => [d.title, d.stage]),
+        [['Admission', 'Won']],
+      )
+      // Edit lead cannot admit; the case is the only way to a student.
+      const e = (await read(a)).enquiries.find((x) => x.id === ishaan.id)
+      const { id: unused, ...fields } = ishaan
+      await fails(
+        409,
+        call(
+          'enquiries/' + ishaan.id,
+          a,
+          { ...fields, stage: 'Admitted', version: e.version, contactRevision: e.contactRevision },
+          'PATCH',
+        ),
+        /Win/,
+      )
       await settle()
       let c = await caseOf(ishaan.id)
       // Nothing is sent on Won; the desk shows the link still has to reach the family.
@@ -834,9 +853,15 @@ export async function onboardingTests({
       assert.deepEqual((await ok(call('onboarding', a))).channels, [])
       // Without a connector, Send link says so instead of pretending to send.
       await fails(409, act(ishaan.id, { action: 'resend', version: c.version }), /Copy link/)
-      const { token, code } = await opened(ishaan.id)
+      await ok(act(ishaan.id, { action: 'share', version: c.version }))
       assert.equal((await row()).linkPending, false)
-      const { session: s3 } = await ok(family()('verify', { token, code }))
+      // The guardian came to the office: staff open the form with them, with no code by SMS.
+      c = await caseOf(ishaan.id)
+      assert.ok(c.actions.includes('fill_in'))
+      await fails(403, act(ishaan.id, { action: 'fill_in', version: c.version }, viewer))
+      const office = await ok(act(ishaan.id, { action: 'fill_in', version: c.version }))
+      const s3 = new URLSearchParams(new URL(office.link).hash.slice(1)).get('s')
+      assert.ok(s3)
       const as3 = family(s3)
       const view = await ok(as3('case'))
       await ok(

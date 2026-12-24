@@ -218,13 +218,25 @@ export async function addLearningDemo(call, school = 'maple') {
   const room = { id: randomUUID(), year, grade, name: section, capacity: 40 }
   await send('erp/sections', admin, room)
   const enrol = async (name, guardian, roll) => {
-    const id = randomUUID()
-    const lead = { student: name, guardian, phone: '900000950' + roll, grade, source: 'Website' }
-    const fields = { ...lead, followUp: null, note: '' }
-    await send('enquiries', admin, { ...fields, id })
-    await send('enquiries/' + id, admin, { ...fields, stage: 'Admitted', version: 1 }, 'PATCH')
+    // Demo students arrive as an import of existing students; new families come through an
+    // admission case instead.
+    const row = {
+      student: name,
+      birthDate: `${year - grade - 5}-06-15`,
+      grade: 'Class ' + grade,
+      guardian,
+      relationship: 'Parent',
+      phone: '900000950' + roll,
+      email: '',
+    }
+    await send('imports', admin, {
+      kind: 'students',
+      rows: [row],
+      commit: true,
+      requestId: randomUUID(),
+    })
     const students = await send('students?q=' + encodeURIComponent(name), admin)
-    const enrolment = students.rows.find((s) => s.enquiryId === id)
+    const enrolment = students.rows.find((s) => s.student === name)
     const place = { sectionId: room.id, roll, version: 0 }
     await send(`students/${enrolment.id}/placement`, admin, place)
     return enrolment.studentId
