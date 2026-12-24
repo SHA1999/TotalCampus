@@ -7,7 +7,9 @@ type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
 function fieldName(field: Field, control?: HTMLElement | null) {
   const label = (field.labels?.[0] ?? field.closest('label'))?.cloneNode(true) as
     HTMLElement | undefined
-  label?.querySelectorAll('input, select, textarea, button, small').forEach((el) => el.remove())
+  label
+    ?.querySelectorAll('input, select, textarea, button, small, .required-mark')
+    .forEach((el) => el.remove())
   return (
     label?.textContent?.replace(/\s+/g, ' ').trim() || control?.getAttribute('aria-label') || ''
   )

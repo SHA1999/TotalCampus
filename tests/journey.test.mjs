@@ -260,7 +260,9 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     await Promise.all([processEvents(worker), processEvents(worker)])
     await processEvents(worker)
     const history = 'enquiries/' + id + '/activity'
-    assert.equal((await call(history, a)).data.length, 3)
+    const events = (await call(history, a)).data
+    assert.equal(events.length, 3)
+    assert.ok(events.every((e) => e.actor && !e.actor.startsWith('staff-')))
     assert.deepEqual((await call(history, b)).data, [])
   })
 

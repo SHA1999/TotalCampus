@@ -64,7 +64,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 
 **Who:** Admissions counsellor. **Where:** CRM → **Leads** → **New lead**.
 **Example:** Lina Fernandes asks about Class 5 for her son Tejas, who attends Lakeside Primary. The counsellor enters Tejas Fernandes, Lina Fernandes, lina.f@example.org, the previous school and Class 5, and picks 7 May 2030 from the calendar as the follow-up date. Tejas appears in Leads as **New**.
-**Checks:** an impossible date such as 31/02/2030 is refused with a message.
+**Checks:** the form asks how the family found the school, and an impossible date such as 31/02/2030 is refused with a message.
 
 ### CRM-02 Find enquiries with search, filters, pages and the board
 
@@ -205,6 +205,16 @@ See [App access and school roles](app-access.md) for the full permission table.
 
 **Who:** CRM Admin. **Where:** CRM → **Leads** → **Download**.
 **Example:** The admissions head filters Leads by source Website and downloads them for a mail merge. The download is recorded in the audit log.
+
+### CRM-30 See who did what on a new lead and what to do next
+
+**Who:** Admissions counsellor. **Where:** CRM → **Leads** → the lead.
+**Example:** Nisha Rao phones about Class 4 for her son Dev. The lead shows the note with its author and time, when the first reply is due, that no follow-up date is set and how the score of 30 adds up. Under **Next steps** the counsellor presses **Set a follow-up date** and corrects the note. **Activity** shows what changed, who changed it and when.
+
+### CRM-31 See only the channels the school has set up
+
+**Who:** CRM Admin. **Where:** CRM → **Inbox**.
+**Example:** The school has connected no accounts yet, so the Inbox offers only **Note** and a link to **Set up channels**. Once Gmail is connected, **Email** appears. WhatsApp and Call stay hidden.
 
 ## ERP: students and guardians
 

@@ -89,7 +89,11 @@ export type Enquiry = Edit & {
   utmSource?: string
   utmMedium?: string
   referralReward?: 'None' | 'Due' | 'Paid'
+  // Who wrote the note and when, on an open lead. No name means the system added it.
+  noteBy?: string | null
+  noteAt?: string
 }
+export type LeadEvent = { summary: string; created: string; actor: string | null }
 export const createSection = z.strictObject({
   id: z.uuid(),
   year: z.number().int().min(2000).max(2100),

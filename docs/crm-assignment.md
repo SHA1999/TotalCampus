@@ -74,7 +74,7 @@ On **Leads**, tick leads (or a whole page) to **Change stage**, **Change owner**
 
 ## Lead score
 
-Each open lead shows a score from 0 to 100 with its reasons: temperature, stage, referral or walk-in source, family replies, an attended or missed visit, recent activity, an overdue follow-up and whether both phone and email are known. **Reports → Call these families first** lists the highest five. The score is worked out in the browser from data the person can already see, so it changes as soon as the lead does.
+Each open lead shows a score from 0 to 100 with its reasons: temperature, stage, referral or walk-in source, family replies, an attended or missed visit, recent activity, an overdue follow-up and whether both phone and email are known. Every lead starts at 20 points, and the lead shows that line with the rest. From 40 it reads Possible and from 70 Likely. A new lead that nobody has rated, met or heard from reads Too early to tell instead of Unlikely. **Reports → Call these families first** lists the highest five. The score is worked out in the browser from data the person can already see, so it changes as soon as the lead does.
 
 ## Referrals
 

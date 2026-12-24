@@ -354,6 +354,7 @@ try {
   await dialog.getByLabel('Previous school').fill('Example School')
   await dialog.getByLabel('Guardian name').fill('Sample Guardian')
   await choose(dialog, 'Class', 'Class 5')
+  await choose(dialog, 'Source', 'Website')
   await snap('lead-capture')
   const followUp = dialog.getByLabel('Follow-up date', { exact: true })
   await followUp.fill('31/02/2030')

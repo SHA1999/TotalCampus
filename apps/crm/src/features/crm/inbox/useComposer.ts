@@ -1,8 +1,8 @@
 import { useConfirmation } from '@campus/ui'
 import { useState, type FormEvent } from 'react'
-import { channels } from '@campus/contracts'
+import type { Interaction } from '@campus/contracts'
 import { Props } from './types'
-import { mailProvider } from '../format'
+import { callProviders, mailProvider, openChannels } from '../format'
 export function useComposer({
   data,
   lead,
@@ -20,10 +20,14 @@ export function useComposer({
   const { crm } = data
   const e = data.enquiries.find((x) => x.id === lead)!
   const person = crm.contacts.find((c) => c.lead === lead)!
-  const [channel, change] = useState<(typeof channels)[number]>(initial || 'Email'),
+  const [chosen, change] = useState<Interaction['channel']>(initial || 'Email'),
     [body, setBody] = useState(''),
     [subject, setSubject] = useState(''),
-    [provider, setProvider] = useState<'Twilio' | 'Exotel'>('Exotel')
+    [picked, setProvider] = useState<'Twilio' | 'Exotel'>('Exotel')
+  const channels = openChannels(crm)
+  const channel = channels.includes(chosen) ? chosen : channels[0]
+  const lines = callProviders(crm)
+  const provider = lines.includes(picked) ? picked : (lines[0] ?? picked)
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   const [inbound, setInbound] = useState(false)
@@ -31,7 +35,6 @@ export function useComposer({
     call = channel === 'Call',
     email = channel === 'Email'
   const connector = note ? 'Internal' : call ? provider : email ? mailProvider(crm) : 'WhatsApp'
-  const enabled = crm.connections.find((p) => p.provider === connector)
   const live = crm.staffOnly && !note
   function swap(ch: typeof channel) {
     setSubject('')
@@ -93,6 +96,8 @@ export function useComposer({
     lead,
     crm,
     person,
+    channels,
+    lines,
     channel,
     body,
     setBody,
@@ -107,7 +112,6 @@ export function useComposer({
     note,
     call,
     email,
-    enabled,
     live,
     swap,
     fill,
