@@ -37,7 +37,7 @@ export async function financeJourney({ page, button, snap, dialog, choose, switc
   await closed()
 
   await button('Issue bills for Day scholar').click()
-  await dialog.getByText(/each of the 1 students/).waitFor()
+  await dialog.getByText(/the 1 student in/).waitFor()
   await dialog.getByLabel('Term or month').fill('Term 1')
   await dialog.getByRole('button', { name: 'Issue bills' }).click()
   await closed()
