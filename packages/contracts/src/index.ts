@@ -237,7 +237,7 @@ export type Workspace = {
   // The signed-in person's own photo.
   photo?: string
   // Work waiting for this person, shown beside the page names.
-  waiting: { followUps: number; tasks: number }
+  waiting: { followUps: number; tasks: number; late: number }
 }
 export const id = z.uuid()
 export type Lesson = { title: string; text: string; question: string }

@@ -35,6 +35,23 @@
   display: grid;
   gap: 4px;
 }
+.applications-closed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin: 0 0 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.applications-closed span {
+  flex: 1 1 320px;
+  max-width: 78ch;
+}
 .application-summary {
   display: flex;
   flex-wrap: wrap;

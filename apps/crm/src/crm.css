@@ -103,6 +103,12 @@ aside nav button {
 .entry + .entry {
   border-top: 1px solid var(--edge);
 }
+.entry.behind {
+  box-shadow: inset 3px 0 var(--danger);
+}
+.task-due small {
+  display: block;
+}
 .entry:hover {
   background: var(--muted);
 }
@@ -625,6 +631,11 @@ label.check {
 }
 .capture > :not(.entry) {
   margin: 0 19px 16px;
+}
+.capture-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .capture > .muted {
   display: block;

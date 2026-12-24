@@ -89,6 +89,10 @@ export async function saveVisit(tx: Tx, c: Of<'visit'>) {
     if (moved.rowCount) await event(tx, c.lead, 'Stage changed to Visit scheduled')
     await event(tx, c.lead, c.kind + ' booked')
   } else {
+    const day = (at: Date) =>
+      new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(at)
+    if (['Attended', 'No show'].includes(c.status) && day(starts) > day(new Date()))
+      throw invalid('This visit has not happened yet. If the family came early, change its date.')
     const done =
       await tx.execute(sql`UPDATE campus.visits SET kind=${c.kind},starts=${c.starts},host=${c.host},
       status=${c.status},note=${c.note},version=version+1 WHERE id=${c.id} AND lead=${c.lead} AND version=${c.version}`)

@@ -1,7 +1,8 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
-import { Copy, FileText, PenLine, Send } from 'lucide-react'
+import { Check, Copy, Eye, PenLine, Send } from 'lucide-react'
 import {
+  automationLogin,
   classTitle,
   onboardingStateLabels,
   paymentMethods,
@@ -17,6 +18,8 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { money, pretty } from '@campus/workspace/lib/format'
 import { toPaise, rupeeInput } from '@campus/workspace/features/forms/shared'
+import { DocumentViewer } from './DocumentViewer'
+import { nextStep, readable, stageOf, stages } from './nextStep'
 import { StateBadge } from './StateBadge'
 import { IdCardView } from './IdCardView'
 
@@ -40,6 +43,19 @@ const labels: Record<Step, string> = {
 }
 // Copy link and Send link have their own buttons.
 const linkSteps = ['share', 'resend', 'fill_in']
+// The steps that move an admission forward open by themselves, in this order.
+// Everything else, above all ending the case, is only ever a deliberate choice.
+const forward: Step[] = ['retry', 'record_payment', 'approve', 'activation', 'resume']
+const order: Step[] = [
+  ...forward,
+  'corrections',
+  'resolve',
+  'concession',
+  'pause',
+  'move',
+  'cancel',
+  'reject',
+]
 const today = () =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
 const when = (at: string) =>
@@ -66,6 +82,7 @@ export function CaseDialog({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [link, setLink] = useState('')
+  const [viewing, setViewing] = useState<string>()
   const [method, setMethod] = useState<(typeof paymentMethods)[number]>('Cash')
   // One request ID per payment form, so a retry after a lost answer is not recorded twice.
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
@@ -82,7 +99,7 @@ export function CaseDialog({
         }
       setCase(detail)
       const steps = detail.actions.filter((a) => !linkSteps.includes(a))
-      setStep((s) => (s && steps.includes(s) ? s : (steps[0] as Step | undefined)))
+      setStep((s) => (s && steps.includes(s) ? s : forward.find((f) => steps.includes(f))))
     } catch (err) {
       setError((err as Error).message)
     }
@@ -90,44 +107,29 @@ export function CaseDialog({
   useEffect(() => {
     void load()
   }, [load])
+  // The automation moves the case a moment after staff act, and families act on their own.
+  const open = !!c && !c.ended && c.state !== 'Completed'
+  useEffect(() => {
+    if (!open || saving) return
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') void load()
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [open, saving, load])
 
-  const decide = async (doc: CaseDocument, decision: DocumentDecision['decision']) => {
-    if (saving) return
-    let reason = ''
-    if (decision !== 'Verified') {
-      reason = window.prompt('What should the family fix? They will see this.')?.trim() ?? ''
-      if (!reason) return
-    }
-    setSaving(true)
-    setError('')
-    try {
-      await request(`onboarding/${id}/documents/${doc.id}`, token, {
-        decision,
-        reason,
-        version: doc.version,
-      })
-      changed(`${doc.requirement}: ${decision.toLowerCase()}`)
-      await load()
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setSaving(false)
-    }
-  }
-  const view = async (doc: CaseDocument) => {
-    setError('')
-    const response = await fetch(`/api/onboarding/${id}/documents/${doc.id}/file`, {
-      headers: token ? { Authorization: 'Bearer ' + token } : {},
-      cache: 'no-store',
+  const decide = async (
+    doc: CaseDocument,
+    decision: DocumentDecision['decision'],
+    reason: string,
+  ) => {
+    await request(`onboarding/${id}/documents/${doc.id}`, token, {
+      decision,
+      reason,
+      version: doc.version,
     })
-    if (!response.ok) {
-      const info = await response.json().catch(() => null)
-      setError(info?.message ?? 'This file could not be opened.')
-      return
-    }
-    const url = URL.createObjectURL(await response.blob())
-    window.open(url, '_blank', 'noopener')
-    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    changed(`${doc.requirement}: ${decision.toLowerCase()}`)
+    await load()
+    return true
   }
 
   const run = async (body: OnboardingAction) => {
@@ -187,6 +189,14 @@ export function CaseDialog({
 
   const current = c?.documents.filter((d) => d.status !== 'Superseded') ?? []
   const openChecks = c?.checks.filter((x) => x.result !== 'Pass' && !x.resolvedBy) ?? []
+  const required = c?.requirements.filter((r) => r.mandatory) ?? []
+  const unverified = required.filter(
+    (r) => !current.some((d) => d.requirementId === r.id && d.status === 'Verified'),
+  )
+  const verified = required.length - unverified.length
+  const shown = current.find((d) => d.id === viewing)
+  const steps = order.filter((s) => c?.actions.includes(s))
+  const at = c ? stageOf(c.state) : 0
   const canDecide =
     !!c && ['Verifying', 'Review', 'Corrections'].includes(c.state) && c.actions.length > 0
   return (
@@ -200,6 +210,20 @@ export function CaseDialog({
       ) : (
         <div className="onboarding-case record-split">
           <div>
+            {!c.ended && (
+              <ol className="case-stages" aria-label="Progress">
+                {stages.map((name, i) => (
+                  <li
+                    key={name}
+                    className={i < at ? 'done' : undefined}
+                    aria-current={i === at ? 'step' : undefined}
+                  >
+                    <i aria-hidden>{i < at ? <Check size={12} /> : i + 1}</i>
+                    {name}
+                  </li>
+                ))}
+              </ol>
+            )}
             <div className="application-summary">
               <StateBadge row={c} />
               <span>
@@ -207,6 +231,11 @@ export function CaseDialog({
                 started {pretty(c.created, true)}
               </span>
             </div>
+            {!c.ended && c.state !== 'Completed' && !c.error && (
+              <p className="case-next">
+                <b>What’s next:</b> {nextStep(c)}
+              </p>
+            )}
             {c.error && (
               <div role="alert" className="onboarding-error">
                 The automation stopped: {c.error}
@@ -289,7 +318,12 @@ export function CaseDialog({
 
             {c.requirements.length > 0 && (
               <section aria-label="Documents" className="onboarding-section">
-                <strong>Documents</strong>
+                <strong>
+                  Documents
+                  <small>
+                    {verified} of {required.length} required documents verified
+                  </small>
+                </strong>
                 {c.requirements.map((r) => {
                   const doc = current.find((d) => d.requirementId === r.id)
                   return (
@@ -299,7 +333,7 @@ export function CaseDialog({
                         {r.mandatory ? '' : ' (optional)'}
                         <small>
                           {doc
-                            ? `${doc.name} · ${doc.status}${doc.expiresOn ? ' · expires ' + pretty(doc.expiresOn, true) : ''}${doc.reason ? ' · ' + doc.reason : ''}`
+                            ? `${doc.name} · ${doc.status}${doc.status === 'Verified' ? (doc.reviewer ? ' by ' + doc.reviewer : ' by the automatic check') : ''}${doc.expiresOn ? ' · expires ' + pretty(doc.expiresOn, true) : ''}${doc.reason ? ' · ' + doc.reason : ''}`
                             : 'Not uploaded'}
                         </small>
                         {doc?.checks
@@ -312,26 +346,19 @@ export function CaseDialog({
                       </span>
                       {doc && !doc.purged && (
                         <span className="onboarding-doc-actions">
-                          <Button variant="secondary" onClick={() => void view(doc)}>
-                            <FileText size={15} /> View
+                          <Button
+                            variant={
+                              canDecide && doc.status === 'Submitted' ? 'default' : 'secondary'
+                            }
+                            aria-label={
+                              (canDecide && doc.status === 'Submitted' ? 'Check ' : 'View ') +
+                              r.name
+                            }
+                            onClick={() => setViewing(doc.id)}
+                          >
+                            <Eye size={15} />
+                            {canDecide && doc.status === 'Submitted' ? 'Check' : 'View'}
                           </Button>
-                          {canDecide && doc.status === 'Submitted' && (
-                            <>
-                              <Button
-                                disabled={saving}
-                                onClick={() => void decide(doc, 'Verified')}
-                              >
-                                Verify
-                              </Button>
-                              <Button
-                                variant="secondary"
-                                disabled={saving}
-                                onClick={() => void decide(doc, 'Correction requested')}
-                              >
-                                Ask to fix
-                              </Button>
-                            </>
-                          )}
                         </span>
                       )}
                     </div>
@@ -420,12 +447,12 @@ export function CaseDialog({
               </section>
             )}
 
-            {step && (
+            {steps.length > 0 && (
               <Form
                 className="application-step"
                 onSubmit={async (event) => {
                   event.preventDefault()
-                  if (saving) return
+                  if (saving || !step) return
                   const form = new FormData(event.currentTarget)
                   const text = (name: string) => String(form.get(name) ?? '').trim()
                   const version = c.version
@@ -472,10 +499,9 @@ export function CaseDialog({
                       Next step
                       <Select
                         label="Next step"
-                        value={step}
-                        options={c.actions
-                          .filter((s) => !linkSteps.includes(s))
-                          .map((s) => ({ value: s, label: labels[s as Step] }))}
+                        value={step ?? ''}
+                        placeholder="Choose a step"
+                        options={steps.map((s) => ({ value: s, label: labels[s] }))}
                         onChange={(value) => {
                           setStep(value as Step)
                           setError('')
@@ -549,8 +575,9 @@ export function CaseDialog({
                       ))}
                     {step === 'approve' && (
                       <p className="full finance-copy">
-                        Every required document must be verified first. The family then gets the
-                        payment link; with no fee the student is created at once.
+                        {unverified.length
+                          ? `Verify first: ${unverified.map((r) => r.name).join(', ')}.`
+                          : 'The family then gets the payment link. With no fee the student is created at once.'}
                       </p>
                     )}
                     {step === 'resend' && (
@@ -624,16 +651,22 @@ export function CaseDialog({
                   <Button type="button" variant="secondary" disabled={saving} onClick={close}>
                     Done
                   </Button>
-                  <Button
-                    variant={step === 'cancel' || step === 'reject' ? 'destructive' : 'default'}
-                    disabled={saving || (step === 'resolve' && !openChecks.length)}
-                  >
-                    {saving ? 'Saving…' : labels[step]}
-                  </Button>
+                  {step && (
+                    <Button
+                      variant={step === 'cancel' || step === 'reject' ? 'destructive' : 'default'}
+                      disabled={
+                        saving ||
+                        (step === 'resolve' && !openChecks.length) ||
+                        (step === 'approve' && unverified.length > 0)
+                      }
+                    >
+                      {saving ? 'Saving…' : labels[step]}
+                    </Button>
+                  )}
                 </footer>
               </Form>
             )}
-            {error && !step && <div role="alert">{error}</div>}
+            {error && !steps.length && <div role="alert">{error}</div>}
           </div>
           <div>
             {(c.payments.length > 0 || c.messages.length > 0) && (
@@ -642,7 +675,8 @@ export function CaseDialog({
                 {c.payments.map((p) => (
                   <p key={p.id}>
                     Payment {money(p.amount)} · {p.gateway} · {p.status}
-                    {p.note && ` · ${p.note}`} · {when(p.created)}
+                    {p.note && ` · ${p.note}`} ·{' '}
+                    {p.gateway.startsWith('Office') ? pretty(p.created, true) : when(p.created)}
                   </p>
                 ))}
                 {c.messages.map((x) => (
@@ -655,17 +689,40 @@ export function CaseDialog({
             )}
             <div className="history">
               <strong>Timeline</strong>
-              {[...c.timeline].reverse().map((h) => (
-                <p key={h.id}>
-                  {h.summary}
-                  {h.toState &&
-                    h.toState !== h.state &&
-                    ` → ${onboardingStateLabels[h.toState as OnboardingCase['state']] ?? h.toState}`}{' '}
-                  · {h.actorName ?? (h.actor ? h.actor : 'Family or automation')} · {when(h.at)}
-                </p>
-              ))}
+              {[...c.timeline]
+                .reverse()
+                .flatMap((h) => {
+                  const text = readable(h)
+                  return text ? [{ ...h, text }] : []
+                })
+                .map((h) => (
+                  <p key={h.id}>
+                    {h.text}
+                    {h.toState &&
+                      h.toState !== h.state &&
+                      ` → ${onboardingStateLabels[h.toState as OnboardingCase['state']] ?? h.toState}`}{' '}
+                    ·{' '}
+                    {h.actor === automationLogin
+                      ? 'Automatic'
+                      : (h.actorName ?? h.actor ?? 'Family')}{' '}
+                    · {when(h.at)}
+                  </p>
+                ))}
             </div>
           </div>
+          {shown && (
+            <DocumentViewer
+              caseId={id}
+              doc={shown}
+              student={c.student}
+              decide={
+                canDecide && ['Submitted', 'Verified'].includes(shown.status)
+                  ? (decision, reason) => decide(shown, decision, reason)
+                  : undefined
+              }
+              close={() => setViewing(undefined)}
+            />
+          )}
         </div>
       )}
     </Dialog>

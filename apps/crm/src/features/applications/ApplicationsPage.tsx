@@ -63,8 +63,12 @@ export function ApplicationsPage() {
     !term ||
     [a.student, a.guardian, a.reference, a.phone].some((v) => v.toLowerCase().includes(term))
   const shown = data.applications.filter((a) => views[view].includes(a.status) && matches(a))
-  const count = (name: string) =>
-    data.applications.filter((a) => views[name].includes(a.status)).length
+  const counts = Object.fromEntries(
+    ['To review', 'Waitlist', 'Offers'].map((name) => [
+      name,
+      data.applications.filter((a) => views[name].includes(a.status)).length,
+    ]),
+  )
   return (
     <div className="finance-page applications">
       <header className="heading">
@@ -105,23 +109,22 @@ export function ApplicationsPage() {
           </div>
         )}
       </header>
-      <section className="metrics" aria-label="Applications by stage">
-        {Object.keys(views).map((name) => (
-          <button
-            key={name}
-            className="metric"
-            aria-pressed={view === name}
-            onClick={() => setView(name)}
-          >
-            <small>{name}</small>
-            <b>{count(name)}</b>
-          </button>
-        ))}
-      </section>
+      {!data.settings.open && (
+        <div role="status" className="applications-closed">
+          <span>
+            <b>Families cannot apply online yet.</b> Open applications and share the link. Each one
+            then appears here for you to interview, offer a place or put on the waitlist, and is
+            added to Leads. Leads you win yourself do not need this page.
+          </span>
+          {data.canWrite && (
+            <Button onClick={() => setDialog('settings')}>Open applications</Button>
+          )}
+        </div>
+      )}
       {error && <div role="alert">{error}</div>}
       <section className="panel" aria-label={view}>
         <div className="toolbar">
-          <Tabs values={Object.keys(views)} value={view} select={setView} />
+          <Tabs values={Object.keys(views)} value={view} select={setView} counts={counts} />
           <label className="search">
             <Search size={17} />
             <input
@@ -193,7 +196,9 @@ export function ApplicationsPage() {
           <p className="finance-empty">
             {term
               ? 'No applications match this search.'
-              : `No applications in ${view.toLowerCase()}.`}
+              : data.applications.length
+                ? `No applications under ${view}.`
+                : 'No family has applied online yet.'}
           </p>
         )}
       </section>

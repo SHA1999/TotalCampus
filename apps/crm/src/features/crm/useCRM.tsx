@@ -77,8 +77,13 @@ export function useCRM(page: (typeof crmPages)[number], team = false, record?: s
   )
   // While another list loads, the rows of the last one do not belong on the screen.
   const found = list.data?.view === view ? list.data : undefined
-  // The inbox opens on the latest conversation.
-  const focus = record ?? (chosen || (sub === 'Inbox' ? (found?.ids[0] ?? '') : ''))
+  // The inbox opens on the latest conversation and stays there. A family that writes in later
+  // must not take the place of the one a counsellor is typing to.
+  const latest = sub === 'Inbox' ? found?.ids[0] : undefined
+  useEffect(() => {
+    if (!record && !chosen && latest) setFocus(latest)
+  }, [record, chosen, latest])
+  const focus = record ?? (chosen || (latest ?? ''))
   const lead = useQuery<CRMRecords>(
     focus && (record || sub === 'Inbox') ? 'crm/records?view=leads&leads=' + focus : undefined,
     version,

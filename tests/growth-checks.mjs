@@ -142,8 +142,12 @@ export async function growthTests({ t, call, read, a, b, worker, db, scoped, sql
     assert.equal(data.crm.visits.find((v) => v.id === visit.id).host, 'host1')
     const alerts = (await read(host)).crm.alerts
     assert.ok(alerts.some((x) => x.lead === e.id && x.kind === 'Visit'))
-    await ok(crm(host, { ...visit, version: 1, status: 'Attended' }))
-    await fails(409, crm(a, { ...visit, version: 1, status: 'No show' }))
+    // A visit cannot be marked before its day. A family that came early gets the real date.
+    await fails(400, crm(host, { ...visit, version: 1, status: 'Attended' }))
+    await fails(400, crm(host, { ...visit, version: 1, status: 'No show' }))
+    const came = new Date().toISOString()
+    await ok(crm(host, { ...visit, version: 1, starts: came, status: 'Attended' }))
+    await fails(409, crm(a, { ...visit, version: 1, starts: came, status: 'No show' }))
     assert.equal((await read(a)).crm.visits.find((v) => v.id === visit.id).status, 'Attended')
   })
 

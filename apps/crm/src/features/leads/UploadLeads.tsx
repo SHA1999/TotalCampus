@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   leadImportLimit,
+  leadOwners,
   sources,
   type LeadImportCheck,
   type LeadImportCommand,
@@ -343,8 +344,8 @@ export function UploadLeads({
                     value={owner}
                     options={[
                       { value: 'rules', label: 'Use assignment rules' },
-                      ...data.crm.team
-                        .filter((t) => t.role !== 'Viewer' && t.active)
+                      ...leadOwners(data.crm.team)
+                        .filter((t) => t.active)
                         .map((t) => ({ value: t.login, label: t.name })),
                     ]}
                     onChange={setOwner}

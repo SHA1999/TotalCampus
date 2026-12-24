@@ -67,6 +67,13 @@ const rowColumns = sql`o.id,o.reference,o.student,o.guardian,o.grade,o.year,o.st
   (o.state IN ('Invited','Collecting','Corrections','AwaitingPayment') AND o.opened IS NULL AND o.link_shared IS NULL
     AND NOT EXISTS(SELECT FROM campus.lead_messages m WHERE (m.school_id,m.onboarding_id)=(o.school_id,o.id)
       AND m.purpose='Invitation' AND m.status IN ('Sent','Delivered','Sent by hand'))) AS "linkPending",
+  (SELECT coalesce(jsonb_agg(q.name ORDER BY q.position,lower(q.name)),'[]') FROM campus.document_requirements q
+    WHERE q.school_id=o.school_id AND q.active AND q.mandatory AND (q.year IS NULL OR q.year=o.year)
+      AND (cardinality(q.grades)=0 OR o.grade=ANY(q.grades)) AND (q.admission_type IS NULL OR q.admission_type=o.admission_type)
+      AND NOT EXISTS(SELECT FROM campus.onboarding_documents d WHERE (d.school_id,d.onboarding_id,d.requirement_id)=(o.school_id,o.id,q.id)
+        AND d.status IN ('Submitted','Verified'))) AS "missingDocuments",
+  (SELECT count(*)::int FROM campus.onboarding_documents d WHERE (d.school_id,d.onboarding_id)=(o.school_id,o.id)
+    AND d.status='Submitted') AS "toVerify",
   o.created::text,o.updated::text`
 const joined = sql`campus.onboardings o LEFT JOIN campus.workflow_instances i
   ON (i.school_id,i.workflow,i.subject_id)=(o.school_id,${onboardingWorkflow},o.id)`
@@ -93,7 +100,8 @@ export async function onboardingDashboard(tx: Tx): Promise<OnboardingDashboard> 
   ).rows
   const rows = (
     await tx.execute(
-      sql`SELECT ${rowColumns} FROM ${joined} ORDER BY o.updated DESC,o.id LIMIT 300`,
+      sql`SELECT ${rowColumns} FROM ${joined}
+        ORDER BY o.state IN ('Completed','Cancelled','Rejected'),o.updated DESC,o.id LIMIT 300`,
     )
   ).rows as unknown as OnboardingRow[]
   const wonWithoutCase = r.staff

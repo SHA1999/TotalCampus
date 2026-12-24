@@ -139,7 +139,7 @@ export async function leadTwin(tx: Tx, input: unknown): Promise<{ twin: LeadTwin
   const f = twinQuery.parse(input)
   if (!f.phone && !f.email) return { twin: null }
   const [twin] = (
-    await tx.execute(sql`SELECT e.student,e.stage,e.created FROM ${leads}
+    await tx.execute(sql`SELECT e.id,e.student,e.stage,e.created FROM ${leads}
       WHERE e.stage<>'Lost' AND lower(e.student)=lower(${f.student})
         AND ((${f.phone}<>'' AND e.phone=${f.phone}) OR (${f.email}<>'' AND lower(c.email)=lower(${f.email})))
       ORDER BY e.updated DESC LIMIT 1`)
@@ -314,6 +314,16 @@ export async function crmRecords(tx: Tx, input: unknown): Promise<CRMRecords> {
         sql`(${matches(f.q, [sql`t.title`, sql`e.student`])} OR t.owner=ANY(${sql.param(owners)}::text[]))`,
     ])
     await count(from, where)
+    // How much waits behind each tab, for the owner and search in use.
+    const some = all([
+      f.owner && sql`t.owner=${f.owner}`,
+      f.q &&
+        sql`(${matches(f.q, [sql`t.title`, sql`e.student`])} OR t.owner=ANY(${sql.param(owners)}::text[]))`,
+    ])
+    const [n] = await get(sql`SELECT count(*) FILTER(WHERE ${tabs.Open})::int AS "Open",
+      count(*) FILTER(WHERE ${tabs.Today})::int AS "Today",
+      count(*) FILTER(WHERE ${tabs.Overdue})::int AS "Overdue" FROM ${from} WHERE ${some}`)
+    out.counts = n as Record<string, number>
     out.tasks = show(
       await get(sql`SELECT t.id,t.lead,t.title,t.owner,t.priority,t.due::text,t.done FROM ${from}
         WHERE ${where} ORDER BY t.done,t.due,t.id ${limit}`),
@@ -350,7 +360,8 @@ export async function crmRecords(tx: Tx, input: unknown): Promise<CRMRecords> {
   if (f.view === 'inbox') {
     const [totals] =
       await get(sql`SELECT (SELECT count(*)::int FROM campus.enquiries e WHERE ${own}) AS leads,
-      (SELECT count(*)::int FROM campus.contacts WHERE lead IS NOT NULL AND responded IS NULL AND deadline<now()) AS overdue`)
+      (SELECT count(*)::int FROM campus.contacts c JOIN campus.enquiries e ON (e.school_id,e.id)=(c.school_id,c.lead)
+        WHERE c.responded IS NULL AND c.deadline<now() AND e.stage NOT IN ('Admitted','Lost')) AS overdue`)
     out.counts = { leads: Number(totals.leads), overdue: Number(totals.overdue) }
     out.total = out.counts.leads
     const needed = (f.page + 1) * f.size
@@ -438,8 +449,9 @@ export async function crmRecords(tx: Tx, input: unknown): Promise<CRMRecords> {
 export async function waitingWork(tx: Tx) {
   const [row] = (
     await tx.execute(sql`SELECT
-      (SELECT count(*)::int FROM campus.enquiries e WHERE ${own} AND stage<>'Admitted' AND follow_up IS NOT NULL AND follow_up<=${today}) AS "followUps",
-      (SELECT count(*)::int FROM campus.tasks WHERE NOT done AND due<=${today}) AS tasks`)
+      (SELECT count(*)::int FROM campus.enquiries e WHERE ${own} AND stage NOT IN ('Admitted','Lost') AND follow_up IS NOT NULL AND follow_up<=${today}) AS "followUps",
+      (SELECT count(*)::int FROM campus.tasks WHERE NOT done AND due<=${today}) AS tasks,
+      (SELECT count(*)::int FROM campus.tasks WHERE NOT done AND due<${today}) AS late`)
   ).rows
-  return { followUps: Number(row.followUps), tasks: Number(row.tasks) }
+  return { followUps: Number(row.followUps), tasks: Number(row.tasks), late: Number(row.late) }
 }

@@ -1,5 +1,6 @@
 import { sql, type Tx } from '@campus/database'
 import {
+  automationLogin,
   classLabel,
   leadDownload,
   leadDownloadLimit,
@@ -186,7 +187,7 @@ export async function saveLeadImport(tx: Tx, input: unknown): Promise<LeadImport
   await tx.execute(sql`SELECT pg_advisory_xact_lock(26,hashtext(campus.school_ctx()))`)
   if (c.owner) {
     const found = await tx.execute(
-      sql`SELECT 1 FROM campus.directory() WHERE login=${c.owner} AND active AND role<>'Viewer'`,
+      sql`SELECT 1 FROM campus.directory() WHERE login=${c.owner} AND active AND role<>'Viewer' AND login<>${automationLogin}`,
     )
     if (!found.rowCount) throw invalid('Choose an active counsellor as the owner.')
   }

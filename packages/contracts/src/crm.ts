@@ -92,6 +92,9 @@ export const channels = ['Email', 'WhatsApp', 'Call', 'Note'] as const
 export const access = z.enum(roles)
 // Each school's built-in member that runs workflows. Nobody can sign in as it.
 export const automationLogin = 'automation'
+// The people who can own a lead, a task or a deal. The automation member works by itself.
+export const leadOwners = <T extends { login: string; role: string }>(team: T[]) =>
+  team.filter((t) => t.role !== 'Viewer' && t.login !== automationLogin)
 export const login = z.string().regex(/^[a-z][a-z0-9_-]{1,39}$/)
 const title = z
   .string()

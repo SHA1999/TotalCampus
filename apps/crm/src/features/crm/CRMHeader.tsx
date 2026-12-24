@@ -1,5 +1,6 @@
 import { Download } from 'lucide-react'
 import { Button, Select } from '@campus/ui'
+import { leadOwners } from '@campus/contracts'
 import { request } from '@campus/api-client'
 import { csv } from './csv'
 import { periods } from './reportFormat'
@@ -79,9 +80,7 @@ export function CRMHeader({ model }: { model: CRMModel }) {
               onChange={model.setFilter}
               options={[
                 { value: 'All owners', label: 'All counsellors' },
-                ...crm.team
-                  .filter((t) => t.role !== 'Viewer')
-                  .map((t) => ({ value: t.login, label: t.name })),
+                ...leadOwners(crm.team).map((t) => ({ value: t.login, label: t.name })),
               ]}
             />
           </div>

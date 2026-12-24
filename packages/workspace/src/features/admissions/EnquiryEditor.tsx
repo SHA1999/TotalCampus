@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Clock3, Check } from 'lucide-react'
 import {
   classOptions,
+  type CRMRecords,
   type LeadTwin,
   classLabel,
   stages,
@@ -15,8 +16,9 @@ import {
   type LeadEvent,
 } from '@campus/contracts'
 import { Button, Checkbox, Dialog, Select, Form, DatePicker } from '@campus/ui'
-import { request } from '@campus/api-client'
+import { Refused, request } from '@campus/api-client'
 import { day, pretty } from '../../lib/format'
+import { mergeEdit } from './mergeEdit'
 import { useWorkspace } from '../../layouts/workspace'
 
 // The star is for the eye. The field itself tells assistive technology that it is required.
@@ -53,7 +55,9 @@ export function Editor({
   const [saving, setSaving] = useState(false),
     [error, setError] = useState('')
   const [history, setHistory] = useState<LeadEvent[]>([])
-  const [duplicate, setDuplicate] = useState('')
+  const [duplicate, setDuplicate] = useState<LeadTwin>()
+  // The lead as someone else saved it while this form was open.
+  const [latest, setLatest] = useState<Enquiry>()
   const locked = readonly || entry?.stage === 'Admitted'
   useEffect(() => {
     if (entry)
@@ -103,9 +107,7 @@ export function Editor({
             }).catch(() => ({ twin: null }))
             setSaving(false)
             if (twin) {
-              setDuplicate(
-                `${twin.student} is already a lead (${twin.stage}, added ${twin.created.slice(0, 10)}). Select Add lead again to add a second lead anyway.`,
-              )
+              setDuplicate(twin)
               return
             }
           }
@@ -135,20 +137,50 @@ export function Editor({
           setSaving(true)
           setError('')
           try {
-            if (entry)
-              await request(
-                'enquiries/' + key,
-                token,
-                {
-                  ...details,
-                  contactRevision: entry.contactRevision,
-                  version: entry.version,
-                  stage,
-                  lostReason: stage === 'Lost' ? field('lostReason') : '',
-                } satisfies Edit,
-                'PATCH',
-              )
-            else
+            if (entry) {
+              const mine = {
+                ...details,
+                stage,
+                lostReason: stage === 'Lost' ? field('lostReason') : '',
+              }
+              const save = (from: Enquiry) =>
+                request(
+                  'enquiries/' + key,
+                  token,
+                  {
+                    ...(from === entry ? mine : mergeEdit(mine, entry, from).merged),
+                    contactRevision: from.contactRevision,
+                    version: from.version,
+                  } satisfies Edit,
+                  'PATCH',
+                )
+              try {
+                await save(latest ?? entry)
+              } catch (err) {
+                if (!(err instanceof Refused) || err.status !== 409) throw err
+                // Someone else saved this lead first. Keep both people's work where it does not clash.
+                const now = (
+                  await request<CRMRecords>('crm/records?view=leads&leads=' + key, token)
+                ).enquiries.find((x) => x.id === key)
+                const before = latest ?? entry
+                if (
+                  !now ||
+                  now.stage === 'Admitted' ||
+                  (now.version === before.version && now.contactRevision === before.contactRevision)
+                )
+                  throw err
+                const { both } = mergeEdit(mine, entry, now)
+                setLatest(now)
+                if (both.length) {
+                  setError(
+                    `Someone else also changed the ${both.join(' and ')} while you were editing. What you typed is still here. Select Save changes again to use yours, or Cancel to keep theirs.`,
+                  )
+                  setSaving(false)
+                  return
+                }
+                await save(now)
+              }
+            } else
               await request('enquiries', token, {
                 ...details,
                 grade: Number(details.grade),
@@ -400,7 +432,13 @@ export function Editor({
         )}
         {duplicate && (
           <div role="alert" className="notice">
-            Possible duplicate. {duplicate}
+            Possible duplicate.{' '}
+            <a href={'/admissions?lead=' + duplicate.id} target="_blank" rel="noreferrer">
+              {duplicate.student}
+            </a>{' '}
+            is already a lead ({duplicate.stage}, added{' '}
+            {pretty(duplicate.created.slice(0, 10), true)}
+            ). Select Add lead again to add a second lead anyway.
           </div>
         )}
         {error && <div role="alert">{error}</div>}

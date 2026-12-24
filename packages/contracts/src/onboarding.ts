@@ -256,6 +256,10 @@ export type OnboardingRow = {
   feeNet: number | null
   // The family has not had the link yet: nothing was delivered, copied by staff or opened.
   linkPending: boolean
+  // Required documents the family has not sent, or has to send again.
+  missingDocuments: string[]
+  // Documents sent and not yet decided by staff or by an automatic check.
+  toVerify: number
   created: string
   updated: string
 }

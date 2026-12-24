@@ -12,6 +12,10 @@ export function CaptureTab({ model }: { model: CRMModel }) {
   const { ask, confirmation } = useConfirmation()
   const [key, setKey] = useState('')
   const [error, setError] = useState('')
+  const [copied, setCopied] = useState('')
+  const copy = (what: string, text: string) => {
+    void navigator.clipboard?.writeText(text).then(() => setCopied(what))
+  }
   const origin = typeof window === 'undefined' ? '' : window.location.origin
   const form = origin + '/apply/' + data.school + '/enquire'
   const hook = (path: string) => origin + '/api/hooks/' + data.school + '/' + path
@@ -64,6 +68,21 @@ export function CaptureTab({ model }: { model: CRMModel }) {
           Code to place the form on the school website
           <textarea readOnly rows={3} value={embed} onFocus={(e) => e.currentTarget.select()} />
         </label>
+        <div className="capture-copy">
+          <Button type="button" variant="secondary" onClick={() => copy('link', form)}>
+            {copied === 'link' ? 'Link copied' : 'Copy link'}
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => copy('code', embed)}>
+            {copied === 'code' ? 'Code copied' : 'Copy website code'}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => window.open(form, '_blank', 'noopener')}
+          >
+            Open the form
+          </Button>
+        </div>
         <small className="muted">
           Add utm_source, utm_medium and utm_campaign to the link and each lead records them, so
           reports can show which ad brought the family in.

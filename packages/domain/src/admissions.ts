@@ -130,5 +130,18 @@ export async function timeline(tx: Tx, key: string) {
  JOIN campus.events e ON (a.school_id,a.event_id)=(e.school_id,e.id)
  LEFT JOIN campus.directory() d ON d.login=e.actor
  WHERE e.enquiry_id=${id} AND EXISTS(SELECT FROM campus.contacts WHERE lead=${id}) ORDER BY e.created DESC LIMIT 20`)
-  return result.rows
+  // Assignments are recorded by sign-in name. Staff read the person's name.
+  const people = new Map(
+    (await tx.execute(sql`SELECT login,name FROM campus.directory()`)).rows.map((p) => [
+      String(p.login),
+      String(p.name),
+    ]),
+  )
+  return result.rows.map((r) => ({
+    ...r,
+    summary: String(r.summary).replace(
+      /^(Task assigned · |Owner changed to )([^\s·]+)/,
+      (_, start: string, login: string) => start + (people.get(login) ?? login),
+    ),
+  }))
 }

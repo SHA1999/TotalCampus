@@ -201,7 +201,11 @@ aside nav button[aria-current]::after {
   font-size: 11px;
   font-weight: 650;
 }
-aside nav [aria-current] .pill {
+aside nav .pill.overdue {
+  background: var(--danger);
+  color: var(--surface);
+}
+aside nav [aria-current] .pill:not(.overdue) {
   background: color-mix(in srgb, currentColor 18%, transparent);
 }
 .profile {
@@ -1196,11 +1200,14 @@ footer {
   margin-bottom: 22px;
 }
 /* Lead tables with bulk selection. */
-td.with-select,
-th.with-select {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+/* The cell stays a table cell, so its line meets the lines of the other columns. */
+td.with-select > *,
+th.with-select > * {
+  vertical-align: middle;
+}
+td.with-select > :first-child,
+th.with-select > :first-child {
+  margin-right: 10px;
 }
 .bulk-bar {
   display: flex;

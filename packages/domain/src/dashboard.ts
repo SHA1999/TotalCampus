@@ -1,5 +1,5 @@
 import { sql, type Tx } from '@campus/database'
-import { providers, type CRM } from '@campus/contracts'
+import { automationLogin, providers, type CRM } from '@campus/contracts'
 import { member } from './base'
 import { messagingOverview, noMessaging } from './messaging'
 import { staffOnly, accounts, connectorReady } from './accounts'
@@ -62,7 +62,7 @@ export async function dashboard(tx: Tx, school: string): Promise<CRM> {
       FROM campus.stage_tasks ORDER BY stage,title,id`),
     availability:
       await get(sql`SELECT login,away_until::text AS "awayUntil",open_leads AS "openLeads",
-      on_leave AS "onLeave" FROM campus.crm_availability()`),
+      on_leave AS "onLeave" FROM campus.crm_availability() WHERE login<>${automationLogin}`),
     alerts:
       await get(sql`SELECT id,kind,lead,body,created,read_at IS NOT NULL AS read FROM campus.staff_alerts
       ORDER BY created DESC,id LIMIT 50`),

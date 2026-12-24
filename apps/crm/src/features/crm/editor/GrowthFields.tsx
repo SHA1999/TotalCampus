@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Select, Checkbox, DatePicker } from '@campus/ui'
-import { sources, sequenceChannels, visitKinds, visitStatuses } from '@campus/contracts'
+import { leadOwners, sources, sequenceChannels, visitKinds, visitStatuses } from '@campus/contracts'
 import { day } from '@campus/workspace/lib/format'
 import type { EditorModel } from './useEditor'
 
@@ -21,7 +21,7 @@ export function GrowthFields({ model }: { model: EditorModel }) {
       key: i,
     })),
   )
-  const hosts = crm.team.filter((u) => u.active && u.role !== 'Viewer')
+  const hosts = leadOwners(crm.team).filter((u) => u.active)
   // New visits default to tomorrow morning.
   const when = visit
     ? india(visit.starts)

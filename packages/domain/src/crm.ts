@@ -1,5 +1,5 @@
 import { sql, type Tx } from '@campus/database'
-import { crmCommand } from '@campus/contracts'
+import { automationLogin, crmCommand } from '@campus/contracts'
 import { event, missing, denied, writable, invalid } from './base'
 import { saveFile } from './media'
 import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto'
@@ -28,6 +28,7 @@ export async function loginCheck(tx: Tx, password: string) {
 }
 async function checkAgent(tx: Tx, owner: string, task: boolean) {
   if (
+    owner === automationLogin ||
     !(
       await tx.execute(
         sql`SELECT FROM campus.directory() JOIN campus.app_directory() USING(login) WHERE login=${owner} AND active AND (role<>'Viewer' OR (${task} AND contractor))`,

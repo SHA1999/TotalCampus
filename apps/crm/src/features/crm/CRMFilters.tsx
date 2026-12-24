@@ -1,4 +1,5 @@
 import { Search } from 'lucide-react'
+import { leadOwners } from '@campus/contracts'
 import { Tabs, Select } from '@campus/ui'
 import type { CRMModel } from './useCRM'
 
@@ -16,6 +17,7 @@ export function CRMFilters({ model }: { model: CRMModel }) {
               values={['Open', 'Today', 'Overdue', 'Completed', 'All', 'Needs sending']}
               value={tab}
               select={setTab}
+              counts={counts}
             />
           )}
           {sub === 'Calls' && (
@@ -62,9 +64,7 @@ export function CRMFilters({ model }: { model: CRMModel }) {
               onChange={setFilter}
               options={[
                 'All owners',
-                ...crm.team
-                  .filter((t) => t.role !== 'Viewer')
-                  .map((t) => ({ value: t.login, label: t.name })),
+                ...leadOwners(crm.team).map((t) => ({ value: t.login, label: t.name })),
               ]}
             />
           )}

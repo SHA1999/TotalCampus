@@ -48,9 +48,10 @@ export async function listTests({ t, call, read, a, b }) {
     const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)
     assert.deepEqual(workspace.waiting, {
       followUps: all.enquiries.filter(
-        (e) => e.stage !== 'Admitted' && e.followUp && e.followUp <= today,
+        (e) => !['Admitted', 'Lost'].includes(e.stage) && e.followUp && e.followUp <= today,
       ).length,
       tasks: all.crm.tasks.filter((x) => !x.done && x.due <= today).length,
+      late: all.crm.tasks.filter((x) => !x.done && x.due < today).length,
     })
   })
 

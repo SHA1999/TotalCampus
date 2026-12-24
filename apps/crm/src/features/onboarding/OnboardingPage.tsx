@@ -16,6 +16,7 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { money, pretty } from '@campus/workspace/lib/format'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
+import { nextStep } from './nextStep'
 import { StateBadge } from './StateBadge'
 import '../applications/applications.css'
 import './onboarding.css'
@@ -28,16 +29,24 @@ const OnboardingSettingsDialog = dynamic(
   { loading: () => <LoadingOverlay /> },
 )
 
+const empty: Record<string, string> = {
+  'Needs action': 'Nothing is waiting for the school. New cases open when a lead is won.',
+  'Pending documents': 'No family is still filling in the form or sending documents.',
+  'Payment due': 'No admission fee is waiting to be paid.',
+  Admitted: 'No admissions are finished yet.',
+  Closed: 'No cases were cancelled or rejected.',
+  All: 'No admission cases yet. Open a lead and choose Win to start one.',
+}
 const views: Record<string, (r: OnboardingRow) => boolean> = {
-  'Needs a person': (r) =>
+  'Needs action': (r) =>
     r.openTasks > 0 ||
     r.status === 'Failed' ||
     r.escalated ||
     r.state === 'Review' ||
     r.linkPending,
-  'With family': (r) =>
+  'Pending documents': (r) =>
     (['Invited', 'Collecting', 'Corrections'] as OnboardingState[]).includes(r.state),
-  Payment: (r) => r.state === 'AwaitingPayment',
+  'Payment due': (r) => r.state === 'AwaitingPayment',
   Admitted: (r) => r.state === 'Completed',
   Closed: (r) => r.state === 'Cancelled' || r.state === 'Rejected',
   All: () => true,
@@ -46,7 +55,7 @@ const views: Record<string, (r: OnboardingRow) => boolean> = {
 export function OnboardingPage() {
   const { token } = useWorkspace()
   const { data, error, reload } = useReport<OnboardingDashboard>('onboarding')
-  const [view, setView] = useState('Needs a person')
+  const [picked, setView] = useState<string>()
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<string>()
   const [settings, setSettings] = useState(false)
@@ -74,6 +83,15 @@ export function OnboardingPage() {
       <LoadingPanel label="onboarding" />
     )
   const m = data.metrics
+  const counts = Object.fromEntries(
+    ['Needs action', 'Pending documents', 'Payment due'].map((name) => [
+      name,
+      data.rows.filter(views[name]).length,
+    ]),
+  )
+  const due = data.rows.filter(views['Payment due']).reduce((sum, r) => sum + (r.feeNet ?? 0), 0)
+  // Opens on the first list with work in it.
+  const view = picked ?? Object.keys(counts).find((name) => counts[name]) ?? 'Needs action'
   const term = q.trim().toLowerCase()
   const shown = data.rows.filter(
     (r) =>
@@ -84,27 +102,24 @@ export function OnboardingPage() {
         )),
   )
   const tiles: [string, number | string, string?][] = [
-    ['Converted leads', m.converted, m.wonDeals ? `of ${m.wonDeals} won deals` : undefined],
-    ['Pending documents', m.pendingDocuments],
-    ['Pending checks', m.pendingVerification],
-    ['Exceptions', m.exceptions],
-    ['Pending payment', m.pendingPayment],
+    [
+      'In progress',
+      data.rows.filter((r) => !['Completed', 'Cancelled', 'Rejected'].includes(r.state)).length,
+      m.failed ? `${m.failed} with a failed step` : undefined,
+    ],
+    ['Fees to collect', money(due)],
     [
       'Admitted',
       m.admitted,
-      m.conversionRate === null ? undefined : `${m.conversionRate}% of won deals`,
+      m.conversionRate === null ? undefined : `${m.conversionRate}% of won leads`,
     ],
-    ['Students created', m.studentsCreated],
-    ['Failed steps', m.failed],
-    ['Needs a person', m.needsPerson],
     [
-      'Average time',
+      'Average time to admit',
       m.averageHours === null
         ? '–'
         : m.averageHours < 48
           ? `${m.averageHours} h`
-          : `${Math.round(m.averageHours / 24)} d`,
-      m.completionRate === null ? undefined : `${m.completionRate}% completed`,
+          : `${Math.round(m.averageHours / 24)} days`,
     ],
   ]
   const start = async (lead: string) => {
@@ -127,9 +142,8 @@ export function OnboardingPage() {
         <div>
           <h1>Admissions</h1>
           <p>
-            Every admission is one case: a won lead or an accepted online application opens it, the
-            family fills in the form and uploads documents, staff check them, the fee is paid online
-            or at the office, and the case creates the student.
+            From won lead to student: the family sends the form and documents, the school checks
+            them, the fee is paid, and the student record is created.
           </p>
         </div>
         {data.canConfigure && (
@@ -182,7 +196,7 @@ export function OnboardingPage() {
       {error && <div role="alert">{error}</div>}
       <section className="panel" aria-label={view}>
         <div className="toolbar">
-          <Tabs values={Object.keys(views)} value={view} select={setView} />
+          <Tabs values={Object.keys(views)} value={view} select={setView} counts={counts} />
           <label className="search">
             <Search size={17} />
             <input
@@ -208,7 +222,7 @@ export function OnboardingPage() {
                   <th>Class</th>
                   <th>Guardian</th>
                   <th>Stage</th>
-                  <th>Fee</th>
+                  <th>What’s next</th>
                   <th>Updated</th>
                 </tr>
               </thead>
@@ -236,13 +250,10 @@ export function OnboardingPage() {
                       <StateBadge row={r} />
                       {r.error && <small className="error-text">{r.error}</small>}
                       {r.linkPending && !r.error && <small>Link not sent yet</small>}
-                      {r.openTasks > 0 && !r.error && (
-                        <small>
-                          {r.openTasks} open task{r.openTasks > 1 ? 's' : ''}
-                        </small>
-                      )}
                     </td>
-                    <td data-label="Fee">{r.feeNet === null ? '–' : money(r.feeNet)}</td>
+                    <td data-label="What’s next" className="wrap">
+                      {nextStep(r)}
+                    </td>
                     <td data-label="Updated">{pretty(r.updated, true)}</td>
                   </tr>
                 ))}
@@ -250,9 +261,7 @@ export function OnboardingPage() {
             </table>
           </div>
         ) : (
-          <p className="finance-empty">
-            {term ? 'No cases match this search.' : `No cases in ${view.toLowerCase()}.`}
-          </p>
+          <p className="finance-empty">{term ? 'No cases match this search.' : empty[view]}</p>
         )}
       </section>
       {open && (

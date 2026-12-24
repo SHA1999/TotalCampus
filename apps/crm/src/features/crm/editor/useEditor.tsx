@@ -1,3 +1,4 @@
+import { leadOwners } from '@campus/contracts'
 import type { CRMData } from '../records'
 import { Select, Checkbox } from '@campus/ui'
 import { useState, type FormEvent } from 'react'
@@ -91,7 +92,7 @@ export function useEditor({
       setBusy(false)
     }
   }
-  const counsellors = crm.team.filter((u) => u.active && u.role !== 'Viewer')
+  const counsellors = leadOwners(crm.team).filter((u) => u.active)
   const agents = (
     <label>
       Assigned to
@@ -100,7 +101,7 @@ export function useEditor({
         defaultValue={owner}
         required
         options={crm.team
-          .filter((u) => u.active && (u.role !== 'Viewer' || (kind === 'task' && u.contractor)))
+          .filter((u) => counsellors.includes(u) || (u.active && kind === 'task' && u.contractor))
           .map((u) => ({ value: u.login, label: u.name }))}
       />
     </label>

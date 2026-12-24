@@ -120,7 +120,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### CRM-11 Plan, complete and reopen a task
 
 **Who:** Admissions counsellor. **Where:** CRM → **Tasks** → **New task**.
-**Example:** The counsellor adds "Call about transport" for a lead, marks it completed, finds it under **Completed**, reopens it, and sees it back under **Open**.
+**Example:** The counsellor adds "Call about transport" for a lead, marks it completed, finds it under **Completed**, reopens it, and sees it back under **Open**. After its due date is moved to a day that has passed, the task is marked **Overdue** and counted on the **Overdue** tab.
 
 ### CRM-12 Turn an enquiry into a deal and open its admission case when won
 
@@ -170,7 +170,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### CRM-21 Book a campus visit and follow up automatically
 
 **Who:** CRM Admin, then an admissions counsellor. **Where:** CRM → **CRM settings** → **Automation** → **New sequence**, then the lead → **Book visit**.
-**Example:** The admissions head sets up a "Visit follow-up" sequence that sends a WhatsApp thank-you on the day of the visit. A counsellor books a campus tour for Zara Khan with Maya Roy. The lead moves to Visit scheduled and the sequence starts. The family calls to say they will join, so the counsellor stops the sequence, then records the visit as Attended, which raises Zara's lead score.
+**Example:** The admissions head sets up a "Visit follow-up" sequence that sends a WhatsApp thank-you on the day of the visit. A counsellor books a campus tour for Zara Khan with Maya Roy. The lead moves to Visit scheduled and the sequence starts. The family calls to say they will join, so the counsellor stops the sequence, then records the visit as Attended. A visit that is still to come cannot be marked, so for a family that came early they first enter the real day. That raises Zara's lead score.
 
 ### CRM-22 Pay a referral reward when a referred family joins
 
@@ -221,6 +221,16 @@ See [App access and school roles](app-access.md) for the full permission table.
 
 **Who:** CRM Admin. **Where:** CRM → **Inbox**.
 **Example:** The school has connected no accounts yet, so the Inbox offers only **Note** and a link to **Set up channels**. Once Gmail is connected, **Email** appears. WhatsApp and Call stay hidden.
+
+### CRM-32 Keep writing to one family while others get in touch
+
+**Who:** Admissions counsellor. **Where:** CRM → **Inbox**.
+**Example:** The counsellor is writing to one family when another conversation moves to the top of the list. The open conversation and the draft stay where they are, so the message cannot reach the wrong family. The owner filter lists only staff, never the automation.
+
+### CRM-33 Edit the same lead from two desks
+
+**Who:** Two admissions counsellors. **Where:** CRM → **Leads** → the lead → **Edit lead**.
+**Example:** Both open Dev Rao's lead. One adds the city and the other the relationship, and both changes are kept. When both change the city, the second counsellor is told, keeps what they typed, and saves again to use it.
 
 ## ERP: students and guardians
 
@@ -883,7 +893,7 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 
 ### ONB-02 Start onboarding when a deal is won
 
-**Who:** Admissions counsellor. **Where:** CRM → deal marked **Won**, then **Admissions** → **With family**.
+**Who:** Admissions counsellor. **Where:** CRM → deal marked **Won**, then **Admissions** → **Pending documents**.
 **Example:** Kiara Menon's deal is won. A case with a reference like ADM-2027-000001 appears by itself. No channel can send the link, so the desk warns that nothing reaches families and marks the case **Link not sent yet**. The counsellor presses **Copy link** in the case to send it on WhatsApp, and the warning goes away.
 
 ### ONB-03 Fill in the admission form and upload documents as a family
@@ -893,8 +903,8 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 
 ### ONB-04 Review the checks and approve an admission
 
-**Who:** Admissions counsellor. **Where:** **Admissions** → **Needs a person** → the case.
-**Example:** The birth certificate was verified automatically and the consistency check passed. Staff review every case, so it waits for the counsellor, who approves; that sends the payment request.
+**Who:** Admissions counsellor. **Where:** **Admissions** → **Needs action** → the case.
+**Example:** The birth certificate was verified automatically and the consistency check passed. Staff review every case, so it waits for the counsellor, who presses **View** to read the certificate inside the case, verifies it and approves; that sends the payment request.
 
 ### ONB-05 Pay the admission fee and receive the Student ID
 
@@ -908,8 +918,8 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 
 ### ONB-07 Record a fee paid at the office
 
-**Who:** Admissions counsellor, then Accounts or Admin. **Where:** **Admissions** → the case → **Copy link**, then **Payment** → the case → **Record a payment received at the office**.
-**Example:** Arjun Pillai's deal is won. The case waits under **Needs a person** until the counsellor copies the link. His mother sends the form, the counsellor approves it, and the page tells her she can pay online or at the school office. She pays ₹1,200 by UPI at the counter; the accountant records the UPI reference, which posts a fee receipt, and Arjun is admitted with his Student ID. The case shows **Office · UPI · Paid**.
+**Who:** Admissions counsellor, then Accounts or Admin. **Where:** **Admissions** → the case → **Copy link**, then **Payment due** → the case → **Record a payment received at the office**.
+**Example:** Arjun Pillai's deal is won. The case waits under **Needs action** until the counsellor copies the link. His mother sends the form, the counsellor approves it, and the page tells her she can pay online or at the school office. She pays ₹1,200 by UPI at the counter; the accountant records the UPI reference, which posts a fee receipt, and Arjun is admitted with his Student ID. The case shows **Office · UPI · Paid**.
 
 ### ONB-08 Win a walk-in family and fill in the form with them
 

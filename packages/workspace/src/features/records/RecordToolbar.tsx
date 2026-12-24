@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Columns3, List, Search, X } from 'lucide-react'
-import { classLabel, stages, grades, sources, type Command } from '@campus/contracts'
+import { classLabel, stages, grades, leadOwners, sources, type Command } from '@campus/contracts'
 import { Select, Tooltip } from '@campus/ui'
 import { request } from '@campus/api-client'
 import type { RecordsModel } from './useRecords'
@@ -160,9 +160,7 @@ export function RecordToolbar({ model }: { model: RecordsModel }) {
             label="Filter owner"
             options={[
               { value: 'All owners', label: 'All owners' },
-              ...model.data.crm.team
-                .filter((m) => m.role !== 'Viewer')
-                .map((m) => ({ value: m.login, label: m.name })),
+              ...leadOwners(model.data.crm.team).map((m) => ({ value: m.login, label: m.name })),
             ]}
             value={model.owner}
             onChange={(v) => {

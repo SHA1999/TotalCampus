@@ -1,5 +1,5 @@
 import { sql, type Tx } from '@campus/database'
-import { sources, stages, type Command } from '@campus/contracts'
+import { automationLogin, sources, stages, type Command } from '@campus/contracts'
 import { event, invalid, missing, denied, Problem } from './base'
 import { conflict } from './conflict'
 
@@ -14,7 +14,7 @@ const textArray = (values: readonly (string | number)[], type: 'text' | 'int') =
 // Each pool member and the fallback must be able to work leads.
 async function checkPool(tx: Tx, logins: string[]) {
   const { rows } = await tx.execute(
-    sql`SELECT login FROM campus.directory() WHERE active AND role<>'Viewer' AND login=ANY(${textArray(logins, 'text')})`,
+    sql`SELECT login FROM campus.directory() WHERE active AND role<>'Viewer' AND login<>${automationLogin} AND login=ANY(${textArray(logins, 'text')})`,
   )
   const found = new Set(rows.map((r) => String(r.login)))
   const absent = logins.filter((l) => !found.has(l))

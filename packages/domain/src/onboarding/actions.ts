@@ -255,6 +255,10 @@ async function quote(ctx: JobContext) {
   const c = await caseOf(ctx.tx, ctx.instance.subjectId, true)
   const { quote: q, net } = await quoteFee(ctx.tx, c)
   await ctx.setFacts({ feeNet: net })
+  // A lead won without a value takes the admission fee, so Deals and Reports show what it brings in.
+  if (net)
+    await ctx.tx.execute(sql`UPDATE campus.deals SET amount=${net},revision=revision+1
+      WHERE lead=${c.lead_id} AND stage='Won' AND amount=0`)
   if (!q.plan)
     return `No admission fee plan for ${classTitle(c.grade)}, ${c.year}. No payment is needed.`
   return `Admission fee ${rupees(net)}${c.concession ? ' after a concession of ' + rupees(Number(c.concession)) : ''}`

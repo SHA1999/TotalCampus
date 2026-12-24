@@ -10,6 +10,8 @@ async function crm(openTab, section, options) {
   await tab.open(section)
   return tab
 }
+const today = () =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata' }).format(new Date())
 const label = (dialog, name) => dialog.getByLabel(name, { exact: true })
 
 export default function crmUseCases(useCase) {
@@ -235,7 +237,7 @@ export default function crmUseCases(useCase) {
   })
 
   useCase('CRM-11', 'Plan, complete and reopen a task', async ({ openTab }) => {
-    const { dialog, press, choose, closed, see } = await crm(openTab, 'Tasks')
+    const { page, dialog, press, choose, closed, see } = await crm(openTab, 'Tasks')
     await press('New task')
     await choose(dialog, 'Lead')
     await label(dialog, 'Task title').fill('Call about transport')
@@ -249,6 +251,14 @@ export default function crmUseCases(useCase) {
     await see('Task reopened')
     await press('Open')
     await see('Call about transport')
+    // A task whose date has passed stands out.
+    await page.getByRole('button', { name: 'Edit', exact: true }).first().click()
+    await label(dialog, 'Due date').fill('01/05/2026')
+    await press('Save task')
+    await closed()
+    await page.locator('.entry.behind').getByText('Call about transport').waitFor()
+    await press('Overdue')
+    await page.locator('.entry.behind').getByText('Call about transport').waitFor()
   })
 
   useCase(
@@ -502,7 +512,10 @@ export default function crmUseCases(useCase) {
   })
 
   useCase('CRM-21', 'Book a campus visit and follow up automatically', async ({ openTab }) => {
-    const { page, dialog, press, choose, closed, see, open } = await crm(openTab, 'CRM settings')
+    const { page, dialog, press, choose, closed, see, open, alert } = await crm(
+      openTab,
+      'CRM settings',
+    )
     await press('Automation')
     await press('New sequence')
     await dialog.getByLabel('Sequence name').fill('Visit follow-up')
@@ -531,6 +544,10 @@ export default function crmUseCases(useCase) {
     await page.getByText(/Visit follow-up · stopped · Stopped by staff/).waitFor()
     await press('Update')
     await choose(dialog, 'Status', 'Attended')
+    await press('Save visit')
+    // The visit is still to come. The family came early, so the counsellor enters the real day.
+    await alert('This visit has not happened yet')
+    await dialog.getByLabel('Visit date', { exact: true }).fill(today())
     await press('Save visit')
     await closed()
     await page.locator('.lead-links .badge').getByText('Attended').waitFor()
@@ -812,5 +829,68 @@ export default function crmUseCases(useCase) {
     await save('Mailbox connected.')
     await names(['Email', 'Note', 'Activity'])
     assert.equal(await page.getByRole('button', { name: 'Set up channels' }).count(), 0)
+  })
+
+  useCase('CRM-32', 'Keep writing to one family while others get in touch', async ({ openTab }) => {
+    const { page, press, open } = await crm(openTab, 'Inbox')
+    const guardian = page.locator('.thread-head b').first()
+    const first = page.locator('.thread-list button').first()
+    const mine = await guardian.innerText()
+    await page.getByLabel('Subject').fill('Your visit on Saturday')
+    // Another family writes in from a second counsellor's screen and moves to the top.
+    const other = await crm(openTab, 'Contacts')
+    await other.page.getByLabel('Search CRM').fill('Meera')
+    await other.page
+      .getByRole('button', { name: /^Message / })
+      .first()
+      .click()
+    await other.press('Note')
+    await other.page.getByLabel('Message', { exact: true }).fill('Asked about the hostel.')
+    await other.press('Save note')
+    await other.page.locator('.bubble.Note').getByText('Asked about the hostel.').waitFor()
+    await press('Refresh data')
+    await page.waitForFunction(
+      (name) => !document.querySelector('.thread-list button')?.textContent.includes(name),
+      mine,
+    )
+    assert.ok(!(await first.innerText()).includes(mine))
+    assert.equal(await guardian.innerText(), mine)
+    assert.equal(await page.getByLabel('Subject').inputValue(), 'Your visit on Saturday')
+    // Nobody but staff can own a lead.
+    await open('Leads')
+    await page.getByRole('combobox', { name: 'Filter owner' }).click()
+    assert.equal(await page.getByRole('option', { name: 'Automation' }).count(), 0)
+  })
+
+  useCase('CRM-33', 'Edit the same lead from two desks', async ({ openTab }) => {
+    const name = 'Dev Rao'
+    const desks = [await crm(openTab, 'Leads'), await crm(openTab, 'Leads')]
+    const [one, two] = desks
+    const edit = async ({ page, press }) => {
+      await page.getByText(name).first().click()
+      await press('Edit lead')
+    }
+    for (const desk of desks) await edit(desk)
+    await label(one.dialog, 'City').fill('Pune')
+    await one.press('Save changes')
+    await one.closed()
+    // A different field: both changes are kept.
+    await label(two.dialog, 'Relationship').fill('Mother')
+    await two.press('Save changes')
+    await two.closed()
+    await two.press('Edit lead')
+    assert.equal(await label(two.dialog, 'City').inputValue(), 'Pune')
+    assert.equal(await label(two.dialog, 'Relationship').inputValue(), 'Mother')
+    // The same field: the second counsellor is asked, and what they typed stays.
+    await one.press('Edit lead')
+    await label(one.dialog, 'City').fill('Mumbai')
+    await one.press('Save changes')
+    await one.closed()
+    await label(two.dialog, 'City').fill('Nashik')
+    await two.press('Save changes')
+    await two.alert('Someone else also changed')
+    assert.equal(await label(two.dialog, 'City').inputValue(), 'Nashik')
+    await two.press('Save changes')
+    await two.closed()
   })
 }

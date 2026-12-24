@@ -222,7 +222,17 @@ export function Sidebar({
                       {loading ? <LoaderCircle className="spin" size={17} /> : <Icon size={17} />}
                       {p}
                       {p === 'Tasks' && waiting.tasks > 0 && (
-                        <span className="pill">{waiting.tasks}</span>
+                        <Tooltip
+                          label={
+                            waiting.late
+                              ? `${waiting.tasks} due by today, ${waiting.late} overdue`
+                              : `${waiting.tasks} due today`
+                          }
+                        >
+                          <span className={waiting.late ? 'pill overdue' : 'pill'}>
+                            {waiting.tasks}
+                          </span>
+                        </Tooltip>
                       )}
                       {p === 'Follow-ups' && waiting.followUps > 0 && (
                         <Tooltip label="Due or overdue">

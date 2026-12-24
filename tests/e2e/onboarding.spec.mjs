@@ -65,7 +65,7 @@ export default function onboardingUseCases(useCase) {
       await dialog.getByText(new RegExp(`^Next: MGS-${year}-0{5}1`)).waitFor()
       await press('Cancel')
       await closed()
-      assert.ok(await page.getByText('Pending documents').isVisible())
+      assert.ok(await page.getByRole('button', { name: 'Pending documents' }).isVisible())
     },
   )
 
@@ -117,7 +117,7 @@ export default function onboardingUseCases(useCase) {
     assert.ok([200, 201].includes(deal.status), JSON.stringify(deal.data))
     const tab = await desk(openTab)
     const { page } = tab
-    await page.getByRole('button', { name: 'With family', exact: true }).click()
+    await page.getByRole('button', { name: 'Pending documents', exact: true }).click()
     await caseButton(page).waitFor({ timeout: 20_000 })
     // No connector is set up here, so the desk says the link has not reached the family.
     await page.getByText(/No email, SMS or WhatsApp connector is set up/).waitFor()
@@ -125,7 +125,7 @@ export default function onboardingUseCases(useCase) {
       .getByRole('row', { name: new RegExp(student) })
       .getByText('Link not sent yet')
       .waitFor()
-    shared.link = await step(tab, 'With family', 'Copy link')
+    shared.link = await step(tab, 'Pending documents', 'Copy link')
     assert.match(shared.link.pathname, /^\/apply\/maple\/onboard$/)
     await tab.dialog
       .getByText(/Case ADM-\d{4}-\d{6} created\. No channel could send the link/)
@@ -189,10 +189,19 @@ export default function onboardingUseCases(useCase) {
   useCase('ONB-04', 'Review the checks and approve an admission', async ({ openTab }) => {
     const tab = await desk(openTab)
     const { page, dialog } = tab
-    await page.getByRole('button', { name: 'Needs a person', exact: true }).click()
+    await page.getByRole('button', { name: 'Needs action', exact: true }).click()
     await caseButton(page).waitFor({ timeout: 30_000 })
     await caseButton(page).click()
-    await dialog.getByText('birth-certificate.pdf · Verified').waitFor()
+    await dialog.getByText('birth-certificate.pdf · Verified by the automatic check').waitFor()
+    await dialog.getByText('1 of 1 required documents verified').waitFor()
+    // Staff read the file beside the decision, without leaving the case.
+    await tab.press('View Birth certificate')
+    await dialog.getByTitle('Birth certificate of ' + student).waitFor()
+    await tab.press('Ask to fix')
+    await dialog.getByLabel(/What should the family fix/).waitFor()
+    await tab.press('Back')
+    await tab.press('Verify')
+    await dialog.getByText('birth-certificate.pdf · Verified by Ananya Rao').waitFor()
     await dialog
       .getByText(/Consistency: /)
       .first()
@@ -292,7 +301,7 @@ export default function onboardingUseCases(useCase) {
       await dialog.getByText(name).first().waitFor()
     }
     // The link is not sent on its own, so the case waits for a person.
-    await open('Needs a person')
+    await open('Needs action')
     await press('Copy link')
     const link = new URL(await dialog.locator('.onboarding-link span').innerText())
     await press('Done')
@@ -317,7 +326,7 @@ export default function onboardingUseCases(useCase) {
     await form.getByRole('checkbox').check()
     await family.getByRole('button', { name: 'Send to the school' }).click()
     // Every case is reviewed by staff, even when the checks pass.
-    await open('Needs a person')
+    await open('Needs action')
     await dialog.getByText('birth-certificate.pdf · Verified').waitFor({ timeout: 30_000 })
     await choose(dialog, 'Next step', 'Approve and ask for the fee')
     await press('Approve and ask for the fee')
@@ -325,7 +334,7 @@ export default function onboardingUseCases(useCase) {
     await press('Done')
     await closed()
     // The family pays by UPI at the office; the accountant records it.
-    await open('Payment')
+    await open('Payment due')
     await family.reload()
     await family.getByText(/or at the school office/).waitFor({ timeout: 20_000 })
     await choose(dialog, 'Next step', 'Record a payment received at the office')

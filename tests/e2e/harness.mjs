@@ -105,6 +105,9 @@ export async function startCampus() {
     const loopback = (address) => async (route) => {
       const url = route.request().url()
       if (url.startsWith(address + '/')) return route.continue()
+      // A file the page itself holds, and the browser's own PDF reader that shows it.
+      if (url.startsWith('blob:' + address + '/') || /^chrome(-extension)?:/.test(url))
+        return route.continue()
       errors.push(url)
       return route.abort()
     }
