@@ -16,6 +16,7 @@ import {
   type Source,
 } from '@campus/contracts'
 import { create, edit } from './admissions'
+import { winLead } from './onboarding/staff'
 import { denied, invalid, member, missing, Problem } from './base'
 import { conflict } from './conflict'
 import { schoolToday } from './ledger'
@@ -327,22 +328,15 @@ export async function changeApplication(tx: Tx, key: string, input: unknown) {
       await set(sql`status=${c.answer}`, `Staff recorded that the family ${c.answer.toLowerCase()}`)
       break
     case 'admit': {
-      const studentId = await admitFamily(tx, {
-        id,
-        student: String(a.student),
-        guardian: String(a.guardian),
-        phone: String(a.phone),
-        email: String(a.email),
-        grade: Number(a.grade),
-        birthDate: String(a.birth_date),
-        relationship: String(a.relationship),
-        previousSchool: String(a.previous_school),
-        address: String(a.address),
-        academicYear: String(a.year),
-        note: `Online application ${a.reference}`,
-      })
-      await set(sql`status='Admitted',enquiry_id=${id}`, 'Admitted as a student')
-      return { id, studentId }
+      // Accepting the offer opens the family's admission case (same id as the lead and the
+      // application). Documents, checks and the fee happen there; the case marks this
+      // application Admitted when it creates the student.
+      const [lead] = (await tx.execute(sql`SELECT stage FROM campus.enquiries WHERE id=${id}`)).rows
+      if (!lead) throw new Problem(409, 'This application has no lead. Refresh and try again.')
+      if (lead.stage === 'Admitted') throw new Problem(409, 'This family is already admitted.')
+      await winLead(tx, id)
+      await set(sql`status=status`, 'Admission case opened')
+      return { id, case: id }
     }
   }
   return { id }
@@ -395,19 +389,24 @@ export async function admitFamily(tx: Tx, f: Admission) {
       FROM campus.enquiries e JOIN campus.contacts c ON (c.school_id,c.lead)=(e.school_id,e.id) WHERE e.id=${f.id}`)
   ).rows
   if (existing)
-    await edit(tx, f.id, {
-      ...lead,
-      source: existing.source as Source,
-      email: f.email || String(existing.email),
-      note: String(existing.note),
-      profile: { ...profile, ...(existing.profile as object) } as typeof profile,
-      contactRevision: Number(existing.revision),
-      stage: 'Admitted',
-      version: Number(existing.version),
-    })
+    await edit(
+      tx,
+      f.id,
+      {
+        ...lead,
+        source: existing.source as Source,
+        email: f.email || String(existing.email),
+        note: String(existing.note),
+        profile: { ...profile, ...(existing.profile as object) } as typeof profile,
+        contactRevision: Number(existing.revision),
+        stage: 'Admitted',
+        version: Number(existing.version),
+      },
+      true,
+    )
   else {
     await create(tx, { ...lead, id: f.id })
-    await edit(tx, f.id, { ...lead, stage: 'Admitted', version: 1 })
+    await edit(tx, f.id, { ...lead, stage: 'Admitted', version: 1 }, true)
   }
   const [student] = (
     await tx.execute(sql`SELECT s.id FROM campus.enrolments x

@@ -37,7 +37,8 @@ export async function create(tx: Tx, input: Draft) {
   }
   return { id: e.id }
 }
-export async function edit(tx: Tx, key: string, input: Edit) {
+// direct is only for importing students the school already has; staff admit through the admission case.
+export async function edit(tx: Tx, key: string, input: Edit, direct = false) {
   await writable(tx, false)
   const id = validId.parse(key),
     e = changeEnquiry.parse(input)
@@ -68,6 +69,11 @@ export async function edit(tx: Tx, key: string, input: Edit) {
   if (lost && !reason) throw invalid('Enter why the lead was lost.')
   if (!e.grade && (admitting || e.stage === 'Applied'))
     throw invalid('Choose the class before this lead moves to ' + e.stage + '.')
+  if (admitting && !direct)
+    throw new Problem(
+      409,
+      'Use Win to open the admission case. The student is created there once the documents and fee are done.',
+    )
   if (admitting) {
     // A family that applied online is admitted from Applications, after accepting the offer.
     const [application] = (

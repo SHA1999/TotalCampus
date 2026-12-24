@@ -202,6 +202,8 @@ export const onboardingAction = z.discriminatedUnion('action', [
   }),
   z.strictObject({ action: z.literal('resend'), version }),
   z.strictObject({ action: z.literal('share'), version }),
+  // Staff fill in the form with a family at the office, after checking who they are in person.
+  z.strictObject({ action: z.literal('fill_in'), version }),
   z.strictObject({ action: z.literal('activation'), version }),
   z.strictObject({ action: z.literal('retry'), version }),
   // A fee received at the school office. It is held as an advance, like an online payment.

@@ -21,12 +21,12 @@ Open a row on the Applications desk. **Next step** lists only the steps the curr
 | Submitted, Interview | Book an interview or test, record the fee, add notes, offer a place, move to the waitlist, do not offer a place, record a withdrawal |
 | Waitlisted | Offer a place, rebook, record the fee, notes, do not offer, withdrawal |
 | Offered | Record the family's answer, record the fee, notes |
-| Accepted | **Admit as a student**, record the fee, withdrawal |
+| Accepted | **Start the admission case**, record the fee, withdrawal |
 
 - **Interview slots** holds dated interview or test sittings with a room and a number of families. A new slot must be in the future. A full or closed slot cannot be booked. Closing a slot keeps existing bookings.
 - An offer needs the application fee paid, waived or not required, and an answer-by date. The family cannot accept after that date.
 - The waitlist is ordered by when the application arrived, per class and year.
-- **Admit as a student** runs the existing admission step: it creates the lead in CRM at stage Admitted, the enrolment, the student and guardian records and the admission charge, in one transaction. The application then links to that lead.
+- **Start the admission case** wins the family's lead (the same id) and opens its [admission case](admission-onboarding.md#22-one-admission-case-per-family), prefilled from the application. The documents, checks and admission fee happen there, and the case marks the application Admitted when it creates the student. Applications are the **Online applications** tab of **CRM → Admissions**.
 - **Possible earlier record** appears when the previous admission number, the name and birth date, or the first name and a guardian's phone match a student the school already has. It shows whether that student left. Staff decide; nothing is merged automatically.
 
 Every step adds a line to the application's history with the staff member's name, or "Family" for public steps.

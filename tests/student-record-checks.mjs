@@ -1,3 +1,4 @@
+import { seedStudent } from './seed-student.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
@@ -95,11 +96,7 @@ export async function studentRecordTests({
         },
       }
       assert.equal((await call('enquiries', rep, { ...lead, id })).status, 201)
-      assert.equal(
-        (await call('enquiries/' + id, rep, { ...lead, stage: 'Admitted', version: 1 }, 'PATCH'))
-          .status,
-        200,
-      )
+      await seedStudent({ db, scoped, sql }, id)
       const before = await read(a)
       const enrolled = before.students.find((s) => s.enquiryId === id)
       const record = await get(enrolled.studentId)

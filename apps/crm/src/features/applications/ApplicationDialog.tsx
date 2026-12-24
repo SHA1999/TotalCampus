@@ -22,7 +22,7 @@ const labels: Record<Step, string> = {
   waitlist: 'Move to the waitlist',
   reject: 'Do not offer a place',
   answer: 'Record the family’s answer',
-  admit: 'Admit as a student',
+  admit: 'Start the admission case',
 }
 // Which steps each status allows. The server checks the same rules.
 const stepsFor = (a: ApplicationDetail): Step[] => {
@@ -215,7 +215,11 @@ export function ApplicationDialog({
                   setError('')
                   try {
                     await request('applications/' + id, token, body)
-                    changed(step === 'admit' ? `${app.student} admitted` : 'Application updated')
+                    changed(
+                      step === 'admit'
+                        ? `Admission case opened for ${app.student}`
+                        : 'Application updated',
+                    )
                     await load()
                   } catch (err) {
                     setError((err as Error).message)
@@ -314,8 +318,8 @@ export function ApplicationDialog({
                     )}
                     {step === 'admit' && (
                       <p className="full finance-copy">
-                        Creates the student and guardian records and raises the admission charge,
-                        the same as admitting a lead.
+                        Opens the family’s admission case with these details. The documents, checks
+                        and admission fee happen there, and the case creates the student.
                       </p>
                     )}
                   </div>

@@ -17,7 +17,7 @@ import {
   type OnboardingSettings,
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
-import { denied, invalid, missing, Problem } from '../base'
+import { denied, event, invalid, missing, Problem } from '../base'
 import { readObject } from '../objects'
 import { conflict } from '../conflict'
 import {
@@ -38,7 +38,7 @@ import { recordOfficePayment } from './office'
 import { admissionNumber, caseOf, ended, pad, requirementsFor, rupees, settingsOf } from './common'
 import { onboardingWorkflow } from './definition'
 import { activationUrl, linkUrl } from './family'
-import { activationToken } from './links'
+import { activationToken, familySession } from './links'
 
 async function role(tx: Tx) {
   const [r] = (
@@ -192,6 +192,7 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     if (beforeStudent) actions.push('cancel', 'concession')
     if (['Invited', 'Collecting', 'Corrections', 'AwaitingPayment'].includes(c.state))
       actions.push('resend', 'share')
+    if (['Invited', 'Collecting', 'Corrections'].includes(c.state)) actions.push('fill_in')
     if (instance.status === 'Failed') actions.push('retry')
     if (c.state === 'Completed') actions.push('activation')
   }
@@ -237,6 +238,19 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
 }
 
 // Starts onboarding for a lead with a won deal, for example one won before onboarding existed.
+// Win: the lead's deal moves to Won, or one is made, so Deals and the case agree.
+// The Won trigger raises lead.won, which opens the admission case.
+export async function winLead(tx: Tx, lead: string) {
+  await tx.execute(sql`SELECT FROM campus.enquiries WHERE id=${lead} FOR UPDATE`)
+  const moved =
+    await tx.execute(sql`UPDATE campus.deals SET stage='Won',probability=100,revision=revision+1
+    WHERE lead=${lead} AND stage<>'Won'`)
+  if (!moved.rowCount)
+    await tx.execute(sql`INSERT INTO campus.deals(school_id,lead,title,amount,stage,probability,due,reason)
+      SELECT campus.school_ctx(),${lead},'Admission',0,'Won',100,(now() AT TIME ZONE 'Asia/Kolkata')::date,''
+      WHERE NOT EXISTS(SELECT FROM campus.deals WHERE lead=${lead})`)
+  await event(tx, lead, 'Deal · Won')
+}
 export async function startOnboardingFor(tx: Tx, input: unknown) {
   await need(tx, 'staff')
   const { lead } = startOnboarding.parse(input)
@@ -245,8 +259,11 @@ export async function startOnboardingFor(tx: Tx, input: unknown) {
       FROM campus.enquiries e WHERE e.id=${lead}`)
   ).rows
   if (!l) throw missing()
-  if (!l.won) throw new Problem(409, 'Mark the deal as Won first.')
   if (['Admitted', 'Lost'].includes(String(l.stage))) throw new Problem(409, 'This lead is closed.')
+  if (!l.won) {
+    await winLead(tx, lead)
+    return { id: lead }
+  }
   // Starting again after the first step failed, once staff have fixed the lead, retries that step.
   const [failed] = (
     await tx.execute(sql`SELECT id FROM campus.workflow_instances WHERE workflow=${onboardingWorkflow} AND subject_id=${lead}
@@ -433,6 +450,26 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
         )
       await recordHistory(tx, instance, 'Manual', 'New link sent. Earlier links no longer work.')
       return { ok: true }
+    }
+    case 'fill_in': {
+      if (!['Invited', 'Collecting', 'Corrections'].includes(c.state))
+        throw new Problem(409, 'The form cannot be changed now.')
+      if (new Date(c.link_expires) <= new Date())
+        throw new Problem(409, 'The link has expired. Send a new link first.')
+      // The guardian is at the office, so staff check who they are instead of a code by SMS.
+      await tx.execute(sql`UPDATE campus.onboardings SET verified_link=link_version,opened=coalesce(opened,now()),
+        link_shared=coalesce(link_shared,now()),code_hash=NULL,code_expires=NULL,code_attempts=0 WHERE id=${id}`)
+      await raise(tx, instance, 'link.opened', 'opened:' + id)
+      await recordHistory(
+        tx,
+        instance,
+        'Manual',
+        'Form opened by staff to fill in with the family at the office',
+      )
+      return {
+        link: linkUrl(r.school, c) + '#s=' + familySession(r.school, id, c.link_version),
+        office: true,
+      }
     }
     case 'share': {
       if (!['Invited', 'Collecting', 'Corrections', 'AwaitingPayment'].includes(c.state))

@@ -1,3 +1,4 @@
+import { seedStudent } from './seed-student.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
@@ -94,27 +95,7 @@ export async function photoTests({
     return id
   }
   const admit = async (id) => {
-    const e = (await read(a)).enquiries.find((x) => x.id === id)
-    await ok(
-      call(
-        'enquiries/' + id,
-        a,
-        {
-          student: e.student,
-          guardian: e.guardian,
-          phone: e.phone,
-          email: e.email,
-          source: e.source,
-          grade: e.grade,
-          followUp: null,
-          note: e.note,
-          version: e.version,
-          contactRevision: e.contactRevision,
-          stage: 'Admitted',
-        },
-        'PATCH',
-      ),
-    )
+    await seedStudent({ db, scoped, sql }, id)
     return (await read(a)).students.find((s) => s.enquiryId === id)
   }
   const contactOf = async (id) => (await read(a)).crm.contacts.find((c) => c.lead === id).id

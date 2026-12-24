@@ -15,7 +15,10 @@ const receipt = {}
 async function desk(openTab) {
   const tab = await openTab()
   await tab.app('CRM')
-  await tab.open('Applications')
+  // Online applications are a tab of the Admissions desk.
+  await tab.open('Admissions')
+  await tab.page.getByRole('button', { name: 'Online applications', exact: true }).click()
+  await tab.page.getByRole('heading', { name: 'Applications', exact: true }).waitFor()
   return tab
 }
 const application = (page) => page.getByRole('button', { name: 'Open application of ' + applicant })
@@ -152,15 +155,21 @@ export default function admissionUseCases(useCase) {
     },
   )
 
-  useCase('ADM-05', 'Admit an applicant who accepted', async ({ openTab }) => {
+  useCase('ADM-05', 'Open the admission case of an applicant who accepted', async ({ openTab }) => {
     const { page, dialog, press, closed } = await desk(openTab)
     await page.getByRole('button', { name: 'Offers', exact: true }).first().click()
     await application(page).click()
     await dialog.getByText('Family accepted the offer', { exact: false }).waitFor()
-    await press('Admit as a student')
-    await dialog.getByText('Admitted as a student', { exact: false }).waitFor()
+    await press('Start the admission case')
+    await dialog.getByText('Admission case opened', { exact: false }).waitFor()
     await press('Close')
     await closed()
+    // The same family is now an admission case on the desk.
+    await page.getByRole('button', { name: 'Admission cases', exact: true }).click()
+    await page.getByRole('button', { name: 'All', exact: true }).click()
+    await page
+      .getByRole('button', { name: 'Open onboarding of ' + applicant })
+      .waitFor({ timeout: 20_000 })
   })
 
   useCase('ADM-06', 'Import students from a spreadsheet', async ({ openTab }) => {

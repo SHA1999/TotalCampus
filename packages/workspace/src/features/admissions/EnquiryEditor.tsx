@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Clock3, GraduationCap, Check } from 'lucide-react'
+import { Clock3, Check } from 'lucide-react'
 import {
   classOptions,
   type LeadTwin,
@@ -158,13 +158,7 @@ export function Editor({
                   consent: !!field('phone') && form.has('consent'),
                 },
               } satisfies Draft)
-            done(
-              stage === 'Admitted'
-                ? 'Student admitted. Fee and course assigned.'
-                : entry
-                  ? 'Lead updated'
-                  : 'Lead added',
-            )
+            done(entry ? 'Lead updated' : 'Lead added')
           } catch (err) {
             setError((err as Error).message)
             setSaving(false)
@@ -361,7 +355,8 @@ export function Editor({
                   name="stage"
                   value={stage}
                   onChange={(v) => setStage(v as Stage)}
-                  options={stages}
+                  // Admitted is set by the admission case once the student is created.
+                  options={stages.filter((x) => x !== 'Admitted' || entry?.stage === 'Admitted')}
                 />
               </label>
             )}
@@ -389,13 +384,6 @@ export function Editor({
             </label>
           </div>
         </fieldset>
-        {stage === 'Admitted' && !locked && (
-          <div className="notice">
-            <GraduationCap size={22} />
-            Confirming admission locks this lead, grants the class course and creates a ₹2,500 demo
-            fee.
-          </div>
-        )}
         {history.length > 0 && (
           <section className="history">
             <strong>Recent activity</strong>
@@ -433,13 +421,7 @@ export function Editor({
           {!locked && (
             <Button disabled={saving}>
               <Check size={16} />
-              {saving
-                ? 'Saving…'
-                : stage === 'Admitted'
-                  ? 'Confirm admission'
-                  : entry
-                    ? 'Save changes'
-                    : 'Add lead'}
+              {saving ? 'Saving…' : entry ? 'Save changes' : 'Add lead'}
             </Button>
           )}
         </footer>

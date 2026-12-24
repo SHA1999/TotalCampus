@@ -102,6 +102,13 @@ export function OnboardPage({ school }: { school: string }) {
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get('t') ?? ''
     setToken(t)
+    // Staff filling in the form at the office get a session in the address fragment, which
+    // never reaches a server. It moves into this tab and leaves the address.
+    const office = new URLSearchParams(window.location.hash.slice(1)).get('s')
+    if (office) {
+      sessionStorage.setItem('onboarding:' + school, office)
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    }
     const saved = sessionStorage.getItem('onboarding:' + school)
     if (saved) {
       setSession(saved)
