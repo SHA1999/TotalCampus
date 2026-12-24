@@ -14,13 +14,22 @@ import {
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { invalid, missing, Problem, requireAccess } from './base'
-import { chosenBranch } from './branches'
+import { chosenBranch, listBranches } from './branches'
 import { conflict } from './conflict'
+
+// Only a school with several branches hears about them.
+const nameTaken = async (tx: Tx) =>
+  new Problem(
+    409,
+    `This class already has a section with that name for this academic year${(await listBranches(tx)).length > 1 ? ' and branch' : ''}.`,
+  )
 
 export async function addSection(tx: Tx, input: unknown) {
   await requireAccess(tx, 'manageAcademics')
   const section = createSection.parse(input)
-  await chosenBranch(tx, section.branchId)
+  section.branchId = (await chosenBranch(tx, section.branchId))?.id
+  if (!section.branchId && !(await listBranches(tx)).find((b) => b.main)?.mine)
+    throw invalid('Choose the branch of this section.')
   const result =
     await tx.execute(sql`INSERT INTO campus.sections(school_id,id,year,grade,name,capacity,branch_id)
     VALUES(campus.school_ctx(),${section.id},${section.year},${section.grade},${section.name},${section.capacity},${section.branchId ?? null}::uuid)
@@ -31,11 +40,7 @@ export async function addSection(tx: Tx, input: unknown) {
         sql`SELECT year,grade,name,capacity,branch_id FROM campus.sections WHERE id=${section.id}`,
       )
     ).rows
-    if (!existing)
-      throw new Problem(
-        409,
-        'This class already has a section with that name for this academic year and branch.',
-      )
+    if (!existing) throw await nameTaken(tx)
     if (
       existing.year !== section.year ||
       existing.grade !== section.grade ||
@@ -69,11 +74,7 @@ export async function changeSection(tx: Tx, key: string, input: unknown) {
   if (old.version !== c.version) throw conflict()
   const used = await tx.execute(sql`SELECT 1 FROM campus.sections
     WHERE year=${old.year} AND grade=${old.grade} AND branch_id=${old.branch_id} AND name=${c.name} AND id<>${id}`)
-  if (used.rowCount)
-    throw new Problem(
-      409,
-      'This class already has a section with that name for this academic year and branch.',
-    )
+  if (used.rowCount) throw await nameTaken(tx)
   const taken = await seatsTaken(tx, id)
   if (c.capacity < taken)
     throw new Problem(

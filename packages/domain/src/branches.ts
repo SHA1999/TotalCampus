@@ -1,11 +1,14 @@
+import { randomUUID } from 'node:crypto'
 import { branchCommand, type Branch, type PublicBranch } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { invalid, Problem, requireAccess } from './base'
+import { changeOwner } from './assignment'
 import { conflict } from './conflict'
 
 export async function listBranches(tx: Tx): Promise<Branch[]> {
   const { rows } = await tx.execute(
-    sql`SELECT id,name,address,phone,main,active,version FROM campus.branches ORDER BY NOT main,NOT active,lower(name)`,
+    sql`SELECT id,name,address,phone,main,active,version,
+      coalesce(id=ANY(campus.my_branches()),true) AS mine FROM campus.branches ORDER BY NOT main,NOT active,lower(name)`,
   )
   return rows as Branch[]
 }
@@ -48,12 +51,22 @@ async function checkEmpty(tx: Tx, branch: Branch) {
     )
 }
 
-// Checks a branch that somebody chose. Nothing chosen is fine, because the database then fills in
-// the only branch, or leaves it open when there are several.
+// Checks a branch that somebody chose. Nothing chosen is fine: somebody who works at one branch gets
+// that one, and otherwise the database fills in the only branch, or leaves it open when there are several.
 export async function chosenBranch(tx: Tx, id: string | null | undefined) {
-  if (!id) return null
-  const branch = (await listBranches(tx)).find((b) => b.id === id)
+  if (id === null) return null
+  const all = await listBranches(tx)
+  if (!id) {
+    const own = all.filter((b) => b.mine)
+    return own.length === 1 && all.length > 1 ? own[0] : null
+  }
+  const branch = all.find((b) => b.id === id)
   if (!branch) throw invalid('Choose a branch of this school.')
+  if (!branch.mine)
+    throw new Problem(
+      403,
+      `You do not work at ${branch.name}. Ask an administrator to make this change.`,
+    )
   if (!branch.active) throw new Problem(409, `${branch.name} is closed. Choose another branch.`)
   return branch
 }
@@ -66,15 +79,52 @@ export async function joiningBranch(tx: Tx, lead: string) {
   return String(row.branch_id)
 }
 
+// Replaces the branches that somebody works at. An empty list means every branch.
+export async function saveStaffBranches(tx: Tx, login: string, ids: string[]) {
+  const all = await listBranches(tx)
+  if (ids.some((id) => !all.some((b) => b.id === id)))
+    throw invalid('Choose branches of this school.')
+  const list = sql`${sql.param([...new Set(ids)])}::uuid[]`
+  await tx.execute(
+    sql`DELETE FROM campus.staff_branches WHERE login=${login} AND NOT branch_id=ANY(${list})`,
+  )
+  await tx.execute(sql`INSERT INTO campus.staff_branches(school_id,login,branch_id)
+    SELECT campus.school_ctx(),${login},unnest(${list}) ON CONFLICT DO NOTHING`)
+  // Open leads they can no longer see go to somebody who can.
+  const { rows } = await tx.execute(sql`SELECT c.lead FROM campus.contacts c
+    JOIN campus.enquiries e ON (e.school_id,e.id)=(c.school_id,c.lead)
+    WHERE c.owner=${login} AND e.stage NOT IN ('Admitted','Lost') AND NOT campus.opens_lead(c.owner,c.lead) ORDER BY c.lead`)
+  for (const row of rows) await passOn(tx, String(row.lead), 'The owner works at other branches')
+}
+
+// Gives a lead to somebody who works at its branch, when its owner does not.
+async function passOn(tx: Tx, lead: string, note: string) {
+  const [next] = (
+    await tx.execute(sql`SELECT p.owner FROM campus.contacts c CROSS JOIN LATERAL campus.pick_owner(c.school_id,c.lead,c.owner) p
+      WHERE c.lead=${lead} AND NOT campus.opens_lead(c.owner,c.lead)`)
+  ).rows
+  if (next) await changeOwner(tx, lead, String(next.owner), 'Redistribution', note)
+}
+
 // Moves a lead, and its admission case if there is one, to a branch.
 export async function changeLeadBranch(tx: Tx, lead: string, id: string) {
-  const branch = await chosenBranch(tx, id)
-  await tx.execute(sql`UPDATE campus.enquiries SET branch_id=${id} WHERE id=${lead}`)
+  const branch = (await chosenBranch(tx, id))!
+  const moved = await tx.execute(
+    sql`UPDATE campus.enquiries SET branch_id=${id} WHERE id=${lead} AND branch_id IS DISTINCT FROM ${id}`,
+  )
+  if (!moved.rowCount) return branch
   // The lead decides the branch of its case, so a section chosen earlier may no longer fit.
   await tx.execute(sql`UPDATE campus.onboardings o SET section_id=NULL,version=version+1,updated=now()
     WHERE id=${lead} AND EXISTS(SELECT FROM campus.sections s
       WHERE (s.school_id,s.id)=(o.school_id,o.section_id) AND s.branch_id<>${id})`)
-  return branch!
+  // The fee can differ by branch, so a case that already has one works it out again.
+  await tx.execute(sql`INSERT INTO campus.workflow_jobs(school_id,instance_id,key,action,args,state,entry)
+    SELECT i.school_id,i.id,${'branch:' + randomUUID()},'onboarding.requote','{}'::jsonb,i.state,i.entry
+    FROM campus.onboardings o JOIN campus.workflow_instances i ON (i.school_id,i.subject_id)=(o.school_id,o.id)
+    WHERE o.lead_id=${lead} AND o.fee_quote IS NOT NULL AND i.state IN ('Submitted','Verifying','Review','AwaitingPayment')`)
+  // Somebody who does not work at the branch could no longer open the lead.
+  await passOn(tx, lead, branch.name)
+  return branch
 }
 
 // Public forms have no session, so the school comes from the address of the page.

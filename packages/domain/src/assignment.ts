@@ -104,6 +104,9 @@ export async function changeOwner(
   if (!contact) throw missing()
   const previous = String(contact.owner)
   if (previous === owner) return false
+  const [{ opens }] = (await tx.execute(sql`SELECT campus.opens_lead(${owner},${lead}) AS opens`))
+    .rows
+  if (!opens) throw new Problem(409, `${owner} does not work at the branch of this lead.`)
   await tx.execute(
     sql`UPDATE campus.contacts SET owner=${owner},revision=revision+1 WHERE lead=${lead}`,
   )

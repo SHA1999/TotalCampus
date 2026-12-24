@@ -5,6 +5,7 @@ import { CircleAlert, Clock, HandCoins, Plus, ReceiptText, Search, Wallet, X } f
 import { classTitle, billStatuses, type Billing, type FeePlan } from '@campus/contracts'
 import { Button, DatePicker, Pagination, Select, Tabs } from '@campus/ui'
 import { request } from '@campus/api-client'
+import { useBranches } from '@campus/workspace/features/branches/Branches'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
@@ -40,6 +41,7 @@ export function BillingPage() {
   const [issuing, setIssuing] = useState<FeePlan>()
   const [billId, setBillId] = useState<string>()
   const [planError, setPlanError] = useState('')
+  const { several, name: branchName } = useBranches()
   const [view, setView] = useState<string>('Bills')
   const [collecting, setCollecting] = useState(false)
   const [charging, setCharging] = useState(false)
@@ -159,6 +161,11 @@ export function BillingPage() {
                             </td>
                             <td data-label="Class">
                               {classTitle(plan.grade)} · {academicLabel(plan.year)}
+                              {several && (
+                                <small>
+                                  {plan.branchId ? branchName(plan.branchId) : 'All branches'}
+                                </small>
+                              )}
                             </td>
                             <td data-label="Charges" className="wrap">
                               {plan.items.map((item) => item.name).join(', ')}

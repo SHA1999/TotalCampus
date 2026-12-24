@@ -5,7 +5,7 @@ Open **ERP → Fee billing** to bill a class and record what families pay. Open 
 ## Bill a class
 
 1. Place students in a section from **Students**. A bill goes to each active student in the plan's class and academic year.
-2. In **Fee billing** choose **New fee plan**. Enter the class, the academic year and each charge with its income account.
+2. In **Fee billing** choose **New fee plan**. Enter the class, the academic year and each charge with its income account. In a school with several [branches](schools.md#fees-and-accounts), the plan is for one branch or for all.
 3. Choose **Issue bills**, name the term or month, and set the bill and due dates. Running the same term again bills only students who joined later.
 4. Open a bill to record a payment or give a concession. Part payments are allowed. An amount above the balance is rejected.
 5. Use **Print receipt** beside a payment. Use **Reverse** to correct a mistake. A bill can be cancelled once its payments and concessions are reversed.

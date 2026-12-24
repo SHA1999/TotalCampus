@@ -135,6 +135,8 @@ export const crmCommand = z.discriminatedUnion('action', [
     action: z.literal('staff'),
     ...staff,
     password: z.union([z.literal(''), credentials.shape.password]),
+    // The branches they work at. An empty list means every branch. Left out, it stays as it is.
+    branches: z.array(z.uuid().toLowerCase()).max(100).optional(),
   }),
   z.strictObject({
     action: z.literal('org'),
@@ -413,6 +415,8 @@ export type Member = {
   contractor?: boolean
   role: Role
   active: boolean
+  // Only for administrators, and only for people limited to some branches.
+  branches?: string[] | null
 }
 export type Contact = {
   id: string

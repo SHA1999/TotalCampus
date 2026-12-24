@@ -1035,6 +1035,12 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 **Example:** Maple Grove opens a second campus. The administrator renames **Main branch** to Baner and adds Kondapur with its address. Both branches now have a Class 11 section Q, shown as **Q, Baner** and **Q, Kondapur**. Ila Banerjee walks in, and the counsellor has to say which branch before the case opens. Ila's family then prefers Baner, so the counsellor changes the branch on the case. **Leads** can be narrowed to one branch, and the public forms ask families to choose.
 **Checks:** two branches cannot share a name. A school with one branch never sees a branch field.
 
+### ACC-12 Let someone work at one branch, with a fee plan of its own
+
+**Who:** Administrator, then the branch's own admissions and accounts person. **Where:** My apps → **Team access**, then CRM → **Leads** and ERP → **Fee billing**.
+**Example:** The administrator adds Kiran Rao and ticks Kondapur under **Branches**. Kiran sees Rishi Paul, who joins Kondapur, and cannot find Ila Banerjee, who joins Baner. Kiran adds the plan "Kondapur day scholar" for Class 11. Its branch is already Kondapur.
+**Checks:** somebody with no branch ticked sees every branch.
+
 ## Not covered by browser tests yet
 
 | Capability                                                                                         | Why                                                                                                  | Where it is tested instead                                                       |

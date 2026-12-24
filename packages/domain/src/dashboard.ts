@@ -48,7 +48,8 @@ export async function dashboard(tx: Tx, school: string): Promise<CRM> {
     messaging: await messagingOverview(tx),
     connections,
     team: await get(
-      sql`SELECT * FROM campus.directory() JOIN campus.app_directory() USING(login) WHERE NOT campus.own_contacts_only() OR login=campus.user_ctx() ORDER BY name`,
+      sql`SELECT *,(SELECT array_agg(b.branch_id) FROM campus.staff_branches b WHERE b.login=directory.login) AS branches
+        FROM campus.directory() JOIN campus.app_directory() USING(login) WHERE NOT campus.own_contacts_only() OR login=campus.user_ctx() ORDER BY name`,
     ),
     orgs: await get(sql`SELECT * FROM campus.organisations ORDER BY name`),
     fields: (await get(sql`SELECT name FROM campus.custom_fields ORDER BY name`)).map(

@@ -129,7 +129,7 @@ export async function branchTests({
     await ok(save(a, edit))
     await ok(save(a, edit))
     await fails(409, save(a, { ...edit, phone: '1' }), /changed/)
-    const { main: first, ...fields } = main
+    const { main: first, mine, ...fields } = main
     await ok(save(a, { ...fields, name: 'Baner' }))
     await fails(
       409,
@@ -180,7 +180,7 @@ export async function branchTests({
     assert.deepEqual(await at(main.id), [])
     // A branch with students stays open.
     const now = (await branches(a)).find((x) => x.id === kondapur.id)
-    const { main: first, ...fields } = now
+    const { main: first, mine, ...fields } = now
     await fails(409, save(a, { ...fields, active: false }), /still has 1 student/)
   })
 
@@ -400,5 +400,320 @@ export async function branchTests({
         ),
       ),
     )
+  })
+
+  await t.test('Staff who work at one branch open only its records', async () => {
+    const enter = async (login) =>
+      (await ok(call('login', null, { school: 'maple', login, password }))).token
+    const hired = async (login, role, fields = {}) => {
+      const person = { action: 'staff', login, name: login, active: true, password, role }
+      await ok(call('crm', a, { ...person, ...fields }))
+      return enter(login)
+    }
+    const limit = (login, role, ids) =>
+      call('crm', a, {
+        action: 'staff',
+        login,
+        name: login,
+        active: true,
+        password: '',
+        role,
+        branches: ids,
+      })
+    const child = { grade: 5 }
+    const here = lead({ ...child, student: 'Scope Kondapur', branchId: kondapur.id })
+    const there = lead({ ...child, student: 'Scope Baner', branchId: main.id })
+    const open = lead({ ...child, student: 'Scope Open' })
+    for (const e of [here, there, open]) await ok(call('enquiries', a, e))
+    let manager = await hired('branchmanager', 'CRM Manager')
+    // Without a choice, new staff see the whole school.
+    const names = async (token) =>
+      (await ok(call('leads?q=Scope', token))).rows.map((e) => e.student).sort()
+    assert.deepEqual(await names(manager), ['Scope Baner', 'Scope Kondapur', 'Scope Open'])
+    await fails(400, limit('branchmanager', 'CRM Manager', [randomUUID()]), /branches of this/)
+    await fails(
+      403,
+      call('crm', manager, {
+        action: 'staff',
+        login: 'branchmanager',
+        name: 'x',
+        active: true,
+        password: '',
+        role: 'CRM Manager',
+        branches: [],
+      }),
+    )
+    await ok(limit('branchmanager', 'CRM Manager', [kondapur.id]))
+    // A change to a person signs them out.
+    manager = await enter('branchmanager')
+    assert.deepEqual(await names(manager), ['Scope Kondapur', 'Scope Open'])
+    // Saving the person from a screen without branches keeps the limit.
+    await ok(limit('branchmanager', 'CRM Manager', undefined))
+    manager = await enter('branchmanager')
+    assert.deepEqual(await names(manager), ['Scope Kondapur', 'Scope Open'])
+    const team = (await read(a)).crm.team
+    assert.deepEqual(team.find((p) => p.login === 'branchmanager').branches, [kondapur.id])
+    assert.deepEqual((await branches(manager)).map((x) => [x.name, x.mine]).slice(0, 2), [
+      ['Baner', false],
+      ['Kondapur', true],
+    ])
+    // They cannot reach the other branch by ID, or add to it.
+    const { version } = await leadOf(a, there.id)
+    const edit = { ...there, stage: 'Contacted', version }
+    delete edit.id
+    await fails(404, call('enquiries/' + there.id, manager, edit, 'PATCH'))
+    await fails(
+      403,
+      call('enquiries', manager, lead({ branchId: main.id })),
+      /do not work at Baner/,
+    )
+    // Without a branch the lead goes to the only one they work at.
+    const added = lead({ student: 'Scope Added' })
+    await ok(call('enquiries', manager, added))
+    assert.equal((await leadOf(a, added.id)).branchId, kondapur.id)
+    const desk = (fields) =>
+      call('onboarding/walk-in', manager, {
+        id: randomUUID(),
+        student: 'Scope Desk',
+        guardian: 'Branch Parent',
+        phone: String(++phone),
+        email: '',
+        grade: 6,
+        ...fields,
+      })
+    // The desk is told about a lead at another branch instead of making a second one.
+    await fails(
+      409,
+      desk({ student: there.student, phone: there.phone }),
+      /already a lead with .* at another branch/,
+    )
+    const { twin } = await ok(
+      call('leads/twin', manager, { student: there.student, phone: there.phone, email: '' }),
+    )
+    assert.deepEqual([twin.student, twin.id], [there.student, null])
+    await ok(desk())
+    // Cases follow their lead.
+    for (const id of [here.id, there.id]) await ok(call('onboarding/start', a, { lead: id }))
+    for (let i = 0; i < 6; i++) await processEvents(worker, db)
+    const seen = await ok(call('onboarding/' + here.id, manager))
+    await fails(404, call('onboarding/' + there.id, manager))
+    await fails(
+      403,
+      call('onboarding/' + here.id, manager, {
+        action: 'branch',
+        version: seen.version,
+        branch: main.id,
+      }),
+      /do not work at Baner/,
+    )
+    await fails(404, call('onboarding/' + there.id, manager, { action: 'approve', version: 1 }))
+
+    // Owners: nobody holds a lead they cannot open.
+    const give = (id, owner) => call('crm', a, { action: 'reassign', leads: [id], owner, note: '' })
+    await fails(409, give(there.id, 'branchmanager'), /does not work at the branch/)
+    await ok(give(open.id, 'branchmanager'))
+    const ownerOf = async (id) => (await read(a)).crm.contacts.find((c) => c.lead === id).owner
+    const now = await leadOf(a, open.id)
+    const move = { ...open, branchId: main.id, stage: now.stage, version: now.version }
+    delete move.id
+    await ok(call('enquiries/' + open.id, a, move, 'PATCH'))
+    assert.notEqual(await ownerOf(open.id), 'branchmanager')
+    assert.deepEqual((await names(manager)).includes('Scope Open'), false)
+    // The same when a person is limited later.
+    await ok(give(there.id, 'branchcounsellor'))
+    await ok(limit('branchcounsellor', 'Counsellor', [kondapur.id]))
+    assert.notEqual(await ownerOf(there.id), 'branchcounsellor')
+
+    // Students, sections and their records in the ERP.
+    const erp = await hired('brancherp', 'ERP Admin', { branches: [kondapur.id] })
+    const mine = await student(a, { ...child, student: 'Scoped Kid One', branchId: kondapur.id })
+    const other = await student(a, { ...child, student: 'Scoped Kid Two', branchId: main.id })
+    const kids = async (token) =>
+      (await ok(call('students?q=Scoped%20Kid', token))).rows.map((s) => s.id)
+    assert.deepEqual(await kids(erp), [mine.id])
+    assert.equal((await kids(a)).length, 2)
+    await ok(call('erp/students/' + mine.studentId, erp))
+    await fails(404, call('erp/students/' + other.studentId, erp))
+    const sections = (await read(erp)).sections
+    assert.ok(sections.length && sections.every((s) => s.branchId === kondapur.id))
+    await fails(403, call('erp/sections', erp, section({ name: 'ZZ', branchId: main.id })))
+    const made = section({ name: 'ZY' })
+    await ok(call('erp/sections', erp, made))
+    assert.equal((await read(a)).sections.find((s) => s.id === made.id).branchId, kondapur.id)
+    const foreign = (await read(a)).sections.find((s) => s.branchId === main.id)
+    const placing = { sectionId: foreign.id, roll: 1, version: 0 }
+    await fails(404, call(`students/${mine.id}/placement`, erp, placing))
+    const talk = await ok(call('erp/messages/students?q=Scoped%20Kid', erp))
+    assert.ok(!JSON.stringify(talk).includes('Scoped Kid Two'))
+
+    // An administrator always sees the whole school, whatever is ticked.
+    const boss = await hired('branchboss', 'Admin', { branches: [kondapur.id] })
+    assert.ok((await names(boss)).includes('Scope Baner'))
+    // No ticks means every branch again.
+    await ok(limit('branchmanager', 'CRM Manager', []))
+    manager = await enter('branchmanager')
+    assert.ok((await names(manager)).includes('Scope Baner'))
+    await ok(limit('branchmanager', 'CRM Manager', [kondapur.id]))
+    // A change to a person signs them out.
+    manager = await enter('branchmanager')
+    // The other school's branches cannot be used, even with the same ID.
+    await fails(
+      400,
+      call('crm', b, {
+        action: 'staff',
+        login: 'hillstaff',
+        name: 'Hill',
+        active: true,
+        password,
+        role: 'Counsellor',
+        branches: [main.id],
+      }),
+    )
+  })
+
+  await t.test('A fee plan is for one branch or for all, and nobody is billed twice', async () => {
+    const year = 2043
+    for (const [name, branchId] of [
+      ['Fee Baner', main.id],
+      ['Fee Kondapur', kondapur.id],
+    ]) {
+      const s = await student(a, { student: name, grade: 8, branchId })
+      const room = section({ year, grade: 8, branchId })
+      await ok(call('erp/sections', a, room))
+      const place = { sectionId: room.id, roll: 1, version: 0 }
+      await ok(call(`students/${s.id}/placement`, a, place))
+    }
+    const plan = (amount, branchId = null) => ({
+      id: randomUUID(),
+      name: 'Branch term fee',
+      year,
+      grade: 8,
+      items: [{ name: 'Tuition', account: '4000', amount }],
+      instalments: [],
+      lateFee: null,
+      lateAfter: 0,
+      branchId,
+    })
+    const everyone = plan(100000)
+    const local = plan(80000, kondapur.id)
+    const add = (body, token = a) => call('erp/fee-plans', token, body)
+    await ok(add(everyone))
+    await ok(add(local))
+    await ok(add(local))
+    await fails(409, add({ ...local, branchId: main.id }))
+    await fails(409, add(plan(1000)))
+    await fails(409, add(plan(1000, kondapur.id)))
+    await fails(400, add(plan(1000, randomUUID())), /of this school/)
+    await fails(400, call('erp/fee-plans', b, plan(1000, main.id)), /of this school/)
+    const issue = (p, label, token = a) =>
+      call(`erp/fee-plans/${p.id}/issue`, token, {
+        requestId: randomUUID(),
+        label,
+        posted: indiaToday(),
+        due: indiaToday(),
+      })
+    const billed = async (label, token = a) =>
+      Object.fromEntries(
+        (await ok(call('erp/billing?q=' + encodeURIComponent(label), token))).bills
+          .filter((x) => x.student.startsWith('Fee '))
+          .map((x) => [x.student, x.amount]),
+      )
+    await ok(issue(everyone, 'Shared term'))
+    assert.deepEqual(await billed('Shared term').then((x) => x['Fee Kondapur']), undefined)
+    assert.equal((await billed('Shared term'))['Fee Baner'], 100000)
+    await ok(issue(local, 'Shared term'))
+    assert.deepEqual(await billed('Shared term'), { 'Fee Baner': 100000, 'Fee Kondapur': 80000 })
+    await fails(409, issue(local, 'Shared term'), /already has/)
+
+    // An accountant of one branch collects there, and sees no bill of another branch.
+    await ok(
+      call('crm', a, {
+        action: 'staff',
+        login: 'branchaccounts',
+        name: 'Branch Accounts',
+        active: true,
+        password,
+        role: 'Accounts Manager',
+        branches: [kondapur.id],
+      }),
+    )
+    const { token } = await ok(
+      call('login', null, { school: 'maple', login: 'branchaccounts', password }),
+    )
+    assert.deepEqual(await billed('Shared term', token), { 'Fee Kondapur': 80000 })
+    const all = (await ok(call('erp/billing?q=Shared%20term', a))).bills
+    const theirs = all.find((x) => x.student === 'Fee Baner')
+    await fails(404, call('erp/bills/' + theirs.id, token))
+    const pay = (id, by) =>
+      call(`erp/bills/${id}/payments`, by, {
+        requestId: randomUUID(),
+        amount: 50000,
+        kind: 'Payment',
+        method: 'Cash',
+        reference: '',
+        posted: indiaToday(),
+      })
+    const reached = await pay(theirs.id, token)
+    assert.equal(reached.status, 404, JSON.stringify(reached.data))
+    const own = all.find((x) => x.student === 'Fee Kondapur')
+    const paid = await pay(own.id, token)
+    assert.ok([200, 201].includes(paid.status), JSON.stringify(paid.data))
+    await fails(400, add({ ...plan(1000), name: 'Everywhere' }, token), /one of your branches/)
+    await fails(403, add({ ...plan(1000, main.id), name: 'Elsewhere' }, token))
+    // The accounts stay together: both amounts are in one income account.
+    const { accounts } = await ok(call(`erp/ledger?year=${new Date().getFullYear()}`, token))
+    assert.ok(accounts.find((x) => x.code === '4000'))
+  })
+
+  await t.test('The admission fee is the one of the branch, also after a change', async () => {
+    const enquiry = lead({ student: 'Fee By Branch', grade: 7, branchId: kondapur.id })
+    await ok(call('enquiries', a, enquiry))
+    await ok(call('onboarding/start', a, { lead: enquiry.id }))
+    for (let i = 0; i < 6; i++) await processEvents(worker, db)
+    const caseNow = () => ok(call('onboarding/' + enquiry.id, a))
+    const { year } = await caseNow()
+    const plan = (amount, branchId) => ({
+      id: randomUUID(),
+      name: 'Admission fee by branch',
+      year,
+      grade: 7,
+      items: [{ name: 'Admission', account: '4000', amount }],
+      instalments: [],
+      lateFee: null,
+      lateAfter: 0,
+      branchId,
+    })
+    await ok(call('erp/fee-plans', a, plan(310000, kondapur.id)))
+    await ok(call('erp/fee-plans', a, plan(290000, main.id)))
+    // The case has sent its form and has a fee.
+    await scoped(db, { school: 'maple', user: 'automation' }, async (tx) => {
+      const quoted = JSON.stringify({ plan: 'x', total: 310000, net: 310000, lines: [] })
+      await tx.execute(
+        sql`UPDATE campus.onboardings SET fee_quote=${quoted}::jsonb,version=version+1 WHERE id=${enquiry.id}`,
+      )
+      await tx.execute(
+        sql`UPDATE campus.workflow_instances SET state='Review' WHERE subject_id=${enquiry.id}`,
+      )
+    })
+    const c = await caseNow()
+    await ok(
+      call('onboarding/' + enquiry.id, a, {
+        action: 'branch',
+        version: c.version,
+        branch: main.id,
+      }),
+    )
+    for (let i = 0; i < 6; i++) await processEvents(worker, db)
+    assert.equal((await caseNow()).feeNet, 290000)
+    const back = await caseNow()
+    await ok(
+      call('onboarding/' + enquiry.id, a, {
+        action: 'branch',
+        version: back.version,
+        branch: kondapur.id,
+      }),
+    )
+    for (let i = 0; i < 6; i++) await processEvents(worker, db)
+    assert.equal((await caseNow()).feeNet, 310000)
   })
 }

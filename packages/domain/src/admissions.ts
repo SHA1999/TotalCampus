@@ -41,10 +41,10 @@ export async function create(tx: Tx, input: Draft) {
     const twin = await findTwin(tx, { ...e, email }, e.id)
     if (twin) throw new Problem(409, `${twin.student} is already a lead with ${twin.owner}.`)
   }
-  await chosenBranch(tx, e.branchId)
+  const branch = (await chosenBranch(tx, e.branchId))?.id ?? null
   const result = await tx.execute(sql`INSERT INTO campus.enquiries
  (school_id,id,student,guardian,grade,source,phone,follow_up,note,profile,referred_by,branch_id)
- VALUES(campus.school_ctx(),${e.id},${e.student},${e.guardian},${e.grade},${e.source},${e.phone},${e.followUp},${e.note},${JSON.stringify(e.profile ?? {})}::jsonb,${e.referredBy ?? ''},${e.branchId ?? null}::uuid)
+ VALUES(campus.school_ctx(),${e.id},${e.student},${e.guardian},${e.grade},${e.source},${e.phone},${e.followUp},${e.note},${JSON.stringify(e.profile ?? {})}::jsonb,${e.referredBy ?? ''},${branch}::uuid)
  ON CONFLICT(school_id,id) DO NOTHING RETURNING id`)
   if (result.rowCount) {
     if (email || e.contact)

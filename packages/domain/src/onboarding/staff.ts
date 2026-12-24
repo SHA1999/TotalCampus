@@ -346,6 +346,16 @@ export async function admitWalkIn(tx: Tx, input: unknown) {
     }
     return { id: lead, existing: true }
   }
+  // Somebody who works at one branch does not see the family's lead at another.
+  const [{ limited }] = (
+    await tx.execute(sql`SELECT campus.my_branches() IS NOT NULL AS limited`)
+  ).rows
+  const elsewhere = limited ? await findTwin(tx, w) : undefined
+  if (elsewhere)
+    throw new Problem(
+      409,
+      `${w.student} is already a lead with ${elsewhere.owner} at another branch. Ask them to open the admission.`,
+    )
   await createLead(tx, {
     id: w.id,
     student: w.student,
@@ -382,7 +392,7 @@ async function deskBranch(tx: Tx, branch: string | null, section: string | null)
       .rows
     if (s) return (await chosenBranch(tx, String(s.branch_id)))!.id
   }
-  const open = (await listBranches(tx)).filter((b) => b.active)
+  const open = (await listBranches(tx)).filter((b) => b.active && b.mine)
   if (open.length > 1) throw invalid('Choose the branch the student joins.')
   return open[0].id
 }

@@ -12,6 +12,7 @@ import {
 import { Button, DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { branchOptions, useBranches } from '@campus/workspace/features/branches/Branches'
 import '../shop/shop.css'
 import { GstSelect, useGst } from './GstSelect'
 import { exactMoney } from '@campus/workspace/lib/format'
@@ -50,6 +51,7 @@ export function PlanDialog({
 }) {
   const { token } = useWorkspace()
   const taxed = useGst()
+  const { open, several, limited } = useBranches()
   const next = useRef(1)
   const first = accounts[0]?.code ?? ''
   const [rows, setRows] = useState<Row[]>([
@@ -77,6 +79,7 @@ export function PlanDialog({
           name: String(form.get('name')),
           year: Number(form.get('year')),
           grade: Number(form.get('grade')),
+          branchId: String(form.get('branch') || '') || null,
           items: rows.map((row) => ({
             name: row.name,
             account: row.account,
@@ -120,6 +123,25 @@ export function PlanDialog({
           options={classOptions}
         />
       </label>
+      {several && (
+        <label className="full">
+          Branch
+          <Select
+            name="branch"
+            label="Branch"
+            required={limited}
+            defaultValue={limited && open.length === 1 ? open[0].id : undefined}
+            placeholder={limited ? 'Select branch' : 'All branches'}
+            options={[
+              ...(limited ? [] : [{ value: '', label: 'All branches' }]),
+              ...branchOptions(open),
+            ]}
+          />
+          <small>
+            A plan for one branch replaces a plan with the same name for all branches there.
+          </small>
+        </label>
+      )}
       <div className="full finance-lines">
         {rows.map((row, i) => (
           <div

@@ -6,6 +6,7 @@ import type { EditorModel } from './useEditor'
 export function StaffFields({ model }: { model: EditorModel }) {
   const { kind, staff, check } = model
   const { sso, data } = useWorkspace()
+  const { branches } = data
   return (
     <>
       {kind === 'staff' && (
@@ -59,6 +60,25 @@ export function StaffFields({ model }: { model: EditorModel }) {
                 </label>
               ))}
           </fieldset>
+          {branches.length > 1 && (
+            <fieldset className="full role-grid">
+              <legend>Branches</legend>
+              {branches.map((b) => (
+                <label key={b.id} className="check">
+                  <Checkbox
+                    name="branches"
+                    value={b.id}
+                    defaultChecked={staff?.branches?.includes(b.id) ?? false}
+                  />
+                  {b.name}
+                </label>
+              ))}
+              <small className="full">
+                Tick where they work, and they see only those branches’ leads, admissions and
+                students. With none ticked they see every branch. School admins always do.
+              </small>
+            </fieldset>
+          )}
           <label>
             {staff ? 'Reset password (optional)' : 'Password'}
             {sso && <small>Temporary. They choose their own when they next sign in.</small>}

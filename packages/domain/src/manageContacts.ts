@@ -50,6 +50,12 @@ export async function manageContacts(
       ).rows
       if (!old) throw missing()
       if (c.revision !== old.revision) throw conflict()
+      if (old.lead && old.owner !== c.owner) {
+        const [{ opens }] = (
+          await tx.execute(sql`SELECT campus.opens_lead(${c.owner},${old.lead}) AS opens`)
+        ).rows
+        if (!opens) throw invalid(`${c.owner} does not work at the branch of this lead.`)
+      }
       if (old.lead && (old.phone !== c.phone || old.name !== c.name))
         throw invalid('Change guardian name or phone from Leads.')
       await tx.execute(

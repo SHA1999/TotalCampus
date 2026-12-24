@@ -35,9 +35,27 @@ An administrator adds and renames branches on **My apps → Branches** (`/access
 
 The first branch cannot be closed. Another branch can be closed once it has no current students. It then keeps its records and takes no new ones.
 
-All staff see all branches. Fee plans, accounts, receipt numbers and admission numbers are shared by the whole school. For branches with separate books, add separate schools.
+### Who sees which branch
 
-Migration `068_school_branches.sql` adds `campus.branches` and puts existing records in the main branch. `GET` and `POST /school/branches` list and save them. Only an administrator can save. The [branch checks](../tests/branch-checks.mjs) cover the rules.
+Staff see every branch until an administrator limits them. **Team access** has a **Branches** list on each person once the school has several. Tick the branches where they work. With none ticked they see all of them. School admins always see the whole school.
+
+Somebody who is limited:
+
+- Sees the leads, admission cases, applications, students, sections, attendance, marks, messages and bills of their branches only. A lead whose branch is not decided is open to everyone, so nobody misses it.
+- Cannot add to or move records to another branch. A new lead or section of theirs goes to their branch when they have only one.
+- Is told when a family at the desk already has a lead at another branch, and who has it. They cannot open that lead.
+
+A lead always belongs to somebody who can open it. Automatic assignment skips people who work elsewhere. When a lead moves to another branch, or a person's branches change, open leads they can no longer see go to the next person who can.
+
+### Fees and accounts
+
+A fee plan is for one branch or for all of them. A plan for one branch takes the place of a plan with the same name, class and year for all branches, so nobody is billed twice. The admission fee comes from the branch's own admission plan when there is one. When the branch of a case changes before the family pays, the fee is worked out again.
+
+The books are shared. The ledger, reports, receipt numbers and admission numbers cover the whole school, and accounts staff see the totals of all branches. Transport and hostel lists are shared as well. For branches with separate books, add separate schools.
+
+### In the code
+
+Migration `068_school_branches.sql` adds `campus.branches` and puts existing records in the main branch. `GET` and `POST /school/branches` list and save them. Only an administrator can save. Migration `069_branch_access.sql` adds `campus.staff_branches`, the restrictive row security policies `own_branches`, and `fee_plans.branch_id`. A new table about a lead or a student needs an `own_branches` policy too, and a new `SECURITY DEFINER` function that reads one must ask `campus.sees_student` or `campus.opens_lead`. The [branch checks](../tests/branch-checks.mjs) cover the rules.
 
 ## The directory
 

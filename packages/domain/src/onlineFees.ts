@@ -470,6 +470,11 @@ export async function refundOrder(tx: Tx, key: string, input: unknown, gateway =
       sql`SELECT bill_id,amount::float8,(SELECT student_id FROM campus.fee_bills b WHERE (b.school_id,b.id)=(p.school_id,p.bill_id)) AS student
         FROM campus.fee_payments p WHERE receipt_id=${order.receipt_id} AND reversal_entry IS NULL ORDER BY bill_id`,
     )
+    if (rows.some((row) => !row.student))
+      throw new Problem(
+        409,
+        'This payment also covers a student at another branch. Ask someone who works at every branch to refund it.',
+      )
     amount = rows.reduce((sum, row) => sum + Number(row.amount), 0) + advanceLeft
     lines = rows.map((row) => ({
       account: receivable,

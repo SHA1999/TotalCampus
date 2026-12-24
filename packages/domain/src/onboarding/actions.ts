@@ -231,10 +231,12 @@ async function remind(ctx: JobContext) {
 }
 
 // The admission fee comes from an active fee plan for the class and year whose name says Admission.
+// A plan for the student's own branch comes before one for every branch.
 export async function quoteFee(tx: Tx, c: CaseRow) {
   const [plan] = (
     await tx.execute(sql`SELECT id,name FROM campus.fee_plans WHERE active AND year=${c.year} AND grade=${c.grade}
-      AND name ILIKE '%admission%' ORDER BY lower(name) LIMIT 1`)
+      AND (branch_id IS NULL OR branch_id=(SELECT e.branch_id FROM campus.enquiries e WHERE e.id=${c.lead_id}))
+      AND name ILIKE '%admission%' ORDER BY branch_id IS NULL,lower(name) LIMIT 1`)
   ).rows
   let quote: Omit<FeeQuote, 'lines'> & {
     planId?: string
@@ -280,6 +282,20 @@ async function quote(ctx: JobContext) {
       WHERE lead=${c.lead_id} AND stage='Won' AND amount=0`)
   if (!q.plan) return `No admission fee plan for ${classTitle(c.grade)}. No payment is needed.`
   return `Admission fee ${rupees(net)}${c.concession ? ' after a concession of ' + rupees(Number(c.concession)) : ''}`
+}
+
+// Somebody changed the branch after the fee was worked out.
+async function requote(ctx: JobContext) {
+  const { tx } = ctx
+  const c = await caseOf(tx, ctx.instance.subjectId, true)
+  const paid = await tx.execute(
+    sql`SELECT 1 FROM campus.payment_orders WHERE onboarding_id=${c.id} AND status='Paid'`,
+  )
+  if (c.receipt_id || paid.rowCount) return 'Already paid, so the fee stays as it was'
+  const summary = await quote(ctx)
+  if (c.state === 'AwaitingPayment' && Number(c.fee_net ?? 0) !== Number(ctx.instance.facts.feeNet))
+    await requestPayment(ctx)
+  return summary
 }
 
 async function verify(ctx: JobContext) {
@@ -766,6 +782,7 @@ export function registerOnboarding() {
     'onboarding.message': message,
     'onboarding.remind': remind,
     'onboarding.quote': quote,
+    'onboarding.requote': requote,
     'onboarding.verify': verify,
     'onboarding.requestPayment': (ctx) => requestPayment(ctx),
     'onboarding.payReminder': payReminder,

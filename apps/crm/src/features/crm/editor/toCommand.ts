@@ -51,6 +51,7 @@ export function toCommand(
         active: f.has('active'),
         password: String(f.get('password')),
         name,
+        branches: f.getAll('branches').map(String),
       }
       break
     case 'contact':

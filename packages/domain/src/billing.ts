@@ -1,3 +1,4 @@
+import { chosenBranch, listBranches } from './branches'
 import { randomUUID } from 'node:crypto'
 import {
   billQuery,
@@ -53,7 +54,8 @@ export async function billing(tx: Tx, input: unknown): Promise<Billing> {
   const pageSize = 12
   const { rows: plans } = await tx.execute(sql`SELECT p.id,p.year,p.grade,p.name,p.active,p.version,
       (SELECT sum(i.amount)::float8 FROM campus.fee_plan_items i WHERE (i.school_id,i.plan_id)=(p.school_id,p.id)) AS total,
-      (SELECT count(*)::int FROM campus.annual_enrolments a WHERE a.active AND (a.school_id,a.year,a.grade)=(p.school_id,p.year,p.grade)) AS students,
+      (SELECT count(*)::int FROM campus.annual_enrolments a WHERE a.active AND (a.school_id,a.year,a.grade)=(p.school_id,p.year,p.grade)
+        AND ${billedBy}) AS students,
       (SELECT jsonb_agg(jsonb_build_object('name',i.name,'account',i.account,'amount',i.amount,'gst',i.gst,'goods',
           (SELECT coalesce(jsonb_agg(jsonb_build_object('productId',g.product_id,'name',k.name,'quantity',g.quantity) ORDER BY k.name),'[]')
             FROM campus.fee_plan_goods g JOIN campus.sale_products k ON (k.school_id,k.id)=(g.school_id,g.product_id)
@@ -61,7 +63,7 @@ export async function billing(tx: Tx, input: unknown): Promise<Billing> {
         FROM campus.fee_plan_items i WHERE (i.school_id,i.plan_id)=(p.school_id,p.id)) AS items,
       (SELECT coalesce(jsonb_agg(jsonb_build_object('line',x.line,'label',x.label,'due',x.due,'share',x.share) ORDER BY x.line),'[]')
         FROM campus.fee_instalments x WHERE (x.school_id,x.plan_id)=(p.school_id,p.id)) AS instalments,
-      p.late_fee AS "lateFee",p.late_after AS "lateAfter"
+      p.late_fee AS "lateFee",p.late_after AS "lateAfter",p.branch_id AS "branchId"
       FROM campus.fee_plans p ORDER BY p.active DESC,p.year DESC,p.grade,p.name`)
   const { rows: accounts } = await tx.execute(
     sql`SELECT code,name FROM campus.accounts WHERE active AND type='Income' ORDER BY code`,
@@ -158,9 +160,21 @@ export async function billDetail(tx: Tx, key: string): Promise<BillDetail> {
   } as unknown as BillDetail
 }
 
+// The students (a) that a fee plan (p) bills. A plan for one branch bills only its students. It also
+// takes the place of a plan with the same name for every branch, so nobody is billed twice.
+const billedBy = sql.raw(`(p.branch_id IS NULL OR a.branch_id=p.branch_id)
+  AND NOT (p.branch_id IS NULL AND EXISTS(SELECT FROM campus.fee_plans o WHERE o.active AND lower(o.name)=lower(p.name)
+    AND (o.school_id,o.year,o.grade,o.branch_id)=(p.school_id,p.year,p.grade,a.branch_id)))`)
+// The plan itself and the plans it replaces or that replace it. A bill from one of them counts for all.
+const samePlans = sql.raw(`SELECT o.id FROM campus.fee_plans o
+  WHERE (o.school_id,o.year,o.grade,lower(o.name))=(p.school_id,p.year,p.grade,lower(p.name))`)
+
 export async function addFeePlan(tx: Tx, input: unknown) {
   await requireAccess(tx, 'payment')
   const c = feePlanCommand.parse(input)
+  await chosenBranch(tx, c.branchId)
+  if (!c.branchId && (await listBranches(tx)).some((b) => !b.mine))
+    throw invalid('Choose one of your branches for this plan.')
   const { rows } = await tx.execute(
     sql`SELECT code FROM campus.accounts WHERE active AND type='Income'`,
   )
@@ -180,12 +194,12 @@ export async function addFeePlan(tx: Tx, input: unknown) {
       throw invalid('Choose uniforms and books that the school still sells.')
   }
   const added =
-    await tx.execute(sql`INSERT INTO campus.fee_plans(school_id,id,year,grade,name,actor,late_fee,late_after)
-    VALUES(campus.school_ctx(),${c.id},${c.year},${c.grade},${c.name},campus.user_ctx(),${c.lateFee},${c.lateAfter})
+    await tx.execute(sql`INSERT INTO campus.fee_plans(school_id,id,year,grade,name,actor,late_fee,late_after,branch_id)
+    VALUES(campus.school_ctx(),${c.id},${c.year},${c.grade},${c.name},campus.user_ctx(),${c.lateFee},${c.lateAfter},${c.branchId}::uuid)
     ON CONFLICT DO NOTHING RETURNING id`)
   if (!added.rowCount) {
     const [old] = (
-      await tx.execute(sql`SELECT p.year,p.grade,p.name,p.late_fee,p.late_after,
+      await tx.execute(sql`SELECT p.year,p.grade,p.name,p.late_fee,p.late_after,p.branch_id,
         (SELECT jsonb_agg(jsonb_build_array(i.name,i.account,i.amount,i.gst,
           (SELECT coalesce(jsonb_agg(jsonb_build_array(g.product_id,g.quantity) ORDER BY g.product_id),'[]') FROM campus.fee_plan_goods g
             WHERE (g.school_id,g.plan_id,g.item_line)=(i.school_id,i.plan_id,i.line))) ORDER BY i.line)
@@ -215,7 +229,8 @@ export async function addFeePlan(tx: Tx, input: unknown) {
         old.instalments,
         old.late_fee,
         old.late_after,
-      ) !== digest(c.year, c.grade, c.name, items, instalments, c.lateFee, c.lateAfter)
+        old.branch_id,
+      ) !== digest(c.year, c.grade, c.name, items, instalments, c.lateFee, c.lateAfter, c.branchId)
     )
       throw new Problem(409, 'This request ID is already in use.')
     return { id: c.id }
@@ -385,10 +400,11 @@ export async function issuePlan(tx: Tx, key: string, input: unknown) {
     throw new Problem(409, 'An income account in this plan is inactive.')
   const { rows: pupils } =
     await tx.execute(sql`SELECT a.id,a.student_id,EXISTS(SELECT FROM campus.fee_bills b WHERE (b.school_id,b.enrolment_id)=(a.school_id,a.id)
-        AND b.plan_id=${planId} AND lower(b.label)=lower(${c.label}) AND b.cancel_entry IS NULL) AS billed,
+        AND b.plan_id IN (${samePlans}) AND lower(b.label)=lower(${c.label}) AND b.cancel_entry IS NULL) AS billed,
         EXISTS(SELECT FROM campus.fee_bills b JOIN campus.fee_bill_goods g ON (g.school_id,g.bill_id)=(b.school_id,b.id)
-          WHERE (b.school_id,b.enrolment_id)=(a.school_id,a.id) AND b.plan_id=${planId} AND b.cancel_entry IS NULL) AS supplied
-      FROM campus.annual_enrolments a WHERE a.active AND a.year=${plan.year} AND a.grade=${plan.grade} ORDER BY a.created,a.id`)
+          WHERE (b.school_id,b.enrolment_id)=(a.school_id,a.id) AND b.plan_id IN (${samePlans}) AND b.cancel_entry IS NULL) AS supplied
+      FROM campus.fee_plans p JOIN campus.annual_enrolments a ON (a.school_id,a.year,a.grade)=(p.school_id,p.year,p.grade)
+      WHERE p.id=${planId} AND a.active AND ${billedBy} ORDER BY a.created,a.id`)
   if (!pupils.length)
     throw new Problem(409, 'No students are placed in this class and academic year yet.')
   const due = pupils.filter((pupil) => !pupil.billed)

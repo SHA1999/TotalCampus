@@ -1,6 +1,7 @@
 import { Plus, Phone, MessageCircle, Mail, Settings2 } from 'lucide-react'
 import { automationLogin } from '@campus/contracts'
 import { Button } from '@campus/ui'
+import { useBranches } from '@campus/workspace/features/branches/Branches'
 import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
 import { pretty } from '@campus/workspace/lib/format'
 import type { CRMModel } from './useCRM'
@@ -10,6 +11,7 @@ import { CaptureTab } from './CaptureTab'
 
 export function SettingsView({ model }: { model: CRMModel }) {
   const { data, crm, admin, tab, edit, remove, group } = model
+  const { name: branchName } = useBranches()
   const manager =
     admin || crm.team.some((t) => t.login === crm.login && t.profiles?.includes('CRM Manager'))
   return (
@@ -234,6 +236,9 @@ export function SettingsView({ model }: { model: CRMModel }) {
                   {t.login}
                   {t.login === automationLogin &&
                     ' · Runs school workflows. Nobody can sign in as it.'}
+                  {t.branches?.length
+                    ? ' · ' + t.branches.map((id) => branchName(id)).join(', ')
+                    : ''}
                 </small>
               </div>
               <div className="entry-actions member-actions">

@@ -8,7 +8,10 @@ export function useBranches() {
   const { branches } = useWorkspace().data
   return {
     branches,
-    open: branches.filter((b) => b.active),
+    // Where this person can add leads, sections and students.
+    open: branches.filter((b) => b.active && b.mine),
+    mine: branches.filter((b) => b.mine),
+    limited: branches.some((b) => !b.mine),
     several: branches.length > 1,
     name: (id: string | null | undefined) =>
       branches.find((b) => b.id === id)?.name ?? 'Not chosen',
@@ -18,7 +21,7 @@ export function useBranches() {
 // The open branches, and the one a record already has even when it is closed now.
 export const branchOptions = (branches: Branch[], current?: string | null) =>
   branches
-    .filter((b) => b.active || b.id === current)
+    .filter((b) => (b.active && b.mine) || b.id === current)
     .map((b) => ({ value: b.id, label: b.active ? b.name : `${b.name} (closed)` }))
 
 export const allBranches = 'All branches'
@@ -32,7 +35,7 @@ export function BranchFilter({
   // Leads can wait for somebody to choose their branch.
   undecided?: boolean
 }) {
-  const { branches, several } = useBranches()
+  const { mine, several } = useBranches()
   if (!several) return null
   return (
     <Select
@@ -41,7 +44,7 @@ export function BranchFilter({
       onChange={onChange}
       options={[
         allBranches,
-        ...branches.map((b) => ({ value: b.id, label: b.name })),
+        ...mine.map((b) => ({ value: b.id, label: b.name })),
         ...(undecided ? [{ value: 'none', label: 'Branch not chosen' }] : []),
       ]}
     />

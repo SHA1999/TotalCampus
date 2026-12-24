@@ -1,3 +1,4 @@
+import { saveStaffBranches } from './branches'
 import { sql, type Tx } from '@campus/database'
 import { automationLogin, crmCommand } from '@campus/contracts'
 import { event, missing, denied, writable, invalid } from './base'
@@ -94,6 +95,7 @@ export async function command(tx: Tx, input: unknown) {
       await tx.execute(
         sql`SELECT campus.save_staff(${c.login},${c.name},ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(profiles)}::jsonb)),${c.active},${digest})`,
       )
+      if (c.branches) await saveStaffBranches(tx, c.login, c.branches)
       break
     }
     case 'org':

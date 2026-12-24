@@ -203,7 +203,7 @@ async function checkStudents(
   office: boolean,
 ) {
   const branches = await listBranches(tx)
-  const open = branches.filter((b) => b.active)
+  const open = branches.filter((b) => b.active && b.mine)
   // Empty when the row does not say which of several branches the student is at.
   const findBranch = (raw: Record<string, string>) => {
     const written = squash(get(raw, 'branch'))

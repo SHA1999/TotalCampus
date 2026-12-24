@@ -23,6 +23,8 @@ export type BranchCommand = z.input<typeof branchCommand>
 export type Branch = z.infer<typeof branchCommand> & {
   // Records belong here when nobody chose a branch. It cannot be closed.
   main: boolean
+  // Whether the person asking works there. Somebody without a limit works at every branch.
+  mine: boolean
 }
 // A branch on a form that a family opens without signing in.
 export type PublicBranch = Pick<Branch, 'id' | 'name' | 'address'>

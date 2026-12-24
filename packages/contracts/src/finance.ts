@@ -50,6 +50,8 @@ export const feePlanCommand = z.strictObject({
   id: requestId,
   year: z.number().int().min(2000).max(2100),
   grade: gradeNumber,
+  // One branch, or every branch when empty.
+  branchId: z.uuid().toLowerCase().nullable().default(null),
   name,
   items: z
     .array(
@@ -199,6 +201,8 @@ export type FeePlan = {
   id: string
   year: number
   grade: number
+  // Null is for every branch.
+  branchId: string | null
   name: string
   active: boolean
   version: number

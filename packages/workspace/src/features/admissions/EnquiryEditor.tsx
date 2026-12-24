@@ -273,7 +273,13 @@ export function Editor({
                   name="branch"
                   label="Branch"
                   placeholder="Not decided yet"
-                  defaultValue={entry?.branchId ?? undefined}
+                  defaultValue={
+                    entry
+                      ? (entry.branchId ?? undefined)
+                      : branches.open.length === 1
+                        ? branches.open[0].id
+                        : undefined
+                  }
                   options={branchOptions(branches.branches, entry?.branchId)}
                 />
               </label>

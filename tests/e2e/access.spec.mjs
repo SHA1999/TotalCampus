@@ -392,7 +392,10 @@ export default function accessUseCases(useCase) {
       await dialog.getByRole('button', { name: 'Create section' }).click()
       await closed()
     }
-    await see('Class 11 · Q, Kondapur')
+    await page.getByRole('combobox', { name: 'Filter section' }).click()
+    for (const branch of ['Baner', 'Kondapur'])
+      await page.getByRole('option', { name: new RegExp('Q, ' + branch) }).waitFor()
+    await page.keyboard.press('Escape')
     // The desk says which branch, and offers only that branch's sections.
     await press('Apps')
     await app('CRM')
@@ -428,4 +431,61 @@ export default function accessUseCases(useCase) {
     await form.page.getByRole('combobox', { name: 'Branch' }).waitFor()
     await form.phone('Enquiry form')
   })
+
+  useCase(
+    'ACC-12',
+    'Let someone work at one branch, with a fee plan of its own',
+    async ({ openTab, call }) => {
+      const { page, dialog, press, closed, see, phone } = await openTab()
+      await press('Team access')
+      await press('New member')
+      await dialog.getByLabel('Full name').fill('Kiran Rao')
+      await dialog.getByLabel('Username').fill('kirankondapur')
+      await dialog.getByLabel('Password').fill(password)
+      await dialog.getByRole('checkbox', { name: 'CRM User', exact: true }).click()
+      for (const role of ['CRM Manager', 'Accounts Manager'])
+        await dialog.getByRole('checkbox', { name: role, exact: true }).click()
+      const branches = dialog.getByRole('group', { name: 'Branches' })
+      await branches.getByRole('checkbox', { name: 'Kondapur' }).click()
+      await phone('Branches of a team member')
+      await press('Save team member')
+      await closed()
+      await see(/· Kondapur/)
+      const admin = (await call('demo', null, { school: 'maple' })).data.token
+      const { branches: all } = (await call('workspace', admin)).data
+      const { id: branchId } = all.find((b) => b.name === 'Kondapur')
+      const lead = { guardian: 'Mira Paul', phone: '9833300188', source: 'Referral', grade: 11 }
+      const child = { ...lead, id: crypto.randomUUID(), student: 'Rishi Paul', branchId }
+      const added = await call('enquiries', admin, { ...child, followUp: null, note: '' })
+      assert.equal(added.status, 201)
+
+      const kiran = await openTab()
+      await kiran.signIn('kirankondapur')
+      await kiran.app('CRM')
+      await kiran.open('Leads')
+      await kiran.row('Rishi Paul').first().waitFor()
+      // Ila joins Baner, so Kiran cannot find her.
+      await kiran.page.getByLabel('Search', { exact: true }).fill('Ila Banerjee')
+      await kiran.row('Rishi Paul').waitFor({ state: 'detached' })
+      assert.equal(await kiran.page.getByText('Ila Banerjee', { exact: true }).count(), 0)
+      // A fee plan of this branch only.
+      await kiran.press('Apps')
+      await kiran.app('ERP')
+      await kiran.open('Fee billing')
+      await kiran.press('New fee plan')
+      await kiran.dialog.getByLabel('Plan name').fill('Kondapur day scholar')
+      await kiran.dialog.getByLabel('Academic year').fill('2026')
+      await kiran.choose(kiran.dialog, 'Class', 'Class 11')
+      const branch = kiran.dialog.getByRole('combobox', { name: 'Branch' })
+      assert.match(await branch.textContent(), /Kondapur/)
+      const fee = kiran.dialog.getByRole('group', { name: 'Fee 1' })
+      await fee.getByLabel('Fee', { exact: true }).fill('Tuition')
+      await fee.getByLabel('Amount').fill('9000')
+      await kiran.phone('Fee plan of a branch')
+      await kiran.press('Create fee plan')
+      await kiran.closed()
+      await kiran.button('Issue bills for Kondapur day scholar').waitFor()
+      await page.close()
+    },
+  )
 }
