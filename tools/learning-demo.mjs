@@ -253,6 +253,21 @@ export async function addLearningDemo(call, school = 'maple') {
   const rehan = await enrol('Rehan Gill', 'Harpreet Gill', 2)
   await enrol('Esha Pillai', 'Mohan Pillai', 3)
   await addBus()
+  // A term's fee, so that the family has a bill to pay.
+  const plan = randomUUID()
+  await send('erp/fee-plans', admin, {
+    id: plan,
+    year,
+    grade,
+    name: `Class ${grade} term fee`,
+    items: [{ name: 'Tuition', account: '4000', amount: 2500 }],
+  })
+  await send(`erp/fee-plans/${plan}/issue`, admin, {
+    requestId: randomUUID(),
+    label: 'Term 1',
+    posted: today,
+    due: today,
+  })
   const { guardians } = await send('erp/students/' + tanvi, admin)
   // A changed relationship goes back to Pending, so it is verified in a second step.
   for (const step of [0, 1])

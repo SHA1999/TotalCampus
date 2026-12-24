@@ -724,6 +724,11 @@ fieldset {
   align-items: center;
   gap: 9px;
 }
+@media (max-width: 690px) {
+  .inline-dates .date-field > :first-child {
+    min-width: 36px;
+  }
+}
 .full {
   grid-column: 1/-1;
 }

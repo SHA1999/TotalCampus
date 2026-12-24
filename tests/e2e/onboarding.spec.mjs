@@ -239,7 +239,7 @@ export default function onboardingUseCases(useCase) {
     await erp.open('Students')
     await erp.button('Open student record for ' + student).press('Enter')
     await erp.dialog.getByRole('link', { name: 'Admission form and documents →' }).click()
-    await erp.page.getByRole('heading', { name: 'Admissions', exact: true }).waitFor()
+    await erp.page.waitForURL('**/admissions/onboarding?case=*')
     await erp.dialog.getByText(student).first().waitFor({ timeout: 20_000 })
   })
 

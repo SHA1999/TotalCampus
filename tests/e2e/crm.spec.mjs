@@ -279,7 +279,7 @@ export default function crmUseCases(useCase) {
         .filter({ hasText: 'Class 4 enrolment' })
         .getByText('Open admission case →')
         .click()
-      await page.getByRole('heading', { name: 'Admissions', exact: true }).waitFor()
+      await page.waitForURL('**/admissions/onboarding?case=*')
       await dialog.getByText('Aarav Sharma').first().waitFor({ timeout: 20_000 })
       await dialog
         .getByText(/ADM-\d{4}-\d{6}/)
