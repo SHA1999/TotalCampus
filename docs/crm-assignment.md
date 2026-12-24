@@ -37,7 +37,7 @@ The lead form warns before saving a lead whose mobile number or email and studen
 
 The **Alerts** button in the CRM header lists, for the signed-in person only: leads assigned to them, family replies on their leads, tasks given to them by someone else, first responses that went overdue and leads moved to them by escalation. Database triggers write the alerts, so leads from every source raise them.
 
-**Rules → Response hours** can count deadlines in office hours only (days and opening hours in India time). A lead that arrives on Saturday evening with a 4-hour target is then due 4 office hours later. Each rule can also say what happens once when its first response is missed: nothing, alert the CRM managers, or reassign the lead to the next available person in its pool. The worker checks every minute and escalates each lead once.
+**Rules → Response hours** can count deadlines in office hours only (days and opening hours in India time). A lead that arrives on Saturday evening with a 4-hour target is then due 4 office hours later. A message or completed call in the CRM counts as the first reply. **Mark as replied**, on the lead and in the Inbox, records one made outside the CRM. Each rule can also say what happens once when its first response is missed: nothing, alert the CRM managers, or reassign the lead to the next available person in its pool. The worker checks every minute and escalates each lead once.
 
 ## Lead capture
 
@@ -74,7 +74,7 @@ On **Leads**, tick leads (or a whole page) to **Change stage**, **Change owner**
 
 ## Lead score
 
-Each open lead shows a score from 0 to 100 with its reasons: temperature, stage, referral or walk-in source, family replies, an attended or missed visit, recent activity, an overdue follow-up and whether both phone and email are known. **Reports → Call these families first** lists the highest five. The score is worked out in the browser from data the person can already see, so it changes as soon as the lead does.
+Each open lead shows a score from 0 to 100 with its reasons: temperature, stage, referral or walk-in source, family replies, an attended or missed visit, recent activity, an overdue follow-up and whether both phone and email are known. Every lead starts at 20 points, and the lead shows that line with the rest. From 40 it reads Possible and from 70 Likely. A new lead that nobody has rated, met or heard from reads Too early to tell instead of Unlikely. **Reports → Call these families first** lists the highest five. The score is worked out in the browser from data the person can already see, so it changes as soon as the lead does.
 
 ## Referrals
 

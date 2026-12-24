@@ -22,7 +22,7 @@ export function Composer({ model }: { model: ReturnType<typeof useComposer> }) {
     note,
     call,
     email,
-    enabled,
+    lines,
     live,
     fill,
     submit,
@@ -37,7 +37,7 @@ export function Composer({ model }: { model: ReturnType<typeof useComposer> }) {
               label="Telephony provider"
               value={provider}
               onChange={(v) => setProvider(v as typeof provider)}
-              options={['Exotel', 'Twilio']}
+              options={lines}
             />
             <label className="check">
               <Checkbox name="record" disabled={!person.consent} />
@@ -69,17 +69,7 @@ export function Composer({ model }: { model: ReturnType<typeof useComposer> }) {
             Simulate incoming
           </label>
         )}
-        {!note && (
-          <small className="push">
-            {!enabled?.enabled
-              ? 'Disabled'
-              : live
-                ? enabled.live
-                  ? 'Live delivery'
-                  : 'Setup required'
-                : 'Simulation only'}
-          </small>
-        )}
+        {!note && <small className="push">{live ? 'Live delivery' : 'Simulation only'}</small>}
       </div>
       {(email || (channel === 'WhatsApp' && live)) && (
         <input
@@ -91,7 +81,7 @@ export function Composer({ model }: { model: ReturnType<typeof useComposer> }) {
           onChange={(e) => setSubject(e.target.value)}
         />
       )}
-      {email && !person.email && <small>Add a guardian email in Edit contact to use Gmail.</small>}
+      {email && !person.email && <small>Add a guardian email in Edit contact to send email.</small>}
       {(call || channel === 'WhatsApp') && !person.phone && (
         <small>Add a mobile number in Edit lead to use this channel.</small>
       )}
@@ -123,10 +113,7 @@ export function Composer({ model }: { model: ReturnType<typeof useComposer> }) {
         <Button
           className="push"
           disabled={
-            busy ||
-            (email && !person.email) ||
-            ((call || channel === 'WhatsApp') && !person.phone) ||
-            (!note && (!enabled?.enabled || (live && !enabled.live)))
+            busy || (email && !person.email) || ((call || channel === 'WhatsApp') && !person.phone)
           }
         >
           {call ? <Phone size={14} /> : <SendIcon size={14} />}

@@ -2,6 +2,8 @@ import type { CRMData } from './records'
 import type { Enquiry } from '@campus/contracts'
 
 // How likely an open lead is to join, from 0 to 100, with the reasons. Admitted and lost leads have none.
+// Every lead starts here, before its reasons add or take points.
+const start = 20
 export function leadScore(e: Enquiry, data: CRMData) {
   if (e.stage === 'Admitted' || e.stage === 'Lost') return null
   const { crm } = data
@@ -34,6 +36,14 @@ export function leadScore(e: Enquiry, data: CRMData) {
   if (e.followUp && e.followUp < new Date().toISOString().slice(0, 10))
     add('Follow-up overdue', -10)
   if (e.phone && e.email) add('Phone and email known', 5)
-  const score = Math.max(0, Math.min(100, 20 + reasons.reduce((s, r) => s + r[1], 0)))
-  return { score, label: score >= 70 ? 'Likely' : score >= 40 ? 'Possible' : 'Unlikely', reasons }
+  const score = Math.max(0, Math.min(100, start + reasons.reduce((s, r) => s + r[1], 0)))
+  // Nobody has rated, met or heard from this family, so a low score says nothing about them yet.
+  const unknown =
+    e.stage === 'New' &&
+    temperature === 'Unrated' &&
+    !replies &&
+    !visits.some((v) => v.status !== 'Scheduled')
+  const label =
+    score >= 70 ? 'Likely' : score >= 40 ? 'Possible' : unknown ? 'Too early to tell' : 'Unlikely'
+  return { score, start, label, reasons }
 }

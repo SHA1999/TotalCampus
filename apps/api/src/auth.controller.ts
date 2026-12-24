@@ -7,6 +7,7 @@ import {
   Param,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common'
 import {
@@ -52,12 +53,13 @@ import {
   securityAdmin,
   secureAccount,
   auditTrail,
+  downloadAudit,
   audit,
   identityMode,
 } from '@campus/domain'
 import { db, ticket, actor, run, challenge, readChallenge, failure } from './session'
 import { device } from './device'
-import { Budget } from './limits'
+import { Budget, senderOf, type Visitor } from './limits'
 import { LocalOnly } from './localOnly'
 import {
   accountList,
@@ -365,5 +367,12 @@ export class AuthController {
   @Get('auth/audit') audit(@Headers('authorization') auth: string, @Query() query: unknown) {
     if (identityMode() === 'keycloak') return auditWithKeycloak(auth, query)
     return run(auth, (tx) => auditTrail(tx, query))
+  }
+  @Post('auth/audit/download') auditCsv(
+    @Req() req: Visitor,
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => downloadAudit(tx, body, senderOf(req)))
   }
 }

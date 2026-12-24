@@ -1,6 +1,6 @@
 import { sql, type Tx } from '@campus/database'
 import { type Provider, type Command } from '@campus/contracts'
-import { event, missing, invalid } from './base'
+import { event, missing, invalid, Problem } from './base'
 import { saveFile, sampleAudio } from './media'
 import { staffOnly, account } from './accounts'
 import { conflict } from './conflict'
@@ -118,6 +118,15 @@ export async function communicate(
       break
     }
   }
+  return { ok: true }
+}
+// Staff replied outside the CRM, so no message or call records it.
+export async function markReplied(tx: Tx, lead: string) {
+  const done =
+    await tx.execute(sql`UPDATE campus.contacts c SET responded=now() FROM campus.enquiries e
+      WHERE c.lead=${lead} AND e.id=c.lead AND c.responded IS NULL AND e.stage NOT IN ('Admitted','Lost')`)
+  if (!done.rowCount) throw new Problem(409, 'This lead is not waiting for a first reply.')
+  await event(tx, lead, 'First reply marked as sent')
   return { ok: true }
 }
 export async function markResponse(tx: Tx, lead: string) {

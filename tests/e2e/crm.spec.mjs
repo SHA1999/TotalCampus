@@ -21,6 +21,9 @@ export default function crmUseCases(useCase) {
     await dialog.getByLabel('Guardian email').fill(lead.email)
     await dialog.getByLabel('Previous school').fill(lead.school)
     await choose(dialog, 'Class', 'Class 5')
+    await press('Add lead')
+    await alert('Source is required.')
+    await choose(dialog, 'Source', 'Website')
     const followUp = dialog.getByLabel('Follow-up date', { exact: true })
     await followUp.fill('31/02/2030')
     await press('Add lead')
@@ -351,6 +354,7 @@ export default function crmUseCases(useCase) {
       await dialog.getByLabel('Guardian name').fill('Priya Menon')
       await dialog.getByLabel('Phone number').fill('9876500021')
       await choose(dialog, 'Class', 'Class 3')
+      await choose(dialog, 'Source', 'Phone')
       await press('Add lead')
     }
     await add()
@@ -498,6 +502,7 @@ export default function crmUseCases(useCase) {
     await dialog.getByLabel('Guardian name').fill('Imran Khan')
     await dialog.getByLabel('Phone number').fill('9876500041')
     await choose(dialog, 'Class', 'Class 1')
+    await choose(dialog, 'Source', 'Website')
     await press('Add lead')
     await closed()
     await page.getByText('Zara Khan').click()
@@ -525,7 +530,7 @@ export default function crmUseCases(useCase) {
     await dialog.getByLabel('Phone number').fill('9876500051')
     await choose(dialog, 'Class', 'Class 5')
     await choose(dialog, 'Source', 'Referral')
-    await dialog.getByLabel('Referred by (optional)').fill('Asha Nair')
+    await dialog.getByLabel('Referred by').fill('Asha Nair')
     await press('Add lead')
     await closed()
     await page.getByText('Kabir Sen').click()
@@ -707,5 +712,87 @@ export default function crmUseCases(useCase) {
     const [header, ...rows] = readFileSync(await file.path(), 'utf8').split('\r\n')
     assert.match(header, /"Student","Parent","Mobile"/)
     assert.ok(rows.length > 0 && rows.every((r) => r.includes('"Website"')))
+  })
+
+  useCase('CRM-30', 'See who did what on a new lead and what to do next', async ({ openTab }) => {
+    const { page, dialog, confirm, press, choose, closed, see, phone } = await crm(openTab, 'Leads')
+    await press('New lead')
+    await dialog.getByLabel('Guardian email').fill('nisha.rao@example.org')
+    await dialog.getByLabel('Student name').fill('Dev Rao')
+    await dialog.getByLabel('Guardian name').fill('Nisha Rao')
+    await choose(dialog, 'Class', 'Class 4')
+    await choose(dialog, 'Source', 'Phone')
+    await dialog.getByLabel('Notes').fill('Asked about the school bus.')
+    await press('Add lead')
+    await closed()
+    await page.getByText('Dev Rao').click()
+    const side = page.locator('.lead-links')
+    const note = page.locator('.bubble.Note')
+    await note.getByText('Asked about the school bus.').waitFor()
+    await note.getByText('By Ananya Rao').waitFor()
+    await page
+      .locator('.thread-meta')
+      .getByText(/First reply due by/)
+      .waitFor()
+    await side.getByText('Not set', { exact: true }).waitFor()
+    await side.getByText('20 · Every lead starts here').waitFor()
+    await side.getByText('Lead score · 30 (Too early to tell)').waitFor()
+    await phone('New lead')
+    await press('Mark as replied')
+    await confirm.getByRole('button', { name: 'Mark as replied' }).click()
+    await page.locator('.thread-meta').getByText('First reply sent on time').waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Mark as replied' }).count(), 0)
+    await press('Set a follow-up date')
+    await dialog.getByLabel('Follow-up date', { exact: true }).fill('07/05/2030')
+    await dialog.getByLabel('Notes').fill('Asked about the bus from Baner.')
+    await press('Save changes')
+    await closed()
+    await note.getByText('Asked about the bus from Baner.').waitFor()
+    await page.getByRole('button', { name: 'Set a follow-up date' }).waitFor({ state: 'detached' })
+    await press('Activity')
+    const event = page.locator('.history-panel .entry').filter({ hasText: 'notes updated' })
+    // The worker adds the entry a moment later.
+    for (let i = 0; i < 20 && !(await event.count()); i++) {
+      await page.waitForTimeout(500)
+      await press('Note')
+      await press('Activity')
+    }
+    await see('Follow-up date, notes updated')
+    await event.getByText(/Ananya Rao · /).waitFor()
+  })
+
+  useCase('CRM-31', 'See only the channels the school has set up', async ({ openTab }) => {
+    const { page, press, open, see } = await crm(openTab, 'Leads')
+    const tabs = page.locator('.convo-tabs button')
+    const names = async (expected) => {
+      await page.waitForFunction(
+        (n) => document.querySelectorAll('.convo-tabs button').length === n,
+        expected.length,
+      )
+      assert.deepEqual(await tabs.allTextContents(), expected)
+    }
+    // A staff server with no accounts, then with Gmail only. Saving a note loads the settings again.
+    let live = []
+    await page.route('**/api/workspace', async (route) => {
+      const response = await route.fetch()
+      const data = await response.json()
+      data.crm.staffOnly = true
+      for (const c of data.crm.connections) c.live = live.includes(c.provider)
+      await route.fulfill({ response, json: data })
+    })
+    const save = async (text) => {
+      await press('Note')
+      await page.getByLabel('Message', { exact: true }).fill(text)
+      await press('Save note')
+      await page.locator('.bubble.Note').getByText(text).waitFor()
+    }
+    await open('Inbox')
+    await save('Phoned from the office.')
+    await names(['Note', 'Activity'])
+    await see('Set up channels')
+    live = ['Gmail']
+    await save('Mailbox connected.')
+    await names(['Email', 'Note', 'Activity'])
+    assert.equal(await page.getByRole('button', { name: 'Set up channels' }).count(), 0)
   })
 }

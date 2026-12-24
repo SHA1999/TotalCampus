@@ -25,6 +25,20 @@ export default function securityUseCases(useCase) {
         row.textContent.includes('portalparent'),
       ),
     )
+    const [file] = await Promise.all([page.waitForEvent('download'), press('Download CSV')])
+    assert.equal(file.suggestedFilename(), 'audit-log.csv')
+    await page.getByRole('status').filter({ hasText: 'downloaded' }).waitFor()
+    await page.getByLabel('Username').fill('')
+    await button('Filter').click()
+    await choose(page, 'Type', 'Download')
+    await log.getByText('filters: Sign-in, username portalparent').first().waitFor()
+    await log
+      .getByText(/^IP address: /)
+      .first()
+      .waitFor()
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/audit.png' })
+    await choose(page, 'Type', 'Sign-in')
+    await log.getByText('Signed in').first().waitFor()
     await page.setViewportSize({ width: 390, height: 844 })
     assert.ok(await log.getByText('Signed in').first().isVisible())
     await fits('Audit log')

@@ -527,6 +527,9 @@ svg {
 .checkbox:disabled {
   opacity: 0.45;
 }
+.required-mark {
+  color: var(--danger);
+}
 label.check:has(.checkbox:enabled) {
   cursor: pointer;
 }

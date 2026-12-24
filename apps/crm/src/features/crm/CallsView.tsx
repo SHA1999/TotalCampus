@@ -1,5 +1,5 @@
 import { PhoneIncoming, PhoneOutgoing } from 'lucide-react'
-import { stamp } from './format'
+import { openChannels, stamp } from './format'
 import { Recording } from './inbox/Recording'
 import type { CRMModel } from './useCRM'
 
@@ -24,6 +24,8 @@ export function CallsView({ model }: { model: CRMModel }) {
         {open(item.lead)}
       </div>
     )),
-    'No calls here. Start a call from Contacts or the Inbox.',
+    openChannels(crm).includes('Call')
+      ? 'No calls here. Start a call from Contacts or the Inbox.'
+      : 'No calls here. Calling is not set up yet.',
   )
 }

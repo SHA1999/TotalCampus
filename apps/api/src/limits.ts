@@ -38,8 +38,11 @@ export const trustedProxies = () =>
   (process.env.TC_TRUSTED_PROXIES || 'loopback,linklocal,uniquelocal')
     .split(',')
     .map((x) => x.trim())
+// The whole address, for the audit log.
+export const senderOf = (req: { ip?: string }) =>
+  (req.ip ?? '').replace(/^::ffff:(?=\d+\.)/i, '').replace(/%.*$/, '')
 export function addressOf(req: { ip?: string }) {
-  const ip = (req.ip ?? '').replace(/^::ffff:(?=\d+\.)/i, '')
+  const ip = senderOf(req)
   if (!ip.includes(':')) return ip || 'unknown'
   const [head, tail] = ip.split('::')
   const start = head ? head.split(':') : []
