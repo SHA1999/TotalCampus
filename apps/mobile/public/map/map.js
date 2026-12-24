@@ -57,11 +57,12 @@
       style: style === 'plain' ? plain : style,
       center: [79, 21.5],
       zoom: 3.6,
-      attributionControl: { compact: true },
+      attributionControl: false,
       dragRotate: false,
       pitchWithRotate: false,
     })
     map.touchZoomRotate.disableRotation()
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left')
     if (pick) map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
     let loaded = false
     const fall = () => {
@@ -200,6 +201,8 @@
 
   function draw() {
     if (!ready || !shown) return
+    // The makers of the map are named just above the panel, never under it.
+    if (!pick) document.body.style.setProperty('--panel', (shown.pad?.bottom ?? 40) - 40 + 'px')
     if (!pick) line()
     stops()
     drive()

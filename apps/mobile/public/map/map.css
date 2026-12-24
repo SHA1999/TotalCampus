@@ -8,6 +8,9 @@ body,
 .pick .maplibregl-canvas-container {
   cursor: crosshair;
 }
+.maplibregl-ctrl-bottom-left {
+  bottom: var(--panel, 0);
+}
 .maplibregl-ctrl-attrib {
   font:
     11px/1.4 system-ui,
