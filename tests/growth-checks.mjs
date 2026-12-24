@@ -100,6 +100,19 @@ export async function growthTests({ t, call, read, a, b, worker }) {
     await fails(409, crm(a, { action: 'referralPaid', lead: e.id }))
   })
 
+  await t.test('Staff can record a first reply made outside the CRM once', async () => {
+    const e = await lead()
+    const reply = { action: 'replied', lead: e.id }
+    await fails(404, crm(b, reply))
+    await fails(404, crm(seller, reply))
+    await ok(crm(a, reply))
+    assert.ok((await read(a)).crm.contacts.find((c) => c.lead === e.id).responded)
+    await fails(409, crm(a, reply))
+    const lost = await lead()
+    await ok(move(lost, 'Lost', { lostReason: 'Moved away' }))
+    await fails(409, crm(a, { action: 'replied', lead: lost.id }))
+  })
+
   await t.test('Booking a visit moves the lead on and tells the host', async () => {
     const e = await lead({ source: 'Website' })
     const starts = new Date(Date.now() + 2 * 86400000).toISOString()

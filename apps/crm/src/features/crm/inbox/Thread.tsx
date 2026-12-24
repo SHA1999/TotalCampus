@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { Plus, Phone, MessageCircle, SquarePen, Mail, NotebookText, History } from 'lucide-react'
 import { classLabel, type LeadEvent } from '@campus/contracts'
-import { Button } from '@campus/ui'
+import { Button, useConfirmation } from '@campus/ui'
 import { EditablePhoto } from '@campus/workspace/features/photos/Photos'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -21,6 +21,7 @@ export function Thread({
 }: { lead: string; initial?: 'Call' } & Props) {
   const { crm } = data
   const { open } = useWorkspace()
+  const { ask, confirmation } = useConfirmation()
   const e = data.enquiries.find((x) => x.id === lead)!
   const person = crm.contacts.find((c) => c.lead === lead)!
   const history = crm.log
@@ -44,9 +45,30 @@ export function Thread({
     if (el) el.scrollTop = activity ? 0 : el.scrollHeight
   }, [history.length, activity])
   const editable = crm.role !== 'Viewer'
+  const waiting = !!firstReply(person, e.stage) && !person.responded
+  async function markReplied() {
+    if (
+      !(await ask({
+        title: 'Mark as replied?',
+        description:
+          'Use this when you have already phoned, messaged or met ' +
+          e.guardian +
+          ' outside the CRM. It cannot be undone.',
+        action: 'Mark as replied',
+      }))
+    )
+      return
+    setError('')
+    try {
+      await send({ action: 'replied', lead }, 'First reply recorded')
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
   const onlyNotes = composer.channels.length === 1
   return (
     <div className="thread">
+      {confirmation}
       <div className="thread-head">
         <div className="flex">
           <EditablePhoto
@@ -86,6 +108,11 @@ export function Thread({
           <span className={replyLate(person, e.stage) ? 'late' : ''}>
             {firstReply(person, e.stage)}
           </span>
+        )}
+        {editable && waiting && (
+          <button type="button" className="text-action" onClick={markReplied}>
+            Mark as replied
+          </button>
         )}
       </div>
       <div className="tabs convo-tabs" role="group" aria-label="Communication and activity">

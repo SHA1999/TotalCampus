@@ -321,6 +321,8 @@ export const crmCommand = z.discriminatedUnion('action', [
   }),
   // Records that the referral reward for an admitted lead was given.
   z.strictObject({ action: z.literal('referralPaid'), lead: id }),
+  // Staff answered the family outside the CRM, such as from the office phone.
+  z.strictObject({ action: z.literal('replied'), lead: id }),
   // A person's own named set of lead list filters.
   z.strictObject({
     action: z.literal('view'),

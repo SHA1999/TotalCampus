@@ -209,7 +209,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### CRM-30 See who did what on a new lead and what to do next
 
 **Who:** Admissions counsellor. **Where:** CRM → **Leads** → the lead.
-**Example:** Nisha Rao phones about Class 4 for her son Dev. The lead shows the note with its author and time, when the first reply is due, that no follow-up date is set and how the score of 30 adds up. Under **Next steps** the counsellor presses **Set a follow-up date** and corrects the note. **Activity** shows what changed, who changed it and when.
+**Example:** Nisha Rao phones about Class 4 for her son Dev. The lead shows the note with its author and time, when the first reply is due, that no follow-up date is set and how the score of 30 adds up. The counsellor has already phoned Nisha from the office, so they press **Mark as replied**. Under **Next steps** the counsellor presses **Set a follow-up date** and corrects the note. **Activity** shows what changed, who changed it and when.
 
 ### CRM-31 See only the channels the school has set up
 

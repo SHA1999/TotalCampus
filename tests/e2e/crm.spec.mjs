@@ -715,7 +715,7 @@ export default function crmUseCases(useCase) {
   })
 
   useCase('CRM-30', 'See who did what on a new lead and what to do next', async ({ openTab }) => {
-    const { page, dialog, press, choose, closed, see, phone } = await crm(openTab, 'Leads')
+    const { page, dialog, confirm, press, choose, closed, see, phone } = await crm(openTab, 'Leads')
     await press('New lead')
     await dialog.getByLabel('Guardian email').fill('nisha.rao@example.org')
     await dialog.getByLabel('Student name').fill('Dev Rao')
@@ -738,6 +738,10 @@ export default function crmUseCases(useCase) {
     await side.getByText('20 · Every lead starts here').waitFor()
     await side.getByText('Lead score · 30 (Too early to tell)').waitFor()
     await phone('New lead')
+    await press('Mark as replied')
+    await confirm.getByRole('button', { name: 'Mark as replied' }).click()
+    await page.locator('.thread-meta').getByText('First reply sent on time').waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Mark as replied' }).count(), 0)
     await press('Set a follow-up date')
     await dialog.getByLabel('Follow-up date', { exact: true }).fill('07/05/2030')
     await dialog.getByLabel('Notes').fill('Asked about the bus from Baner.')
