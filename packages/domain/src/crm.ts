@@ -9,7 +9,7 @@ import { managePipeline } from './managePipeline'
 import { saveAccount } from './accounts'
 import { identityMode } from './identity'
 import { manageSettings } from './manageSettings'
-import { communicate } from './communicate'
+import { communicate, markReplied } from './communicate'
 import { manageRules, setAway, reassign } from './assignment'
 import { mergeLeads, readAlerts, saveHours } from './followUp'
 import { saveCapture, newCaptureKey } from './capture'
@@ -137,6 +137,8 @@ export async function command(tx: Tx, input: unknown) {
     case 'view':
     case 'removeView':
       return manageView(tx, c)
+    case 'replied':
+      return markReplied(tx, c.lead)
     case 'referralPaid':
       if (!manager) throw denied()
       return referralPaid(tx, c)

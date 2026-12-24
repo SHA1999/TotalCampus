@@ -3,6 +3,7 @@ import {
   classLabel,
   leadDownload,
   leadDownloadLimit,
+  leadFixDownload,
   leadImportCheck,
   leadImportCommand,
   leadImportDaily,
@@ -15,6 +16,7 @@ import {
 } from '@campus/contracts'
 import { denied, invalid, member, missing, Problem, writable } from './base'
 import { classFrom, mobileNumber } from './capture'
+import { logDownload } from './downloads'
 import { rowId } from './imports'
 
 async function manager(tx: Tx) {
@@ -252,7 +254,11 @@ export async function undoLeadImport(tx: Tx, id: string) {
 }
 
 // The contact details of the chosen leads. Each download is written to the audit log.
-export async function downloadLeads(tx: Tx, input: unknown): Promise<LeadDownloadRow[]> {
+export async function downloadLeads(
+  tx: Tx,
+  input: unknown,
+  address: string,
+): Promise<LeadDownloadRow[]> {
   await writable(tx, true)
   const { leads, filter: f } = leadDownload.parse(input)
   const chosen = leads.length
@@ -287,6 +293,14 @@ export async function downloadLeads(tx: Tx, input: unknown): Promise<LeadDownloa
     f.ready && 'ready to admit',
   ].filter(Boolean)
   const filters = leads.length ? 'Ticked leads' : used.join(', ') || 'All leads'
-  await tx.execute(sql`SELECT campus.log_lead_download(${rows.length},${filters})`)
+  await logDownload(tx, 'Leads', rows.length, filters, address)
   return rows as unknown as LeadDownloadRow[]
+}
+
+// The rows of an upload that need fixing are only in the browser, so this checks the role and logs.
+export async function downloadRowsToFix(tx: Tx, input: unknown, address: string) {
+  await writable(tx, true)
+  const { rows, fileName } = leadFixDownload.parse(input)
+  await logDownload(tx, 'Rows to fix', rows, 'From ' + fileName, address)
+  return { logged: true }
 }

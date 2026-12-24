@@ -6,6 +6,7 @@ import {
   type Edit,
   type Draft,
 } from '@campus/contracts'
+import { byAutomation } from './history'
 import { invalid, Problem, event, requireAccess, writable, missing } from './base'
 
 export async function create(tx: Tx, input: Draft) {
@@ -43,7 +44,8 @@ export async function edit(tx: Tx, key: string, input: Edit, direct = false) {
     e = changeEnquiry.parse(input)
   const [old] = (
     await tx.execute(
-      sql`SELECT stage,version FROM campus.enquiries WHERE id=${id} AND EXISTS(SELECT FROM campus.contacts WHERE lead=${id}) FOR UPDATE`,
+      sql`SELECT stage,version,student,guardian,phone,grade,source,follow_up::text AS "followUp",note,profile,
+        referred_by AS "referredBy" FROM campus.enquiries WHERE id=${id} AND EXISTS(SELECT FROM campus.contacts WHERE lead=${id}) FOR UPDATE`,
     )
   ).rows
   if (!old) throw missing()
@@ -94,20 +96,43 @@ export async function edit(tx: Tx, key: string, input: Edit, direct = false) {
       sql`INSERT INTO campus.invoices VALUES(campus.school_ctx(),${student.id},250000)`,
     )
   }
-  await event(
-    tx,
-    id,
-    old.stage === e.stage
-      ? 'Enquiry updated'
-      : 'Stage changed to ' + e.stage + (lost ? ' · ' + reason : ''),
-  )
+  const changed = changes(old, e, e.email !== undefined && e.email !== contact.email)
+  const moved =
+    old.stage === e.stage ? '' : 'Stage changed to ' + e.stage + (lost ? ' · ' + reason : '')
+  await event(tx, id, [moved, changed].filter(Boolean).join(' · ') || 'Lead saved, no changes')
   return { id }
+}
+// Names what an edit changed. "notes" stays last, because the note on a lead takes its author from it.
+function changes(old: Record<string, unknown>, e: Edit, email: boolean) {
+  const profile = (old.profile ?? {}) as Record<string, unknown>
+  const closed = e.stage === 'Admitted' || e.stage === 'Lost'
+  const parts = [
+    old.student !== e.student && 'student name',
+    old.guardian !== e.guardian && 'guardian name',
+    old.phone !== e.phone && 'phone number',
+    email && 'email',
+    old.grade !== e.grade && 'class',
+    old.source !== e.source && 'source',
+    !closed && old.followUp !== e.followUp && 'follow-up date',
+    e.profile && (profile.temperature ?? 'Unrated') !== e.profile.temperature && 'temperature',
+    ((e.profile &&
+      Object.entries(e.profile).some(
+        ([key, value]) => key !== 'temperature' && (profile[key] ?? '') !== value,
+      )) ||
+      (e.referredBy !== undefined && old.referredBy !== e.referredBy)) &&
+      'other details',
+    old.note !== e.note && 'notes',
+  ].filter(Boolean)
+  const list = parts.join(', ') + ' updated'
+  return parts.length ? list[0].toUpperCase() + list.slice(1) : ''
 }
 export async function timeline(tx: Tx, key: string) {
   await requireAccess(tx, 'crmRead')
   const id = validId.parse(key)
-  const result = await tx.execute(sql`SELECT a.summary,e.created FROM campus.activity a
+  const result = await tx.execute(sql`SELECT a.summary,e.created,
+   CASE WHEN ${byAutomation} THEN NULL ELSE coalesce(d.name,e.actor) END AS actor FROM campus.activity a
  JOIN campus.events e ON (a.school_id,a.event_id)=(e.school_id,e.id)
+ LEFT JOIN campus.directory() d ON d.login=e.actor
  WHERE e.enquiry_id=${id} AND EXISTS(SELECT FROM campus.contacts WHERE lead=${id}) ORDER BY e.created DESC LIMIT 20`)
   return result.rows
 }

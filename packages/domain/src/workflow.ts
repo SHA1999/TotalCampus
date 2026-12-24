@@ -2,6 +2,7 @@
 // runs due jobs and checks SLAs. Workflows register a definition and named action handlers.
 // Nothing here knows about admissions. See docs/admission-onboarding.md, section 1.5.
 import {
+  automationLogin,
   workflowDefinition,
   type ActionRef,
   type Condition,
@@ -16,7 +17,7 @@ import { asStaff } from './access'
 import { denied, missing, Problem } from './base'
 
 // Automated steps run as the school's automation member, so row security and the audit log apply.
-export const automation = (school: string) => ({ school, user: 'automation' })
+export const automation = (school: string) => ({ school, user: automationLogin })
 
 export type Instance = {
   id: string

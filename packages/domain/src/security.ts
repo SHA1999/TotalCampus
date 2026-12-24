@@ -1,5 +1,7 @@
 import { sql, home, type Tx } from '@campus/database'
 import {
+  auditDownload,
+  auditDownloadLimit,
   auditQuery,
   type AuditEntry,
   type AuditPage,
@@ -22,6 +24,7 @@ import {
 } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { logDownload } from './downloads'
 import { Problem, denied, invalid } from './base'
 import { codeRoute } from './messaging'
 import { staffOnly } from './accounts'
@@ -502,19 +505,24 @@ export async function secureAccount(tx: Tx, login: string, change: string) {
   await audit(tx, 'Account', action, {}, login)
   return { done: true }
 }
-export async function auditTrail(tx: Tx, input: unknown): Promise<AuditPage> {
-  const q = auditQuery.parse(input)
+// The newest entries that match, and whether there are older ones.
+async function auditEntries(
+  tx: Tx,
+  q: { category?: string; person?: string; before?: number },
+  limit: number,
+): Promise<AuditPage> {
   await requireAdmin(tx)
+  // By time, not by id: sign-in events copied from Keycloak arrive after newer entries.
   const rows = (
     await tx.execute(
-      sql`SELECT id,at,actor,category,action,subject,entity,record,detail FROM campus.audit_log
+      sql`SELECT id,at,actor,category,action,subject,entity,record,detail,host(ip) AS ip FROM campus.audit_log
        WHERE true ${q.category ? sql`AND category=${q.category}` : sql``}
         ${q.person ? sql`AND coalesce(actor,subject)=${q.person}` : sql``}
-        ${q.before ? sql`AND id<${q.before}` : sql``}
-       ORDER BY id DESC LIMIT 51`,
+        ${q.before ? sql`AND (at,id)<(SELECT at,id FROM campus.audit_log WHERE id=${q.before})` : sql``}
+       ORDER BY at DESC,id DESC LIMIT ${limit + 1}`,
     )
   ).rows
-  const entries = rows.slice(0, 50).map((r): AuditEntry => ({
+  const entries = rows.slice(0, limit).map((r): AuditEntry => ({
     id: Number(r.id),
     at: new Date(String(r.at)).toISOString(),
     actor: r.actor ? String(r.actor) : null,
@@ -524,6 +532,18 @@ export async function auditTrail(tx: Tx, input: unknown): Promise<AuditPage> {
     entity: r.entity ? String(r.entity) : null,
     record: r.record ? String(r.record) : null,
     detail: r.detail as Record<string, unknown>,
+    ip: r.ip ? String(r.ip) : null,
   }))
-  return { entries, more: rows.length > 50 }
+  return { entries, more: rows.length > limit }
+}
+export async function auditTrail(tx: Tx, input: unknown): Promise<AuditPage> {
+  return auditEntries(tx, auditQuery.parse(input), 50)
+}
+// The rows behind Download CSV. The download is itself an entry in the log.
+export async function downloadAudit(tx: Tx, input: unknown, address: string): Promise<AuditPage> {
+  const q = auditDownload.parse(input)
+  const page = await auditEntries(tx, q, auditDownloadLimit)
+  const filters = [q.category, q.person && 'username ' + q.person].filter(Boolean).join(', ')
+  await logDownload(tx, 'Audit log', page.entries.length, filters || 'All entries', address)
+  return page
 }

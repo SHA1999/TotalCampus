@@ -14,7 +14,7 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { request } from '@campus/api-client'
 import { CRMEditor } from './editor/CRMEditor'
 import { useCRM } from './useCRM'
-import { price } from './format'
+import { firstReply, openChannels, price, replyLate } from './format'
 import { StageBadge } from '@campus/workspace/features/admissions/EnquiryDetails'
 import { leadScore } from './score'
 import { stamp } from './format'
@@ -36,6 +36,7 @@ function LeadList({ section }: { section: 'Leads' | 'Follow-ups' }) {
   const manager =
     data.permissions.crmAdmin ||
     data.crm.team.some((t) => t.login === data.crm.login && t.profiles?.includes('CRM Manager'))
+  const messages = openChannels(data.crm).some((c) => c === 'Email' || c === 'WhatsApp')
   return (
     <>
       <RecordsPage
@@ -73,16 +74,18 @@ function LeadList({ section }: { section: 'Leads' | 'Follow-ups' }) {
                       Change owner
                     </Button>
                   )}
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      setClear(() => done)
-                      setFirst(leads[0])
-                      setModal({ kind: 'broadcast', leads })
-                    }}
-                  >
-                    Send message
-                  </Button>
+                  {messages && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setClear(() => done)
+                        setFirst(leads[0])
+                        setModal({ kind: 'broadcast', leads })
+                      }}
+                    >
+                      Send message
+                    </Button>
+                  )}
                 </>
               )
             : undefined
@@ -178,11 +181,28 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
   const manager =
     data.permissions.crmAdmin ||
     crm.team.some((t) => t.login === crm.login && t.profiles?.includes('CRM Manager'))
+  const closed = admitted || e.stage === 'Lost'
+  const reply = firstReply(person, e.stage)
+  // What is still missing on an open lead, with the place to fill it in.
+  const steps: [string, () => void][] = []
+  if (write && !closed && !pending) {
+    if (!e.followUp) steps.push(['Set a follow-up date', () => setEditing(e)])
+    if (!e.phone) steps.push(['Add a mobile number', () => setEditing(e)])
+    if (!person.email) steps.push(['Add an email address', () => setEditing(e)])
+    if ((profile?.temperature ?? 'Unrated') === 'Unrated')
+      steps.push(['Rate the lead as hot, warm or cold', () => setEditing(e)])
+    if (!visits.length)
+      steps.push(['Invite the family for a visit', () => setModal({ kind: 'visit', lead })])
+  }
   const fields = [
     ['Lost because', e.stage === 'Lost' ? e.lostReason : ''],
     ['Class', classLabel(e.grade)],
     ['Source', e.source],
-    ['Follow-up', e.followUp && pretty(e.followUp, true)],
+    [
+      'First reply',
+      reply && reply.replace('First reply ', '').replace(/^./, (c) => c.toUpperCase()),
+    ],
+    ['Follow-up', e.followUp ? pretty(e.followUp, true) : closed ? '' : 'Not set'],
     ['Temperature', profile?.temperature],
     ['Academic year', profile?.academicYear],
     ['Birth date', profile?.birthDate && pretty(profile.birthDate, true)],
@@ -273,6 +293,17 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
               ))}
             </section>
           )}
+          {steps.length > 0 && (
+            <section className="panel">
+              <h3>Next steps</h3>
+              {replyLate(person, e.stage) && <small className="late">{reply}</small>}
+              {steps.map(([label, act]) => (
+                <button key={label} className="text-action" onClick={act}>
+                  {label}
+                </button>
+              ))}
+            </section>
+          )}
           <section className="panel">
             <h3>Lead details</h3>
             <dl>
@@ -292,12 +323,17 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
               <h3>
                 Lead score · {score.score} ({score.label})
               </h3>
+              <small className="assignment-line">{score.start} · Every lead starts here</small>
               {score.reasons.map(([why, points]) => (
                 <small key={why} className="assignment-line">
                   {points > 0 ? '+' : ''}
                   {points} · {why}
                 </small>
               ))}
+              <small className="muted">
+                How likely the family is to join, out of 100. From 40 is Possible, from 70 is
+                Likely.
+              </small>
             </section>
           )}
           <section className="panel">

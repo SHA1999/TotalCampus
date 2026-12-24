@@ -2,14 +2,16 @@ import { useState } from 'react'
 import { Select, Checkbox } from '@campus/ui'
 import { classOptions, stages } from '@campus/contracts'
 import type { EditorModel } from './useEditor'
-import { mailProvider } from '../format'
+import { mailProvider, openChannels } from '../format'
 
 // The enquiry form settings and the actions on a selection of leads.
 export function BulkFields({ model }: { model: EditorModel }) {
   const { kind, crm, modal, check } = model
   const count = modal.leads?.length ?? 0
   const [stage, setStage] = useState('Contacted')
-  const [channel, setChannel] = useState<'WhatsApp' | 'Email'>('WhatsApp')
+  const [channel, setChannel] = useState<'WhatsApp' | 'Email'>(() =>
+    openChannels(crm).includes('WhatsApp') ? 'WhatsApp' : 'Email',
+  )
   const provider = crm.connections.find(
     (c) => c.provider === (channel === 'Email' ? mailProvider(crm) : 'WhatsApp'),
   )
@@ -77,7 +79,9 @@ export function BulkFields({ model }: { model: EditorModel }) {
               name="channel"
               value={channel}
               onChange={(v) => setChannel(v as 'WhatsApp' | 'Email')}
-              options={['WhatsApp', 'Email']}
+              options={(['WhatsApp', 'Email'] as const).filter((c) =>
+                openChannels(crm).includes(c),
+              )}
             />
           </label>
           <label>

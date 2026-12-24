@@ -1,12 +1,14 @@
 import { classLabel } from '@campus/contracts'
 import { Building2, Phone, MessageCircle } from 'lucide-react'
 import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
-import { deadline } from './format'
+import { firstReply, openChannels, replyLate } from './format'
 import type { CRMModel } from './useCRM'
 
 export function ContactsView({ model }: { model: CRMModel }) {
   const { crm, data, write, tab, name, owner, go, edit, group, paged, rows, counts } = model
   const { query } = model
+  const calls = openChannels(crm).includes('Call')
+  const stage = (lead?: string | null) => data.enquiries.find((e) => e.id === lead)?.stage
   if (tab === 'Duplicates')
     return paged(
       crm.duplicates.map((d) => {
@@ -55,8 +57,8 @@ export function ContactsView({ model }: { model: CRMModel }) {
             </div>
             <div className="cell">
               <span>{crm.orgs.find((o) => o.id === p.org)?.name || 'No organisation'}</span>
-              <small className={deadline(p).startsWith('Overdue') ? 'late' : ''}>
-                {deadline(p)}
+              <small className={replyLate(p, stage(p.lead)) ? 'late' : ''}>
+                {firstReply(p, stage(p.lead))}
               </small>
             </div>
             <div className="flex">
@@ -69,7 +71,7 @@ export function ContactsView({ model }: { model: CRMModel }) {
                   >
                     <MessageCircle size={16} />
                   </button>
-                  {write && p.phone && (
+                  {write && calls && p.phone && (
                     <button
                       className="icon"
                       aria-label={'Call ' + p.name}

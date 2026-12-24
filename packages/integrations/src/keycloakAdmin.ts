@@ -87,8 +87,10 @@ export function keycloakAdmin(settings: KeycloakSettings) {
         await call('PUT', user(found.id), body)
         return found.id
       }
-      await call('POST', '/users', body)
-      return (await this.find(account.username))!.id
+      // The answer names the new account in its address, which saves a search.
+      const created = await call('POST', '/users', body)
+      const id = created.headers.get('location')?.split('/').pop()
+      return id || (await this.find(account.username))!.id
     },
     async setPassword(id: string, value: string, temporary: boolean) {
       await call('PUT', user(id) + '/reset-password', { type: 'password', value, temporary })

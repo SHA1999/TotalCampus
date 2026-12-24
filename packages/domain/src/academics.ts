@@ -6,6 +6,7 @@ import {
   createSection,
   editSection,
   nextClass,
+  nextRoll,
   progressEnrolment,
   removeSection,
   id as validId,
@@ -258,20 +259,13 @@ export async function changeStudentsInSection(tx: Tx, key: string, input: unknow
         ? `Section ${to.name} has ${free} free ${free === 1 ? 'seat' : 'seats'}, and you chose ${people(waiting.length)}.`
         : `Section ${to.name} is full.`,
     )
-  // New numbers follow the highest one, so a number that someone gave up is only reused when none is left.
-  function nextRoll() {
-    const highest = Math.max(0, ...rolls)
-    if (highest < 999) return highest + 1
-    let roll = 1
-    while (rolls.has(roll)) roll++
-    return roll
-  }
   // Students who can keep their number do so first, so that nobody else is given it.
   const keeps = (s: (typeof waiting)[number]) => c.action === 'move' && !rolls.has(Number(s.roll))
   const given = new Map(waiting.filter(keeps).map((s) => [s.id, Number(s.roll)]))
   for (const roll of given.values()) rolls.add(roll)
   for (const s of waiting) {
-    const roll = given.get(s.id) ?? nextRoll()
+    const roll = given.get(s.id) ?? nextRoll(rolls)
+    if (!roll) throw new Problem(409, `Section ${to.name} has no free roll number.`)
     rolls.add(roll)
     if (s.year === null)
       await tx.execute(sql`UPDATE campus.annual_enrolments SET year=${to.year} WHERE id=${s.id} AND active AND year IS NULL`)

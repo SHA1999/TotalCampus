@@ -1,10 +1,11 @@
 import { useEffect, useState, useRef } from 'react'
 import { Plus, Phone, MessageCircle, SquarePen, Mail, NotebookText, History } from 'lucide-react'
-import { channels, classLabel } from '@campus/contracts'
-import { Button } from '@campus/ui'
+import { classLabel, type LeadEvent } from '@campus/contracts'
+import { Button, useConfirmation } from '@campus/ui'
 import { EditablePhoto } from '@campus/workspace/features/photos/Photos'
 import { request } from '@campus/api-client'
-import { stamp, operator, deadline } from '../format'
+import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { stamp, operator, firstReply, replyLate } from '../format'
 import { Props } from './types'
 import { FileItem } from './FileItem'
 import { Recording } from './Recording'
@@ -19,13 +20,15 @@ export function Thread({
   initial,
 }: { lead: string; initial?: 'Call' } & Props) {
   const { crm } = data
+  const { open } = useWorkspace()
+  const { ask, confirmation } = useConfirmation()
   const e = data.enquiries.find((x) => x.id === lead)!
   const person = crm.contacts.find((c) => c.lead === lead)!
   const history = crm.log
     .filter((l) => l.lead === lead)
     .slice()
     .reverse()
-  const [events, setEvents] = useState<{ summary: string; created: string }[]>([])
+  const [events, setEvents] = useState<LeadEvent[]>([])
   const [activity, setActivity] = useState(false)
   const bottom = useRef<HTMLDivElement>(null)
   const composer = useComposer({ data, lead, send, initial, setActivity })
@@ -42,8 +45,30 @@ export function Thread({
     if (el) el.scrollTop = activity ? 0 : el.scrollHeight
   }, [history.length, activity])
   const editable = crm.role !== 'Viewer'
+  const waiting = !!firstReply(person, e.stage) && !person.responded
+  async function markReplied() {
+    if (
+      !(await ask({
+        title: 'Mark as replied?',
+        description:
+          'Use this when you have already phoned, messaged or met ' +
+          e.guardian +
+          ' outside the CRM. It cannot be undone.',
+        action: 'Mark as replied',
+      }))
+    )
+      return
+    setError('')
+    try {
+      await send({ action: 'replied', lead }, 'First reply recorded')
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
+  const onlyNotes = composer.channels.length === 1
   return (
     <div className="thread">
+      {confirmation}
       <div className="thread-head">
         <div className="flex">
           <EditablePhoto
@@ -79,13 +104,20 @@ export function Thread({
         {person.phone && <span>+91 {person.phone}</span>}
         <span>{person.email || 'No email'}</span>
         <span>{operator(data, person.owner)}</span>
-        <span className={deadline(person).startsWith('Overdue') ? 'late' : ''}>
-          {deadline(person)}
-        </span>
+        {firstReply(person, e.stage) && (
+          <span className={replyLate(person, e.stage) ? 'late' : ''}>
+            {firstReply(person, e.stage)}
+          </span>
+        )}
+        {editable && waiting && (
+          <button type="button" className="text-action" onClick={markReplied}>
+            Mark as replied
+          </button>
+        )}
       </div>
       <div className="tabs convo-tabs" role="group" aria-label="Communication and activity">
         {editable ? (
-          channels.map((ch) => {
+          composer.channels.map((ch) => {
             const Icon = { Email: Mail, WhatsApp: MessageCircle, Call: Phone, Note: NotebookText }[
               ch
             ]
@@ -117,19 +149,34 @@ export function Thread({
             {events.map((x, i) => (
               <div className="entry" key={i}>
                 <span>{x.summary}</span>
-                <small>{stamp(x.created)}</small>
+                <small>
+                  {x.actor ?? 'Automatic'} · {stamp(x.created)}
+                </small>
               </div>
             ))}
             {!events.length && <p className="blank">No processed activity yet.</p>}
           </>
         ) : (
           <>
-            {e.note && <div className="bubble Note">{e.note}</div>}
+            {e.note && (
+              <div className="bubble Note">
+                <div className="flex">
+                  <b>Lead note</b>
+                  <small>{stamp(e.noteAt ?? e.created)}</small>
+                </div>
+                <p>{e.note}</p>
+                {e.noteAt && <small>{e.noteBy ? 'By ' + e.noteBy : 'Added automatically'}</small>}
+              </div>
+            )}
             {history.length === 0 && !e.note && (
               <div className="blank">
                 <MessageCircle size={24} />
                 <b>No messages yet</b>
-                <span>Emails, WhatsApp messages, calls and notes appear here.</span>
+                <span>
+                  {onlyNotes
+                    ? 'Notes about this family appear here.'
+                    : 'Messages, calls and notes with this family appear here.'}
+                </span>
               </div>
             )}
             {history.map((item) => (
@@ -137,7 +184,8 @@ export function Thread({
                 <div className="flex">
                   <b>{item.channel === 'Note' ? 'Internal note' : item.provider}</b>
                   <small>
-                    {item.direction} · {stamp(item.created)}
+                    {item.channel === 'Note' ? '' : item.direction + ' · '}
+                    {stamp(item.created)}
                   </small>
                 </div>
                 {item.subject && item.channel !== 'Call' && <strong>{item.subject}</strong>}
@@ -166,6 +214,14 @@ export function Thread({
           </>
         )}
       </div>
+      {onlyNotes && data.permissions.crmAdmin && !activity && (
+        <p className="channel-hint">
+          Email, WhatsApp and calls appear here once they are set up.{' '}
+          <button className="text-action" onClick={() => open('CRM settings')}>
+            Set up channels
+          </button>
+        </p>
+      )}
       {activityError && <div role="alert">{activityError}</div>}
       {editable && !activity && <Composer model={composer} />}
     </div>

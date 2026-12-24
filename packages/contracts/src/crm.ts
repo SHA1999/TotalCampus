@@ -89,6 +89,8 @@ export const visitStatuses = ['Scheduled', 'Attended', 'No show', 'Cancelled'] a
 export const dealStages = ['Qualified', 'Proposal', 'Negotiation', 'Won', 'Lost'] as const
 export const channels = ['Email', 'WhatsApp', 'Call', 'Note'] as const
 export const access = z.enum(roles)
+// Each school's built-in member that runs workflows. Nobody can sign in as it.
+export const automationLogin = 'automation'
 export const login = z.string().regex(/^[a-z][a-z0-9_-]{1,39}$/)
 const title = z
   .string()
@@ -319,6 +321,8 @@ export const crmCommand = z.discriminatedUnion('action', [
   }),
   // Records that the referral reward for an admitted lead was given.
   z.strictObject({ action: z.literal('referralPaid'), lead: id }),
+  // Staff answered the family outside the CRM, such as from the office phone.
+  z.strictObject({ action: z.literal('replied'), lead: id }),
   // A person's own named set of lead list filters.
   z.strictObject({
     action: z.literal('view'),

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import {
   auditCategories,
+  automationLogin,
   type AccountSecurity,
   type AuditEntry,
   type AuditPage as Page,
@@ -10,6 +11,7 @@ import {
 } from '@campus/contracts'
 import { Button, Select, Tabs, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
+import { saveCsv } from '@campus/workspace/lib/csv'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
@@ -25,7 +27,10 @@ export function AuditPage() {
       <header className="heading">
         <div>
           <h1>Audit log</h1>
-          <p>Sign-ins, account changes and edits to school records. Entries cannot be changed.</p>
+          <p>
+            Sign-ins, account changes, edits to school records and CSV downloads. Entries cannot be
+            changed.
+          </p>
         </div>
       </header>
       <section className="panel" aria-label={view}>
@@ -47,7 +52,6 @@ function describe(entry: AuditEntry) {
   })
   return parts
 }
-const csvCell = (value: unknown) => '"' + String(value ?? '').replace(/"/g, '""') + '"'
 
 function Activity() {
   const { token } = useWorkspace()
@@ -57,6 +61,7 @@ function Activity() {
   const [more, setMore] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const { setNotice, toast } = useNotice()
   const step = useRef(0)
   const load = useCallback(
     async (before?: number) => {
@@ -86,28 +91,51 @@ function Activity() {
       step.current++
     }
   }, [load])
-  const download = () => {
-    const rows = [
-      ['When', 'Who', 'Category', 'Action', 'About', 'Record type', 'Record', 'Details'],
-      ...(entries ?? []).map((e) => [
-        e.at,
-        e.actor ?? '',
-        e.category,
-        e.action,
-        e.subject ?? '',
-        e.entity ?? '',
-        e.record ?? '',
-        describe(e).join('; '),
-      ]),
-    ]
-    const blob = new Blob([rows.map((r) => r.map(csvCell).join(',')).join('\r\n')], {
-      type: 'text/csv',
-    })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = 'audit-log.csv'
-    link.click()
-    URL.revokeObjectURL(link.href)
+  // The server finds every entry that matches, so the download is not limited to the rows on screen.
+  async function download() {
+    setBusy(true)
+    setError('')
+    try {
+      const page = await request<Page>('auth/audit/download', token, {
+        ...(category === 'All' ? {} : { category }),
+        ...(person ? { person } : {}),
+      })
+      saveCsv('audit-log.csv', [
+        [
+          'When',
+          'Who',
+          'Category',
+          'Action',
+          'About',
+          'Record type',
+          'Record',
+          'IP address',
+          'Details',
+        ],
+        ...page.entries.map((e) => [
+          e.at,
+          e.actor ?? '',
+          e.category,
+          e.action,
+          e.subject ?? '',
+          e.entity ?? '',
+          e.record ?? '',
+          e.ip ?? '',
+          describe(e).join('; '),
+        ]),
+      ])
+      const count = page.entries.length.toLocaleString('en-IN')
+      setNotice(
+        page.more
+          ? `The newest ${count} entries were downloaded. Filter to get older ones.`
+          : count + (page.entries.length === 1 ? ' entry' : ' entries') + ' downloaded',
+      )
+      await load()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
   }
   return (
     <>
@@ -145,8 +173,8 @@ function Activity() {
         <Button
           type="button"
           variant="secondary"
-          disabled={!entries?.length}
-          onClick={download}
+          disabled={busy || !entries?.length}
+          onClick={() => void download()}
           className="push"
         >
           <Download size={15} /> Download CSV
@@ -177,7 +205,7 @@ function Activity() {
                     <strong>
                       <span
                         className={
-                          'badge ' + ['s0', 's2', 's1'][auditCategories.indexOf(e.category)]
+                          'badge ' + ['s0', 's2', 's1', 's3'][auditCategories.indexOf(e.category)]
                         }
                       >
                         {e.category}
@@ -193,6 +221,7 @@ function Activity() {
                     </small>
                   </td>
                   <td className="wrap audit-detail">
+                    {e.ip && <small>IP address: {e.ip}</small>}
                     {describe(e)
                       .slice(0, 5)
                       .map((line) => (
@@ -218,6 +247,7 @@ function Activity() {
           </Button>
         </footer>
       )}
+      {toast}
     </>
   )
 }
@@ -285,16 +315,24 @@ function People({ view }: { view: string }) {
                   <td className="wrap">
                     <strong>{a.name}</strong>
                     <small>
-                      {a.login} · {a.profiles.join(', ')}
+                      {a.login === automationLogin
+                        ? 'Runs school workflows. Nobody can sign in as it.'
+                        : `${a.login} · ${a.profiles.join(', ')}`}
                     </small>
                   </td>
                   <td data-label="Two-step">
-                    <span className={'badge ' + (a.twoStep ? 's4' : 's1')}>
-                      {a.twoStep ? 'On' : 'Off'}
-                    </span>
+                    {a.login === automationLogin ? (
+                      'Not needed'
+                    ) : (
+                      <span className={'badge ' + (a.twoStep ? 's4' : 's1')}>
+                        {a.twoStep ? 'On' : 'Off'}
+                      </span>
+                    )}
                   </td>
                   <td data-label="Status">
-                    {!a.active ? (
+                    {a.login === automationLogin ? (
+                      <span className="badge s0">System</span>
+                    ) : !a.active ? (
                       <span className="badge s1">Inactive</span>
                     ) : a.lockedUntil ? (
                       <span className="badge s3">Locked until {when(a.lockedUntil)}</span>

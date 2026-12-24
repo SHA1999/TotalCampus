@@ -274,7 +274,8 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   // My apps is a launcher: the app cards are the navigation, so it has no sidebar.
   const home = !app
   // My apps and the school settings pages belong to the main shell, so they have no app sidebar.
-  const settings = isSetting(pending ?? section)
+  // Going back to My apps keeps the settings frame until the new page replaces it.
+  const settings = isSetting(pending && pending !== 'Apps' ? pending : section)
   const bare = home || settings
   const schoolLabel = sso ? 'Your account' : bare ? 'Switch schools' : undefined
   const settingLinks = settingsPages.filter((page) => allowed(page, data.permissions))
@@ -340,10 +341,10 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
         </Dialog>
       )}
       {schoolMenu && (
-        <Dialog title="Switch demo school" close={() => setSchoolMenu(false)}>
+        <Dialog title="Switch school" close={() => setSchoolMenu(false)}>
           {accountCard}
           <div className="switcher">
-            <p>Each fictional school has its own records. Use sample data only.</p>
+            <p>Each school has its own records.</p>
             {schools.map(({ id, name }) => (
               <button key={id} disabled={busy} onClick={() => load(id)}>
                 <SchoolIcon size={20} />
@@ -428,7 +429,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           )}
           <div className="bar-end">
             <button className="mobile-school" onClick={accountMenu} aria-label={schoolLabel}>
-              {data.name.split(' ')[0]} · {sso ? 'Account' : data.crm.staffOnly ? 'Staff' : 'Demo'}
+              {data.name.split(' ')[0]} · {!sso && data.crm.staffOnly ? 'Staff' : 'Account'}
             </button>
             <span className="date">
               <CalendarDays size={16} />
@@ -457,11 +458,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
                 <RefreshCw size={16} className={busy ? 'spin' : ''} />
               </button>
             </Tooltip>
-            <button
-              className="own-photo"
-              aria-label={sso ? 'Your account' : 'Change demo school'}
-              onClick={accountMenu}
-            >
+            <button className="own-photo" aria-label="Your account" onClick={accountMenu}>
               <OwnAvatar data={data} token={token} />
             </button>
           </div>

@@ -132,11 +132,7 @@ export function Sidebar({
     )
   }, [active])
   const marker = <span className="nav-highlight" ref={highlight} aria-hidden />
-  const workspace = sso
-    ? 'School workspace'
-    : data.crm.staffOnly
-      ? 'Staff workspace'
-      : 'Demo workspace'
+  const workspace = !sso && data.crm.staffOnly ? 'Staff workspace' : 'School workspace'
   return (
     <aside>
       <div className="logo-row">

@@ -12,11 +12,24 @@ import {
   type Stage,
   type Edit,
   type Draft,
+  type LeadEvent,
 } from '@campus/contracts'
 import { Button, Checkbox, Dialog, Select, Form, DatePicker } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { day, pretty } from '../../lib/format'
 import { useWorkspace } from '../../layouts/workspace'
+
+// The star is for the eye. The field itself tells assistive technology that it is required.
+function Required({ children }: { children: string }) {
+  return (
+    <span>
+      {children}{' '}
+      <span className="required-mark" aria-hidden="true">
+        *
+      </span>
+    </span>
+  )
+}
 
 export function Editor({
   readonly,
@@ -39,7 +52,7 @@ export function Editor({
   const [stage, setStage] = useState<Stage>(entry?.stage || 'New')
   const [saving, setSaving] = useState(false),
     [error, setError] = useState('')
-  const [history, setHistory] = useState<{ summary: string; created: string }[]>([])
+  const [history, setHistory] = useState<LeadEvent[]>([])
   const [duplicate, setDuplicate] = useState('')
   const locked = readonly || entry?.stage === 'Admitted'
   useEffect(() => {
@@ -155,7 +168,10 @@ export function Editor({
         <fieldset disabled={locked || saving}>
           <div className="grid thirds">
             <strong className="full">Guardian contact</strong>
-            <small className="full muted">Enter an email address, a mobile number or both.</small>
+            <small className="full muted">
+              Enter an email address, a mobile number or both. Fields marked{' '}
+              <span className="required-mark">*</span> are required. You can add the rest later.
+            </small>
             <label>
               Guardian email
               <input
@@ -179,7 +195,7 @@ export function Editor({
             </label>
             <strong className="full">Student</strong>
             <label>
-              Student name
+              <Required>Student name</Required>
               <input
                 name="student"
                 required
@@ -190,7 +206,7 @@ export function Editor({
               />
             </label>
             <label>
-              Class
+              <Required>Class</Required>
               <Select
                 required
                 name="grade"
@@ -235,7 +251,7 @@ export function Editor({
             </label>
             <strong className="full">Guardian</strong>
             <label>
-              Guardian name
+              <Required>Guardian name</Required>
               <input
                 required
                 minLength={2}
@@ -307,7 +323,7 @@ export function Editor({
               </datalist>
             </label>
             <label>
-              Referred by (optional)
+              Referred by
               <input
                 name="referredBy"
                 maxLength={120}
@@ -316,8 +332,14 @@ export function Editor({
               />
             </label>
             <label>
-              Source
-              <Select name="source" defaultValue={entry?.source} options={sources} />
+              <Required>Source</Required>
+              <Select
+                required
+                name="source"
+                placeholder="How did they find you?"
+                defaultValue={entry?.source}
+                options={sources}
+              />
             </label>
             <DatePicker
               label="Follow-up date"
@@ -340,7 +362,7 @@ export function Editor({
             )}
             {entry && stage === 'Lost' && (
               <label className="full">
-                Why was this lead lost?
+                <Required>Why was this lead lost?</Required>
                 <input
                   name="lostReason"
                   required
@@ -369,7 +391,9 @@ export function Editor({
               <p key={i}>
                 <Clock3 size={14} />
                 {h.summary}
-                <span>{pretty(h.created)}</span>
+                <span>
+                  {h.actor ?? 'Automatic'} · {pretty(h.created)}
+                </span>
               </p>
             ))}
           </section>

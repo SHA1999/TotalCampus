@@ -60,6 +60,15 @@ export function useEditor({
       setError('Choose at least one app role.')
       return
     }
+    // Saving a username that exists would change that person's name, roles and password.
+    const taken =
+      kind === 'staff' && !staff && crm.team.find((x) => x.login === String(form.get('login')))
+    if (taken) {
+      setError(
+        `Username ${taken.login} is already used by ${taken.name}. Choose another, or edit that person.`,
+      )
+      return
+    }
     if (kind === 'hours' && !form.has('days')) {
       setError('Tick at least one working day.')
       return

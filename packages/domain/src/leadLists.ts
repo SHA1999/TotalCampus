@@ -13,6 +13,7 @@ import {
   type Stage,
 } from '@campus/contracts'
 import { member, requireAccess } from './base'
+import { byAutomation } from './history'
 
 type SQL = ReturnType<typeof sql>
 type Rows = Record<string, unknown>[]
@@ -414,6 +415,18 @@ export async function crmRecords(tx: Tx, input: unknown): Promise<CRMRecords> {
     out.enquiries = (await get(
       sql`SELECT ${leadColumns} FROM ${leads} WHERE e.id=ANY(${ids([...named])}) ORDER BY e.updated DESC,e.id`,
     )) as never[]
+  if (f.view === 'leads' && f.leads) {
+    // Who wrote the note on each lead: whoever added the lead, or the last person to change the note.
+    const notes =
+      await get(sql`SELECT DISTINCT ON (e.enquiry_id) e.enquiry_id AS id,e.created AS "noteAt",
+        CASE WHEN ${byAutomation} THEN NULL ELSE coalesce(d.name,e.actor) END AS "noteBy"
+      FROM campus.events e LEFT JOIN campus.directory() d ON d.login=e.actor
+      WHERE e.enquiry_id=ANY(${ids(f.leads)}) AND (e.action LIKE '%notes updated'
+        OR e.id=(SELECT x.id FROM campus.events x WHERE x.enquiry_id=e.enquiry_id ORDER BY x.created,x.id LIMIT 1))
+      ORDER BY e.enquiry_id,e.created DESC`)
+    const byLead = new Map(notes.map(({ id, ...note }) => [id, note]))
+    out.enquiries = out.enquiries.map((e) => ({ ...e, ...byLead.get(e.id) }))
+  }
   if (contacts.size)
     out.contacts = (await get(
       sql`SELECT *,sms_opted AS "smsOpted" FROM campus.contacts WHERE lead=ANY(${ids([...contacts])}) ORDER BY name`,

@@ -60,7 +60,7 @@ export function Launcher() {
                   ? count + (count === 1 ? ' section' : ' sections')
                   : 'limitedLabel' in item
                     ? item.limitedLabel
-                    : 'Sample workspace'}
+                    : 'No sections for your role'}
               </small>
             </button>
           )

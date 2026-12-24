@@ -89,7 +89,11 @@ export type Enquiry = Edit & {
   utmSource?: string
   utmMedium?: string
   referralReward?: 'None' | 'Due' | 'Paid'
+  // Who wrote the note and when, on an open lead. No name means the system added it.
+  noteBy?: string | null
+  noteAt?: string
 }
+export type LeadEvent = { summary: string; created: string; actor: string | null }
 export const createSection = z.strictObject({
   id: z.uuid(),
   year: z.number().int().min(2000).max(2100),
@@ -134,6 +138,14 @@ export const changePlacement = z.strictObject({
   roll: z.number().int().min(1).max(999),
   version: z.number().int().nonnegative(),
 })
+// The roll number to give next in a section. It follows the highest one, so a number that someone
+// gave up is only reused when none is left. Undefined when all 999 are in use.
+export function nextRoll(used: Iterable<number>) {
+  const rolls = new Set(used)
+  const highest = Math.max(0, ...rolls)
+  if (highest < 999) return highest + 1
+  for (let roll = 1; roll < 999; roll++) if (!rolls.has(roll)) return roll
+}
 export const progressEnrolment = z.strictObject({
   requestId: z.uuid().toLowerCase(),
   sectionId: z.uuid().toLowerCase(),

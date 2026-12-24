@@ -1,4 +1,5 @@
 import { Plus, Phone, MessageCircle, Mail, Settings2 } from 'lucide-react'
+import { automationLogin } from '@campus/contracts'
 import { Button } from '@campus/ui'
 import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
 import { pretty } from '@campus/workspace/lib/format'
@@ -229,7 +230,11 @@ export function SettingsView({ model }: { model: CRMModel }) {
               <PersonAvatar name={t.name} who={'login:' + t.login} />
               <div className="cell">
                 <b>{t.name}</b>
-                <small>{t.login}</small>
+                <small>
+                  {t.login}
+                  {t.login === automationLogin &&
+                    ' · Runs school workflows. Nobody can sign in as it.'}
+                </small>
               </div>
               <div className="entry-actions member-actions">
                 <span className="badge s0">
@@ -243,6 +248,7 @@ export function SettingsView({ model }: { model: CRMModel }) {
                   {data.permissions.schoolAdmin &&
                     t.login !== crm.login &&
                     t.login !== 'staff-' + data.school &&
+                    t.login !== automationLogin &&
                     edit({ kind: 'staff', key: t.login })}
                 </span>
               </div>

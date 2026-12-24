@@ -106,6 +106,19 @@ export async function growthTests({ t, call, read, a, b, worker, db, scoped, sql
     await fails(409, crm(a, { action: 'referralPaid', lead: e.id }))
   })
 
+  await t.test('Staff can record a first reply made outside the CRM once', async () => {
+    const e = await lead()
+    const reply = { action: 'replied', lead: e.id }
+    await fails(404, crm(b, reply))
+    await fails(404, crm(seller, reply))
+    await ok(crm(a, reply))
+    assert.ok((await read(a)).crm.contacts.find((c) => c.lead === e.id).responded)
+    await fails(409, crm(a, reply))
+    const lost = await lead()
+    await ok(move(lost, 'Lost', { lostReason: 'Moved away' }))
+    await fails(409, crm(a, { action: 'replied', lead: lost.id }))
+  })
+
   await t.test('Booking a visit moves the lead on and tells the host', async () => {
     const e = await lead({ source: 'Website' })
     const starts = new Date(Date.now() + 2 * 86400000).toISOString()
@@ -457,12 +470,26 @@ export async function growthTests({ t, call, read, a, b, worker, db, scoped, sql
     await ok(crm(a, { action: 'reassign', leads: [early.id], owner: 'report-user', note: '' }))
     assert.equal((await get('', own)).total, 1)
     assert.equal((await get(tested + '&owner=report-user')).total, 1)
-    const rows = await ok(call('crm/reports/leads?' + tested + '&owner=report-user', a))
+    const rows = await ok(
+      call('crm/reports/download', a, {
+        ...Object.fromEntries(new URLSearchParams(tested)),
+        owner: 'report-user',
+      }),
+    )
     assert.deepEqual(
       rows.map((x) => [x.student, x.stage, x.owner, x.deals, x.openTasks]),
       [['Growth Student', 'Lost', 'report-user', 0, 0]],
     )
-    await fails(403, call('crm/reports/leads', own))
+    await fails(403, call('crm/reports/download', own, { period: 'all' }))
+    // A CRM Manager reads the report but cannot take it away.
+    const manager = await member('report-manager', 'CRM Manager')
+    assert.ok((await get('', manager)).total)
+    await fails(403, call('crm/reports/download', manager, { period: 'all' }))
+    const { entries } = await ok(call('auth/audit?category=Download', a))
+    const entry = entries.find((e) => e.entity === 'Lead report')
+    assert.deepEqual([entry.actor, entry.detail.rows, entry.ip], ['staff-maple', 1, '127.0.0.1'])
+    assert.match(entry.detail.filters, /owner report-user$/)
+    assert.ok(!(await ok(call('auth/audit?category=Download', b))).entries.length)
     await fails(403, call('crm/reports', await member('report-hr', 'HR User')))
     await fails(400, call('crm/reports?period=week', a))
     await fails(400, call('crm/reports?owner=' + encodeURIComponent("x' OR 1=1"), a))
