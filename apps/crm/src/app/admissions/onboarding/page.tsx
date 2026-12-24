@@ -1,4 +1,4 @@
-import { OnboardingPage } from '../../../features/onboarding/OnboardingPage'
+import { AdmissionsDesk } from '../../../features/onboarding/AdmissionsDesk'
 export default function Page() {
-  return <OnboardingPage />
+  return <AdmissionsDesk initial="Admission cases" />
 }

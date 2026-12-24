@@ -12,7 +12,7 @@ const shared = {}
 async function desk(openTab) {
   const tab = await openTab()
   await tab.app('CRM')
-  await tab.open('Onboarding')
+  await tab.open('Admissions')
   return tab
 }
 const caseButton = (page) => page.getByRole('button', { name: 'Open onboarding of ' + student })
@@ -335,4 +335,74 @@ export default function onboardingUseCases(useCase) {
       .waitFor({ timeout: 30_000 })
     await dialog.getByText(/Office · UPI · Paid/).waitFor()
   })
+
+  useCase(
+    'ONB-08',
+    'Win a walk-in family and fill in the form with them',
+    async ({ openTab, call }) => {
+      const name = 'Sara Thomas'
+      const admin = (await call('demo', null, { school: 'maple' })).data.token
+      const created = await call('enquiries', admin, {
+        id: randomUUID(),
+        student: name,
+        guardian: 'Anil Thomas',
+        source: 'Walk-in',
+        phone: '9833300067',
+        email: '',
+        grade: 4,
+        followUp: null,
+        note: '',
+        profile: {
+          birthDate: '2018-07-30',
+          previousSchool: '',
+          academicYear: `${year}-${String((year + 1) % 100).padStart(2, '0')}`,
+          relationship: 'Father',
+          alternatePhone: '',
+          city: 'Kochi',
+          address: '9 Fort Road, Kochi',
+          temperature: 'Hot',
+          campaign: '',
+          interests: '',
+        },
+      })
+      assert.equal(created.status, 201, JSON.stringify(created.data))
+      const tab = await openTab()
+      const { page, dialog, press } = tab
+      await tab.app('CRM')
+      await tab.open('Leads')
+      await page.getByText(name).first().click()
+      // One click wins the lead: a won deal and an admission case.
+      await press('Win')
+      await press('Open admission case')
+      await dialog.getByText(name).first().waitFor({ timeout: 20_000 })
+      // The father is at the counter, so staff open the form with him instead of sending a link.
+      const [form] = await Promise.all([
+        page.context().waitForEvent('page'),
+        press('Fill in with the family'),
+      ])
+      await form.waitForLoadState()
+      const fields = form.getByRole('form', { name: 'Admission form' })
+      await fields.waitFor({ timeout: 20_000 })
+      assert.equal(await fields.getByLabel('Full name').first().inputValue(), name)
+      await fields.getByLabel('Relationship').first().fill('Father')
+      await fields
+        .locator('input[type=file]')
+        .first()
+        .setInputFiles({
+          name: 'birth-certificate.pdf',
+          mimeType: 'application/pdf',
+          buffer: Buffer.from('%PDF-1.4\nBirth certificate of Sara Thomas\n%%EOF\n'),
+        })
+      await form.getByText('birth-certificate.pdf · Submitted').waitFor()
+      await fields.getByRole('checkbox').check()
+      await form.getByRole('button', { name: 'Send to the school' }).click()
+      await form
+        .getByText(/Checking|Needs review|reviewing/)
+        .first()
+        .waitFor({ timeout: 20_000 })
+      await dialog
+        .getByText('Form opened by staff to fill in with the family at the office')
+        .waitFor()
+    },
+  )
 }

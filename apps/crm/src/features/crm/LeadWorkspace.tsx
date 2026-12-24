@@ -11,6 +11,7 @@ import { RecordsPage } from '@campus/workspace/features/records/RecordsPage'
 import { Editor } from '@campus/workspace/features/admissions/EnquiryEditor'
 import { EditablePhoto } from '@campus/workspace/features/photos/Photos'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { request } from '@campus/api-client'
 import { CRMEditor } from './editor/CRMEditor'
 import { useCRM } from './useCRM'
 import { price } from './format'
@@ -111,6 +112,8 @@ function LeadList({ section }: { section: 'Leads' | 'Follow-ups' }) {
 function LeadRecord({ lead, section }: { lead: string; section: string }) {
   const { open } = useWorkspace()
   const [editing, setEditing] = useState<Enquiry>()
+  const [winning, setWinning] = useState(false)
+  const [winError, setWinError] = useState('')
   const {
     data,
     crm,
@@ -153,6 +156,20 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
     tasks = crm.tasks.filter((x) => x.lead === lead)
   const admitted = e.stage === 'Admitted'
   const pending = !admitted && deals.some((d) => d.stage === 'Won')
+  // Win opens the admission case; the student is created there, never from Edit lead.
+  const win = async () => {
+    setWinning(true)
+    setWinError('')
+    try {
+      await request('onboarding/start', token, { lead })
+      await refresh()
+    } catch (err) {
+      setWinError((err as Error).message)
+    } finally {
+      setWinning(false)
+    }
+  }
+  const caseLink = '/admissions/onboarding?case=' + lead
   const profile = e.profile
   const history = crm.assignments.filter((x) => x.lead === lead)
   const visits = crm.visits.filter((x) => x.lead === lead)
@@ -209,18 +226,28 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
             </Button>
           )}
           {write && !admitted && !deals.length && (
-            <Button onClick={() => setModal({ kind: 'deal', lead })}>Convert to deal</Button>
+            <Button variant="secondary" onClick={() => setModal({ kind: 'deal', lead })}>
+              Convert to deal
+            </Button>
           )}
-          {write && pending && <Button onClick={() => setEditing(e)}>Review admission</Button>}
+          {write && !admitted && !pending && e.stage !== 'Lost' && (
+            <Button disabled={winning} onClick={() => void win()}>
+              {winning ? 'Winning…' : 'Win'}
+            </Button>
+          )}
+          {pending && (
+            <Button onClick={() => window.location.assign(caseLink)}>Open admission case</Button>
+          )}
           {admitted && data.permissions.roster && (
             <Button onClick={() => open('Students')}>View students</Button>
           )}
         </div>
       </header>
       {failure && <div role="alert">{failure}</div>}
+      {winError && <div role="alert">{winError}</div>}
       {pending && (
         <p className="crm-hint">
-          Awaiting admission. Review the details and select Admitted under Stage to confirm.
+          Won. The admission case collects the form, documents and fee, then creates the student.
         </p>
       )}
       <div className="lead-layout">

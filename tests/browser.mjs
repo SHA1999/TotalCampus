@@ -11,6 +11,7 @@ import { learningJourney } from './learning-browser.mjs'
 import { securityJourney } from './security-browser.mjs'
 import { admissionJourney } from './admission-browser.mjs'
 import { chromium } from 'playwright'
+import { seedStudent } from './seed-student.mjs'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { spawn, execFileSync } from 'node:child_process'
@@ -51,7 +52,7 @@ async function checkBrand(tab) {
 }
 
 const productServers = []
-let api, web, worker, browser, page
+let api, web, worker, browser, page, seed
 try {
   db('start')
   db('seed')
@@ -59,6 +60,20 @@ try {
   const isolated = process.env.TC_ISOLATED_UI === '1'
   api = await start(isolated ? 0 : undefined)
   const apiOrigin = await api.server.getUrl()
+  // Lets the journeys make a lead a student without walking through its admission case.
+  const database = await import('../packages/database/dist/index.js')
+  // Takes a lead id, or a student's name for leads the journey made through a page.
+  seed = async (lead) => {
+    const { scoped, sql } = database
+    const id = /^[0-9a-f-]{36}$/.test(lead)
+      ? lead
+      : (
+          await scoped(api.db, { school: 'maple', user: 'automation' }, (tx) =>
+            tx.execute(sql`SELECT id FROM campus.enquiries WHERE student=${lead}`),
+          )
+        ).rows[0].id
+    await seedStudent({ db: api.db, scoped, sql }, id)
+  }
   worker = spawn(process.execPath, ['apps/worker/dist/index.js'], { stdio: 'inherit' })
   web = spawn(
     process.execPath,
@@ -393,11 +408,11 @@ try {
   await button('Leads').click()
   await page.locator('tr').filter({ hasText: 'Test Learner' }).getByText('Contacted').waitFor()
   await page.getByText('Test Learner').click()
-  await button('Edit lead').click()
-  await choose(dialog, 'Stage', 'Admitted')
+  // Edit lead no longer admits; the admission case does (tests/e2e/onboarding.spec.mjs).
+  await button('Win').waitFor()
   await snap('admit')
-  await button('Confirm admission').click()
-  await dialog.waitFor({ state: 'hidden' })
+  await seed(new URL(page.url()).searchParams.get('lead'))
+  await page.reload()
   await button('← Back to Leads').click()
   await page.getByText('Test Learner').locator('xpath=ancestor::tr').getByText('Admitted').waitFor()
   await switchProduct('ERP')
@@ -531,7 +546,7 @@ try {
   await page.waitForURL(origin + '/admissions')
   await page.goBack()
   await tasks.waitFor()
-  await crmJourney(page, button, snap, dialog, choose)
+  await crmJourney(page, button, snap, dialog, choose, seed)
   await button('Open CRM').click()
   await button('Leads').click()
   for (const width of [1280, 1024, 768, 390, 320]) {
@@ -580,7 +595,6 @@ try {
     for (const section of [
       'Leads',
       'Follow-ups',
-      'Applications',
       'Inbox',
       'Contacts',
       'Deals',
@@ -639,7 +653,7 @@ try {
     }
   }
   // These add students, so they run after the checks that count them.
-  await admissionJourney({ page, button, snap, dialog, choose, switchProduct, openTab })
+  await admissionJourney({ page, button, snap, dialog, choose, switchProduct, openTab, seed })
   await learningJourney({ api: apiOrigin, openTab })
   await button('Apps').click()
   await button('Team access').click()

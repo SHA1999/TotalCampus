@@ -87,15 +87,18 @@ export default function crmUseCases(useCase) {
     await row(lead.student).getByText('Contacted').waitFor()
   })
 
-  useCase('CRM-04', 'Admit an enquiry as a student', async ({ openTab }) => {
-    const { page, dialog, press, choose, closed, row } = await crm(openTab, 'Leads')
+  useCase('CRM-04', 'Win an enquiry to open its admission case', async ({ openTab }) => {
+    const { page, dialog, press } = await crm(openTab, 'Leads')
     await page.getByText(lead.student).click()
-    await press('Edit lead')
-    await choose(dialog, 'Stage', 'Admitted')
-    await press('Confirm admission')
-    await closed()
-    await press('← Back to Leads')
-    await row(lead.student).getByText('Admitted').waitFor()
+    // Edit lead no longer offers Admitted: the admission case creates the student.
+    await press('Win')
+    await page.getByText(/^Won\. The admission case/).waitFor()
+    await press('Open admission case')
+    await dialog.getByText(lead.student).first().waitFor({ timeout: 20_000 })
+    await dialog
+      .getByText(/ADM-\d{4}-\d{6}/)
+      .first()
+      .waitFor()
   })
 
   useCase(
@@ -241,34 +244,42 @@ export default function crmUseCases(useCase) {
     await see('Call about transport')
   })
 
-  useCase('CRM-12', 'Turn an enquiry into a deal and admit it when won', async ({ openTab }) => {
-    const { page, dialog, press, button, choose, closed, open, see } = await crm(openTab, 'Leads')
-    await page.getByText('Aarav Sharma').click()
-    await press('Convert to deal')
-    await label(dialog, 'Deal name').fill('Class 4 enrolment')
-    await label(dialog, 'Value (₹)').fill('45000')
-    await press('Save deal')
-    await closed()
-    // The lead loads again after the dialog closes.
-    await button('Convert to deal').waitFor({ state: 'detached' })
-    await open('Deals')
-    await press('Edit deal')
-    await choose(dialog, 'Deal stage', 'Won')
-    await press('Save deal')
-    await closed()
-    await page.getByText('Review admission →').waitFor()
-    await open('Leads')
-    await press('Review leads')
-    await page.getByText('Aarav Sharma').click()
-    await page.getByText(/Awaiting admission/).waitFor()
-    await press('Review admission')
-    await choose(dialog, 'Stage', 'Admitted')
-    await press('Confirm admission')
-    await closed()
-    await press('← Back to Leads')
-    await open('Deals')
-    await see('Admitted')
-  })
+  useCase(
+    'CRM-12',
+    'Turn an enquiry into a deal and open its admission case when won',
+    async ({ openTab }) => {
+      const { page, dialog, press, button, choose, closed, open, see } = await crm(openTab, 'Leads')
+      await page.getByText('Aarav Sharma').click()
+      await press('Convert to deal')
+      await label(dialog, 'Deal name').fill('Class 4 enrolment')
+      await label(dialog, 'Value (₹)').fill('45000')
+      await press('Save deal')
+      await closed()
+      // The lead loads again after the dialog closes.
+      await button('Convert to deal').waitFor({ state: 'detached' })
+      await open('Deals')
+      await page
+        .locator('article')
+        .filter({ hasText: 'Class 4 enrolment' })
+        .getByRole('button', { name: 'Edit deal' })
+        .click()
+      await choose(dialog, 'Deal stage', 'Won')
+      await press('Save deal')
+      await closed()
+      // The won deal opens Aarav's admission case.
+      await page
+        .locator('article')
+        .filter({ hasText: 'Class 4 enrolment' })
+        .getByText('Open admission case →')
+        .click()
+      await page.getByRole('heading', { name: 'Admissions', exact: true }).waitFor()
+      await dialog.getByText('Aarav Sharma').first().waitFor({ timeout: 20_000 })
+      await dialog
+        .getByText(/ADM-\d{4}-\d{6}/)
+        .first()
+        .waitFor()
+    },
+  )
 
   useCase('CRM-13', 'Review admissions reports and export them', async ({ openTab }) => {
     const { page, press, see, choose } = await crm(openTab, 'Reports')
@@ -517,27 +528,30 @@ export default function crmUseCases(useCase) {
     await page.getByText(/\+20 · Visited the school/).waitFor()
   })
 
-  useCase('CRM-22', 'Pay a referral reward when a referred family joins', async ({ openTab }) => {
-    const { page, dialog, press, choose, closed } = await crm(openTab, 'Leads')
-    await press('New lead')
-    await dialog.getByLabel('Student name').fill('Kabir Sen')
-    await dialog.getByLabel('Guardian name').fill('Rina Sen')
-    await dialog.getByLabel('Phone number').fill('9876500051')
-    await choose(dialog, 'Class', 'Class 5')
-    await choose(dialog, 'Source', 'Referral')
-    await dialog.getByLabel('Referred by (optional)').fill('Asha Nair')
-    await press('Add lead')
-    await closed()
-    await page.getByText('Kabir Sen').click()
-    await page.getByText('Asha Nair').waitFor()
-    await press('Edit lead')
-    await choose(dialog, 'Stage', 'Admitted')
-    await press('Confirm admission')
-    await closed()
-    await page.getByText(/Owed to Asha Nair/).waitFor()
-    await press('Mark reward given')
-    await page.getByText('Asha Nair · reward paid').waitFor()
-  })
+  useCase(
+    'CRM-22',
+    'Pay a referral reward when a referred family joins',
+    async ({ openTab, seed }) => {
+      const { page, dialog, press, choose, closed } = await crm(openTab, 'Leads')
+      await press('New lead')
+      await dialog.getByLabel('Student name').fill('Kabir Sen')
+      await dialog.getByLabel('Guardian name').fill('Rina Sen')
+      await dialog.getByLabel('Phone number').fill('9876500051')
+      await choose(dialog, 'Class', 'Class 5')
+      await choose(dialog, 'Source', 'Referral')
+      await dialog.getByLabel('Referred by (optional)').fill('Asha Nair')
+      await press('Add lead')
+      await closed()
+      await page.getByText('Kabir Sen').click()
+      await page.getByText('Asha Nair').waitFor()
+      // Kabir is admitted through his admission case (ONB use cases); a fixture stands in here.
+      await seed(new URL(page.url()).searchParams.get('lead'))
+      await page.reload()
+      await page.getByText(/Owed to Asha Nair/).waitFor()
+      await press('Mark reward given')
+      await page.getByText('Asha Nair · reward paid').waitFor()
+    },
+  )
   useCase('CRM-23', 'Save a filtered view of leads', async ({ openTab }) => {
     const { page, choose, press, button } = await crm(openTab, 'Leads')
     await choose(page, 'Filter source', 'Website')

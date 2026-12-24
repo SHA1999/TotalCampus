@@ -3,6 +3,7 @@
 import { zones } from '../../packages/workspace/zones.mjs'
 import { chromium } from 'playwright'
 import { caller } from '../../tools/learning-demo.mjs'
+import { seedStudent } from '../seed-student.mjs'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { spawn, execFileSync } from 'node:child_process'
@@ -124,7 +125,10 @@ export async function startCampus() {
     }
     // Calls the API directly, as the learning demo script does.
     const call = caller(apiOrigin)
-    return { openTab, closeTabs, call, errors, stop }
+    // Makes a lead a student without the admission case, for use cases that only need one.
+    const { scoped, sql } = await import('../../packages/database/dist/index.js')
+    const seed = (id, school) => seedStudent({ db: api.db, scoped, sql }, id, school)
+    return { openTab, closeTabs, call, seed, errors, stop }
   } catch (e) {
     await stop()
     throw e

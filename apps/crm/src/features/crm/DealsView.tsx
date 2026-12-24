@@ -30,8 +30,8 @@ export function DealsView({ model }: { model: CRMModel }) {
                   (model.data.enquiries.find((e) => e.id === d.lead)?.stage === 'Admitted' ? (
                     <small>Admitted</small>
                   ) : (
-                    <a className="text-action" href={'/admissions?lead=' + d.lead}>
-                      Review admission →
+                    <a className="text-action" href={'/admissions/onboarding?case=' + d.lead}>
+                      Open admission case →
                     </a>
                   ))}
                 <strong>{price(d.amount)}</strong>

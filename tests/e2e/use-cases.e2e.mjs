@@ -47,7 +47,7 @@ function useCase(id, title, run) {
     }
     campus.errors.length = 0
     try {
-      await run({ openTab, call: campus.call })
+      await run({ openTab, call: campus.call, seed: campus.seed })
       assert.deepEqual(campus.errors, [], 'page errors or requests that left loopback')
     } catch (e) {
       mkdirSync('.local/e2e-failures', { recursive: true })

@@ -76,10 +76,10 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** Admissions counsellor. **Where:** CRM → **Follow-ups** → the student → **Note** and **Edit lead**.
 **Example:** After phoning Lina, the counsellor saves the note "Called, visit on Saturday", updates her email to lina.fernandes@example.org, adds her phone number and moves the stage to **Contacted**. Leads now shows Tejas as Contacted.
 
-### CRM-04 Admit an enquiry as a student
+### CRM-04 Win an enquiry to open its admission case
 
-**Who:** Admissions counsellor or administrator. **Where:** the lead → **Edit lead** → Stage **Admitted** → **Confirm admission**.
-**Example:** The family accepts the place. The counsellor admits Tejas. In one step the school gets a student record, a ₹2,500 admission bill and a Class 5 course in LMS, and the enquiry is locked.
+**Who:** Admissions counsellor or administrator. **Where:** the lead → **Win**, then **Open admission case**.
+**Example:** Tejas's family agrees to join. The counsellor presses **Win**: the lead gets a won deal and an admission case with a reference like ADM-2027-000003. Edit lead no longer offers Admitted; the case collects the form, documents and fee and then creates the student.
 
 ### CRM-05 Add a custom contact field, an assignment rule and a stage automation
 
@@ -116,10 +116,10 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** Admissions counsellor. **Where:** CRM → **Tasks** → **New task**.
 **Example:** The counsellor adds "Call about transport" for a lead, marks it completed, finds it under **Completed**, reopens it, and sees it back under **Open**.
 
-### CRM-12 Turn an enquiry into a deal and admit it when won
+### CRM-12 Turn an enquiry into a deal and open its admission case when won
 
 **Who:** Admissions counsellor. **Where:** the lead → **Convert to deal**, then CRM → **Deals**.
-**Example:** Aarav Sharma's family is considering Class 4. The counsellor creates the deal "Class 4 enrolment" worth ₹45,000. When the family agrees, the deal is set to **Won**. Leads offers **Review leads**, the profile shows "Awaiting admission", and **Review admission** admits Aarav. Deals then shows Admitted.
+**Example:** Aarav Sharma's family is considering Class 4. The counsellor creates the deal "Class 4 enrolment" worth ₹45,000. When the family agrees, the deal is set to **Won**, and **Open admission case →** on the deal opens Aarav's case on the Admissions desk.
 
 ### CRM-13 Review admissions reports and export them
 
@@ -826,10 +826,10 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 **Who:** The applying family. **Where:** the status link from the confirmation page.
 **Example:** Nina opens the status page, which already holds her reference, types her access code in lower case, sees the offer and accepts it.
 
-### ADM-05 Admit an applicant who accepted
+### ADM-05 Open the admission case of an applicant who accepted
 
-**Who:** Admissions counsellor. **Where:** **Applications** → **Offers** → the application → **Admit as a student**.
-**Example:** The application shows that the family accepted. The counsellor admits Rhea, which creates her student record like any other admission.
+**Who:** Admissions counsellor. **Where:** **Admissions** → **Online applications** → **Offers** → the application → **Start the admission case**.
+**Example:** The application shows that the family accepted. The counsellor starts Rhea's admission case, which wins her lead and opens the case with her application's details. She appears under **Admission cases**, where the documents and fee are done before her student record is created.
 
 ### ADM-06 Import students from a spreadsheet
 
@@ -845,12 +845,12 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 
 ### ONB-01 Set the Student ID format and the documents families upload
 
-**Who:** Administrator or CRM Admin. **Where:** CRM → **Onboarding** → **Onboarding settings**.
+**Who:** Administrator or CRM Admin. **Where:** CRM → **Admissions** → **Onboarding settings**.
 **Example:** The school sets the Student ID prefix to MGS, so the next ID reads like MGS-2027-000001. Staff review of every case and sending the link on Won are on by default. It adds a birth certificate that the automatic checks verify.
 
 ### ONB-02 Start onboarding when a deal is won
 
-**Who:** Admissions counsellor. **Where:** CRM → deal marked **Won**, then **Onboarding** → **With family**.
+**Who:** Admissions counsellor. **Where:** CRM → deal marked **Won**, then **Admissions** → **With family**.
 **Example:** Kiara Menon's deal is won. A case with a reference like ADM-2027-000001 appears by itself. No channel can send the link, so the desk warns that nothing reaches families and marks the case **Link not sent yet**. The counsellor presses **Copy link** in the case to send it on WhatsApp, and the warning goes away.
 
 ### ONB-03 Fill in the admission form and upload documents as a family
@@ -860,7 +860,7 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 
 ### ONB-04 Review the checks and approve an admission
 
-**Who:** Admissions counsellor. **Where:** **Onboarding** → **Needs a person** → the case.
+**Who:** Admissions counsellor. **Where:** **Admissions** → **Needs a person** → the case.
 **Example:** The birth certificate was verified automatically and the consistency check passed. Staff review every case, so it waits for the counsellor, who approves; that sends the payment request.
 
 ### ONB-05 Pay the admission fee and receive the Student ID
@@ -870,13 +870,18 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 
 ### ONB-06 Activate the new student's sign-in
 
-**Who:** Admissions counsellor, then the student. **Where:** **Onboarding** → **Admitted** → the case → **Copy the student’s activation link**.
+**Who:** Admissions counsellor, then the student. **Where:** **Admissions** → **Admitted** → the case → **Copy the student’s activation link**.
 **Example:** Kiara chooses a password once. The page names her sign-in, which is her Student ID in lower case, and the link stops working after use.
 
 ### ONB-07 Record a fee paid at the office
 
-**Who:** Admissions counsellor, then Accounts or Admin. **Where:** **Onboarding** → the case → **Copy link**, then **Payment** → the case → **Record a payment received at the office**.
+**Who:** Admissions counsellor, then Accounts or Admin. **Where:** **Admissions** → the case → **Copy link**, then **Payment** → the case → **Record a payment received at the office**.
 **Example:** Arjun Pillai's deal is won. The case waits under **Needs a person** until the counsellor copies the link. His mother sends the form, the counsellor approves it, and the page tells her she can pay online or at the school office. She pays ₹1,200 by UPI at the counter; the accountant records the UPI reference, which posts a fee receipt, and Arjun is admitted with his Student ID. The case shows **Office · UPI · Paid**.
+
+### ONB-08 Win a walk-in family and fill in the form with them
+
+**Who:** Admissions counsellor. **Where:** the lead → **Win** → **Open admission case** → **Fill in with the family**.
+**Example:** Sara Thomas's father walks in. The counsellor presses **Win** on her lead, which makes a won deal and opens her admission case. Because he is at the counter, the counsellor chooses **Fill in with the family**: the form opens in a new tab without a code by SMS, already filled from the lead. They upload the birth certificate together and send it, and the case shows who opened the form.
 
 ## Team access and sign-in
 

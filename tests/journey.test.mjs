@@ -1,3 +1,4 @@
+import { seedStudent } from './seed-student.mjs'
 import { crmTests } from './crm-checks.mjs'
 import { academicTests } from './academic-checks.mjs'
 import { progressionTests } from './progression-checks.mjs'
@@ -241,9 +242,12 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     assert.equal((await read(b)).enquiries.length, 14)
   })
   let enrolled
-  await t.test('Concurrent admissions create one enrolment, one fee and one course', async () => {
-    const edit = () => call('enquiries/' + id, a, change, 'PATCH')
-    assert.deepEqual((await Promise.all([edit(), edit()])).map((r) => r.status).sort(), [200, 409])
+  await t.test('Edit lead cannot admit; a student has one enrolment, fee and course', async () => {
+    // Staff admit through the admission case (Win), never by setting the stage.
+    const edit = await call('enquiries/' + id, a, change, 'PATCH')
+    assert.equal(edit.status, 409)
+    assert.match(edit.data.message, /Win/)
+    await seedStudent({ db: api.db, scoped, sql }, id)
     const roster = (await read(a)).students.filter((s) => s.enquiryId === id)
     assert.equal(roster.length, 1)
     enrolled = roster[0]
@@ -260,7 +264,8 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     await Promise.all([processEvents(worker), processEvents(worker)])
     await processEvents(worker)
     const history = 'enquiries/' + id + '/activity'
-    assert.equal((await call(history, a)).data.length, 3)
+    // Lead created, the receipt; the stage was set by the fixture, which writes no activity.
+    assert.equal((await call(history, a)).data.length, 2)
     assert.deepEqual((await call(history, b)).data, [])
   })
 
@@ -361,10 +366,10 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await onlineFeeTests({ t, call, read, a, b, url })
   const book = await shopTests({ t, call, read, a, b, db: api.db, scoped, sql })
   await notificationTests({ t, call, read, a, b, worker, processEvents })
-  await admissionTests({ t, call, read, a, b })
+  await admissionTests({ t, call, read, a, b, db: api.db, scoped, sql })
   await assignmentTests({ t, call, read, a, b, db: api.db, scoped, sql, worker })
   await captureTests({ t, call, read, a, b, url, db: api.db, scoped, sql })
-  await growthTests({ t, call, read, a, b, worker })
+  await growthTests({ t, call, read, a, b, worker, db: api.db, scoped, sql })
   await onboardingTests({
     t,
     book,

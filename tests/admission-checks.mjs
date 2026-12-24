@@ -1,3 +1,4 @@
+import { seedStudent } from './seed-student.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
@@ -5,7 +6,7 @@ const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).for
 const at = (days) =>
   new Date(Date.parse(today + 'T00:00:00Z') + days * 86_400_000).toISOString().slice(0, 10)
 
-export async function admissionTests({ t, call, read, a, b }) {
+export async function admissionTests({ t, call, read, a, b, db, scoped, sql }) {
   const ok = async (promise) => {
     const result = await promise
     assert.ok([200, 201].includes(result.status), JSON.stringify(result.data))
@@ -203,17 +204,26 @@ export async function admissionTests({ t, call, read, a, b }) {
     app = await find(a, first.id)
     assert.ok(app.history.some((h) => h.action === 'Family accepted the offer' && h.actor === null))
     assert.ok(app.history.some((h) => /Interview booked/.test(h.action) && h.actor))
-    admitted = await ok(act(a, first.id, { action: 'admit', version: app.version }))
-    assert.ok(admitted.studentId)
+    // Accepting opens the family's admission case: the lead's deal is won, with the same id.
+    const opened = await ok(act(a, first.id, { action: 'admit', version: app.version }))
+    assert.equal(opened.case, first.id)
     await fails(409, act(a, first.id, { action: 'admit', version: app.version }), /changed/)
-    const workspace = await read(a)
-    const student = workspace.students.find((s) => s.studentId === admitted.studentId)
-    assert.equal(student.student, 'Ira Menon')
-    assert.equal(workspace.enquiries.find((e) => e.id === first.id).stage, 'Admitted')
-    assert.equal(
-      (await ok(call('public/admissions/maple/status', null, lookup))).status,
-      'Admitted',
+    let workspace = await read(a)
+    assert.equal(workspace.crm.deals.find((d) => d.lead === first.id).stage, 'Won')
+    const raised = await scoped(db, { school: 'maple', user: 'automation' }, (tx) =>
+      tx.execute(sql`SELECT kind FROM campus.workflow_events WHERE subject_id=${first.id}`),
     )
+    assert.deepEqual(
+      raised.rows.map((r) => r.kind),
+      ['lead.won'],
+    )
+    assert.ok((await find(a, first.id)).history.some((h) => h.action === 'Admission case opened'))
+    // The case creates the student (tests/onboarding-checks.mjs); here a fixture stands in for it.
+    await seedStudent({ db, scoped, sql }, first.id)
+    workspace = await read(a)
+    const student = workspace.students.find((s) => s.enquiryId === first.id)
+    admitted = { studentId: student.studentId }
+    assert.equal(student.student, 'Ira Menon')
   })
 
   await t.test('The waitlist keeps its order and families can withdraw', async () => {
