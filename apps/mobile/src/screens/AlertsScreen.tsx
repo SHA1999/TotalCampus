@@ -41,13 +41,17 @@ const kinds: Record<NotificationEvent, { icon: IconName; view: View }> = {
   Message: { icon: 'messages', view: 'messages' },
 }
 
+export const alertIcon = (x: FamilyNotification) => kinds[x.event].icon
+
 const unreadDot = { width: 9, height: 9, borderRadius: 5, backgroundColor: color.green }
 
-export function AlertsScreen() {
+// Opens what an alert is about and marks it read. A notice is read in full where the person is,
+// because the Notices page lists every notice and drops the ones that have ended.
+export function useOpenAlert() {
   const { child, parent, family, go, choose } = usePhone()
   const token = useToken()
-  const { data, error, reload } = useData<FamilyInbox>('portal/notifications')
-  const [settings, setSettings] = useState(false)
+  const { reload } = useData<FamilyInbox>('portal/notifications')
+  const [notice, setNotice] = useState<FamilyNotification>()
   const { busy, problem, run } = useAction()
   const read = (body: { ids?: string[] }) =>
     run(async () => {
@@ -56,12 +60,37 @@ export function AlertsScreen() {
     })
   const open = (x: FamilyNotification) => {
     if (!x.read) void read({ ids: [x.id] })
+    if (x.event === 'Notice') return setNotice(x)
     // Messages are between the school and parents.
     if (x.event === 'Message' && !parent) return
     if (x.studentId !== child.id && family.children.some((y) => y.id === x.studentId))
       choose(x.studentId, kinds[x.event].view)
     else go(kinds[x.event].view)
   }
+  const shown = notice && (
+    <Sheet label={notice.subject} close={() => setNotice(undefined)}>
+      {(dismiss) => (
+        <>
+          <Heading size={22} weight={800}>
+            {notice.subject}
+          </Heading>
+          <Small>{pretty(notice.created)}</Small>
+          <Txt size={16}>{notice.body}</Txt>
+          <Button onPress={() => dismiss()}>Done</Button>
+          <Button soft onPress={() => dismiss(() => go('notices'))}>
+            See all notices
+          </Button>
+        </>
+      )}
+    </Sheet>
+  )
+  return { open, read, busy, problem, shown }
+}
+
+export function AlertsScreen() {
+  const { data, error, reload } = useData<FamilyInbox>('portal/notifications')
+  const [settings, setSettings] = useState(false)
+  const { open, read, busy, problem, shown } = useOpenAlert()
   return (
     <Screen
       title="Alerts"
@@ -78,7 +107,7 @@ export function AlertsScreen() {
                 {data.notifications.map((x) => (
                   <Row
                     key={x.id}
-                    start={<Icon name={kinds[x.event].icon} />}
+                    start={<Icon name={alertIcon(x)} />}
                     title={x.subject}
                     sub={x.body}
                     end={
@@ -107,6 +136,7 @@ export function AlertsScreen() {
           )}
         </>
       )}
+      {shown}
       {settings && data && <Preferences inbox={data} close={() => setSettings(false)} />}
     </Screen>
   )

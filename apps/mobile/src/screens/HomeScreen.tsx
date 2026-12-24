@@ -7,6 +7,7 @@ import type { FamilyBus, FamilyInbox, Learning, Messages } from '@campus/contrac
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { count, lectureState, nextLabel, useNow, waiting } from '@campus/workspace/lib/lectures'
 import { color } from '../theme'
+import { alertIcon, useOpenAlert } from './AlertsScreen'
 import { usePolled } from './bus/poll'
 import { liveWords } from './bus/words'
 import { busPath } from './SchoolScreens'
@@ -275,6 +276,7 @@ const marks: Record<string, [Tone, string]> = {
 function ChildToday({ learning }: { learning: Learning }) {
   const { record, today, child, go } = usePhone()
   const inbox = useData<FamilyInbox>('portal/notifications')
+  const alerts = useOpenAlert()
   const messages = useData<Messages>('messages')
   const mark = record.attendance.find((x) => x.day === today)
   const work = learning.work
@@ -327,14 +329,15 @@ function ChildToday({ learning }: { learning: Learning }) {
           )}
           {alert && (
             <Row
-              start={<Icon name="notices" />}
+              start={<Icon name={alertIcon(alert)} />}
               title={alert.subject}
               sub={alert.body}
-              open={() => go('alerts')}
+              open={() => alerts.open(alert)}
             />
           )}
         </List>
       )}
+      {alerts.shown}
     </Card>
   )
 }

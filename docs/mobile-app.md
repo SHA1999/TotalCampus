@@ -104,7 +104,7 @@ With a phone or emulator connected, `pnpm test:android` installs the file and us
 
 ## Behaviour
 
-Back goes one screen back and ends at Home. A menu item replaces what was open above Home. On the website each screen has an address, such as `/m?view=fees`. Pulling a page down loads it again in the app. Screens keep what they loaded in memory for one sign-in and refresh it in the background. School records are not stored on the device, and there is no offline mode. The phone keeps the school and the sign-in. Pictures, videos and sound play in the page. Other files, the printed report card and the full website open in the phone's browser. A school with the live Razorpay gateway cannot take payments inside the app yet, and the app says to pay on the website.
+An alert opens the screen it is about, such as Fees or Attendance. An alert about a notice shows that notice in full. Back goes one screen back and ends at Home. A menu item replaces what was open above Home. On the website each screen has an address, such as `/m?view=fees`. Pulling a page down loads it again in the app. Screens keep what they loaded in memory for one sign-in and refresh it in the background. School records are not stored on the device, and there is no offline mode. The phone keeps the school and the sign-in. Pictures, videos and sound play in the page. Other files, the printed report card and the full website open in the phone's browser. A school with the live Razorpay gateway cannot take payments inside the app yet, and the app says to pay on the website.
 
 ### Look and motion
 

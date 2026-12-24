@@ -853,6 +853,11 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 **Who:** Driver, parent and teacher. **Where:** `/m`, or the installed app.
 **Example:** Suresh opens **School bus** and sees when the next bus starts, without a map. The driver Raju signs in and presses **Start afternoon trip** at the school. Suresh's page turns into a map with the bus, "11 min away" and "1 stop before yours". When the bus reaches Film Nagar, his stop is next. A teacher opens the same bus from the list of school buses. Raju presses **Reached Darga Road** and finishes the trip early, and Suresh sees the next start time again.
 
+### PHN-11 Open what an alert is about
+
+**Who:** Parent. **Where:** `/m` → **Home** or **Profile** → **Alerts**.
+**Example:** Suresh taps the alert "Bring a sweater" on Home and reads the whole notice there. The alert keeps its text after the school takes the notice away, and **See all notices** opens the Notices page. The alert about his leave request opens Attendance, a receipt opens Fees and a message opens Messages.
+
 ## Online admissions and certificates
 
 ### ADM-01 Open online applications with a fee and interview slots

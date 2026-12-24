@@ -404,4 +404,102 @@ export default function phoneUseCases(useCase) {
     await parent.page.getByText(/^(Next bus starts|Not started yet)/).waitFor(slow)
     assert.equal(await parent.page.locator('iframe').count(), 0)
   })
+
+  useCase('PHN-11', 'Open what an alert is about', async ({ openTab, call }) => {
+    const login = async (name) =>
+      (await call('login', null, { school: 'maple', login: name, password })).data.token
+    const ok = async (...request) => {
+      const { status, data } = await call(...request)
+      assert.ok(status < 400, JSON.stringify(data))
+      return data
+    }
+    const admin = (await call('demo', null, { school: 'maple' })).data.token
+    const suresh = await login(logins.parent)
+    const { today, children } = await ok('portal', suresh)
+    await ok('portal/notifications/preferences', suresh, {
+      event: 'Notice',
+      channel: 'In-app',
+      enabled: true,
+    })
+    const day = `${Number(today.slice(0, 4)) + 1}-03-24`
+    const leave = { id: randomUUID(), from: day, to: day, reason: 'Family visit' }
+    await ok(`portal/students/${children[0].id}/leave`, suresh, leave)
+    await ok('erp/leave/' + leave.id, admin, { status: 'Rejected', version: 1 })
+    const alerted = async (match) => {
+      for (let i = 0; i < 40; i++) {
+        const { notifications } = await ok('portal/notifications', suresh)
+        const found = notifications.find(match)
+        if (found) return found
+        await new Promise((done) => setTimeout(done, 250))
+      }
+      throw Error('The alert did not arrive')
+    }
+    await alerted((x) => x.event === 'Leave decision' && x.body.includes('rejected'))
+    const notice = {
+      id: randomUUID(),
+      title: 'Bring a sweater',
+      body: 'The hall is cold this week. '.repeat(12) + 'Lunch is at noon.',
+      audience: 'Families',
+      grade: null,
+      starts: today,
+      ends: null,
+      active: true,
+      version: 0,
+    }
+    await ok('erp/notices', admin, notice)
+    await alerted((x) => x.subject === notice.title)
+
+    const { page, title, tap, sheet, fits } = await phone(openTab, logins.parent)
+    // The newest unread alert on Home opens at once, without the list of alerts.
+    await title('Hello Suresh')
+    await tap(/^Bring a sweater/)
+    await sheet.getByText(/Lunch is at noon\.$/).waitFor()
+    await sheet.getByRole('button', { name: 'Done' }).click()
+    await sheet.waitFor({ state: 'hidden' })
+    await title('Hello Suresh')
+
+    // The alert still has its text after the school took the notice away.
+    const { notices } = await ok('erp/notices', admin)
+    await ok('erp/notices', admin, {
+      ...notices.find((x) => x.id === notice.id),
+      active: false,
+    })
+    await page.goto(origin + '/m?view=alerts')
+    await tap(/^Bring a sweater/)
+    await sheet.getByText(/Lunch is at noon\.$/).waitFor()
+    await fits('A notice from an alert')
+    await sheet.getByRole('button', { name: 'Done' }).click()
+    await sheet.waitFor({ state: 'hidden' })
+    await title('Alerts')
+    await tap(/^Bring a sweater/)
+    await sheet.getByRole('button', { name: 'See all notices' }).click()
+    await title('Notices')
+    await page.goBack()
+    await title('Alerts')
+
+    // Every other alert opens the screen it is about.
+    const screens = {
+      'Leave decision': 'Attendance',
+      'Payment receipt': 'Fees',
+      'Fee due': 'Fees',
+      'Result published': 'Results',
+      Absence: 'Attendance',
+      Message: 'Messages',
+    }
+    const { notifications } = await ok('portal/notifications', suresh)
+    for (const [event, screen] of Object.entries(screens)) {
+      const alert = notifications.find((x) => x.event === event)
+      if (!alert) continue
+      await page.goto(origin + '/m?view=alerts')
+      await title('Alerts')
+      await page
+        .getByRole('button')
+        .filter({ hasText: alert.subject })
+        .filter({ hasText: alert.body.slice(0, 40) })
+        .first()
+        .click()
+      await title(screen)
+    }
+    assert.ok(['Leave decision', 'Message'].every((x) => notifications.some((y) => y.event === x)))
+  })
 }
