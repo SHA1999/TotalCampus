@@ -206,6 +206,8 @@ export const onboardingAction = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('fill_in'), version }),
   // The class section the student joins. Null lets the system pick one with room.
   z.strictObject({ action: z.literal('place'), version, section: id.nullable() }),
+  // A family that comes back continues the case that was cancelled or rejected.
+  z.strictObject({ action: z.literal('reopen'), version }),
   z.strictObject({ action: z.literal('activation'), version }),
   z.strictObject({ action: z.literal('retry'), version }),
   // A fee received at the school office. It is held as an advance, like an online payment.
@@ -249,12 +251,16 @@ export const walkInAdmission = z.strictObject({
   phone: mobile,
   email: email.default(''),
   grade: gradeNumber,
+  // The academic year the student joins. Left out, it is the year the school admits for.
+  year: z.number().int().min(2000).max(2100).optional(),
   section: id.nullable().default(null),
 })
 export type WalkInAdmission = z.input<typeof walkInAdmission>
 
 export type OnboardingRow = {
   id: string
+  // Where the family came from: a lead, or the admissions desk.
+  origin: 'Lead' | 'Desk'
   reference: string
   student: string
   guardian: string
@@ -302,6 +308,9 @@ export type OnboardingDashboard = {
   canConfigure: boolean
   // Connectors the school has for sending links. With none, staff copy links and send them themselves.
   channels: ('Email' | 'SMS' | 'WhatsApp')[]
+  // The academic years a walk-in family can join, and the one the school admits for.
+  years: number[]
+  year: number
   wonWithoutCase: { lead: string; student: string; grade: number | null; error: string }[]
 }
 export type CaseDocument = {
@@ -378,8 +387,6 @@ export type OnboardingCase = OnboardingRow & {
   admissionNo: string | null
   idCard: IdCard | null
   ended: string
-  // Where the family came from: a lead, or the admissions desk.
-  origin: 'Lead' | 'Desk'
   // The class section staff chose, and the sections of the case's year and class.
   section: string | null
   sections: { id: string; name: string; seats: number; filled: number }[]

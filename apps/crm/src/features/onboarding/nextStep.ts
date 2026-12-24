@@ -14,7 +14,10 @@ export function nextStep(r: OnboardingRow): string {
     case 'Invited':
     case 'Collecting':
     case 'Corrections': {
-      if (r.linkPending) return 'Send the form link to the family'
+      if (r.linkPending)
+        return r.origin === 'Desk'
+          ? 'Fill in the form with the family'
+          : 'Send the form link to the family'
       const wait = r.state === 'Corrections' ? 'Waiting for corrections' : 'Waiting for the form'
       return r.missingDocuments.length ? `${wait} and ${list(r.missingDocuments)}` : wait
     }
@@ -57,7 +60,7 @@ const events: Record<string, string> = {
   'application.saved': 'The form was started',
   'application.submitted': 'Form and documents sent to the school',
   'verification.passed': 'Automatic checks passed',
-  'verification.exceptions': 'Automatic checks found something for staff to look at',
+  'verification.exceptions': 'Automatic checks finished, staff to review',
   'review.approved': 'Case approved',
   'review.corrections': 'Sent back to the family',
   'review.rejected': 'Case rejected',

@@ -111,7 +111,8 @@ export async function openLink(tx: Tx, school: string, input: unknown): Promise<
 async function opened(tx: Tx, c: CaseRow) {
   await tx.execute(sql`UPDATE campus.onboardings SET verified_link=link_version,opened=coalesce(opened,now()),
     code_hash=NULL,code_expires=NULL,code_attempts=0 WHERE id=${c.id}`)
-  await raise(tx, c.id, 'link.opened', 'opened:' + c.id)
+  if (c.state === 'Invited')
+    await raise(tx, c.id, 'link.opened', `opened:${c.id}:${c.link_version}`)
 }
 
 export async function verifyLink(tx: Tx, school: string, input: unknown) {
@@ -160,8 +161,8 @@ const stateMessage: Record<string, string> = {
     'Some details need attention. See the notes below, update them and send the form again.',
   AwaitingPayment:
     'Your form is approved. Pay the admission fee online below, or at the school office by cash, UPI, cheque or bank transfer.',
-  CreatingStudent: 'Payment received. We are creating the student record.',
-  Activating: 'Payment received. We are setting up the portal accounts.',
+  CreatingStudent: 'We are creating the student record.',
+  Activating: 'We are setting up the portal accounts.',
   Completed: 'Admission complete. Welcome to the school.',
   Cancelled: 'This admission was cancelled. Please contact the school office.',
   Rejected: 'This admission could not be completed. Please contact the school office.',
@@ -339,8 +340,11 @@ export async function submitFamilyApplication(
   if (!familyEditable(c.state)) throw new Problem(409, 'The form has already been sent.')
   if (s.version !== c.version) throw conflict()
   const data = familyApplication.parse(c.draft)
-  if (data.student.birthDate >= new Date().toISOString().slice(0, 10))
-    throw invalid('Check the date of birth.')
+  // Between one and 25 years old, so a mistyped year is caught.
+  const years = (n: number) =>
+    String(new Date().getFullYear() - n) + new Date().toISOString().slice(4, 10)
+  if (data.student.birthDate > years(1) || data.student.birthDate < years(25))
+    throw invalid('Check the date of birth. The year looks wrong.')
   const requirements = await requirementsFor(tx, { ...c, admission_type: data.admissionType })
   const { rows: docs } =
     await tx.execute(sql`SELECT requirement_id,status FROM campus.onboarding_documents

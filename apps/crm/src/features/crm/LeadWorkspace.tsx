@@ -3,7 +3,7 @@ import { classLabel, type Enquiry } from '@campus/contracts'
 import { useState } from 'react'
 import { Thread } from './inbox/Thread'
 import { CallPopup } from './inbox/CallPopup'
-import { pretty } from '@campus/workspace/lib/format'
+import { academicLabel, pretty } from '@campus/workspace/lib/format'
 import { useSearchParams } from 'next/navigation'
 import { Button, useConfirmation } from '@campus/ui'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
@@ -212,7 +212,13 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
     ],
     ['Follow-up', e.followUp ? pretty(e.followUp, true) : closed ? '' : 'Not set'],
     ['Temperature', profile?.temperature],
-    ['Academic year', profile?.academicYear],
+    [
+      'Academic year',
+      // Leads keep the year as staff typed it. A bare year reads as the school year it starts.
+      /^\d{4}$/.test(profile?.academicYear ?? '')
+        ? academicLabel(Number(profile?.academicYear))
+        : profile?.academicYear,
+    ],
     ['Birth date', profile?.birthDate && pretty(profile.birthDate, true)],
     ['Previous school', profile?.previousSchool],
     ['Interests', profile?.interests],
@@ -265,6 +271,11 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
           )}
           {pending && (
             <Button onClick={() => window.location.assign(caseLink)}>Open admission case</Button>
+          )}
+          {admitted && deals.some((d) => d.stage === 'Won') && (
+            <Button variant="secondary" onClick={() => window.location.assign(caseLink)}>
+              Admission case
+            </Button>
           )}
           {admitted && data.permissions.roster && (
             <Button onClick={() => open('Students')}>View students</Button>

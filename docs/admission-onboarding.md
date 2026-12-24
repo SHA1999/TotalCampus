@@ -75,6 +75,8 @@ stateDiagram-v2
   Activating --> Completed: accounts.activated
   Invited --> Cancelled: staff cancel
   Collecting --> Cancelled: staff cancel or family withdraws
+  Cancelled --> Invited: the family returns
+  Rejected --> Invited: a manager opens it again
   Review --> Rejected: review.rejected
   Completed --> [*]
 ```
@@ -180,8 +182,8 @@ Staff (session token, CRM admissions roles):
 | GET /onboarding | Admissions readers | Dashboard metrics and the case list with queue filters |
 | GET /onboarding/:id | Admissions readers | Case, documents, checks, fee, tasks and the full timeline |
 | POST /onboarding/start | Admissions staff | `{ lead }`: Win the lead and open its case |
-| POST /onboarding/walk-in | Admissions staff | `{ id, student, guardian, phone, email, grade, section }`: open a case at the desk; answers `{ id, existing }` |
-| POST /onboarding/:id | Admissions staff, managers for some | `{ action, version, ... }`: approve, corrections, resolve, reject, concession, resend, share, fill_in, place (`section` or null), record_payment, activation (re-issues the student's activation link), retry, pause, resume, move, cancel |
+| POST /onboarding/walk-in | Admissions staff | `{ id, student, guardian, phone, email, grade, year, section }`: open a case at the desk; answers `{ id, existing }` |
+| POST /onboarding/:id | Admissions staff, managers for some | `{ action, version, ... }`: approve, corrections, resolve, reject, concession, resend, share, fill_in, place (`section` or null), record_payment, activation (re-issues the student's activation link), retry, pause, resume, move, cancel, reopen |
 | POST /onboarding/:id/documents/:doc | Admissions staff | `{ decision, reason, version }` |
 | GET /onboarding/:id/documents/:doc/file | Admissions staff | The decrypted file, `Content-Disposition: attachment`, audited |
 | GET, POST /onboarding-settings | Readers, CRM Admin and Admin to change | Settings and document requirements with versions |
@@ -228,7 +230,10 @@ Gateway: the existing `POST /hooks/:school/Razorpay` webhook settles onboarding 
 
 | Situation | Behaviour |
 | --- | --- |
-| Deal saved as Won twice, or Won → Lost → Won | One case. A case cancelled after Lost is reopened by staff, not automatically. |
+| Case cancelled or rejected | Its lead and deal close as Lost with the same reason. |
+| Lead corrected after Won | Mobile number and email reach the case until it ends; the names and the class until the family sends the form. A changed number stops the old link. |
+| Two people decide one case | The first decision counts. The second person gets 409 and sees the new state. |
+| Deal saved as Won twice, or Won → Lost → Won | One case. A deal cannot leave Won while its case is open. Won again after the case was cancelled or rejected opens the same case again, with a new link. |
 | Lead edited after the case started | The case keeps its copy. The consistency check compares with the lead at verification time. |
 | Link expired or forwarded | Expired links show "ask the school for a new link". A forwarded link still needs the code sent to the lead's mobile. |
 | Family closes the browser | The draft is saved on each step and when uploading. |
@@ -277,7 +282,7 @@ Every student now comes through one admission case, whose id is the family's lea
 - A deal set to **Won** in **Deals**. The won deal shows **Open admission case →**.
 - **Start the admission case** on an online application the family accepted (**Admissions → Online applications**). Interviews, the application fee and the offer stay on the application; the case then carries its details. The application becomes Admitted when the case creates the student.
 
-- **Admit a walk-in** on the Admissions desk, for a family at the office who never enquired. Enter the student, class, parent and mobile number and choose **Open admission case**. The lead is made for you as a Walk-in with a won deal. If the family already enquired, their own case opens instead.
+- **Admit a walk-in** on the Admissions desk, for a family at the office who never enquired. Enter the student, class, parent and mobile number and choose **Open admission case**. The lead is made for you as a Walk-in with a won deal. **Joining in** chooses the academic year. If the family already enquired, their own case opens instead, with the class and year given at the desk.
 
 On any open case, **Class section** sets the section the student joins when the admission completes; leave it on **Any section with room** to let the system pick.
 

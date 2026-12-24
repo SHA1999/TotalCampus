@@ -13,10 +13,10 @@ import {
   type OnboardingCase,
 } from '@campus/contracts'
 import { Button, Dialog, Form, Select } from '@campus/ui'
-import { request } from '@campus/api-client'
+import { Refused, request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
-import { money, pretty } from '@campus/workspace/lib/format'
+import { academicLabel, money, pretty } from '@campus/workspace/lib/format'
 import { toPaise, rupeeInput } from '@campus/workspace/features/forms/shared'
 import { DocumentViewer } from './DocumentViewer'
 import { nextStep, readable, stageOf, stages } from './nextStep'
@@ -34,6 +34,7 @@ const labels: Record<Step, string> = {
   resend: 'Send a new link',
   activation: 'Copy the student’s activation link',
   retry: 'Retry the failed step',
+  reopen: 'Open this admission again',
   cancel: 'Cancel this admission',
   reject: 'Reject this admission',
   pause: 'Pause the automation',
@@ -57,6 +58,7 @@ const order: Step[] = [
   'move',
   'cancel',
   'reject',
+  'reopen',
 ]
 const today = () =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
@@ -96,7 +98,11 @@ export function CaseDialog({
         try {
           detail = await request<OnboardingCase>('onboarding/' + id, token)
         } catch (err) {
-          if (tries >= 10 || !/not found/i.test((err as Error).message)) throw err
+          if (!/not found/i.test((err as Error).message)) throw err
+          if (tries >= 10)
+            throw Error(
+              'The admission case is not open yet. Check that the lead has a mobile number and a class. If the case is listed under Admissions with an error, retry it there.',
+            )
           await new Promise((done) => setTimeout(done, 1500))
         }
       setCase(detail)
@@ -159,6 +165,8 @@ export function CaseDialog({
       await load()
     } catch (err) {
       setError((err as Error).message)
+      // A colleague may have moved the case on. Show where it is now, next to the reason.
+      if (err instanceof Refused && err.status === 409) await load()
     } finally {
       setSaving(false)
     }
@@ -231,8 +239,8 @@ export function CaseDialog({
             <div className="application-summary">
               <StateBadge row={c} />
               <span>
-                {c.reference} · {classTitle(c.grade)}, {c.year} · {c.admissionType} admission ·
-                started {pretty(c.created, true)}
+                {c.reference} · {classTitle(c.grade)}, {academicLabel(c.year)} · {c.admissionType}{' '}
+                admission · started {pretty(c.created, true)}
               </span>
             </div>
             {!c.ended && c.state !== 'Completed' && !c.error && (
@@ -310,7 +318,11 @@ export function CaseDialog({
                     : 'No admission fee plan for this class'
                   : 'Worked out after the checks'}
                 {c.concession > 0 && ` · concession ${money(c.concession)}: ${c.concessionReason}`}
-                {c.feeNet !== null && c.feeQuote?.plan && ` · to pay ${money(c.feeNet)}`}
+                {c.feeNet !== null &&
+                  c.feeQuote?.plan &&
+                  (c.payments.some((p) => p.status === 'Paid')
+                    ? ` · paid ${money(c.feeNet)}`
+                    : ` · to pay ${money(c.feeNet)}`)}
               </dd>
               {c.ended && (
                 <>
@@ -406,7 +418,7 @@ export function CaseDialog({
                 <p className="finance-copy">
                   {c.sections.length
                     ? `The student joins this section of ${classTitle(c.grade)} when the admission is complete.`
-                    : `${classTitle(c.grade)} has no sections in ${c.year} yet. Add one under Classes, or place the student by hand later.`}
+                    : `${classTitle(c.grade)} has no sections in ${academicLabel(c.year)} yet. Add one under Classes, or place the student by hand later.`}
                 </p>
                 <Select
                   key={c.version}
@@ -432,8 +444,20 @@ export function CaseDialog({
             )}
             {c.actions.includes('share') && (
               <section aria-label="Family link" className="onboarding-section onboarding-share">
-                <strong>Family’s form link</strong>
-                {c.linkPending ? (
+                <strong>
+                  {c.state === 'AwaitingPayment' ? 'Family’s payment link' : 'Family’s form link'}
+                </strong>
+                {c.state === 'AwaitingPayment' ? (
+                  <p className="finance-copy">
+                    The family can pay online from this link. If they pay at the office, record the
+                    payment below.
+                  </p>
+                ) : c.linkPending && c.origin === 'Desk' ? (
+                  <p className="finance-copy">
+                    Fill in the form and add the documents while the family is here. To let them
+                    finish at home, copy the link and send it to them.
+                  </p>
+                ) : c.linkPending ? (
                   <p role="status" className="onboarding-warning">
                     The family has not received the link yet. Copy it and send it on WhatsApp, SMS
                     or email yourself, or use Send link if a connector is set up.
@@ -447,6 +471,7 @@ export function CaseDialog({
                 <div className="onboarding-doc-actions">
                   <Button
                     type="button"
+                    variant={c.origin === 'Desk' ? 'secondary' : 'default'}
                     disabled={saving}
                     onClick={() => void run({ action: 'share', version: c.version })}
                   >
@@ -455,7 +480,7 @@ export function CaseDialog({
                   {c.actions.includes('fill_in') && (
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant={c.origin === 'Desk' ? 'default' : 'secondary'}
                       disabled={saving}
                       onClick={() => void fillIn()}
                     >
@@ -616,6 +641,18 @@ export function CaseDialog({
                           : 'If this class has an admission fee, the family is asked for it next. With no fee the student is created at once.'}
                       </p>
                     )}
+                    {(step === 'cancel' || step === 'reject') && (
+                      <p className="full finance-copy">
+                        The lead and its deal close as Lost with this reason. If the family comes
+                        back, open the admission again from here.
+                      </p>
+                    )}
+                    {step === 'reopen' && (
+                      <p className="full finance-copy">
+                        The lead and its deal open again. The form and the documents are still here,
+                        and the family needs a new link.
+                      </p>
+                    )}
                     {step === 'resend' && (
                       <p className="full finance-copy">
                         Sends a new link by every connected channel. The old link stops working.
@@ -633,7 +670,7 @@ export function CaseDialog({
                           />
                         </label>
                         <label>
-                          {method === 'Cash' ? 'Receipt book number (optional)' : 'Reference'}
+                          {method === 'Cash' ? 'Receipt no. (optional)' : 'Reference'}
                           <input
                             name="reference"
                             required={method !== 'Cash'}

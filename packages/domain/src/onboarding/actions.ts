@@ -24,6 +24,7 @@ import { identityMode, keycloakUsername } from '../identity'
 import { activationToken } from './links'
 import { account } from '../accounts'
 import { addStudentDetails } from '../studentRecords'
+import { closeLead } from '../leadCase'
 
 const days = (n: number) => new Date(Date.now() + n * 86_400_000)
 const pretty = (d: Date | string) =>
@@ -93,9 +94,8 @@ const academicYear = (value: unknown) => {
   return m ? Number(m[1]) : undefined
 }
 
-// Makes the case from its lead (and the online application with the same id, if any).
-export async function createCase(tx: Tx, id: string, origin: 'Lead' | 'Desk' = 'Lead') {
-  const s = await settingsOf(tx)
+// What a case takes from its lead, and from the online application with the same id, if any.
+export async function caseFacts(tx: Tx, id: string) {
   const [lead] = (
     await tx.execute(sql`SELECT e.student,e.guardian,e.phone,e.grade,e.profile,e.stage,coalesce(k.email,'') AS email
       FROM campus.enquiries e LEFT JOIN campus.contacts k ON (k.school_id,k.lead)=(e.school_id,e.id)
@@ -120,10 +120,6 @@ export async function createCase(tx: Tx, id: string, origin: 'Lead' | 'Desk' = '
     academicYear(profile.academicYear) ??
     (window?.year as number | undefined) ??
     Number(await schoolToday(tx).then((d) => d.slice(0, 4)))
-  const [n] = (
-    await tx.execute(sql`SELECT campus.next_number('reference',${s.referencePrefix},${year}) AS n`)
-  ).rows
-  const reference = `${s.referencePrefix}-${year}-${pad(Number(n.n), 6)}`
   const email = String(app?.email || lead.email || '')
   const previous = String(app?.previous_school || profile.previousSchool || '')
   const prefill: Partial<FamilyApplication> = {
@@ -147,9 +143,20 @@ export async function createCase(tx: Tx, id: string, origin: 'Lead' | 'Desk' = '
     admissionType: app?.previous_admission ? 'Returning' : previous ? 'Transfer' : 'New',
     medical: '',
   }
+  return { lead, application: !!app, year, email, prefill }
+}
+
+// Makes the case.
+export async function createCase(tx: Tx, id: string, origin: 'Lead' | 'Desk' = 'Lead') {
+  const s = await settingsOf(tx)
+  const { lead, application, year, email, prefill } = await caseFacts(tx, id)
+  const [n] = (
+    await tx.execute(sql`SELECT campus.next_number('reference',${s.referencePrefix},${year}) AS n`)
+  ).rows
+  const reference = `${s.referencePrefix}-${year}-${pad(Number(n.n), 6)}`
   await tx.execute(sql`INSERT INTO campus.onboardings(school_id,id,reference,lead_id,application_id,year,grade,admission_type,
       student,guardian,phone,email,prefill,link_expires,state,origin)
-    VALUES(campus.school_ctx(),${id},${reference},${id},${app ? id : null},${year},${lead.grade},${prefill.admissionType},
+    VALUES(campus.school_ctx(),${id},${reference},${id},${application ? id : null},${year},${lead.grade},${prefill.admissionType},
       ${lead.student},${lead.guardian},${lead.phone},${email},${JSON.stringify(prefill)}::jsonb,
       ${days(s.linkDays).toISOString()}::timestamptz,${'Invited'},${origin})`)
   await leadEvent(tx, id, 'Onboarding started · ' + reference)
@@ -169,19 +176,24 @@ async function open(ctx: JobContext) {
     return `Case ${c.reference} opened at the desk. Staff fill in the form with the family.`
   if (!s.autoInvite)
     return `Case ${c.reference} created. Staff send the link: Copy link or Send link.`
-  const sent = await queueMessage(tx, c, 'Invitation', 'invite:1')
-  await scheduleReminders(ctx, s.reminderDays)
+  const sent = await queueMessage(tx, c, 'Invitation', 'invite:' + c.link_version)
+  await scheduleReminders(ctx, s.reminderDays, instance.entry)
   return sent
     ? `Case ${c.reference} created and the link sent`
     : `Case ${c.reference} created. No channel could send the link, so it waits under Tasks → Needs sending.`
 }
 
-export async function scheduleReminders(ctx: Pick<JobContext, 'schedule'>, reminderDays: number[]) {
+export async function scheduleReminders(
+  ctx: Pick<JobContext, 'schedule'>,
+  reminderDays: number[],
+  entry: number,
+) {
   for (const [i, d] of reminderDays.entries())
     await ctx.schedule(
       'onboarding.remind',
-      { n: i + 1 },
-      { key: 'remind:' + (i + 1), at: days(d), anyState: true },
+      { n: i + 1, entry },
+      // A case that was opened again is reminded again.
+      { key: `remind:${entry}:${i + 1}`, at: days(d), anyState: true },
     )
 }
 
@@ -213,7 +225,7 @@ async function remind(ctx: JobContext) {
   if (!['Invited', 'Collecting', 'Corrections'].includes(c.state)) return
   if (new Date(c.link_expires) <= new Date())
     return 'Reminder not sent: the link has expired. Resend the link.'
-  if (await queueMessage(ctx.tx, c, 'Reminder', 'remind:' + String(ctx.args.n)))
+  if (await queueMessage(ctx.tx, c, 'Reminder', `remind:${ctx.args.entry ?? 1}:${ctx.args.n}`))
     return 'Reminder ' + String(ctx.args.n) + ' queued'
 }
 
@@ -265,8 +277,7 @@ async function quote(ctx: JobContext) {
   if (net)
     await ctx.tx.execute(sql`UPDATE campus.deals SET amount=${net},revision=revision+1
       WHERE lead=${c.lead_id} AND stage='Won' AND amount=0`)
-  if (!q.plan)
-    return `No admission fee plan for ${classTitle(c.grade)}, ${c.year}. No payment is needed.`
+  if (!q.plan) return `No admission fee plan for ${classTitle(c.grade)}. No payment is needed.`
   return `Admission fee ${rupees(net)}${c.concession ? ' after a concession of ' + rupees(Number(c.concession)) : ''}`
 }
 
@@ -288,7 +299,13 @@ async function verify(ctx: JobContext) {
   )
   return passed
     ? 'All automated checks passed'
-    : `${exceptions.length} check exception${exceptions.length === 1 ? '' : 's'} and ${manual} document${manual === 1 ? '' : 's'} for staff`
+    : `For staff: ${[
+        exceptions.length &&
+          `${exceptions.length} check${exceptions.length === 1 ? '' : 's'} to look at`,
+        manual && `${manual} document${manual === 1 ? '' : 's'} to verify`,
+      ]
+        .filter(Boolean)
+        .join(' and ')}`
 }
 
 // A payment order for the whole fee, held as an advance. One open order per case.
@@ -340,7 +357,7 @@ export async function requestPayment(ctx: JobContext, replace = false) {
         { key: `payremind:${id}:${i + 1}`, at: days(d) },
       )
   await ctx.schedule('onboarding.expireOrder', { order: id }, { key: 'expire:' + id, at: expires })
-  return `Payment link for ${rupees(net)} sent, valid until ${pretty(expires)}`
+  return `Payment link for ${rupees(net)} made, valid until ${pretty(expires)}`
 }
 async function payReminder(ctx: JobContext) {
   const c = await caseOf(ctx.tx, ctx.instance.subjectId)
@@ -705,6 +722,8 @@ async function close(ctx: JobContext) {
     sql`UPDATE campus.onboardings SET ended=${reason.slice(0, 200)},updated=now() WHERE id=${c.id}`,
   )
   await leadEvent(tx, c.lead_id, `Onboarding ${state.toLowerCase()} · ${reason}`)
+  // However the case ended, its lead does not stay open with a won deal.
+  await closeLead(tx, c.lead_id, reason)
 }
 
 // An overdue case alerts the counsellor who owns the lead.

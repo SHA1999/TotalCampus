@@ -3,6 +3,7 @@ import { event, missing, invalid, Problem } from './base'
 import { type Command } from '@campus/contracts'
 import { conflict } from './conflict'
 import { refuseOpenCase } from './leadCase'
+import { reopenCase } from './onboarding/reopen'
 
 // Closes the deal of a lead that was lost. A lead with a running admission case cannot be lost.
 export const loseDeal = (tx: Tx, lead: string, reason: string) =>
@@ -61,6 +62,8 @@ export async function managePipeline(
           version=version+1,updated=now() WHERE id=${c.lead}`)
         await event(tx, c.lead, 'Stage changed to Contacted · deal reopened')
       }
+      // Won again after its admission case was closed: the same case continues.
+      if (c.stage === 'Won' && before?.stage !== 'Won') await reopenCase(tx, c.lead)
       return result.rows[0]
     }
     case 'task': {

@@ -325,4 +325,150 @@ export async function twoPeopleTests({ t, call, a, b, worker, api, processEvents
     await ok(merge(one, won, extra))
     assert.equal((await kase(won.id)).state, 'Invited')
   })
+
+  const act = async (id, body, token = one) => {
+    const { version } = await kase(id)
+    return call('onboarding/' + id, token, { version, ...body })
+  }
+  await t.test('Win and Lost pressed in the same moment agree in the end', async () => {
+    for (let i = 0; i < 6; i++) {
+      const l = await lead()
+      const seen = await open(l.id)
+      await oneWins(
+        edit(l, seen, { stage: 'Lost', lostReason: 'Moved away' }),
+        call('onboarding/start', two, { lead: l.id }),
+      )
+      const now = await open(l.id)
+      assert.equal(now.entry.stage === 'Lost', now.deals[0]?.stage !== 'Won')
+    }
+  })
+
+  await t.test('Win needs a mobile number and a class', async () => {
+    const l = await lead({ phone: '', email: 'only@example.org' })
+    await fails(call('onboarding/start', one, { lead: l.id }), /Add a mobile number to the lead/)
+    assert.deepEqual((await open(l.id)).deals, [])
+  })
+
+  await t.test(
+    'A cancelled admission closes the lead, and a returning family continues',
+    async () => {
+      const l = await win()
+      const { reference } = await kase(l.id)
+      await ok(act(l.id, { action: 'cancel', reason: 'Chose another school' }))
+      let now = await open(l.id)
+      assert.deepEqual(
+        [now.entry.stage, now.entry.lostReason, now.deals[0].stage],
+        ['Lost', 'Chose another school', 'Lost'],
+      )
+      await settle()
+      assert.deepEqual((await kase(l.id)).actions, ['reopen'])
+      // Opened again from the case. Two people pressing it at once open it once.
+      const { version } = await kase(l.id)
+      const reopen = { action: 'reopen', version }
+      await oneWins(
+        call('onboarding/' + l.id, one, reopen),
+        call('onboarding/' + l.id, two, reopen),
+      )
+      await settle()
+      now = await open(l.id)
+      const again = await kase(l.id)
+      assert.deepEqual([now.entry.stage, now.deals[0].stage], ['Applied', 'Won'])
+      assert.deepEqual([again.reference, again.state, again.ended], [reference, 'Invited', ''])
+
+      // Through the lead: it is opened again, the class is corrected, and Win continues the case.
+      await ok(act(l.id, { action: 'cancel', reason: 'Not this year' }))
+      await ok(edit(l, await open(l.id), { stage: 'Contacted', grade: 6 }))
+      await ok(call('onboarding/start', one, { lead: l.id }))
+      await settle()
+      assert.deepEqual(
+        [(await kase(l.id)).reference, (await kase(l.id)).state, (await kase(l.id)).grade],
+        [reference, 'Invited', 6],
+      )
+
+      // At the desk: the same child gets the same case back.
+      await ok(act(l.id, { action: 'cancel', reason: 'No answer' }))
+      await settle()
+      const walk = await ok(
+        call('onboarding/walk-in', two, {
+          id: randomUUID(),
+          student: l.student,
+          guardian: l.guardian,
+          phone: l.phone,
+          grade: 6,
+        }),
+      )
+      assert.deepEqual(walk, { id: l.id, existing: true })
+      assert.equal((await kase(l.id)).state, 'Invited')
+      // Moving the deal back to Won does the same.
+      await ok(act(l.id, { action: 'cancel', reason: 'No answer' }))
+      await ok(call('crm', one, await dealOf(l.id, { stage: 'Won', reason: '' })))
+      await settle()
+      assert.equal((await kase(l.id)).state, 'Invited')
+    },
+  )
+
+  await t.test('Two people decide one case in the same moment', async () => {
+    const l = await win()
+    const review = async () => {
+      await ok(act(l.id, { action: 'move', to: 'Review', reason: 'Papers seen at the desk' }, a))
+      const { version } = await kase(l.id)
+      const back = (token, note) =>
+        call('onboarding/' + l.id, token, { action: 'corrections', version, note })
+      assert.match(
+        await oneWins(back(one, 'Add the photo'), back(two, 'Add the address')),
+        /Someone else has just decided this case/,
+      )
+      await settle()
+      assert.equal((await kase(l.id)).state, 'Corrections')
+    }
+    await review()
+    // Back in review without a new form, a decision counts again.
+    await review()
+  })
+
+  await t.test('Two desks admit one walk-in family, who may already be a lead', async () => {
+    const walkIn = (more = {}) => ({
+      id: randomUUID(),
+      student: 'Desk Child ' + randomUUID().slice(0, 4),
+      guardian: 'Desk Parent',
+      phone: phone(),
+      grade: 5,
+      ...more,
+    })
+    const w = walkIn()
+    const both = await Promise.all([
+      ok(call('onboarding/walk-in', one, w)),
+      ok(call('onboarding/walk-in', two, { ...w, id: randomUUID() })),
+    ])
+    assert.equal(both[0].id, both[1].id)
+    // One person adds the family as a lead while another admits them.
+    const x = walkIn()
+    const entry = { student: x.student, guardian: x.guardian, phone: x.phone, grade: x.grade }
+    await Promise.all([
+      ok(call('onboarding/walk-in', one, x)),
+      call('enquiries', two, { ...entry, id: randomUUID(), source: 'Phone', checkTwin: true }),
+    ])
+    assert.equal((await ok(call('leads?q=' + x.phone, one))).rows.length, 1)
+    // The class on the lead was missing or different: what the family says at the desk counts.
+    const l = await lead({ grade: 3 })
+    const here = { student: l.student, guardian: l.guardian, phone: l.phone, grade: 4 }
+    assert.equal((await ok(call('onboarding/walk-in', one, walkIn(here)))).id, l.id)
+    await settle()
+    assert.equal((await kase(l.id)).grade, 4)
+    assert.equal((await open(l.id)).entry.grade, 4)
+    // The academic year chosen at the desk is the one the case is for.
+    const next = new Date().getFullYear() + 1
+    const later = await ok(call('onboarding/walk-in', one, walkIn({ year: next })))
+    await settle()
+    assert.equal((await kase(later.id)).year, next)
+    // A counsellor who sees only their own leads is told who has the family.
+    const own = await signIn('desk-walk', 'Own Leads Two', 'CRM User')
+    const m = await lead()
+    await fails(
+      call('onboarding/walk-in', own, {
+        ...walkIn({ student: m.student, phone: m.phone }),
+      }),
+      /already a lead with/,
+    )
+  })
 }

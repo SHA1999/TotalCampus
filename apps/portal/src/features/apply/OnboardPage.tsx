@@ -10,7 +10,7 @@ import {
 } from '@campus/contracts'
 import { Button, Form, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
-import { money, pretty } from '@campus/workspace/lib/format'
+import { academicLabel, money, pretty } from '@campus/workspace/lib/format'
 import { PublicFrame } from './ApplyPage'
 import './apply.css'
 
@@ -169,7 +169,7 @@ export function OnboardPage({ school }: { school: string }) {
         gender: t('gender') as FamilyApplication['student']['gender'],
         identityNumber: t('identityNumber').toUpperCase(),
       },
-      guardians: second.name ? [guardian(0), second] : [guardian(0)],
+      guardians: Object.values(second).some(Boolean) ? [guardian(0), second] : [guardian(0)],
       address: t('address'),
       previousSchool: { name: t('ps-name'), lastGrade: t('ps-grade'), board: t('ps-board') },
       admissionType: t('admissionType') as FamilyApplication['admissionType'],
@@ -253,14 +253,15 @@ export function OnboardPage({ school }: { school: string }) {
     <PublicFrame title={`Admission of ${c.student}`} school={c.school}>
       <section className="panel apply-done" aria-live="polite">
         <p className="apply-status">
-          <strong>{onboardingStateLabels[c.state]}</strong> · {c.message}
+          <strong>{c.state === 'Invited' ? 'To fill in' : onboardingStateLabels[c.state]}</strong> ·{' '}
+          {c.message}
         </p>
         <dl>
           <dt>Reference</dt>
           <dd>{c.reference}</dd>
           <dt>Class</dt>
           <dd>
-            {classTitle(c.grade)}, {c.year}
+            {classTitle(c.grade)}, {academicLabel(c.year)}
           </dd>
         </dl>
       </section>
@@ -273,6 +274,12 @@ export function OnboardPage({ school }: { school: string }) {
           onSubmit={(event) => {
             event.preventDefault()
             void run(async () => {
+              // A second guardian is optional, but half of one is a mistake to point out.
+              const second = read().guardians[1]
+              if (second && !(second.name && second.relationship && second.phone))
+                throw Error(
+                  'Add the name, relationship and mobile number of the second guardian, or clear that section.',
+                )
               await save()
               const fresh = await call<FamilyCase>('case')
               await call('submit', { consent: true, version: fresh.version })
@@ -640,7 +647,8 @@ export function OnboardPage({ school }: { school: string }) {
               <b>{c.result.idCard.school}</b>
               <strong>{c.result.idCard.name}</strong>
               <span>
-                {c.result.idCard.studentNumber} · {c.result.idCard.grade} · {c.result.idCard.year}
+                {c.result.idCard.studentNumber} · {c.result.idCard.grade} ·{' '}
+                {academicLabel(c.result.idCard.year)}
               </span>
               <small>Issued {pretty(c.result.idCard.issued, true)}</small>
             </figure>

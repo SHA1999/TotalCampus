@@ -290,6 +290,8 @@ export function OnboardingPage() {
       )}
       {walkIn && (
         <WalkInDialog
+          years={data.years}
+          year={data.year}
           close={() => setWalkIn(false)}
           opened={(id, existing) => {
             setWalkIn(false)

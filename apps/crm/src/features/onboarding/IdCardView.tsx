@@ -1,5 +1,5 @@
 import type { IdCard } from '@campus/contracts'
-import { pretty } from '@campus/workspace/lib/format'
+import { academicLabel, pretty } from '@campus/workspace/lib/format'
 
 // The digital ID card issued when the student is activated. Print it from the browser.
 export function IdCardView({ card }: { card: IdCard }) {
@@ -7,7 +7,7 @@ export function IdCardView({ card }: { card: IdCard }) {
     <figure className="id-card" aria-label={`ID card of ${card.name}`}>
       <header>
         <b>{card.school}</b>
-        <small>Student ID card · {card.year}</small>
+        <small>Student ID card · {academicLabel(card.year)}</small>
       </header>
       <strong>{card.name}</strong>
       <dl>

@@ -447,6 +447,9 @@ export default function onboardingUseCases(useCase) {
       await dialog.getByLabel('Student name').fill(name)
       await choose(dialog, 'Class', 'Class 4')
       await dialog.getByLabel('Parent or guardian').fill('Ritu Malhotra')
+      await dialog.getByLabel('Mobile number').fill('98333')
+      await press('Open admission case')
+      await dialog.getByText('Enter a 10-digit mobile number that starts with').waitFor()
       await dialog.getByLabel('Mobile number').fill('9833300091')
       await press('Open admission case')
       await dialog.getByText(/opened at the desk/).waitFor({ timeout: 20_000 })
@@ -474,6 +477,56 @@ export default function onboardingUseCases(useCase) {
       await dialog.getByLabel('Mobile number').fill('9833300091')
       await press('Open admission case')
       await page.getByText('This family already enquired').first().waitFor({ timeout: 20_000 })
+    },
+  )
+
+  useCase(
+    'ONB-10',
+    'Close an admission, and open it again when the family returns',
+    async ({ openTab }) => {
+      const name = 'Reema Nanda'
+      const tabs = [await desk(openTab), await desk(openTab)]
+      const [one, two] = tabs
+      await one.press('Admit a walk-in')
+      await one.dialog.getByLabel('Student name').fill(name)
+      await one.choose(one.dialog, 'Class', 'Class 6')
+      await one.dialog.getByLabel('Parent or guardian').fill('Harsh Nanda')
+      await one.dialog.getByLabel('Mobile number').fill('9833300101')
+      await one.press('Open admission case')
+      await one.dialog.getByText(/opened at the desk/).waitFor({ timeout: 20_000 })
+      const step = async ({ dialog, choose, press }, option, reason) => {
+        await choose(dialog, 'Next step', option)
+        if (reason) await dialog.getByLabel('Reason, kept in the history').fill(reason)
+        await press(option)
+      }
+      await step(one, 'Cancel this admission', 'Chose a school nearer home')
+      await one.dialog.getByText('Chose a school nearer home').first().waitFor()
+      // The lead is closed with the same reason, so nobody keeps calling the family.
+      await two.open('Leads')
+      await two.page.getByText(name).first().click()
+      await two.page.locator('.lead-title').getByText('Lost', { exact: true }).waitFor()
+      await two.page
+        .locator('.lead-links')
+        .getByText('Chose a school nearer home')
+        .first()
+        .waitFor()
+      // The family comes back: the same case goes on.
+      await step(one, 'Open this admission again')
+      await one.dialog.getByText('Opened again').waitFor({ timeout: 20_000 })
+      await two.press('Refresh data')
+      await two.page.locator('.lead-title').getByText('Applied', { exact: true }).waitFor()
+      // The number was typed wrong. Correcting the lead corrects the case.
+      await two.press('Edit lead')
+      await two.dialog.getByLabel('Phone number').fill('9833300102')
+      await two.press('Save changes')
+      await two.closed()
+      await one.dialog.getByText(/9833300102/).waitFor({ timeout: 20_000 })
+      // The lead cannot be closed behind the back of the open case.
+      await two.press('Edit lead')
+      await two.choose(two.dialog, 'Stage', 'Lost')
+      await two.dialog.getByLabel('Why was this lead lost?').fill('No answer')
+      await two.press('Save changes')
+      await two.alert('is open for this lead')
     },
   )
 }

@@ -50,6 +50,7 @@ function useCase(id, title, run) {
       await run({ openTab, call: campus.call, seed: campus.seed })
       assert.deepEqual(campus.errors, [], 'page errors or requests that left loopback')
     } catch (e) {
+      if (campus.errors.length) console.error(id, 'page errors:', campus.errors)
       mkdirSync('.local/e2e-failures', { recursive: true })
       for (const [n, tab] of tabs.entries())
         await tab.page

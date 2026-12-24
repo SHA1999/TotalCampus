@@ -4,6 +4,7 @@
 import { type OnboardingAction } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { Problem } from '../base'
+import { conflict } from '../conflict'
 import { checkPostingDate, digest, lockLedger, replayed } from '../ledger'
 import { postReceipt } from '../onlineFees'
 import { recordHistory, type Instance } from '../workflow'
@@ -19,8 +20,7 @@ export async function recordOfficePayment(tx: Tx, c: CaseRow, instance: Instance
   await lockLedger(tx)
   // The same request sent again, after a lost response, changes nothing.
   if (await replayed(tx, request)) return { ok: true }
-  if (p.version !== c.version)
-    throw new Problem(409, 'This record changed. Refresh the workspace and try again.')
+  if (p.version !== c.version) throw conflict()
   if (c.state !== 'AwaitingPayment')
     throw new Problem(409, 'This case is not waiting for a payment.')
   if (c.receipt_id) throw new Problem(409, 'A payment is already recorded for this case.')

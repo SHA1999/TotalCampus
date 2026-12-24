@@ -35,7 +35,9 @@ import {
   workflowTimeline,
   type Instance,
 } from '../workflow'
-import { create as createLead } from '../admissions'
+import { create as createLead, findTwin } from '../admissions'
+import { closeLead } from '../leadCase'
+import { reopenCase } from './reopen'
 import { connectedChannels, createCase, queueMessage } from './actions'
 import { recordOfficePayment } from './office'
 import { admissionNumber, caseOf, ended, pad, requirementsFor, rupees, settingsOf } from './common'
@@ -63,7 +65,7 @@ const need = async (tx: Tx, level: 'reader' | 'staff' | 'manager' | 'admin') => 
   return r
 }
 
-const rowColumns = sql`o.id,o.reference,o.student,o.guardian,o.grade,o.year,o.state,coalesce(i.status,'Running') AS status,
+const rowColumns = sql`o.origin,o.id,o.reference,o.student,o.guardian,o.grade,o.year,o.state,coalesce(i.status,'Running') AS status,
   coalesce(i.error,'') AS error,coalesce(i.escalated,false) AS escalated,i.sla_due::text AS "slaDue",
   (SELECT count(*)::int FROM campus.workflow_tasks t WHERE (t.school_id,t.instance_id)=(i.school_id,i.id) AND t.status='Open') AS "openTasks",
   o.student_number AS "studentNumber",o.fee_net::float8 AS "feeNet",
@@ -100,7 +102,9 @@ export async function onboardingDashboard(tx: Tx): Promise<OnboardingDashboard> 
       FROM ${joined}`)
   ).rows as unknown as (OnboardingMetrics & { lost: number })[]
   const [extra] = (
-    await tx.execute(sql`SELECT (SELECT count(DISTINCT lead)::int FROM campus.deals WHERE stage='Won') AS won,
+    await tx.execute(sql`SELECT (SELECT count(*)::int FROM campus.enquiries e WHERE EXISTS(SELECT FROM campus.deals d
+          WHERE (d.school_id,d.lead)=(e.school_id,e.id) AND d.stage='Won')
+        OR EXISTS(SELECT FROM campus.onboardings o WHERE (o.school_id,o.lead_id)=(e.school_id,e.id))) AS won,
       (SELECT count(*)::int FROM campus.workflow_tasks t JOIN campus.workflow_instances i ON (i.school_id,i.id)=(t.school_id,t.instance_id)
         WHERE i.workflow=${onboardingWorkflow} AND t.status='Open') AS tasks`)
   ).rows
@@ -121,6 +125,13 @@ export async function onboardingDashboard(tx: Tx): Promise<OnboardingDashboard> 
           ORDER BY e.student LIMIT 20`)
       ).rows as unknown as OnboardingDashboard['wonWithoutCase'])
     : []
+  const [admits] = (
+    await tx.execute(sql`SELECT extract(year FROM now() AT TIME ZONE 'Asia/Kolkata'-interval '3 months')::int AS now,
+      (SELECT year FROM campus.admission_settings) AS year`)
+  ).rows
+  // The school year starts in April.
+  const now = Number(admits.now)
+  const year = Number(admits.year ?? now)
   const won = Number(extra.won)
   const { lost, ...metrics } = m
   // A case that failed before it could be created, such as a lead with no mobile number, still counts.
@@ -141,6 +152,8 @@ export async function onboardingDashboard(tx: Tx): Promise<OnboardingDashboard> 
     canManage: r.manager,
     canConfigure: r.admin,
     channels: await connectedChannels(tx),
+    years: [...new Set([now, now + 1, year])].sort(),
+    year,
     wonWithoutCase,
   }
 }
@@ -182,7 +195,9 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
   // Online orders, and a fee received at the office.
   const payments = finance.ok
     ? ((
-        await tx.execute(sql`SELECT id,gateway,amount::float8,status,note,created::text,paid::text,expires::text
+        await tx.execute(sql`SELECT id,gateway,amount::float8,
+            CASE WHEN note='Order expired' THEN 'Closed' ELSE status END,
+            CASE WHEN note='Order expired' THEN 'not paid' ELSE note END,created::text,paid::text,expires::text
           FROM campus.payment_orders WHERE onboarding_id=${id}
           UNION ALL SELECT r.id,'Office · '||r.method,r.amount::float8,
             CASE WHEN r.reversal_entry IS NULL THEN 'Paid' ELSE 'Reversed' END,r.reference,r.posted::text,r.posted::text,NULL
@@ -209,6 +224,8 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     if (['Invited', 'Collecting', 'Corrections'].includes(c.state)) actions.push('fill_in')
     if (beforeStudent) actions.push('place')
     if (instance.status === 'Failed') actions.push('retry')
+    if (['Cancelled', 'Rejected'].includes(c.state) && (c.state === 'Cancelled' || manager))
+      actions.push('reopen')
     if (c.state === 'Completed') actions.push('activation')
   }
   if (finance.write && c.state === 'AwaitingPayment' && !c.receipt_id)
@@ -240,7 +257,6 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     admissionNo: c.admission_no ? admissionNumber(c.admission_no) : null,
     idCard: c.id_card as OnboardingCase['idCard'],
     ended: c.ended,
-    origin: c.origin,
     section: c.section_id,
     sections: await sectionsFor(tx, c),
     version: c.version,
@@ -264,6 +280,17 @@ async function sectionsFor(tx: Tx, c: { year: number; grade: number }) {
   ).rows as unknown as OnboardingCase['sections']
 }
 
+const noDetails = {
+  birthDate: '',
+  previousSchool: '',
+  relationship: '',
+  alternatePhone: '',
+  city: '',
+  address: '',
+  temperature: 'Unrated' as const,
+  campaign: '',
+  interests: '',
+}
 // A family at the desk: make the lead for them, open the case straight away and win it,
 // so the walk-in follows the same single admission case as every other route.
 export async function admitWalkIn(tx: Tx, input: unknown) {
@@ -272,32 +299,45 @@ export async function admitWalkIn(tx: Tx, input: unknown) {
   const [done] = (await tx.execute(sql`SELECT origin FROM campus.onboardings WHERE id=${w.id}`))
     .rows
   if (done) return { id: w.id, existing: false }
-  // Two people at the desk can enter the same family at once; one of them waits here.
-  await tx.execute(
-    sql`SELECT pg_advisory_xact_lock(hashtext('walk-in:'||campus.school_ctx()||':'||${w.phone}))`,
-  )
+  // Two people can enter the same family at once, here or as a new lead. One of them waits.
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(26,hashtext(campus.school_ctx()))`)
   // A family that already enquired keeps its lead, and its case if it has one.
   const [twin] = (
-    await tx.execute(sql`SELECT e.id,e.stage,o.id IS NOT NULL AS has_case FROM campus.enquiries e
-      LEFT JOIN campus.onboardings o ON o.id=e.id AND o.state NOT IN ('Cancelled','Rejected')
-      WHERE e.phone=${w.phone} AND lower(e.student)=lower(${w.student}) AND e.stage<>'Lost'
-      ORDER BY e.stage='Admitted',o.id IS NULL,e.created DESC LIMIT 1`)
+    await tx.execute(sql`SELECT e.id,e.stage,e.grade,
+        EXISTS(SELECT FROM campus.contacts c WHERE c.lead=e.id) AS mine,
+        coalesce(o.state NOT IN ('Cancelled','Rejected'),false) AS has_case,
+        coalesce(o.state IN ('Cancelled','Rejected'),false) AS closed
+      FROM campus.enquiries e LEFT JOIN campus.onboardings o ON o.id=e.id
+      WHERE e.phone=${w.phone} AND lower(btrim(e.student))=lower(${w.student}) AND (e.stage<>'Lost' OR o.id IS NOT NULL)
+      ORDER BY e.stage='Admitted',o.id IS NULL,o.state IN ('Cancelled','Rejected'),e.created DESC LIMIT 1`)
   ).rows
   if (twin?.stage === 'Admitted')
     throw new Problem(409, `${w.student} is already admitted. Find the student under Students.`)
   if (twin) {
     const lead = String(twin.id)
+    if (!twin.mine) {
+      const other = await findTwin(tx, w)
+      throw new Problem(
+        409,
+        `${w.student} is already a lead with ${other?.owner ?? 'a colleague'}. Ask them to open the admission.`,
+      )
+    }
     if (!twin.has_case) {
-      const [old] = (await tx.execute(sql`SELECT state FROM campus.onboardings WHERE id=${lead}`))
-        .rows
-      if (old)
-        throw new Problem(
-          409,
-          `${w.student} has an admission case that was cancelled or rejected. Find it under Admissions → Closed.`,
-        )
-      await createCase(tx, lead, 'Desk')
+      // The class can be missing on the lead, or the family has changed its mind.
+      if (twin.grade !== w.grade) {
+        await tx.execute(sql`UPDATE campus.enquiries SET grade=${w.grade},version=version+1,updated=now()
+          WHERE id=${lead}`)
+        await event(tx, lead, 'Class updated')
+      }
+      if (w.year)
+        await tx.execute(sql`UPDATE campus.enquiries
+          SET profile=profile||jsonb_build_object('academicYear',${String(w.year)}::text) WHERE id=${lead}`)
+      if (twin.closed) await bringBack(tx, lead)
+      else {
+        await createCase(tx, lead, 'Desk')
+        await winLead(tx, lead)
+      }
       if (w.section) await chooseSection(tx, lead, w.section)
-      await winLead(tx, lead)
     }
     return { id: lead, existing: true }
   }
@@ -310,11 +350,22 @@ export async function admitWalkIn(tx: Tx, input: unknown) {
     source: 'Walk-in',
     note: 'Came to the admissions desk.',
     ...(w.email ? { email: w.email } : {}),
+    ...(w.year ? { profile: { ...noDetails, academicYear: String(w.year) } } : {}),
   })
   await createCase(tx, w.id, 'Desk')
   if (w.section) await chooseSection(tx, w.id, w.section)
   await winLead(tx, w.id)
   return { id: w.id, existing: false }
+}
+
+// The lead of a closed case is open and won again, and the case continues.
+async function bringBack(tx: Tx, lead: string) {
+  const revived =
+    await tx.execute(sql`UPDATE campus.enquiries SET stage='Applied',lost_reason='',version=version+1,updated=now()
+      WHERE id=${lead} AND stage='Lost'`)
+  if (revived.rowCount) await event(tx, lead, 'Stage changed to Applied · admission case reopened')
+  await winLead(tx, lead)
+  await reopenCase(tx, lead)
 }
 
 async function chooseSection(tx: Tx, id: string, section: string | null) {
@@ -341,7 +392,7 @@ async function chooseSection(tx: Tx, id: string, section: string | null) {
 export async function winLead(tx: Tx, lead: string) {
   await tx.execute(sql`SELECT FROM campus.enquiries WHERE id=${lead} FOR UPDATE`)
   const moved =
-    await tx.execute(sql`UPDATE campus.deals SET stage='Won',probability=100,revision=revision+1
+    await tx.execute(sql`UPDATE campus.deals SET stage='Won',probability=100,reason='',revision=revision+1
     WHERE lead=${lead} AND stage<>'Won'`)
   if (!moved.rowCount)
     await tx.execute(sql`INSERT INTO campus.deals(school_id,lead,title,amount,stage,probability,due,reason)
@@ -352,16 +403,26 @@ export async function winLead(tx: Tx, lead: string) {
 export async function startOnboardingFor(tx: Tx, input: unknown) {
   await need(tx, 'staff')
   const { lead } = startOnboarding.parse(input)
+  // Locked first, so that a colleague who closes the lead in the same moment comes before or after.
   const [l] = (
-    await tx.execute(sql`SELECT e.stage,EXISTS(SELECT FROM campus.deals d WHERE d.lead=e.id AND d.stage='Won') AS won
-      FROM campus.enquiries e WHERE e.id=${lead}`)
+    await tx.execute(sql`SELECT stage,phone,grade FROM campus.enquiries WHERE id=${lead}
+      AND EXISTS(SELECT FROM campus.contacts WHERE lead=${lead}) FOR UPDATE`)
   ).rows
   if (!l) throw missing()
   if (['Admitted', 'Lost'].includes(String(l.stage))) throw new Problem(409, 'This lead is closed.')
-  if (!l.won) {
-    await winLead(tx, lead)
-    return { id: lead }
-  }
+  const [won] = (await tx.execute(sql`SELECT FROM campus.deals WHERE lead=${lead} AND stage='Won'`))
+    .rows
+  // Said now, because the case could not be opened a moment later.
+  const lacks = [!l.phone && 'a mobile number', !l.grade && 'a class'].filter(Boolean)
+  if (lacks.length)
+    throw new Problem(
+      409,
+      `Add ${lacks.join(' and ')} to the lead first. The admission case needs it.`,
+    )
+  if (!won) await winLead(tx, lead)
+  // The family had a case before. It continues instead of starting a second one.
+  if (await reopenCase(tx, lead)) return { id: lead }
+  if (!won) return { id: lead }
   // Starting again after the first step failed, once staff have fixed the lead, retries that step.
   const [failed] = (
     await tx.execute(sql`SELECT id FROM campus.workflow_instances WHERE workflow=${onboardingWorkflow} AND subject_id=${lead}
@@ -389,6 +450,14 @@ async function raise(
   ).rows
   return !!r.added
 }
+// The case moves on a moment after the decision. Until then a second decision is refused, not lost.
+async function decided(tx: Tx, instance: Instance, kind: string) {
+  if (!(await raise(tx, instance, kind, `review:${instance.id}:${instance.entry}`)))
+    throw new Problem(
+      409,
+      'Someone else has just decided this case. Refresh to see what they chose.',
+    )
+}
 async function setFacts(tx: Tx, instance: Instance, facts: Record<string, unknown>) {
   Object.assign(instance.facts, facts)
   await tx.execute(
@@ -400,6 +469,9 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
   const r = await need(tx, 'staff')
   const id = validId.parse(key).toLowerCase()
   const a = onboardingAction.parse(input)
+  // These steps change the lead as well. It is locked first, as it is when someone edits it.
+  if (['cancel', 'reject', 'reopen'].includes(a.action))
+    await tx.execute(sql`SELECT FROM campus.enquiries WHERE id=${id} FOR UPDATE`)
   const instance = await instanceOf(tx, id)
   const c = await caseOf(tx, id, true)
   // A payment sent again after a lost answer is recognised by its request ID, before the version check.
@@ -445,7 +517,7 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
             '.',
         )
       await recordHistory(tx, instance, 'Decision', 'Approved' + (a.note ? ': ' + a.note : ''))
-      await raise(tx, instance, 'review.approved', `review:${id}:${c.round}`)
+      await decided(tx, instance, 'review.approved')
       return { ok: true }
     }
     case 'corrections': {
@@ -463,7 +535,7 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
         'Decision',
         'Corrections requested' + (a.note ? ': ' + a.note : ''),
       )
-      await raise(tx, instance, 'review.corrections', `review:${id}:${c.round}`)
+      await decided(tx, instance, 'review.corrections')
       return { ok: true }
     }
     case 'reject':
@@ -479,6 +551,15 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
         summary: (a.action === 'reject' ? 'Rejected: ' : 'Cancelled: ') + a.reason,
         kind: 'Decision',
       })
+      await tx.execute(sql`UPDATE campus.onboardings SET ended=${a.reason} WHERE id=${id}`)
+      await closeLead(tx, id, a.reason)
+      return { ok: true }
+    }
+    case 'reopen': {
+      if (!['Cancelled', 'Rejected'].includes(c.state))
+        throw new Problem(409, 'This admission case is open already.')
+      if (c.state === 'Rejected' && !manager) throw denied()
+      await bringBack(tx, id)
       return { ok: true }
     }
     case 'concession': {
@@ -557,7 +638,8 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
       // The guardian is at the office, so staff check who they are instead of a code by SMS.
       await tx.execute(sql`UPDATE campus.onboardings SET verified_link=link_version,opened=coalesce(opened,now()),
         link_shared=coalesce(link_shared,now()),code_hash=NULL,code_expires=NULL,code_attempts=0 WHERE id=${id}`)
-      await raise(tx, instance, 'link.opened', 'opened:' + id)
+      if (c.state === 'Invited')
+        await raise(tx, instance, 'link.opened', `opened:${id}:${c.link_version}`)
       await recordHistory(
         tx,
         instance,

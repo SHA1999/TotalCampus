@@ -18,7 +18,8 @@ CREATE TRIGGER next_revision BEFORE UPDATE ON campus.organisations
 GRANT UPDATE(lead) ON campus.visits TO campus_api;
 
 -- Corrections made on the lead reach its admission case until the family sends the form.
-GRANT UPDATE(student,guardian,phone,email,grade) ON campus.onboardings TO campus_api;
+-- A case that is opened again takes the year from the lead as well.
+GRANT UPDATE(student,guardian,phone,email,grade,year) ON campus.onboardings TO campus_api;
 
 -- The reference of a lead's admission case while it is under way, or '' in the moment after Win
 -- before the automation has opened it. NULL when nothing is under way.

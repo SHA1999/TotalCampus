@@ -980,6 +980,7 @@ export default function crmUseCases(useCase) {
       page
         .locator('.lead-links .panel')
         .filter({ has: page.getByRole('heading', { name: 'Tasks' }) })
+        .locator('div', { hasText: 'Call the father' })
         .getByRole('button', { name: 'Edit' })
     for (const desk of desks) await task(desk).click()
     await one.dialog.getByLabel('Task title').fill('Call the father at work')

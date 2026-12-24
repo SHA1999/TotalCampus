@@ -2,6 +2,7 @@
 import type { Edit } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { event, Problem } from './base'
+import { loseDeal } from './managePipeline'
 
 // The reference of the lead's admission case while it is under way, and '' while it is being opened.
 export async function openCase(tx: Tx, lead: string) {
@@ -14,6 +15,17 @@ export const caseOpen = (reference: string) =>
 export async function refuseOpenCase(tx: Tx, lead: string) {
   const reference = await openCase(tx, lead)
   if (reference !== null) throw new Problem(409, caseOpen(reference))
+}
+
+// The case ended without an admission, so its lead and deal close with the same reason.
+export async function closeLead(tx: Tx, lead: string, reason: string) {
+  const why = reason.slice(0, 200)
+  const closed =
+    await tx.execute(sql`UPDATE campus.enquiries SET stage='Lost',lost_reason=${why},follow_up=NULL,
+      version=version+1,updated=now() WHERE id=${lead} AND stage NOT IN ('Admitted','Lost')`)
+  if (!closed.rowCount) return
+  await loseDeal(tx, lead, why)
+  await event(tx, lead, ('Stage changed to Lost · ' + why).slice(0, 200))
 }
 
 type Details = Pick<Edit, 'student' | 'guardian' | 'phone' | 'grade'> & { email: string }
@@ -60,6 +72,7 @@ export async function correctCase(tx: Tx, lead: string, old: Details, now: Detai
   const moved = phone !== c.phone
   await tx.execute(sql`UPDATE campus.onboardings SET student=CASE WHEN ${form} THEN ${now.student} ELSE student END,
     guardian=CASE WHEN ${form} THEN ${now.guardian} ELSE guardian END,grade=CASE WHEN ${form} THEN ${now.grade} ELSE grade END,
+    section_id=CASE WHEN ${form && old.grade !== now.grade} THEN NULL ELSE section_id END,
     phone=${phone},email=${email},version=version+1,updated=now(),
     prefill=${JSON.stringify(form ? follow(c.prefill) : c.prefill)}::jsonb,
     draft=${JSON.stringify(form ? follow(c.draft) : c.draft)}::jsonb WHERE lead_id=${lead}`)

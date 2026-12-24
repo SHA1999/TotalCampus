@@ -3,14 +3,19 @@ import { useState } from 'react'
 import { classOptions } from '@campus/contracts'
 import { Button, Dialog, Form, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
+import { academicLabel } from '@campus/workspace/lib/format'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 
 // A family at the admissions desk. Staff enter who they are, and the case opens straight away;
 // the lead behind it is made for them, so this admission is one case like any other.
 export function WalkInDialog({
+  years,
+  year,
   close,
   opened,
 }: {
+  years: number[]
+  year: number
   close: () => void
   opened: (id: string, existing: boolean) => void
 }) {
@@ -40,6 +45,7 @@ export function WalkInDialog({
                 phone: field('phone'),
                 email: field('email'),
                 grade: Number(field('grade')),
+                year: Number(field('year')),
               },
             )
             opened(result.id, result.existing)
@@ -50,12 +56,12 @@ export function WalkInDialog({
           }
         }}
       >
-        <p className="finance-copy">
-          Opens the admission case now, without a lead to create first. Next, fill in the form with
-          the family and add their documents, choose the class section, then take the fee.
-        </p>
         <fieldset disabled={saving}>
           <div className="grid finance-grid">
+            <p className="full finance-copy">
+              Opens the admission case now, without a lead to create first. Next, fill in the form
+              with the family and add their documents, choose the class section, then take the fee.
+            </p>
             <label>
               Student name
               <input name="student" required minLength={2} maxLength={80} autoComplete="off" />
@@ -63,6 +69,15 @@ export function WalkInDialog({
             <label>
               Class
               <Select required name="grade" placeholder="Select class" options={classOptions} />
+            </label>
+            <label>
+              Joining in
+              <Select
+                name="year"
+                label="Joining in"
+                defaultValue={String(year)}
+                options={years.map((y) => ({ value: String(y), label: academicLabel(y) }))}
+              />
             </label>
             <label>
               Parent or guardian
@@ -76,11 +91,11 @@ export function WalkInDialog({
                 inputMode="numeric"
                 pattern="[6-9][0-9]{9}"
                 maxLength={10}
-                title="Enter a 10 digit mobile number."
+                data-pattern-message="Enter a 10-digit mobile number that starts with 6, 7, 8 or 9."
                 autoComplete="off"
               />
             </label>
-            <label className="full">
+            <label>
               Email (optional)
               <input name="email" type="email" maxLength={120} autoComplete="off" />
             </label>
