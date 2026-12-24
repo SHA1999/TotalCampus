@@ -128,7 +128,17 @@ export async function startCampus() {
     const call = caller(apiOrigin)
     // Makes a lead a student without the admission case, for use cases that only need one.
     const { scoped, sql } = await import('../../packages/database/dist/index.js')
-    const seed = (id, school) => seedStudent({ db: api.db, scoped, sql }, id, school)
+    // Takes a lead id, or the student's name for a family the use cases added through a page.
+    const seed = async (lead, school = 'maple') => {
+      const id = /^[0-9a-f-]{36}$/.test(lead)
+        ? lead
+        : (
+            await scoped(api.db, { school, user: 'automation' }, (tx) =>
+              tx.execute(sql`SELECT id FROM campus.enquiries WHERE student=${lead}`),
+            )
+          ).rows[0].id
+      await seedStudent({ db: api.db, scoped, sql }, id, school)
+    }
     return { openTab, closeTabs, call, seed, errors, stop }
   } catch (e) {
     await stop()

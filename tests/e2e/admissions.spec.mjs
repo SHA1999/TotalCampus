@@ -155,22 +155,29 @@ export default function admissionUseCases(useCase) {
     },
   )
 
-  useCase('ADM-05', 'Open the admission case of an applicant who accepted', async ({ openTab }) => {
-    const { page, dialog, press, closed } = await desk(openTab)
-    await page.getByRole('button', { name: 'Offers', exact: true }).first().click()
-    await application(page).click()
-    await dialog.getByText('Family accepted the offer', { exact: false }).waitFor()
-    await press('Start the admission case')
-    await dialog.getByText('Admission case opened', { exact: false }).waitFor()
-    await press('Close')
-    await closed()
-    // The same family is now an admission case on the desk.
-    await page.getByRole('button', { name: 'Admission cases', exact: true }).click()
-    await page.getByRole('button', { name: 'All', exact: true }).click()
-    await page
-      .getByRole('button', { name: 'Open onboarding of ' + applicant })
-      .waitFor({ timeout: 20_000 })
-  })
+  useCase(
+    'ADM-05',
+    'Open the admission case of an applicant who accepted',
+    async ({ openTab, seed }) => {
+      const { page, dialog, press, closed } = await desk(openTab)
+      await page.getByRole('button', { name: 'Offers', exact: true }).first().click()
+      await application(page).click()
+      await dialog.getByText('Family accepted the offer', { exact: false }).waitFor()
+      await press('Start the admission case')
+      await dialog.getByText('Admission case opened', { exact: false }).waitFor()
+      await press('Close')
+      await closed()
+      // The same family is now an admission case on the desk.
+      await page.getByRole('button', { name: 'Admission cases', exact: true }).click()
+      await page.getByRole('button', { name: 'All', exact: true }).click()
+      await page
+        .getByRole('button', { name: 'Open onboarding of ' + applicant })
+        .waitFor({ timeout: 20_000 })
+      // CERT-01 works with Rhea as a student. The ONB use cases walk a case to the end; here a
+      // fixture stands in for that.
+      await seed(applicant)
+    },
+  )
 
   useCase('ADM-06', 'Import students from a spreadsheet', async ({ openTab }) => {
     const { page, dialog, press, closed } = await desk(openTab)

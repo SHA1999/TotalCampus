@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Linking, StyleSheet } from 'react-native'
+import { Linking, StyleSheet, View } from 'react-native'
 import WebView from 'react-native-webview'
 import { serverNow } from '../../start/server'
 import { fromMap, type MapHandle, type MapProps } from './map'
@@ -18,34 +18,36 @@ export function MapView({ message, told, ref }: MapProps) {
     if (ready.current) post(message)
   }, [message])
   return (
-    <WebView<object>
-      ref={view}
-      source={{ uri: page }}
-      style={StyleSheet.absoluteFill}
-      originWhitelist={['http://*', 'https://*']}
-      // Only the map itself opens here. The links of the map makers open in the phone's browser.
-      onShouldStartLoadWithRequest={({ url }) => {
-        if (url === page || url.startsWith('about:')) return true
-        void Linking.openURL(url)
-        return false
-      }}
-      onMessage={({ nativeEvent }) => {
-        const heard = fromMap(nativeEvent.data)
-        if (heard?.type === 'ready') {
-          ready.current = true
-          post(message)
-        } else if (heard) told(heard.type)
-      }}
-      onLoadStart={() => void (ready.current = false)}
-      onError={() => told('failed')}
-      onHttpError={() => told('failed')}
-      onRenderProcessGone={() => view.current?.reload()}
-      onContentProcessDidTerminate={() => view.current?.reload()}
-      overScrollMode="never"
-      bounces={false}
-      scrollEnabled={false}
-      setSupportMultipleWindows={false}
-      accessibilityLabel="Map of the bus"
-    />
+    // The web view sizes itself inside its own box, so this view makes it fill the page.
+    <View style={StyleSheet.absoluteFill}>
+      <WebView<object>
+        ref={view}
+        source={{ uri: page }}
+        originWhitelist={['http://*', 'https://*']}
+        // Only the map itself opens here. The links of the map makers open in the phone's browser.
+        onShouldStartLoadWithRequest={({ url }) => {
+          if (url === page || url.startsWith('about:')) return true
+          void Linking.openURL(url)
+          return false
+        }}
+        onMessage={({ nativeEvent }) => {
+          const heard = fromMap(nativeEvent.data)
+          if (heard?.type === 'ready') {
+            ready.current = true
+            post(message)
+          } else if (heard) told(heard.type)
+        }}
+        onLoadStart={() => void (ready.current = false)}
+        onError={() => told('failed')}
+        onHttpError={() => told('failed')}
+        onRenderProcessGone={() => view.current?.reload()}
+        onContentProcessDidTerminate={() => view.current?.reload()}
+        overScrollMode="never"
+        bounces={false}
+        scrollEnabled={false}
+        setSupportMultipleWindows={false}
+        accessibilityLabel="Map of the bus"
+      />
+    </View>
   )
 }
