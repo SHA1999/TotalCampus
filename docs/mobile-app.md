@@ -1,13 +1,13 @@
 # Phone app
 
-One app serves every school. A family enters the code of their school once, signs in, and stays signed in. The app is for students and parents. Staff use the website.
+One app serves every school. A family enters the code of their school once, signs in, and stays signed in. The app is for students and parents. Bus drivers run their trips in it, and teachers and the office follow the school buses. For everything else staff use the website.
 
 | Person  | Menu                                   | Also                                                                                          |
 | ------- | -------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Student | Home, Timetable, Lessons and Classwork | Quizzes, attendance, results, school bus, notices, alerts and profile                         |
 | Parent  | Home, Attendance, Fees and Results     | Homework, lessons, timetable, school bus, messages, notices, alerts, leave and child switcher |
 
-Only a student's own sign-in hands in work. Only a parent pays, asks for leave or writes messages. Staff and administrators have no phone app.
+Only a student's own sign-in hands in work. Only a parent pays, asks for leave or writes messages. Staff who can see students or fees get one list, **School buses**. A driver gets their own route and one button to start it.
 
 ## Where it runs
 
@@ -20,6 +20,19 @@ Only a student's own sign-in hands in work. Only a parent pays, asks for leave o
 | The website, at `/m`. Plain files that the shell serves, and people can add the page to the home screen | The website's own sign-in. With Keycloak no code is asked, because the account names the school |
 
 The app does not depend on the portal or any other product. It calls the API and shares code without screens, such as payments and quiz answers, through `packages/workspace`.
+
+## The live bus
+
+A driver presses **Start morning trip** or **Start afternoon trip**. From then until **Finish trip**, the phone sends the place of the bus every five seconds. The family of each student on that route sees it on a map, with the minutes and the stops before their own, and Home says how far away it is. Without a trip there is no map, only when the next bus starts. The office sets the driver, the stops and the school's place, see [services](services.md#the-live-bus).
+
+- **The estimate is simple on purpose.** It adds the straight lines from the bus through each stop ahead, makes them 30% longer because roads bend, and assumes 20 km an hour. It knows nothing about traffic or the real road.
+- A stop counts as reached when the bus comes within 120 metres. The driver can also tap **Reached**, or go back one stop.
+- An older place says so: after a minute and a half without news the map shows "Last seen 2 minutes ago".
+- Families see only the bus their child has a place on, and never how many or which children ride it.
+- **Location permission** is asked from drivers only, and only "while using the app". The installed app keeps sharing with the screen off: Android shows a notice for the whole trip, and iPhones show the blue location mark. In Expo Go and in a browser the app must stay open on the screen.
+- **The map** is [MapLibre](https://maplibre.org) with pictures from [OpenFreeMap](https://openfreemap.org), which needs no key, account or payment and gives no guarantee. Without it the bus, stops and minutes still show on a plain ground. `TC_MAP_STYLE` on the API names another MapLibre style, such as one from your own server. `plain` uses no map service at all.
+
+To try it on one computer, open `/m` in two browsers: `demodriver` in one, which asks for the location, and `demoparent` in the other. The demo route is in Hyderabad, so elsewhere the minutes are very large until you move the stops near you.
 
 ## From a code to a school
 
@@ -40,7 +53,7 @@ pnpm dev:local
 pnpm demo:learning
 ```
 
-Open http://127.0.0.1:3000/m, enter `MAPLE` and sign in as `demostudent` or `demoparent`. The sample password is in [tools/learning-demo.mjs](../tools/learning-demo.mjs).
+Open http://127.0.0.1:3000/m, enter `MAPLE` and sign in as `demostudent`, `demoparent`, `demoteacher` or `demodriver`. The sample password is in [tools/learning-demo.mjs](../tools/learning-demo.mjs).
 
 On an Android phone or an Android Studio virtual phone, install the test file. Every push builds it: open the **android** job in GitHub Actions and download `campusweave-test-app`. A test build starts with the server `http://127.0.0.1:3000` and shows **Test build: change the server** under the school code. Enter the https address of a test site there. For a server on your own computer, connect the phone by USB, run `adb reverse tcp:3000 tcp:3000` and leave the address as it is. Remove a test app from before version 0.2 first, because it was signed with another key.
 
@@ -108,6 +121,8 @@ Back goes one screen back and ends at Home. A menu item replaces what was open a
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/start`                      | School code, sign-in, what the phone keeps, and the server in use                                                                                                          |
 | `src/screens`                    | The screens. `basics.tsx` has text, buttons and fields, `ui.tsx` cards and lists, `Sheet.tsx` the sheet, `route.ts` the way between screens and `store.ts` the loaded data |
+| `src/screens/bus`                | The map, the live bus and its words. The map itself is one page, `public/map`, which the app shows in a web view and the website in a frame                                |
+| `src/work`                       | The driver's trip, sharing the location, and the list of buses for staff                                                                                                   |
 | `src/theme.ts`                   | Colours, fonts and shadows                                                                                                                                                 |
 | `app.config.ts`                  | Name, icon, permissions and build settings                                                                                                                                 |
 | `apps/api/src/app.controller.ts` | The directory and app sign-in                                                                                                                                              |
@@ -116,5 +131,7 @@ Back goes one screen back and ends at Home. A menu item replaces what was open a
 
 - Push notifications, UPI apps inside the payment page and a message while the phone is offline.
 - The iPhone app and both store listings. A store build also needs a permanent web address and a signing key.
-- Teacher and employee screens.
+- The bus on the lock screen, and an alert when it is near. Both need push notifications.
+- Google Play asks for a declaration about location in the foreground service before the app is listed.
+- Teacher and employee screens, apart from the school buses.
 - The library. Phones can open it in the LMS pages.

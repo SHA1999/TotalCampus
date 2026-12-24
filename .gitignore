@@ -8,6 +8,8 @@ apps/mobile/ios/
 expo-env.d.ts
 # The built phone app. See apps/web/phone.mjs.
 apps/web/public/m/
+# The map library. See apps/mobile/map.mjs.
+apps/mobile/public/map/lib/
 *.tsbuildinfo
 *.log
 .turbo/

@@ -57,7 +57,7 @@ export function SignIn({
     })
   }
   return (
-    <Welcome title={school.name} sub="Sign in as a parent or a student">
+    <Welcome title={school.name} sub="Sign in with your school account">
       <Card label="Sign in" style={{ gap: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Initial name={school.name} />

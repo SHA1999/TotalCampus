@@ -27,6 +27,7 @@ import { readAll } from './records.mjs'
 import { storageTests } from './storage-checks.mjs'
 import { preschoolTests } from './preschool-checks.mjs'
 import { schoolTests } from './school-checks.mjs'
+import { busTests } from './bus-checks.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -411,4 +412,5 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   })
   await preschoolTests({ t, call, read, a, b, db: api.db, scoped, sql })
   await schoolTests({ t, call, url, a, b })
+  await busTests({ t, call, a, b, db: api.db, scoped, sql })
 })

@@ -155,7 +155,7 @@ export function Button({
       ]}
     >
       {!soft && <Fill />}
-      {icon}
+      {icon && <View>{icon}</View>}
       <Txt size={small ? 15 : 16} weight={700} tone={soft ? color.green : color.white}>
         {children}
       </Txt>

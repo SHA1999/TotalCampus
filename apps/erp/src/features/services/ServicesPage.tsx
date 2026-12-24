@@ -1,7 +1,8 @@
 'use client'
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
-import { Plus, Search } from 'lucide-react'
+import { MapPin, Plus, Search } from 'lucide-react'
+import './services.css'
 import { groupName, words } from './words'
 import {
   classTitle,
@@ -22,6 +23,10 @@ const loading = () => <LoadingOverlay />
 const GroupDialog = dynamic(() => import('./GroupDialog').then((m) => m.GroupDialog), { loading })
 const PlaceDialog = dynamic(() => import('./PlaceDialogs').then((m) => m.PlaceDialog), { loading })
 const EndDialog = dynamic(() => import('./PlaceDialogs').then((m) => m.EndDialog), { loading })
+const SchoolPlaceDialog = dynamic(
+  () => import('./SchoolPlaceDialog').then((m) => m.SchoolPlaceDialog),
+  { loading },
+)
 const BillDialog = dynamic(() => import('./PlaceDialogs').then((m) => m.BillDialog), { loading })
 
 // Bus routes and hostel rooms work the same way: a student takes a place and pays its fee.
@@ -46,6 +51,7 @@ export function ServicesPage({ kind }: { kind: ServiceKind }) {
   const [adding, setAdding] = useState(false)
   const [ending, setEnding] = useState<ServicePlace>()
   const [billing, setBilling] = useState(false)
+  const [placing, setPlacing] = useState(false)
   const { setNotice, toast } = useNotice()
   if (!data)
     return error ? (
@@ -65,6 +71,7 @@ export function ServicesPage({ kind }: { kind: ServiceKind }) {
     setAdding(false)
     setEnding(undefined)
     setBilling(false)
+    setPlacing(false)
   }
   const done = (message: string) => {
     close()
@@ -79,6 +86,11 @@ export function ServicesPage({ kind }: { kind: ServiceKind }) {
           <p>{word.intro}</p>
         </div>
         <div className="finance-actions">
+          {canManage && kind === 'Transport' && (
+            <Button variant="secondary" onClick={() => setPlacing(true)}>
+              <MapPin size={16} /> School location
+            </Button>
+          )}
           {canBill && data.groups.some((group) => group.used && group.fee) && (
             <Button variant="secondary" onClick={() => setBilling(true)}>
               Issue bills
@@ -306,6 +318,7 @@ export function ServicesPage({ kind }: { kind: ServiceKind }) {
           done={() => done('Place ended')}
         />
       )}
+      {placing && <SchoolPlaceDialog close={close} done={() => done('School location saved')} />}
       {billing && (
         <BillDialog
           kind={kind}

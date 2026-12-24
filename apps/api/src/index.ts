@@ -20,6 +20,7 @@ import { ExamsController } from './exams.controller'
 import { PayrollAccountsController, StaffController } from './staff.controller'
 import { SuppliesController } from './supplies.controller'
 import { ShopController } from './shop.controller'
+import { BusesController } from './buses.controller'
 import { ServicesController } from './services.controller'
 import { PortalController } from './portal.controller'
 import { LearningController } from './learning.controller'
@@ -52,6 +53,7 @@ import { AiController } from './ai.controller'
     SuppliesController,
     ShopController,
     ServicesController,
+    BusesController,
     PortalController,
     LearningController,
     OnlineLearningController,

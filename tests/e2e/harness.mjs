@@ -32,6 +32,7 @@ export async function startCampus() {
   // A fixed port can already be taken on a busy machine, so ask the system for a free one.
   process.env.TC_DB_PORT = process.env.TC_DB_PORT || String(await freePort())
   process.env.TC_REQUESTS_PER_SESSION = '1000000'
+  process.env.TC_MAP_STYLE = 'plain'
   const db = (cmd) =>
     execFileSync(process.execPath, ['tools/database.mjs', cmd], { stdio: 'inherit' })
   const processes = []
@@ -106,8 +107,8 @@ export async function startCampus() {
       return route.abort()
     }
     const tabs = []
-    const openTab = async ({ address = origin, width = 1440, height = 1000 } = {}) => {
-      const context = await browser.newContext({ viewport: { width, height } })
+    const openTab = async ({ address = origin, width = 1440, height = 1000, ...options } = {}) => {
+      const context = await browser.newContext({ viewport: { width, height }, ...options })
       const page = await context.newPage()
       page.setDefaultTimeout(timeout)
       page.on('pageerror', (e) => errors.push(e.message))

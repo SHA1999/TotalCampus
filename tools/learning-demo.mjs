@@ -12,6 +12,7 @@ export const logins = {
   student: 'demostudent',
   classmate: 'democlassmate',
   parent: 'demoparent',
+  driver: 'demodriver',
 }
 const section = 'LMS'
 const grade = 7
@@ -120,8 +121,56 @@ export async function addLearningDemo(call, school = 'maple') {
   const year = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 4 ? 1 : 0)
   await addEvents()
   const { sections } = await send('workspace', admin)
-  if (sections.some((s) => s.name === section && s.grade === grade && s.year === year))
+  if (sections.some((s) => s.name === section && s.grade === grade && s.year === year)) {
+    await addBus()
     return { added: false, school }
+  }
+
+  async function member(login, name, role) {
+    const person = { action: 'staff', login, name, active: true, password, role, additional: [] }
+    await send('crm', admin, person)
+    return (await send('login', null, { school, login, password })).token
+  }
+
+  // A bus route in Hyderabad with a driver, for the live map in the phone app. Tanvi rides it.
+  async function addBus() {
+    const name = 'Lake route'
+    const { groups } = await send('erp/services/Transport', admin)
+    if (groups.some((x) => x.name === name)) return
+    const setup = await send('erp/transport', admin)
+    if (!setup.school)
+      await send('erp/transport/school', admin, { lat: 17.4319, lng: 78.4073, version: 0 })
+    if (!setup.drivers.some((x) => x.login === logins.driver))
+      await member(logins.driver, 'Raju Nayak', 'Driver')
+    const stop = (name, pickup, drop, lat, lng) => ({ name, pickup, drop, place: { lat, lng } })
+    const id = randomUUID()
+    await send('erp/services', admin, {
+      id,
+      kind: 'Transport',
+      name,
+      place: 'TS 09 AB 4321',
+      contact: 'Raju Nayak',
+      phone: '9000009504',
+      capacity: 30,
+      fee: 0,
+      driver: logins.driver,
+      stops: [
+        stop('Khajaguda Lake', '07:20', '16:20', 17.4179, 78.3702),
+        stop('Darga Road', '07:30', '16:10', 17.4149, 78.3853),
+        stop('Film Nagar', '07:40', '16:00', 17.4146, 78.4029),
+      ],
+      active: true,
+      version: 0,
+    })
+    const { rows } = await send('students?q=Tanvi%20Rao', admin)
+    const ride = {
+      id: randomUUID(),
+      studentId: rows[0].studentId,
+      stop: 'Darga Road',
+      starts: today,
+    }
+    await send(`erp/services/${id}/places`, admin, ride)
+  }
 
   // Events for the banners in the phone app. They are added again once the old ones are over.
   async function addEvents() {
@@ -160,11 +209,6 @@ export async function addLearningDemo(call, school = 'maple') {
       })
   }
 
-  const member = async (login, name, role) => {
-    const person = { action: 'staff', login, name, active: true, password, role, additional: [] }
-    await send('crm', admin, person)
-    return (await send('login', null, { school, login, password })).token
-  }
   const teacher = await member(logins.teacher, 'Leela Menon', 'Education User')
   await member('demoteacher2', 'Farhan Qureshi', 'Education User')
   const student = await member(logins.student, 'Tanvi Rao', 'Student')
@@ -196,6 +240,7 @@ export async function addLearningDemo(call, school = 'maple') {
   const tanvi = await enrol('Tanvi Rao', 'Suresh Rao', 1)
   const rehan = await enrol('Rehan Gill', 'Harpreet Gill', 2)
   await enrol('Esha Pillai', 'Mohan Pillai', 3)
+  await addBus()
   const { guardians } = await send('erp/students/' + tanvi, admin)
   // A changed relationship goes back to Pending, so it is verified in a second step.
   for (const step of [0, 1])

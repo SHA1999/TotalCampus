@@ -30,6 +30,7 @@ await once(sock, 'listening')
 process.env.TC_DB_PORT = String(sock.address().port)
 await new Promise((done) => sock.close(done))
 process.env.TC_REQUESTS_PER_SESSION = '1000000'
+process.env.TC_MAP_STYLE = 'plain'
 // On Windows the database server can hold a captured pipe open after pg_ctl exits.
 const db = (cmd) =>
   execFileSync(process.execPath, ['tools/database.mjs', cmd], { stdio: 'inherit' })

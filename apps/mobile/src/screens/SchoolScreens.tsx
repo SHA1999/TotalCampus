@@ -1,17 +1,25 @@
 import { Linking, StyleSheet, View } from 'react-native'
 import { Phone as Call } from './glyphs'
-import type { FamilyRecord } from '@campus/contracts'
+import { useIsFocused } from '@react-navigation/native'
+import type { Bus, FamilyBus, FamilyRecord } from '@campus/contracts'
 import { color } from '../theme'
-import { Button, Heading, Small, Txt } from './basics'
+import { Button, Heading, Note, Small, Txt } from './basics'
+import { LiveBus } from './bus/LiveBus'
+import { usePolled } from './bus/poll'
+import { nextWords } from './bus/words'
 import { firstName, longDay, shortDay, time, usePhone } from './phone'
 import { Card, Empty, Icon, Initial, List, Pill, Row, Score, Screen } from './ui'
 
+export const busPath = (child: string) => `portal/students/${child}/bus`
 type Place = FamilyRecord['services'][number]
 
 export function BusScreen() {
-  const { record, child, parent } = usePhone()
+  const { record, child, parent, back } = usePhone()
+  const { data, error } = usePolled<FamilyBus>(busPath(child.id), 6, useIsFocused())
+  const live = data?.bus
   const bus = record.services.find((x) => x.kind === 'Transport')
   const hostel = record.services.find((x) => x.kind === 'Hostel')
+  if (data && live?.trip) return <LiveBus bus={live} map={data.map} error={error} back={back} />
   return (
     <Screen
       title={bus || !hostel ? 'School bus' : 'Hostel'}
@@ -29,6 +37,7 @@ export function BusScreen() {
       )}
       {bus && (
         <>
+          {live?.next && <NextBus bus={live} />}
           <Card label="Route">
             <Score start={<Icon name="bus" size={64} />} title={bus.name} sub={bus.place} />
           </Card>
@@ -56,6 +65,25 @@ export function BusScreen() {
         </>
       )}
     </Screen>
+  )
+}
+
+// No map while no bus is on the road, only when the next one starts.
+function NextBus({ bus: { next, today } }: { bus: Bus }) {
+  const { small, big, sub } = nextWords(next!, today)
+  return (
+    <Card label="Next bus" style={styles.next}>
+      <Pill tone={next!.late ? 'warn' : 'good'}>{small}</Pill>
+      <Heading size={38} weight={800} style={{ letterSpacing: -1 }}>
+        {big}
+      </Heading>
+      <Note style={{ textAlign: 'center' }}>{sub}</Note>
+      {next!.stopTime && (
+        <Txt weight={700} tone={color.green}>
+          At your stop at {time(next!.stopTime)}
+        </Txt>
+      )}
+    </Card>
   )
 }
 
@@ -128,6 +156,7 @@ export function NoticesScreen() {
 }
 
 const styles = StyleSheet.create({
+  next: { alignItems: 'center', gap: 6, paddingVertical: 22 },
   stop: { gap: 1, paddingLeft: 32 },
   dot: {
     position: 'absolute',

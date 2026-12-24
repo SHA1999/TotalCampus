@@ -8,6 +8,7 @@ export * from './exams'
 export * from './staff'
 export * from './supplies'
 export * from './shop'
+export * from './buses'
 export * from './services'
 export * from './portal'
 export * from './learning'
@@ -204,6 +205,8 @@ export type Permissions = {
   hrSelf: boolean
   // Sees their own children, or themselves, in the portal.
   family: boolean
+  // Drives a school bus, and shares where it is from the phone app.
+  driver: boolean
   // Opens classes as staff. The timetable decides which ones a teacher sees.
   teach: boolean
   lessons: boolean
