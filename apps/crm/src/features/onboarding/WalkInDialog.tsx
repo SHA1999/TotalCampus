@@ -4,6 +4,7 @@ import { classOptions } from '@campus/contracts'
 import { Button, Dialog, Form, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { academicLabel } from '@campus/workspace/lib/format'
+import { branchOptions, useBranches } from '@campus/workspace/features/branches/Branches'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 
 // A family at the admissions desk. Staff enter who they are, and the case opens straight away;
@@ -20,6 +21,7 @@ export function WalkInDialog({
   opened: (id: string, existing: boolean) => void
 }) {
   const { token } = useWorkspace()
+  const { open } = useBranches()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   // One ID per family, so a retry after a lost answer does not open a second case.
@@ -46,6 +48,7 @@ export function WalkInDialog({
                 email: field('email'),
                 grade: Number(field('grade')),
                 year: Number(field('year')),
+                branch: field('branch') || null,
               },
             )
             opened(result.id, result.existing)
@@ -95,6 +98,18 @@ export function WalkInDialog({
                 autoComplete="off"
               />
             </label>
+            {open.length > 1 && (
+              <label className="full">
+                Branch
+                <Select
+                  required
+                  name="branch"
+                  label="Branch"
+                  placeholder="Select branch"
+                  options={branchOptions(open)}
+                />
+              </label>
+            )}
             <label>
               Email (optional)
               <input name="email" type="email" maxLength={120} autoComplete="off" />

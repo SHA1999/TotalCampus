@@ -343,6 +343,8 @@ export const crmCommand = z.discriminatedUnion('action', [
       grade: title.max(40),
       source: title.max(40),
       owner: title.max(60),
+      // Views saved before the school had branches have none.
+      branch: title.max(60).optional(),
       rows: z.number().int().min(8).max(100),
     }),
   }),

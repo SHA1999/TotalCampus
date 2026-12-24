@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation'
 import { classTitle, type CapturedLead, type CaptureForm } from '@campus/contracts'
 import { Button, Form, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
+import { PublicBranchField } from '@campus/workspace/features/branches/Branches'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { PublicFrame } from './ApplyPage'
 import './apply.css'
@@ -79,6 +80,7 @@ export function EnquirePage({ school }: { school: string }) {
             phone: text('phone'),
             email: text('email'),
             grade: Number(text('grade')),
+            branch: text('branch') || undefined,
             note: text('note'),
             campaign: tag('utm_campaign'),
             utmSource: tag('utm_source'),
@@ -146,6 +148,7 @@ export function EnquirePage({ school }: { school: string }) {
                 options={form.grades.map((g) => ({ value: String(g), label: classTitle(g) }))}
               />
             </label>
+            <PublicBranchField branches={form.branches} />
             <label className="apply-trap" aria-hidden="true">
               Website
               <input name="website" tabIndex={-1} autoComplete="off" />

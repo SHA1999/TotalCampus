@@ -11,6 +11,7 @@ import {
 } from '@campus/contracts'
 import { facebookLead, type Account } from '@campus/integrations'
 import { invalid, missing, Problem } from './base'
+import { checkPublicBranch, publicBranches } from './branches'
 import { conflict } from './conflict'
 
 const captureErrors: Record<string, Problem> = {
@@ -61,7 +62,11 @@ export async function captureForm(tx: Tx, school: string): Promise<CaptureForm> 
   // The thank-you page offers the full application only while the school takes applications.
   const [admissions] = (await tx.execute(sql`SELECT open FROM campus.admission_form(${school})`))
     .rows
-  return { ...form, applications: !!admissions?.open } as unknown as CaptureForm
+  return {
+    ...form,
+    applications: !!admissions?.open,
+    branches: await publicBranches(tx, school),
+  } as unknown as CaptureForm
 }
 
 const fieldHints: Record<string, string> = {
@@ -84,6 +89,7 @@ export async function submitEnquiry(tx: Tx, school: string, input: unknown) {
     throw invalid(issue?.message ?? fieldHints[field] ?? 'Check your details and try again.')
   }
   if (!parsed.data.grade) throw invalid('Choose a class.')
+  await checkPublicBranch(tx, school, parsed.data.branch)
   await captureLead(tx, school, parsed.data, 'Form')
   return { received: true }
 }

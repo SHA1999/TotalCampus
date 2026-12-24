@@ -29,6 +29,8 @@ export const leadQuery = z.strictObject({
   // 0 finds leads whose class is not known.
   grade: z.coerce.number().int().min(firstClass).max(lastClass).optional(),
   source: z.enum(sources).optional(),
+  // Or the leads whose branch nobody has chosen yet.
+  branch: z.union([z.literal('none'), z.guid()]).optional(),
   owner,
   // Leads with a won deal that are not admitted yet.
   won: yes,
@@ -114,6 +116,7 @@ export const studentQuery = z.strictObject({
   q,
   grade,
   section: z.union([z.literal('pending'), z.guid()]).optional(),
+  branch: z.guid().optional(),
   // Students who can join a section of this year: enrolled in it, or in no year yet.
   year: z.coerce.number().int().min(2000).max(2100).optional(),
   page,

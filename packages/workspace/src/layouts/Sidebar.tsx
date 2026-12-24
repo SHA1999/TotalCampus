@@ -39,6 +39,7 @@ import {
   Megaphone,
   BellRing,
   MessageCircle,
+  MapPin,
   ReceiptText,
   Shirt,
   Users,
@@ -53,7 +54,10 @@ import { navGroups, sections, settingsPages, allowed, Page } from './navigation'
 import { Logo } from './Logo'
 
 const icons: Record<
-  Exclude<Page, 'Apps' | App | 'Team access' | 'School profile' | 'Audit log' | 'AI' | 'Security'>,
+  Exclude<
+    Page,
+    'Apps' | App | 'Team access' | 'School profile' | 'Branches' | 'Audit log' | 'AI' | 'Security'
+  >,
   LucideIcon
 > = {
   Leads: Inbox,
@@ -178,21 +182,23 @@ export function Sidebar({
                   ? ShieldCheck
                   : x === 'School profile'
                     ? School
-                    : x === 'Audit log'
-                      ? ScrollText
-                      : x === 'AI'
-                        ? Sparkles
-                        : x === 'Security'
-                          ? KeyRound
-                          : x === 'CRM'
-                            ? Handshake
-                            : x === 'ERP'
-                              ? Building2
-                              : x === 'LMS'
-                                ? BookOpen
-                                : x === 'Portal'
-                                  ? House
-                                  : BriefcaseBusiness
+                    : x === 'Branches'
+                      ? MapPin
+                      : x === 'Audit log'
+                        ? ScrollText
+                        : x === 'AI'
+                          ? Sparkles
+                          : x === 'Security'
+                            ? KeyRound
+                            : x === 'CRM'
+                              ? Handshake
+                              : x === 'ERP'
+                                ? Building2
+                                : x === 'LMS'
+                                  ? BookOpen
+                                  : x === 'Portal'
+                                    ? House
+                                    : BriefcaseBusiness
             return (
               <button
                 key={x}

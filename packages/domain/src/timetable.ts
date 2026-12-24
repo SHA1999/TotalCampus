@@ -200,7 +200,7 @@ export async function setClassTeacher(tx: Tx, key: string, input: unknown) {
     const [other] = sharedClassTeachers
       ? []
       : (
-          await tx.execute(sql`SELECT s.grade,s.name FROM campus.section_teachers t
+          await tx.execute(sql`SELECT s.grade,campus.section_label(s.name,s.branch_id) AS name FROM campus.section_teachers t
             JOIN campus.sections s ON (s.school_id,s.id)=(t.school_id,t.section_id)
             WHERE t.teacher=${c.teacher} AND s.id<>${id}
               AND s.year=(SELECT year FROM campus.sections WHERE id=${id}) LIMIT 1`)
@@ -262,7 +262,7 @@ export async function changeLesson(tx: Tx, key: string, input: unknown) {
   if (!check.room) throw invalid('Choose an active room.')
   if (want.teacher) await checkTeacher(tx, want.teacher)
   const [clash] = (
-    await tx.execute(sql`SELECT s.grade,s.name,coalesce(l.teacher=${want.teacher}::text,false) AS teacher
+    await tx.execute(sql`SELECT s.grade,campus.section_label(s.name,s.branch_id) AS name,coalesce(l.teacher=${want.teacher}::text,false) AS teacher
       FROM campus.timetable_lessons l JOIN campus.sections s ON (s.school_id,s.id)=(l.school_id,l.section_id)
       WHERE l.year=${year} AND l.weekday=${c.weekday} AND l.period=${c.period} AND l.section_id<>${section}
         AND (l.teacher=${want.teacher}::text OR l.room_id=${want.roomId}::uuid) LIMIT 1`)

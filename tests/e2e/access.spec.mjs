@@ -357,4 +357,75 @@ export default function accessUseCases(useCase) {
     await press('Collections')
     await page.getByRole('region', { name: 'GST on bills' }).getByText('₹1,000').waitFor()
   })
+
+  useCase('ACC-11', 'Add a second branch and admit a student to it', async ({ openTab, call }) => {
+    const tab = await openTab()
+    const { page, dialog, press, app, open, alert, heading, choose, closed, row, phone, see } = tab
+    await press('Branches')
+    await heading('Branches')
+    await see('Main branch')
+    // The branch the school starts with only needs a name.
+    await press('Edit Main branch')
+    await dialog.getByLabel('Name').fill('Baner')
+    await press('Save branch')
+    await closed()
+    await press('Add branch')
+    await dialog.getByLabel('Name').fill('baner')
+    await dialog.getByRole('button', { name: 'Add branch' }).click()
+    await alert('already has this name')
+    await dialog.getByLabel('Name').fill('Kondapur')
+    await dialog.getByLabel('Address (optional)').fill('4 Lake View Road, Kondapur')
+    await dialog.getByRole('button', { name: 'Add branch' }).click()
+    await closed()
+    await row('Kondapur').getByText('Open').waitFor()
+    await phone('Branches', () => see('Kondapur'))
+    // Each branch has its own sections, even with the same name.
+    await press('Apps')
+    await app('ERP')
+    await open('Students')
+    for (const branch of ['Baner', 'Kondapur']) {
+      await press('Create section')
+      await choose(dialog, 'Branch', branch)
+      await choose(dialog, 'Class', 'Class 11')
+      await dialog.getByLabel('Section name').fill('Q')
+      await dialog.getByLabel('Capacity').fill('30')
+      await dialog.getByRole('button', { name: 'Create section' }).click()
+      await closed()
+    }
+    await see('Class 11 · Q, Kondapur')
+    // The desk says which branch, and offers only that branch's sections.
+    await press('Apps')
+    await app('CRM')
+    await open('Admissions')
+    await press('Admit a walk-in')
+    await dialog.getByLabel('Student name').fill('Ila Banerjee')
+    await choose(dialog, 'Class', 'Class 11')
+    await dialog.getByLabel('Parent or guardian').fill('Joy Banerjee')
+    await dialog.getByLabel('Mobile number').fill('9833300177')
+    await press('Open admission case')
+    await alert('Branch is required')
+    await choose(dialog, 'Branch', 'Kondapur')
+    await press('Open admission case')
+    await dialog.getByText(/opened at the desk/).waitFor({ timeout: 20_000 })
+    await choose(dialog, 'Branch the student joins', 'Baner')
+    await dialog.getByText('Baner chosen for the student').waitFor({ timeout: 20_000 })
+    await phone('Admission case')
+    await page.keyboard.press('Escape')
+    await closed()
+    // The branch is on the lead too.
+    await open('Leads')
+    await choose(page, 'Filter branch', 'Baner')
+    await row('Ila Banerjee').first().waitFor()
+    await choose(page, 'Filter branch', 'Kondapur')
+    await row('Ila Banerjee').waitFor({ state: 'detached' })
+    // A family is asked on the school's own form.
+    const admin = (await call('demo', null, { school: 'maple' })).data.token
+    const { version } = (await call('workspace', admin)).data.crm.capture
+    const opened = { action: 'capture', version, open: true, grades: [11], intro: '' }
+    assert.equal((await call('crm', admin, opened)).status, 201)
+    const form = await openTab()
+    await form.page.goto(new URL('/apply/maple/enquire', form.page.url()).href)
+    await form.page.getByRole('combobox', { name: 'Branch' }).waitFor()
+    await form.phone('Enquiry form')
+  })
 }

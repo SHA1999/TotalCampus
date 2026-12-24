@@ -18,6 +18,7 @@ import {
 import { create, edit } from './admissions'
 import { winLead } from './onboarding/staff'
 import { denied, invalid, member, missing, Problem } from './base'
+import { checkPublicBranch, publicBranches } from './branches'
 import { conflict } from './conflict'
 import { schoolToday } from './ledger'
 
@@ -52,7 +53,7 @@ const splitReference = (ref: string) => {
 export async function admissionForm(tx: Tx, school: string): Promise<AdmissionForm> {
   const [form] = (await tx.execute(sql`SELECT * FROM campus.admission_form(${school})`)).rows
   if (!form) throw missing()
-  return form as unknown as AdmissionForm
+  return { ...form, branches: await publicBranches(tx, school) } as unknown as AdmissionForm
 }
 
 export async function submitApplication(
@@ -66,6 +67,7 @@ export async function submitApplication(
   ).rows
   if (f.birthDate > String(today.d) || f.birthDate < '1990-01-01')
     throw invalid('Enter the child’s date of birth.')
+  await checkPublicBranch(tx, school, f.branch)
   const code = accessCode()
   const [saved] = await publicStep(
     async () =>
@@ -127,10 +129,11 @@ const applicationFields = sql`a.id,${reference} AS reference,a.student,a.birth_d
   a.guardian,a.relationship,a.phone,a.email,a.address,a.previous_school AS "previousSchool",
   a.previous_admission AS "previousAdmission",a.documents,a.note,a.status,a.fee_status AS "feeStatus",
   a.fee_reference AS "feeReference",a.slot_id AS "slotId",a.assessment,a.offer_expires::text AS "offerExpires",
-  a.enquiry_id AS "enquiryId",a.version,a.created::text,
+  a.enquiry_id AS "enquiryId",
+  coalesce((SELECT e.branch_id FROM campus.enquiries e WHERE (e.school_id,e.id)=(a.school_id,a.id)),a.branch_id) AS "branchId",a.version,a.created::text,
   CASE WHEN a.status='Waitlisted' THEN (SELECT count(*)::int FROM campus.applications w
     WHERE (w.school_id,w.year,w.grade)=(a.school_id,a.year,a.grade) AND w.status='Waitlisted'
-      AND (w.created,w.id)<=(a.created,a.id)) END AS waitlist`
+      AND w.branch_id IS NOT DISTINCT FROM a.branch_id AND (w.created,w.id)<=(a.created,a.id)) END AS waitlist`
 
 async function readSettings(tx: Tx) {
   const [row] = (
@@ -356,6 +359,7 @@ export type Admission = {
   academicYear: string
   note: string
   source?: 'Website' | 'Walk-in'
+  branchId?: string
 }
 // The existing admission flow: an enquiry moved to Admitted creates the enrolment, the
 // student and guardian records.
@@ -379,6 +383,7 @@ export async function admitFamily(tx: Tx, f: Admission) {
     email: f.email,
     grade: f.grade,
     source: f.source ?? 'Website',
+    ...(f.branchId ? { branchId: f.branchId } : {}),
     followUp: null,
     note: f.note,
     profile,

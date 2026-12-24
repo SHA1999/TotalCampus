@@ -3,6 +3,7 @@ import { Columns3, List, Search, X } from 'lucide-react'
 import { classLabel, stages, grades, leadOwners, sources, type Command } from '@campus/contracts'
 import { Select, Tooltip } from '@campus/ui'
 import { request } from '@campus/api-client'
+import { allBranches, BranchFilter } from '../branches/Branches'
 import type { RecordsModel } from './useRecords'
 
 // Named filter sets for the lead lists, saved per person.
@@ -10,8 +11,10 @@ function SavedViews({ model }: { model: RecordsModel }) {
   const { data, section, current: filters, apply, token, load } = model
   const views = data.crm.views.filter((v) => v.page === section)
   // The view whose filters are showing now, if any.
-  const same = (f: typeof filters) =>
-    (Object.keys(filters) as (keyof typeof filters)[]).every((k) => f[k] === filters[k])
+  const same = (f: Omit<typeof filters, 'branch'> & { branch?: string }) =>
+    (Object.keys(filters) as (keyof typeof filters)[]).every(
+      (k) => (f[k] ?? allBranches) === filters[k],
+    )
   const current = views.find((v) => same(v.filters))?.id ?? ''
   const [naming, setNaming] = useState(false)
   const [name, setName] = useState('')
@@ -153,6 +156,14 @@ export function RecordToolbar({ model }: { model: RecordsModel }) {
           onChange={(v) => {
             setPage(0)
             model.setSource(v)
+          }}
+        />
+        <BranchFilter
+          undecided
+          value={model.branch}
+          onChange={(v) => {
+            setPage(0)
+            model.setBranch(v)
           }}
         />
         {model.data.crm.team.length > 0 && (

@@ -87,7 +87,7 @@ export async function removePost(tx: Tx, key: string) {
 // Questions from students that no teacher has answered yet. Row security keeps this to the person's own classes.
 export async function openQuestions(tx: Tx, year: number) {
   const { rows } =
-    await tx.execute(sql`SELECT p.id,p.section_id AS "sectionId",c.grade,c.name AS section,p.subject_id AS "subjectId",
+    await tx.execute(sql`SELECT p.id,p.section_id AS "sectionId",c.grade,campus.section_label(c.name,c.branch_id) AS section,p.subject_id AS "subjectId",
       u.name AS subject,s.name AS student,p.body,p.created
     FROM campus.learning_posts p JOIN campus.sections c ON (c.school_id,c.id)=(p.school_id,p.section_id)
     JOIN campus.subjects u ON (u.school_id,u.id)=(p.school_id,p.subject_id)

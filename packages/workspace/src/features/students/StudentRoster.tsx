@@ -17,11 +17,12 @@ import {
   classTitle,
   toQuery,
   type Enrollment,
-  type Section,
+  type SectionSeats,
   type StudentPage,
   type StudentSummary,
 } from '@campus/contracts'
 import { Button, Pagination, Select } from '@campus/ui'
+import { allBranches, BranchFilter, useBranches } from '../branches/Branches'
 import { PersonAvatar } from '../photos/Photos'
 import { pretty } from '../../lib/format'
 import { useWorkspace } from '../../layouts/workspace'
@@ -48,6 +49,8 @@ export function StudentRoster() {
   const [q, setQ] = useState('')
   const [requestedPage, setPage] = useState(0)
   const [filter, setFilter] = useState(all)
+  const { several, name: branchName } = useBranches()
+  const [branch, setBranch] = useState(allBranches)
   const [creating, setCreating] = useState(false)
   const [importing, setImporting] = useState(false)
   const [placing, setPlacing] = useState<Enrollment | null>(null)
@@ -59,7 +62,9 @@ export function StudentRoster() {
   const managing = managingId ? byId.get(managingId) : undefined
   const shownSection = byId.get(filter)
   const filteredSections = sections.filter(
-    (s) => grade === 'All classes' || grade === classTitle(s.grade),
+    (s) =>
+      (grade === 'All classes' || grade === classTitle(s.grade)) &&
+      (branch === allBranches || s.branchId === branch),
   )
   const count = 8
   const search = useSettled(q)
@@ -73,6 +78,7 @@ export function StudentRoster() {
         q: search,
         grade: classFromTitle(grade),
         section: filter === all ? undefined : filter,
+        branch: branch === allBranches ? undefined : branch,
         page: requestedPage,
         size: count,
       }),
@@ -120,7 +126,8 @@ export function StudentRoster() {
     setNotice(message)
   }
 
-  function filterSection(section: Section) {
+  function filterSection(section: SectionSeats) {
+    setBranch(allBranches)
     setGrade(classTitle(section.grade))
     setFilter(section.id)
     setQ('')
@@ -132,6 +139,7 @@ export function StudentRoster() {
   function clearFilters() {
     setQ('')
     setGrade('All classes')
+    setBranch(allBranches)
     setPage(0)
     setFilter(all)
   }
@@ -232,6 +240,19 @@ export function StudentRoster() {
             )}
           </label>
           <div className="tools">
+            <BranchFilter
+              value={branch}
+              onChange={(value) => {
+                setBranch(value)
+                setPage(0)
+                if (
+                  value !== allBranches &&
+                  byId.has(filter) &&
+                  byId.get(filter)!.branchId !== value
+                )
+                  setFilter(all)
+              }}
+            />
             <Select
               label="Filter class"
               options={['All classes', ...grades]}
@@ -327,10 +348,16 @@ export function StudentRoster() {
                           {section ? (
                             <>
                               <strong>{section.name}</strong>
-                              <small>{academicYear(section.year)}</small>
+                              <small>
+                                {academicYear(section.year)}
+                                {several && ` · ${branchName(section.branchId)}`}
+                              </small>
                             </>
                           ) : (
-                            <span className="student-dash">—</span>
+                            <>
+                              <span className="student-dash">—</span>
+                              {several && <small>{branchName(s.branchId)}</small>}
+                            </>
                           )}
                         </td>
                         <td className="student-roll" data-label="Roll no.">
@@ -386,7 +413,7 @@ export function StudentRoster() {
       </section>
 
       <AcademicSections
-        sections={sections}
+        sections={branch === allBranches ? sections : sections.filter((s) => s.branchId === branch)}
         selected={filter}
         view={filterSection}
         manage={permissions.manageAcademics ? (section) => setManagingId(section.id) : undefined}
@@ -411,7 +438,13 @@ export function StudentRoster() {
         />
       )}
       {creating && (
-        <CreateSection token={token} grade={grade} close={() => setCreating(false)} done={done} />
+        <CreateSection
+          token={token}
+          grade={grade}
+          branch={branch}
+          close={() => setCreating(false)}
+          done={done}
+        />
       )}
       {importing && (
         <ImportDialog

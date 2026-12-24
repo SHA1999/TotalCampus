@@ -14,31 +14,34 @@ import {
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { invalid, missing, Problem, requireAccess } from './base'
+import { chosenBranch } from './branches'
 import { conflict } from './conflict'
 
 export async function addSection(tx: Tx, input: unknown) {
   await requireAccess(tx, 'manageAcademics')
   const section = createSection.parse(input)
+  await chosenBranch(tx, section.branchId)
   const result =
-    await tx.execute(sql`INSERT INTO campus.sections(school_id,id,year,grade,name,capacity)
-    VALUES(campus.school_ctx(),${section.id},${section.year},${section.grade},${section.name},${section.capacity})
+    await tx.execute(sql`INSERT INTO campus.sections(school_id,id,year,grade,name,capacity,branch_id)
+    VALUES(campus.school_ctx(),${section.id},${section.year},${section.grade},${section.name},${section.capacity},${section.branchId ?? null}::uuid)
     ON CONFLICT DO NOTHING RETURNING id`)
   if (!result.rowCount) {
     const [existing] = (
       await tx.execute(
-        sql`SELECT year,grade,name,capacity FROM campus.sections WHERE id=${section.id}`,
+        sql`SELECT year,grade,name,capacity,branch_id FROM campus.sections WHERE id=${section.id}`,
       )
     ).rows
     if (!existing)
       throw new Problem(
         409,
-        'This class already has a section with that name for this academic year.',
+        'This class already has a section with that name for this academic year and branch.',
       )
     if (
       existing.year !== section.year ||
       existing.grade !== section.grade ||
       existing.name !== section.name ||
-      existing.capacity !== section.capacity
+      existing.capacity !== section.capacity ||
+      (section.branchId && existing.branch_id !== section.branchId)
     )
       throw new Problem(409, 'This section ID is already in use.')
     return { ok: true }
@@ -65,11 +68,11 @@ export async function changeSection(tx: Tx, key: string, input: unknown) {
   if (same && (old.version === c.version || old.version === c.version + 1)) return { ok: true }
   if (old.version !== c.version) throw conflict()
   const used = await tx.execute(sql`SELECT 1 FROM campus.sections
-    WHERE year=${old.year} AND grade=${old.grade} AND name=${c.name} AND id<>${id}`)
+    WHERE year=${old.year} AND grade=${old.grade} AND branch_id=${old.branch_id} AND name=${c.name} AND id<>${id}`)
   if (used.rowCount)
     throw new Problem(
       409,
-      'This class already has a section with that name for this academic year.',
+      'This class already has a section with that name for this academic year and branch.',
     )
   const taken = await seatsTaken(tx, id)
   if (c.capacity < taken)
@@ -115,7 +118,7 @@ export async function deleteSection(tx: Tx, key: string, input: unknown) {
     tx,
     id,
     'Section deleted',
-    `${classTitle(Number(old.grade))} ${old.name}, ${old.year}, ${old.capacity} seats`,
+    `${classTitle(Number(old.grade))} ${old.label}, ${old.year}, ${old.capacity} seats`,
   )
   return { ok: true }
 }
@@ -139,7 +142,7 @@ async function annualRecord(tx: Tx, id: string) {
 async function targetSection(tx: Tx, sectionId: string) {
   const [section] = (
     await tx.execute(
-      sql`SELECT year,grade,name,capacity,version FROM campus.sections WHERE id=${sectionId}`,
+      sql`SELECT year,grade,name,campus.section_label(name,branch_id) AS label,branch_id,capacity,version FROM campus.sections WHERE id=${sectionId}`,
     )
   ).rows
   if (!section) throw missing()
@@ -288,8 +291,8 @@ export async function changeStudentsInSection(tx: Tx, key: string, input: unknow
     throw new Problem(
       409,
       free
-        ? `Section ${to.name} has ${free} free ${free === 1 ? 'seat' : 'seats'}, and you chose ${people(waiting.length)}.`
-        : `Section ${to.name} is full.`,
+        ? `Section ${to.label} has ${free} free ${free === 1 ? 'seat' : 'seats'}, and you chose ${people(waiting.length)}.`
+        : `Section ${to.label} is full.`,
     )
   // Students who can keep their number do so first, so that nobody else is given it.
   const keeps = (s: (typeof waiting)[number]) => c.action === 'move' && !rolls.has(Number(s.roll))
@@ -297,7 +300,7 @@ export async function changeStudentsInSection(tx: Tx, key: string, input: unknow
   for (const roll of given.values()) rolls.add(roll)
   for (const s of waiting) {
     const roll = given.get(s.id) ?? nextRoll(rolls)
-    if (!roll) throw new Problem(409, `Section ${to.name} has no free roll number.`)
+    if (!roll) throw new Problem(409, `Section ${to.label} has no free roll number.`)
     rolls.add(roll)
     if (s.year === null)
       await tx.execute(
@@ -451,13 +454,13 @@ export async function promoteStudents(tx: Tx, key: string, input: unknown) {
     throw new Problem(
       409,
       free
-        ? `Section ${target.name} has ${free} free ${free === 1 ? 'seat' : 'seats'}, and you chose ${people(students.length)}.`
-        : `Section ${target.name} is full.`,
+        ? `Section ${target.label} has ${free} free ${free === 1 ? 'seat' : 'seats'}, and you chose ${people(students.length)}.`
+        : `Section ${target.label} is full.`,
     )
   // They keep the order of this year's roll numbers.
   for (const s of students) {
     const roll = nextRoll(rolls)
-    if (!roll) throw new Problem(409, `Section ${target.name} has no free roll number.`)
+    if (!roll) throw new Problem(409, `Section ${target.label} has no free roll number.`)
     rolls.add(roll)
     await startNextYear(
       tx,

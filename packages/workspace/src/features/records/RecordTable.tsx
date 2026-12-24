@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { classLabel } from '@campus/contracts'
 import { Checkbox } from '@campus/ui'
+import { useBranches } from '../branches/Branches'
 import { PersonAvatar } from '../photos/Photos'
 import { StageBadge, Source, DateText } from '../admissions/EnquiryDetails'
 import type { RecordsModel } from './useRecords'
@@ -9,6 +10,7 @@ export type Selection = { ids: Set<string>; toggle: (ids: string[], on: boolean)
 export function RecordTable({ model, selection }: { model: RecordsModel; selection?: Selection }) {
   const { setEditing, list: page } = model
   const sel = selection
+  const { several, name: branchName } = useBranches()
   return (
     <div className="table-wrap">
       <table>
@@ -50,7 +52,12 @@ export function RecordTable({ model, selection }: { model: RecordsModel; selecti
                   {e.student}
                 </button>
               </td>
-              <td>{classLabel(e.grade)}</td>
+              <td>
+                <span className="guardian">
+                  {classLabel(e.grade)}
+                  {several && <small>{branchName(e.branchId)}</small>}
+                </span>
+              </td>
               <td>
                 <span className="guardian">
                   {e.guardian}

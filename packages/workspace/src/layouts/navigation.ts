@@ -45,6 +45,7 @@ export type Page = keyof typeof paths
 export const settingsPages = [
   'Team access',
   'School profile',
+  'Branches',
   'Audit log',
   'AI',
   'Security',
@@ -59,6 +60,7 @@ export const paths = {
   Portal: '/portal',
   'Team access': '/access',
   'School profile': '/access/school',
+  Branches: '/access/branches',
   'Audit log': '/access/audit',
   AI: '/access/ai',
   Security: '/access/security',
@@ -155,6 +157,7 @@ export function allowed(page: Page, p: Permissions) {
       return true
     case 'Team access':
     case 'School profile':
+    case 'Branches':
     case 'Audit log':
     case 'AI':
       return p.schoolAdmin

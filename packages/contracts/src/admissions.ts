@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { PublicBranch } from './branches'
 import { classNumbers, gradeNumber } from './classes'
 import { contactEmail } from './crm'
 
@@ -44,6 +45,8 @@ export const applicationForm = z.strictObject({
   student: name,
   birthDate: z.iso.date(),
   grade,
+  // Asked when the school has several branches.
+  branch: id.optional(),
   guardian: name,
   relationship: z.string().trim().min(1).max(40),
   phone: mobile,
@@ -81,6 +84,7 @@ export type AdmissionForm = {
   grades: number[]
   fee: number
   instructions: string
+  branches: PublicBranch[]
 }
 export type SubmittedApplication = { reference: string; code: string; fee: number }
 export type ApplicationProgress = {
@@ -177,6 +181,8 @@ export type Application = {
   assessment: string
   offerExpires: string | null
   enquiryId: string | null
+  // Null when nobody has chosen among several.
+  branchId: string | null
   waitlist: number | null
   version: number
   created: string

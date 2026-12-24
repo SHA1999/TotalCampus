@@ -208,6 +208,8 @@ export const onboardingAction = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('place'), version, section: id.nullable() }),
   // A family that comes back continues the case that was cancelled or rejected.
   z.strictObject({ action: z.literal('reopen'), version }),
+  // The branch the student joins. A section of another branch is cleared.
+  z.strictObject({ action: z.literal('branch'), version, branch: id }),
   z.strictObject({ action: z.literal('activation'), version }),
   z.strictObject({ action: z.literal('retry'), version }),
   // A fee received at the school office. It is held as an advance, like an online payment.
@@ -253,6 +255,8 @@ export const walkInAdmission = z.strictObject({
   grade: gradeNumber,
   // The academic year the student joins. Left out, it is the year the school admits for.
   year: z.number().int().min(2000).max(2100).optional(),
+  // Needed when the school has several branches, unless a section already says which one.
+  branch: id.nullable().default(null),
   section: id.nullable().default(null),
 })
 export type WalkInAdmission = z.input<typeof walkInAdmission>
@@ -282,6 +286,8 @@ export type OnboardingRow = {
   toVerify: number
   // Admitted, but no class section has a place for the student yet.
   unplaced: boolean
+  // The branch the student joins. Null when nobody has chosen among several.
+  branch: string | null
   created: string
   updated: string
 }
@@ -389,7 +395,7 @@ export type OnboardingCase = OnboardingRow & {
   ended: string
   // The class section staff chose, and the sections of the case's year and class.
   section: string | null
-  sections: { id: string; name: string; seats: number; filled: number }[]
+  sections: { id: string; name: string; branch: string; seats: number; filled: number }[]
   version: number
   requirements: DocumentRequirement[]
   documents: CaseDocument[]

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { importColumns, type ImportCommand, type ImportResult } from '@campus/contracts'
 import { Button, Dialog } from '@campus/ui'
 import { request } from '@campus/api-client'
+import { useBranches } from '../branches/Branches'
 import { useWorkspace } from '../../layouts/workspace'
 import { csvRows } from '../../lib/csv'
 import './finance.css'
@@ -33,6 +34,8 @@ export function ImportDialog({
   done: (saved: number) => void
 }) {
   const { token, data } = useWorkspace()
+  const branches = useBranches()
+  const open = kind === 'students' ? branches.open : []
   const office = kind === 'students' && data.permissions.manageAcademics
   // One ID for this file, so a retried import cannot save the rows twice.
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
@@ -102,6 +105,12 @@ export function ImportDialog({
             You can add any of these columns, and leave a cell empty when you don’t know it:{' '}
             <code>{importColumns.office.join(', ')}</code>. Create the sections first. Without a
             roll number, a student gets the next free one.
+          </p>
+        )}
+        {open.length > 1 && (
+          <p className="finance-copy">
+            Your school has several branches, so add a <code>branch</code> column with one of these
+            names in every row: {open.map((b) => b.name).join(', ')}.
           </p>
         )}
         <details>

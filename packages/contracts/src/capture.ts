@@ -1,5 +1,6 @@
 // Leads that arrive without a staff member: the public enquiry form, ad lead webhooks and unknown callers.
 import { z } from 'zod'
+import type { PublicBranch } from './branches'
 import { gradeNumber } from './classes'
 import { contactEmail, contactPhone } from './crm'
 import { sources } from './leads'
@@ -17,6 +18,8 @@ export const capturedLead = z
     grade: gradeNumber.nullable(),
     source: z.enum(sources).default('Website'),
     note: z.string().trim().max(500).default(''),
+    // Asked by the public form when the school has several branches.
+    branch: z.uuid().toLowerCase().optional(),
     campaign: z.string().trim().max(80).default(''),
     utmSource: tag,
     utmMedium: tag,
@@ -35,6 +38,7 @@ export type CaptureForm = {
   intro: string
   // The school also takes full applications online right now.
   applications: boolean
+  branches: PublicBranch[]
 }
 export type CaptureSettings = {
   version: number

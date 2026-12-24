@@ -9,6 +9,7 @@ import {
   type LeadSummary,
 } from '@campus/contracts'
 import { request } from '@campus/api-client'
+import { allBranches } from '../branches/Branches'
 import { useWorkspace } from '../../layouts/workspace'
 import { useQuery, useSettled } from '../../lib/useQuery'
 
@@ -29,6 +30,7 @@ export function useRecords(section: LeadSection) {
     [board, setBoard] = useState(false),
     [source, setSource] = useState('All sources'),
     [owner, setOwner] = useState('All owners'),
+    [branch, setBranch] = useState(allBranches),
     [rows, setRows] = useState(8)
   const [editing, setEditing] = useState<Enquiry | 'new' | null>(null)
   const [notice, setNotice] = useState(''),
@@ -43,6 +45,7 @@ export function useRecords(section: LeadSection) {
     setGrade('All classes')
     setSource('All sources')
     setOwner('All owners')
+    setBranch(allBranches)
     setQ('')
     setPage(0)
   }
@@ -78,6 +81,7 @@ export function useRecords(section: LeadSection) {
         stage: pick(stage, 'All stages'),
         source: pick(source, 'All sources'),
         owner: pick(owner, 'All owners'),
+        branch: pick(branch, allBranches),
         won: queued,
         board: admissions && board,
         page: at,
@@ -97,14 +101,15 @@ export function useRecords(section: LeadSection) {
   }, [loaded, page, last])
 
   // The filters a saved view stores, and how to bring them back.
-  const current = { q, stage, grade, source, owner, rows }
-  function apply(f: typeof current) {
+  const current = { q, stage, grade, source, owner, branch, rows }
+  function apply(f: Omit<typeof current, 'branch'> & { branch?: string }) {
     setQueued(false)
     setQ(f.q)
     setStage(f.stage)
     setGrade(f.grade)
     setSource(f.source)
     setOwner(f.owner)
+    setBranch(f.branch ?? allBranches)
     setRows(f.rows)
     setPage(0)
   }
@@ -122,6 +127,8 @@ export function useRecords(section: LeadSection) {
     setSource,
     owner,
     setOwner,
+    branch,
+    setBranch,
     rows,
     setRows,
     data,

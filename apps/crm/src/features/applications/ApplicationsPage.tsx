@@ -11,6 +11,7 @@ import {
   type ApplicationStatus,
 } from '@campus/contracts'
 import { Button, Tabs } from '@campus/ui'
+import { useBranches } from '@campus/workspace/features/branches/Branches'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { pretty, money } from '@campus/workspace/lib/format'
@@ -43,6 +44,7 @@ const views: Record<string, ApplicationStatus[]> = {
 
 export function ApplicationsPage() {
   const { school } = useWorkspace().data
+  const { several, name: branchName } = useBranches()
   const { data, error, reload } = useReport<ApplicationDesk>('applications')
   const [view, setView] = useState('To review')
   const [q, setQ] = useState('')
@@ -169,7 +171,10 @@ export function ApplicationsPage() {
                         <small>{a.reference}</small>
                       </Person>
                     </td>
-                    <td data-label="Class">{classTitle(a.grade)}</td>
+                    <td data-label="Class">
+                      {classTitle(a.grade)}
+                      {several && <small>{branchName(a.branchId)}</small>}
+                    </td>
                     <td data-label="Guardian">
                       <span>
                         {a.guardian}

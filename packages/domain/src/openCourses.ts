@@ -53,7 +53,7 @@ export async function openCourse(tx: Tx, key: string): Promise<OpenCourse> {
       FROM campus.learning_courses c WHERE c.id=${id}`)
   ).rows
   const { rows: sections } = await tx.execute(
-    sql`SELECT id,grade,name FROM campus.sections WHERE year=campus.learning_year() ORDER BY grade,name`,
+    sql`SELECT id,grade,campus.section_label(name,branch_id) AS name FROM campus.sections WHERE year=campus.learning_year() ORDER BY grade,name`,
   )
   return {
     ...card,

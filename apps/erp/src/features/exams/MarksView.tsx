@@ -84,7 +84,7 @@ export function MarksView({
             ← {exam.name}
           </button>
           <h2>
-            {paper.subject}, {classTitle(exam.grade)} · {section?.name}
+            {paper.subject}, {classTitle(exam.grade)} · {section?.label}
           </h2>
           <p>
             Out of {paper.maximum}. Pass mark {paper.pass}.

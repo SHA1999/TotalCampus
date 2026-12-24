@@ -52,8 +52,10 @@ export async function academicTests({ t, call, read, a, b, form, db, scoped, sql
     assert.equal((await create(admin)).status, 201)
     assert.equal((await create(admin, { capacity: 3 })).status, 409)
     assert.equal((await create(admin, { id: randomUUID() })).status, 409)
-    assert.deepEqual((await read(a)).sections, [
-      { ...section, enrolled: 0, archived: 0, version: 1 },
+    // With one branch the section is simply in it, and its name says nothing about branches.
+    const { branches, sections } = await read(a)
+    assert.deepEqual(sections, [
+      { ...section, branchId: branches[0].id, label: 'A', enrolled: 0, archived: 0, version: 1 },
     ])
     assert.deepEqual((await read(b)).sections, [])
   })

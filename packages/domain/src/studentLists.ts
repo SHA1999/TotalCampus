@@ -32,6 +32,10 @@ export async function listStudents(tx: Tx, input: unknown): Promise<StudentPage>
       f.section === 'pending' ? sql`p.enrolment_id IS NULL` : sql`p.section_id=${f.section}`,
     )
   }
+  if (f.branch) {
+    if (!p.roster) throw denied()
+    conditions.push(sql`a.branch_id=${f.branch}`)
+  }
   if (f.year) conditions.push(sql`(a.year IS NULL OR a.year=${f.year})`)
   if (f.q)
     conditions.push(
@@ -44,10 +48,10 @@ export async function listStudents(tx: Tx, input: unknown): Promise<StudentPage>
     await tx.execute(sql`SELECT count(*)::int AS total FROM ${current} WHERE ${where}`)
   ).rows
   const { rows } = await tx.execute(sql`WITH shown AS MATERIALIZED (
-      SELECT a.school_id,a.id,a.student_id,a.grade,x.id AS admission,x.enquiry_id,x.enrolled,x.admission_no,s.name,c.title,
+      SELECT a.school_id,a.id,a.student_id,a.grade,a.branch_id,x.id AS admission,x.enquiry_id,x.enrolled,x.admission_no,s.name,c.title,
         ${admissionNo} AS number,p.section_id,p.roll,p.version,p.enrolment_id
       FROM ${current} WHERE ${where} ORDER BY ${register ? sql`p.roll` : sql`x.admission_no DESC`} LIMIT ${f.size} OFFSET ${f.page * f.size})
-    SELECT a.id,a.student_id AS "studentId",a.name AS student,a.grade,a.enrolled::text,a.number AS "admissionNo",a.title AS course,
+    SELECT a.id,a.student_id AS "studentId",a.name AS student,a.grade,a.enrolled::text,a.number AS "admissionNo",a.title AS course,a.branch_id AS "branchId",
       CASE WHEN ${p.crmRead} THEN (SELECT e.id FROM campus.enquiries e JOIN campus.contacts k ON (k.school_id,k.lead)=(e.school_id,e.id)
         WHERE (e.school_id,e.id)=(a.school_id,a.enquiry_id)) END AS "enquiryId",
       coalesce(i.amount,o.amount,0)::float8 AS amount,coalesce(r.outstanding,o.outstanding,0)::float8 AS due,
@@ -68,13 +72,15 @@ export async function listStudents(tx: Tx, input: unknown): Promise<StudentPage>
     ORDER BY ${register ? sql`a.roll` : sql`a.admission_no DESC`}`)
   return {
     total: Number(total),
-    rows: rows.map(({ amount, due, enquiryId, placement, studentId, history, ...student }) => ({
-      ...student,
-      ...(enquiryId ? { enquiryId } : {}),
-      ...(p.fees ? { amount, due, paid: due === 0 } : {}),
-      ...(p.roster && placement ? { placement } : {}),
-      ...(p.roster ? { studentId, history } : {}),
-    })) as unknown as StudentPage['rows'],
+    rows: rows.map(
+      ({ amount, due, enquiryId, placement, studentId, history, branchId, ...student }) => ({
+        ...student,
+        ...(enquiryId ? { enquiryId } : {}),
+        ...(p.fees ? { amount, due, paid: due === 0 } : {}),
+        ...(p.roster && placement ? { placement } : {}),
+        ...(p.roster ? { studentId, history, branchId } : {}),
+      }),
+    ) as unknown as StudentPage['rows'],
   }
 }
 

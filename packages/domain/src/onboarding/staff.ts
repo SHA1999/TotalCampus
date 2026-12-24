@@ -39,6 +39,7 @@ import { create as createLead, findTwin } from '../admissions'
 import { closeLead } from '../leadCase'
 import { reopenCase } from './reopen'
 import { connectedChannels, createCase, queueMessage } from './actions'
+import { changeLeadBranch, chosenBranch, joiningBranch, listBranches } from '../branches'
 import { recordOfficePayment } from './office'
 import { admissionNumber, caseOf, ended, pad, requirementsFor, rupees, settingsOf } from './common'
 import { onboardingWorkflow } from './definition'
@@ -82,6 +83,7 @@ const rowColumns = sql`o.origin,o.id,o.reference,o.student,o.guardian,o.grade,o.
   (o.state='Completed' AND EXISTS(SELECT FROM campus.annual_enrolments a
     WHERE (a.school_id,a.student_id,a.year)=(o.school_id,o.student_id,o.year) AND a.active
       AND NOT EXISTS(SELECT FROM campus.placements p WHERE (p.school_id,p.enrolment_id)=(a.school_id,a.id)))) AS unplaced,
+  (SELECT e.branch_id FROM campus.enquiries e WHERE (e.school_id,e.id)=(o.school_id,o.lead_id)) AS branch,
   o.created::text,o.updated::text`
 const joined = sql`campus.onboardings o LEFT JOIN campus.workflow_instances i
   ON (i.school_id,i.workflow,i.subject_id)=(o.school_id,${onboardingWorkflow},o.id)`
@@ -222,7 +224,7 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     if (['Invited', 'Collecting', 'Corrections', 'AwaitingPayment'].includes(c.state))
       actions.push('resend', 'share')
     if (['Invited', 'Collecting', 'Corrections'].includes(c.state)) actions.push('fill_in')
-    if (beforeStudent) actions.push('place')
+    if (beforeStudent) actions.push('place', 'branch')
     if (instance.status === 'Failed') actions.push('retry')
     if (['Cancelled', 'Rejected'].includes(c.state) && (c.state === 'Cancelled' || manager))
       actions.push('reopen')
@@ -274,7 +276,7 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
 // The class sections a case can place its student in, with how full each is.
 async function sectionsFor(tx: Tx, c: { year: number; grade: number }) {
   return (
-    await tx.execute(sql`SELECT s.id,s.name,s.capacity AS seats,count(p.*)::int AS filled FROM campus.sections s
+    await tx.execute(sql`SELECT s.id,s.name,s.branch_id AS branch,s.capacity AS seats,count(p.*)::int AS filled FROM campus.sections s
       LEFT JOIN campus.placements p ON (p.school_id,p.section_id)=(s.school_id,s.id)
       WHERE s.year=${c.year} AND s.grade=${c.grade} GROUP BY s.school_id,s.id ORDER BY s.name`)
   ).rows as unknown as OnboardingCase['sections']
@@ -299,11 +301,12 @@ export async function admitWalkIn(tx: Tx, input: unknown) {
   const [done] = (await tx.execute(sql`SELECT origin FROM campus.onboardings WHERE id=${w.id}`))
     .rows
   if (done) return { id: w.id, existing: false }
+  const branch = await deskBranch(tx, w.branch, w.section)
   // Two people can enter the same family at once, here or as a new lead. One of them waits.
   await tx.execute(sql`SELECT pg_advisory_xact_lock(26,hashtext(campus.school_ctx()))`)
   // A family that already enquired keeps its lead, and its case if it has one.
   const [twin] = (
-    await tx.execute(sql`SELECT e.id,e.stage,e.grade,
+    await tx.execute(sql`SELECT e.id,e.stage,e.grade,e.branch_id,
         EXISTS(SELECT FROM campus.contacts c WHERE c.lead=e.id) AS mine,
         coalesce(o.state NOT IN ('Cancelled','Rejected'),false) AS has_case,
         coalesce(o.state IN ('Cancelled','Rejected'),false) AS closed
@@ -322,6 +325,8 @@ export async function admitWalkIn(tx: Tx, input: unknown) {
         `${w.student} is already a lead with ${other?.owner ?? 'a colleague'}. Ask them to open the admission.`,
       )
     }
+    // The desk settles a branch that was still open. It never moves a case that has one.
+    if (!twin.has_case || !twin.branch_id) await changeLeadBranch(tx, lead, branch)
     if (!twin.has_case) {
       // The class can be missing on the lead, or the family has changed its mind.
       if (twin.grade !== w.grade) {
@@ -348,6 +353,7 @@ export async function admitWalkIn(tx: Tx, input: unknown) {
     phone: w.phone,
     grade: w.grade,
     source: 'Walk-in',
+    branchId: branch,
     note: 'Came to the admissions desk.',
     ...(w.email ? { email: w.email } : {}),
     ...(w.year ? { profile: { ...noDetails, academicYear: String(w.year) } } : {}),
@@ -368,17 +374,31 @@ async function bringBack(tx: Tx, lead: string) {
   await reopenCase(tx, lead)
 }
 
+// The desk knows where the child will study, so a school with several branches always says which.
+async function deskBranch(tx: Tx, branch: string | null, section: string | null) {
+  if (branch) return (await chosenBranch(tx, branch))!.id
+  if (section) {
+    const [s] = (await tx.execute(sql`SELECT branch_id FROM campus.sections WHERE id=${section}`))
+      .rows
+    if (s) return (await chosenBranch(tx, String(s.branch_id)))!.id
+  }
+  const open = (await listBranches(tx)).filter((b) => b.active)
+  if (open.length > 1) throw invalid('Choose the branch the student joins.')
+  return open[0].id
+}
+
 async function chooseSection(tx: Tx, id: string, section: string | null) {
   const c = await caseOf(tx, id)
   if (section) {
     const [s] = (
-      await tx.execute(sql`SELECT s.name,s.capacity-(SELECT count(*) FROM campus.placements p
+      await tx.execute(sql`SELECT campus.section_label(s.name,s.branch_id) AS name,s.branch_id,s.capacity-(SELECT count(*) FROM campus.placements p
           WHERE (p.school_id,p.section_id)=(s.school_id,s.id)) AS room
         FROM campus.sections s WHERE s.id=${section} AND s.year=${c.year} AND s.grade=${c.grade}`)
     ).rows
     if (!s) throw new Problem(409, `Choose a section of ${classTitle(c.grade)} for ${c.year}.`)
     if (Number(s.room) <= 0)
       throw new Problem(409, `Section ${String(s.name)} is full. Choose another.`)
+    await changeLeadBranch(tx, c.lead_id, String(s.branch_id))
   }
   await tx.execute(
     sql`UPDATE campus.onboardings SET section_id=${section},version=version+1,updated=now() WHERE id=${id}`,
@@ -493,6 +513,7 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
   switch (a.action) {
     case 'approve': {
       inReview()
+      await joiningBranch(tx, c.lead_id)
       const requirements = (await requirementsFor(tx, c)).filter((q) => q.mandatory)
       const { rows: docs } =
         await tx.execute(sql`SELECT requirement_id,status FROM campus.onboarding_documents
@@ -665,7 +686,9 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
         throw new Problem(409, 'The student is already being created.')
       await chooseSection(tx, id, a.section)
       const [s] = (
-        await tx.execute(sql`SELECT name FROM campus.sections WHERE id=${a.section ?? null}::uuid`)
+        await tx.execute(
+          sql`SELECT campus.section_label(name,branch_id) AS name FROM campus.sections WHERE id=${a.section ?? null}::uuid`,
+        )
       ).rows
       await recordHistory(
         tx,
@@ -675,6 +698,15 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
           ? `Section ${String(s.name)} chosen for the student`
           : 'Section left for the system to pick',
       )
+      return { ok: true }
+    }
+    case 'branch': {
+      if (!beforeStudent) throw new Problem(409, 'The student is already being created.')
+      const branch = await changeLeadBranch(tx, c.lead_id, a.branch)
+      await tx.execute(
+        sql`UPDATE campus.onboardings SET version=version+1,updated=now() WHERE id=${id} AND version=${c.version}`,
+      )
+      await recordHistory(tx, instance, 'Manual', `${branch.name} chosen for the student`)
       return { ok: true }
     }
     case 'share': {

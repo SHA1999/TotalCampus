@@ -300,7 +300,7 @@ For a family at the counter, open the case and choose **Fill in with the family*
 
 ## 2.4 Review a case
 
-Open a case from the dashboard. For each document choose **View**, then **Verify** or **Ask to fix** with a reason the family will see. Exceptions that need a person's look are cleared with **Mark a check as reviewed** (a possible duplicate student needs a CRM Manager or Admin). When every mandatory document is verified choose **Approve this admission**. To return the case to the family choose **Send back for corrections**. Counsellors can set a concession up to the limit in settings; larger ones need a manager.
+Open a case from the dashboard. For each document choose **View**, then **Verify** or **Ask to fix** with a reason the family will see. Exceptions that need a person's look are cleared with **Mark a check as reviewed** (a possible duplicate student needs a CRM Manager or Admin). When every mandatory document is verified choose **Approve this admission**. To return the case to the family choose **Send back for corrections**. In a school with several [branches](schools.md#branches), choose the branch the student joins under **Branch and class section** before you approve. Until then the case waits for review and the student is not created. Counsellors can set a concession up to the limit in settings; larger ones need a manager.
 
 ## 2.5 Fix a failed step
 
@@ -313,4 +313,3 @@ Cases with a failed automated step are under **Needs action** with the error. Fi
 - Instalment plans for the admission fee: the first instalment is charged at admission; the rest follows the plan's normal billing.
 - Part payments at the office: an office payment must cover the whole admission fee.
 - Reminders are scheduled only when the link goes out automatically on Won.
-- Multiple campuses within one school are not modelled; the school is the institution boundary.

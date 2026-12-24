@@ -8,6 +8,7 @@ import {
 } from '@campus/contracts'
 import { Button, DatePicker, Dialog, Form, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
+import { useBranches } from '@campus/workspace/features/branches/Branches'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { pretty } from '@campus/workspace/lib/format'
@@ -54,6 +55,7 @@ export function ApplicationDialog({
   changed: (message: string) => void
 }) {
   const { token } = useWorkspace()
+  const { several, name: branchName } = useBranches()
   const [app, setApp] = useState<ApplicationDetail>()
   const [step, setStep] = useState<Step>()
   const [saving, setSaving] = useState(false)
@@ -92,7 +94,8 @@ export function ApplicationDialog({
             <div className="application-summary">
               <ApplicationBadge status={app.status} />
               <span>
-                {app.reference} · {classTitle(app.grade)} · received {pretty(app.created, true)}
+                {app.reference} · {classTitle(app.grade)}
+                {several && ` · ${branchName(app.branchId)}`} · received {pretty(app.created, true)}
               </span>
             </div>
             <dl className="application-facts">

@@ -36,7 +36,7 @@ export function ExamView({
   const [editing, setEditing] = useState<ExamPaper | 'new'>()
   const [problem, setProblem] = useState('')
   const { ask, confirmation } = useConfirmation()
-  const sectionName = new Map(data.sections.map((s) => [s.id, s.name]))
+  const sectionName = new Map(data.sections.map((s) => [s.id, s.label]))
   const editable = canManage && !exam.published
 
   async function remove(paper?: ExamPaper) {

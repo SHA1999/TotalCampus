@@ -12,6 +12,7 @@ import {
 } from '@campus/contracts'
 import { Button, Dialog, Form, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
+import { branchOptions, useBranches } from '../branches/Branches'
 import { useQuery } from '../../lib/useQuery'
 import { academicYear, availableSeats } from './AcademicSections'
 
@@ -25,9 +26,11 @@ export function CreateSection({
   token,
   grade,
   year,
+  branch,
   close,
   done,
-}: Actions & { grade: string; year?: number }) {
+}: Actions & { grade: string; year?: number; branch?: string }) {
+  const { open } = useBranches()
   const [id] = useState(() => crypto.randomUUID())
   const [name, setName] = useState('')
   const [error, setError] = useState('')
@@ -62,6 +65,7 @@ export function CreateSection({
               grade: Number(selectedGrade),
               name: normalizedName,
               capacity: Number(form.get('capacity')),
+              ...(form.get('branch') ? { branchId: String(form.get('branch')) } : {}),
             } satisfies SectionDraft)
             await done('Section created')
           } catch (err) {
@@ -76,6 +80,20 @@ export function CreateSection({
               Set up a section for a class and academic year. Its capacity determines how many
               students can be placed in it.
             </p>
+            {open.length > 1 && (
+              <label className="full">
+                Branch
+                <Select
+                  label="Branch"
+                  name="branch"
+                  required
+                  placeholder="Select branch"
+                  defaultValue={open.some((b) => b.id === branch) ? branch : undefined}
+                  options={branchOptions(open)}
+                  disabled={saving}
+                />
+              </label>
+            )}
             <label>
               Academic year
               <input
@@ -172,9 +190,13 @@ export function EditPlacement({
     sectionId ? 'erp/sections/' + sectionId + '/rolls' : undefined,
   )
   const currentYear = sections.find((section) => section.id === previous?.sectionId)?.year
-  const eligible = sections.filter(
-    (s) => s.grade === student.grade && (!previous || s.year === currentYear),
-  )
+  const { several, name: branchName } = useBranches()
+  // Sections at the student's own branch come first.
+  const eligible = sections
+    .filter((s) => s.grade === student.grade && (!previous || s.year === currentYear))
+    .sort(
+      (a, b) => Number(b.branchId === student.branchId) - Number(a.branchId === student.branchId),
+    )
   const selected = eligible.find((s) => s.id === sectionId)
   const current = previous?.sectionId === sectionId
   const full = selected && availableSeats(selected) <= 0 && !current
@@ -250,7 +272,7 @@ export function EditPlacement({
                       const seats = availableSeats(s)
                       return {
                         value: s.id,
-                        label: `${s.name} · ${academicYear(s.year)} · ${seats} ${seats === 1 ? 'seat' : 'seats'} available`,
+                        label: `${s.label} · ${academicYear(s.year)} · ${seats} ${seats === 1 ? 'seat' : 'seats'} available`,
                       }
                     })}
                   />
@@ -260,6 +282,12 @@ export function EditPlacement({
                       : `Available sections are limited to ${classTitle(student.grade)}.`}
                   </small>
                 </label>
+                {several && selected && selected.branchId !== student.branchId && (
+                  <p className="full student-dialog-copy" role="status">
+                    This moves {student.student} from {branchName(student.branchId)} to{' '}
+                    {branchName(selected.branchId)}.
+                  </p>
+                )}
                 {full && (
                   <p className="full" role="alert">
                     This section is full. Choose another section or{' '}

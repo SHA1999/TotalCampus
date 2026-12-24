@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { LayoutGrid, Pencil } from 'lucide-react'
-import { classTitle, type Section, type SectionSeats } from '@campus/contracts'
+import { classTitle, type SectionSeats } from '@campus/contracts'
 import { Pagination } from '@campus/ui'
 
 export function academicYear(year: number) {
   return year + '–' + String(year + 1).slice(-2)
 }
 
-export function sectionLabel(section: Section) {
-  return `${classTitle(section.grade)} · ${section.name} · ${academicYear(section.year)}`
+export function sectionLabel(section: SectionSeats) {
+  return `${classTitle(section.grade)} · ${section.label} · ${academicYear(section.year)}`
 }
 
 export const availableSeats = (section: SectionSeats) => section.capacity - section.enrolled
@@ -21,9 +21,9 @@ export function AcademicSections({
 }: {
   sections: SectionSeats[]
   selected: string
-  view: (section: Section) => void
+  view: (section: SectionSeats) => void
   // Only for staff who may change sections.
-  manage?: (section: Section) => void
+  manage?: (section: SectionSeats) => void
 }) {
   const [requestedPage, setPage] = useState(0)
   const count = 6
@@ -70,7 +70,7 @@ export function AcademicSections({
                     <span className="academic-card-title">
                       <span>
                         <strong>
-                          {classTitle(section.grade)} · {section.name}
+                          {classTitle(section.grade)} · {section.label}
                         </strong>
                         <small>{academicYear(section.year)}</small>
                       </span>

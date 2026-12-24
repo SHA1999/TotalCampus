@@ -225,7 +225,7 @@ export async function portalTests({ t, call, read, a, b, db, scoped, sql }) {
        WHERE n.nspname='campus' AND c.relkind IN ('r','v')`,
     )
     // Reference rows with no personal data that every member may read.
-    const open = ['memberships', 'schools']
+    const open = ['branches', 'memberships', 'schools']
     // Every sign-in sees its own sessions and codes, and nobody else's.
     const own = (name) =>
       ['sessions', 'sign_in_codes'].includes(name) ? " WHERE login<>'familyparent'" : ''

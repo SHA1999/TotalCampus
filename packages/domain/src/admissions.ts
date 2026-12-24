@@ -8,6 +8,7 @@ import {
   type LeadTwin,
 } from '@campus/contracts'
 import { byAutomation } from './history'
+import { changeLeadBranch, chosenBranch } from './branches'
 import { invalid, Problem, event, requireAccess, writable, missing } from './base'
 import { loseDeal } from './managePipeline'
 import { correctCase, refuseOpenCase } from './leadCase'
@@ -40,9 +41,10 @@ export async function create(tx: Tx, input: Draft) {
     const twin = await findTwin(tx, { ...e, email }, e.id)
     if (twin) throw new Problem(409, `${twin.student} is already a lead with ${twin.owner}.`)
   }
+  await chosenBranch(tx, e.branchId)
   const result = await tx.execute(sql`INSERT INTO campus.enquiries
- (school_id,id,student,guardian,grade,source,phone,follow_up,note,profile,referred_by)
- VALUES(campus.school_ctx(),${e.id},${e.student},${e.guardian},${e.grade},${e.source},${e.phone},${e.followUp},${e.note},${JSON.stringify(e.profile ?? {})}::jsonb,${e.referredBy ?? ''})
+ (school_id,id,student,guardian,grade,source,phone,follow_up,note,profile,referred_by,branch_id)
+ VALUES(campus.school_ctx(),${e.id},${e.student},${e.guardian},${e.grade},${e.source},${e.phone},${e.followUp},${e.note},${JSON.stringify(e.profile ?? {})}::jsonb,${e.referredBy ?? ''},${e.branchId ?? null}::uuid)
  ON CONFLICT(school_id,id) DO NOTHING RETURNING id`)
   if (result.rowCount) {
     if (email || e.contact)
@@ -67,7 +69,7 @@ export async function edit(tx: Tx, key: string, input: Edit, direct = false) {
   const [old] = (
     await tx.execute(
       sql`SELECT stage,version,student,guardian,phone,grade,source,follow_up::text AS "followUp",note,profile,
-        referred_by AS "referredBy" FROM campus.enquiries WHERE id=${id} AND EXISTS(SELECT FROM campus.contacts WHERE lead=${id}) FOR UPDATE`,
+        referred_by AS "referredBy",branch_id AS "branchId" FROM campus.enquiries WHERE id=${id} AND EXISTS(SELECT FROM campus.contacts WHERE lead=${id}) FOR UPDATE`,
     )
   ).rows
   if (!old) throw missing()
@@ -119,6 +121,7 @@ export async function edit(tx: Tx, key: string, input: Edit, direct = false) {
         email: e.email ?? String(contact.email),
       },
     )
+  if (e.branchId && e.branchId !== old.branchId) await changeLeadBranch(tx, id, e.branchId)
   if (lost && old.stage !== 'Lost') await loseDeal(tx, id, reason)
   if (admitting) {
     // Only the student import comes here. Those students are already at the school, so no admission
@@ -143,6 +146,7 @@ function changes(old: Record<string, unknown>, e: Edit, email: boolean) {
     email && 'email',
     old.grade !== e.grade && 'class',
     old.source !== e.source && 'source',
+    e.branchId && old.branchId !== e.branchId && 'branch',
     !closed && old.followUp !== e.followUp && 'follow-up date',
     e.profile && (profile.temperature ?? 'Unrated') !== e.profile.temperature && 'temperature',
     ((e.profile &&

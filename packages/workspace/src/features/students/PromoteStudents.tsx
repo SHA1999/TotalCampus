@@ -36,7 +36,13 @@ export function PromoteStudents({
   const year = section.year + 1
   const choices = sections
     .filter((s) => s.year > section.year && s.grade === grade)
-    .sort((a, b) => a.year - b.year || a.name.localeCompare(b.name))
+    .sort(
+      (a, b) =>
+        a.year - b.year ||
+        // This year's branch comes first.
+        Number(b.branchId === section.branchId) - Number(a.branchId === section.branchId) ||
+        a.name.localeCompare(b.name),
+    )
   const chosen = choices.find((s) => s.id === target)
   const free = chosen ? Math.max(0, availableSeats(chosen)) : 0
   const over = !!chosen && students.length > free
@@ -53,7 +59,7 @@ export function PromoteStudents({
         students,
       } satisfies SectionPromotion)
       await changed(
-        `${people(students.length)} moved to ${classTitle(grade)} ${chosen.name}, ${academicYear(chosen.year)}`,
+        `${people(students.length)} moved to ${classTitle(grade)} ${chosen.label}, ${academicYear(chosen.year)}`,
       )
       back()
     } catch (err) {
@@ -115,7 +121,7 @@ export function PromoteStudents({
                   const seats = Math.max(0, availableSeats(s))
                   return {
                     value: s.id,
-                    label: `${s.name} · ${academicYear(s.year)} · ${seats} free ${seats === 1 ? 'seat' : 'seats'}`,
+                    label: `${s.label} · ${academicYear(s.year)} · ${seats} free ${seats === 1 ? 'seat' : 'seats'}`,
                   }
                 })}
               />
@@ -131,7 +137,7 @@ export function PromoteStudents({
       {(error || over) && (
         <div role="alert">
           {error ||
-            `Section ${chosen!.name} has ${free} free ${free === 1 ? 'seat' : 'seats'}, and you chose ${people(students.length)}.`}
+            `Section ${chosen!.label} has ${free} free ${free === 1 ? 'seat' : 'seats'}, and you chose ${people(students.length)}.`}
         </div>
       )}
       <footer>

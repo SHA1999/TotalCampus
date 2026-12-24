@@ -10,6 +10,7 @@ import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { RecordsPage } from '@campus/workspace/features/records/RecordsPage'
 import { Editor } from '@campus/workspace/features/admissions/EnquiryEditor'
 import { EditablePhoto } from '@campus/workspace/features/photos/Photos'
+import { useBranches } from '@campus/workspace/features/branches/Branches'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { request } from '@campus/api-client'
 import { CRMEditor } from './editor/CRMEditor'
@@ -114,6 +115,7 @@ function LeadList({ section }: { section: 'Leads' | 'Follow-ups' }) {
 
 function LeadRecord({ lead, section }: { lead: string; section: string }) {
   const { open } = useWorkspace()
+  const branches = useBranches()
   const [editing, setEditing] = useState<Enquiry>()
   const { ask, confirmation } = useConfirmation()
   const [winning, setWinning] = useState(false)
@@ -205,6 +207,7 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
   const fields = [
     ['Lost because', e.stage === 'Lost' ? e.lostReason : ''],
     ['Class', classLabel(e.grade)],
+    ['Branch', branches.several ? branches.name(e.branchId) : ''],
     ['Source', e.source],
     [
       'First reply',

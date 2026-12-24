@@ -1029,6 +1029,12 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 **Example:** The administrator enters the school's GST number. A bus fee of ₹1,050 now carries 5% GST. The family still pays ₹1,050. The printed tax invoice shows ₹1,000 before tax, ₹25 CGST and ₹25 SGST, and **Collections** adds up the tax for the chosen dates.
 **Checks:** a GST number with a wrong shape is refused.
 
+### ACC-11 Add a second branch and admit a student to it
+
+**Who:** Administrator, then the admissions counsellor. **Where:** My apps → **Branches**, then **Create section**, **Admit a walk-in** and **Leads**.
+**Example:** Maple Grove opens a second campus. The administrator renames **Main branch** to Baner and adds Kondapur with its address. Both branches now have a Class 11 section Q, shown as **Q, Baner** and **Q, Kondapur**. Ila Banerjee walks in, and the counsellor has to say which branch before the case opens. Ila's family then prefers Baner, so the counsellor changes the branch on the case. **Leads** can be narrowed to one branch, and the public forms ask families to choose.
+**Checks:** two branches cannot share a name. A school with one branch never sees a branch field.
+
 ## Not covered by browser tests yet
 
 | Capability                                                                                         | Why                                                                                                  | Where it is tested instead                                                       |

@@ -21,6 +21,7 @@ import {
 } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { toQuery } from '@campus/contracts'
+import { useBranches } from '../branches/Branches'
 import { useWorkspace } from '../../layouts/workspace'
 import { useQuery, useSettled } from '../../lib/useQuery'
 import { PersonAvatar } from '../photos/Photos'
@@ -246,7 +247,7 @@ function SectionPupils({
                 disabled={saving}
                 options={others.map((s) => ({
                   value: s.id,
-                  label: `Section ${s.name} · ${seats(Math.max(0, availableSeats(s)))}`,
+                  label: `Section ${s.label} · ${seats(Math.max(0, availableSeats(s)))}`,
                 }))}
               />
               <Button
@@ -255,7 +256,7 @@ function SectionPupils({
                 onClick={() =>
                   send(
                     { action: 'move', sectionId: target, students },
-                    `${people(students.length)} moved to section ${destination!.name}`,
+                    `${people(students.length)} moved to section ${destination!.label}`,
                   )
                 }
               >
@@ -362,6 +363,7 @@ function SectionDetails({
   removed,
 }: Manager & { close: () => void; removed: () => Promise<void> }) {
   const { token } = useWorkspace()
+  const { several, name: branchName } = useBranches()
   const [name, setName] = useState(section.name)
   const { saving, error, setError, save } = useSave()
   const { ask, confirmation } = useConfirmation()
@@ -422,8 +424,10 @@ function SectionDetails({
               <small>{people(section.enrolled)} in it now.</small>
             </label>
             <p className="full student-dialog-copy">
-              {classTitle(section.grade)}, {academicYear(section.year)}. The class and year cannot
-              change. If they are wrong, delete the empty section and create a new one.
+              {classTitle(section.grade)}, {academicYear(section.year)}.{' '}
+              {several && `Branch: ${branchName(section.branchId)}. `}
+              {several ? 'The class, year and branch' : 'The class and year'} cannot change. If they
+              are wrong, delete the empty section and create a new one.
             </p>
             <div className="full">
               <Button
@@ -490,9 +494,12 @@ export function SectionManager({
   const [adding, setAdding] = useState(false)
   const [promoting, setPromoting] = useState<{ id: string; version: number }[]>()
   const [creating, setCreating] = useState<{ year: number; grade: number }>()
-  const others = sections.filter(
-    (s) => s.id !== section.id && s.grade === section.grade && s.year === section.year,
-  )
+  // Sections of the same branch come first in the list to move students to.
+  const others = sections
+    .filter((s) => s.id !== section.id && s.grade === section.grade && s.year === section.year)
+    .sort(
+      (a, b) => Number(b.branchId === section.branchId) - Number(a.branchId === section.branchId),
+    )
   // Creating next year's section takes over the screen and then returns to the promotion.
   if (creating)
     return (
@@ -500,6 +507,7 @@ export function SectionManager({
         token={token}
         grade={classTitle(creating.grade)}
         year={creating.year}
+        branch={section.branchId}
         close={() => setCreating(undefined)}
         done={async (message) => {
           await changed(message)

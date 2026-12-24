@@ -11,6 +11,7 @@ import {
 import { Button, DatePicker, Form, Select, ThemeSelector } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { Logo } from '@campus/workspace/layouts/Logo'
+import { PublicBranchField } from '@campus/workspace/features/branches/Branches'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { day, money } from '@campus/workspace/lib/format'
 import './apply.css'
@@ -112,6 +113,7 @@ export function ApplyPage({ school }: { school: string }) {
             student: text('student'),
             birthDate: text('birthDate'),
             grade: Number(text('grade')),
+            branch: text('branch') || undefined,
             guardian: text('guardian'),
             relationship: text('relationship'),
             phone: text('phone'),
@@ -161,6 +163,7 @@ export function ApplyPage({ school }: { school: string }) {
                 options={form.grades.map((g) => ({ value: String(g), label: classTitle(g) }))}
               />
             </label>
+            <PublicBranchField branches={form.branches} />
             <label>
               Previous school (optional)
               <input name="previousSchool" maxLength={120} />

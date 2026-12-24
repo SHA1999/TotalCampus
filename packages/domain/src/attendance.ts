@@ -60,7 +60,8 @@ export async function attendanceDay(tx: Tx, input: unknown): Promise<AttendanceD
   await requireAccess(tx, 'roster')
   const today = await schoolToday(tx)
   const { day = today } = dayQuery.parse(input)
-  const { rows } = await tx.execute(sql`SELECT s.id,s.grade,s.name,r.day IS NOT NULL AS marked,
+  const { rows } =
+    await tx.execute(sql`SELECT s.id,s.grade,campus.section_label(s.name,s.branch_id) AS name,r.day IS NOT NULL AS marked,
       (SELECT count(*)::int FROM campus.placements p JOIN campus.annual_enrolments a
         ON (a.school_id,a.id)=(p.school_id,p.enrolment_id) WHERE p.section_id=s.id AND a.active) AS students,
       (SELECT ${statusCounts} FROM campus.attendance_marks m WHERE m.section_id=s.id AND m.day=${day}) AS counts
@@ -211,7 +212,7 @@ export async function leaveList(tx: Tx, input: unknown): Promise<LeaveList> {
       (SELECT count(*)::int FROM campus.student_leave) AS total`)
   ).rows
   const { rows: requests } =
-    await tx.execute(sql`SELECT l.id,l.enrolment_id AS "enrolmentId",s.name AS student,a.grade,c.name AS section,
+    await tx.execute(sql`SELECT l.id,l.enrolment_id AS "enrolmentId",s.name AS student,a.grade,campus.section_label(c.name,c.branch_id) AS section,
         l.from_day::text AS "from",l.to_day::text AS "to",l.reason,l.status,l.version
       FROM campus.student_leave l JOIN campus.annual_enrolments a ON (a.school_id,a.id)=(l.school_id,l.enrolment_id)
       JOIN campus.students s ON (s.school_id,s.id)=(a.school_id,a.student_id)
@@ -224,7 +225,8 @@ export async function leaveList(tx: Tx, input: unknown): Promise<LeaveList> {
 export async function leavePupils(tx: Tx, input: unknown) {
   await requireAccess(tx, 'roster')
   const { q } = findQuery.parse(input)
-  const { rows } = await tx.execute(sql`SELECT a.id,s.name,a.grade,c.name AS section FROM ${pupils}
+  const { rows } =
+    await tx.execute(sql`SELECT a.id,s.name,a.grade,campus.section_label(c.name,c.branch_id) AS section FROM ${pupils}
     AND strpos(lower(s.name),${q.toLowerCase()})>0 ORDER BY a.grade,c.name,s.name,a.id LIMIT 20`)
   return rows as unknown as StudentOption[]
 }

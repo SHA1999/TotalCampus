@@ -20,6 +20,7 @@ import { denied, member, Problem } from './base'
 import { placeStudent } from './academics'
 import { fiscalYear, schoolToday } from './ledger'
 import { admitFamily, type Admission } from './onlineAdmissions'
+import { listBranches } from './branches'
 import { schoolProfile } from './schoolProfile'
 import { addStudentDetails } from './studentRecords'
 import { saveEmployee } from './staff'
@@ -66,7 +67,12 @@ function gradeOf(raw: Record<string, string>) {
 const squash = (text: string) => text.toLowerCase().replace(/\s+/g, '')
 
 // Reads the office columns of one row at a time, and keeps count of seats, rolls and numbers in the file.
-async function officeReader(tx: Tx, allowed: boolean, input: Record<string, string>[]) {
+async function officeReader(
+  tx: Tx,
+  allowed: boolean,
+  input: Record<string, string>[],
+  findBranch: (raw: Record<string, string>) => string,
+) {
   const written = (raw: Record<string, string>) =>
     importColumns.office.some((column) => column !== 'address' && get(raw, column))
   const used = input.some(written)
@@ -79,12 +85,12 @@ async function officeReader(tx: Tx, allowed: boolean, input: Record<string, stri
   const taken = new Set<string>()
   if (used && allowed) {
     const { rows } =
-      await tx.execute(sql`SELECT s.id,s.grade,s.name,s.capacity,coalesce(array_agg(p.roll) FILTER(WHERE p.roll IS NOT NULL),'{}') AS rolls
+      await tx.execute(sql`SELECT s.id,s.grade,s.name,s.branch_id,s.capacity,coalesce(array_agg(p.roll) FILTER(WHERE p.roll IS NOT NULL),'{}') AS rolls
         FROM campus.sections s LEFT JOIN campus.placements p ON (p.school_id,p.section_id)=(s.school_id,s.id)
         WHERE s.year=${year} GROUP BY s.school_id,s.id`)
     for (const s of rows) {
       const rolls = (s.rolls as number[]).map(Number)
-      sections.set(`${s.grade}|${squash(String(s.name))}`, {
+      sections.set(`${s.branch_id}|${s.grade}|${squash(String(s.name))}`, {
         id: String(s.id),
         name: String(s.name),
         capacity: Number(s.capacity),
@@ -101,7 +107,7 @@ async function officeReader(tx: Tx, allowed: boolean, input: Record<string, stri
   // Students with a roll number in the file keep it, whatever order the rows are in.
   const claimed = new Map<string, Set<number>>()
   for (const raw of input) {
-    const key = `${gradeOf(raw)}|${squash(get(raw, 'section'))}`
+    const key = `${findBranch(raw)}|${gradeOf(raw)}|${squash(get(raw, 'section'))}`
     const roll = Number(get(raw, 'roll'))
     if (!roll) continue
     if (!claimed.has(key)) claimed.set(key, new Set())
@@ -109,7 +115,12 @@ async function officeReader(tx: Tx, allowed: boolean, input: Record<string, stri
   }
   const numbers = new Set<string>()
 
-  return (raw: Record<string, string>, grade: number, problems: string[]): Office | undefined => {
+  return (
+    raw: Record<string, string>,
+    grade: number,
+    branch: string,
+    problems: string[],
+  ): Office | undefined => {
     if (!allowed) {
       if (written(raw))
         problems.push(
@@ -157,8 +168,8 @@ async function officeReader(tx: Tx, allowed: boolean, input: Record<string, stri
     const rollText = get(raw, 'roll')
     let place: Office['place'] = null
     if (!wanted && rollText) problems.push('a roll number needs a section')
-    if (wanted && grade) {
-      const key = `${grade}|${squash(wanted)}`
+    if (wanted && grade && branch) {
+      const key = `${branch}|${grade}|${squash(wanted)}`
       const section = sections.get(key)
       const roll = Number(rollText)
       if (!section)
@@ -191,7 +202,15 @@ async function checkStudents(
   request: string,
   office: boolean,
 ) {
-  const readOffice = await officeReader(tx, office, input)
+  const branches = await listBranches(tx)
+  const open = branches.filter((b) => b.active)
+  // Empty when the row does not say which of several branches the student is at.
+  const findBranch = (raw: Record<string, string>) => {
+    const written = squash(get(raw, 'branch'))
+    if (!written) return open.length === 1 ? open[0].id : ''
+    return open.find((b) => squash(b.name) === written)?.id ?? ''
+  }
+  const readOffice = await officeReader(tx, office, input, findBranch)
   const [{ today, year }] = (
     await tx.execute(sql`SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text AS today,
       extract(year FROM now() AT TIME ZONE 'Asia/Kolkata')::int AS year`)
@@ -216,7 +235,9 @@ async function checkStudents(
     if (!/^[6-9]\d{9}$/.test(phone)) problems.push('phone must be a 10 digit mobile number')
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problems.push('email is not valid')
     if (get(raw, 'address').length > 300) problems.push('address must be under 300 characters')
-    const extra = readOffice(raw, grade || 0, problems)
+    const branch = findBranch(raw)
+    if (!branch) problems.push('branch must be ' + open.map((b) => b.name).join(' or '))
+    const extra = readOffice(raw, grade || 0, branch, problems)
     const key = `${student.toLowerCase()}|${birthDate}`
     if (!problems.length && seen.has(key))
       problems.push('the same student appears earlier in the file')
@@ -235,6 +256,7 @@ async function checkStudents(
         email,
         grade,
         birthDate,
+        branchId: branch,
         relationship: get(raw, 'relationship') || 'Guardian',
         previousSchool: get(raw, 'previousSchool'),
         address: get(raw, 'address'),

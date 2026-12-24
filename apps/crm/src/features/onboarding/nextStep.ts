@@ -24,6 +24,7 @@ export function nextStep(r: OnboardingRow): string {
     case 'Verifying':
       return 'Automatic checks are running'
     case 'Review':
+      if (!r.branch) return 'Choose the branch the student joins'
       if (r.toVerify) return `Verify ${r.toVerify} document${r.toVerify > 1 ? 's' : ''}`
       return r.missingDocuments.length
         ? `Ask the family for ${list(r.missingDocuments)}`

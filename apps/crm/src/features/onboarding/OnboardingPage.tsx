@@ -12,6 +12,11 @@ import {
 } from '@campus/contracts'
 import { Button, Tabs } from '@campus/ui'
 import { request } from '@campus/api-client'
+import {
+  allBranches,
+  BranchFilter,
+  useBranches,
+} from '@campus/workspace/features/branches/Branches'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { money, pretty } from '@campus/workspace/lib/format'
@@ -61,6 +66,8 @@ export function OnboardingPage() {
   const { data, error, reload } = useReport<OnboardingDashboard>('onboarding')
   const [picked, setView] = useState<string>()
   const [q, setQ] = useState('')
+  const { several, name: branchName } = useBranches()
+  const [branch, setBranch] = useState(allBranches)
   const [open, setOpen] = useState<string>()
   const [settings, setSettings] = useState(false)
   const [walkIn, setWalkIn] = useState(false)
@@ -88,10 +95,11 @@ export function OnboardingPage() {
       <LoadingPanel label="onboarding" />
     )
   const m = data.metrics
+  const atBranch = (r: OnboardingRow) => branch === allBranches || (r.branch ?? 'none') === branch
   const counts = Object.fromEntries(
     ['Needs action', 'Pending documents', 'Payment due'].map((name) => [
       name,
-      data.rows.filter(views[name]).length,
+      data.rows.filter((r) => views[name](r) && atBranch(r)).length,
     ]),
   )
   const due = data.rows.filter(views['Payment due']).reduce((sum, r) => sum + (r.feeNet ?? 0), 0)
@@ -101,6 +109,7 @@ export function OnboardingPage() {
   const shown = data.rows.filter(
     (r) =>
       views[view](r) &&
+      atBranch(r) &&
       (!term ||
         [r.student, r.guardian, r.reference, r.studentNumber ?? ''].some((v) =>
           v.toLowerCase().includes(term),
@@ -224,6 +233,7 @@ export function OnboardingPage() {
               </button>
             )}
           </label>
+          <BranchFilter undecided value={branch} onChange={setBranch} />
         </div>
         {shown.length ? (
           <div className="table-wrap finance-table">
@@ -255,7 +265,10 @@ export function OnboardingPage() {
                     </td>
                     <td data-label="Class">
                       {classTitle(r.grade)}
-                      <small>{r.year}</small>
+                      <small>
+                        {r.year}
+                        {several && ` · ${branchName(r.branch)}`}
+                      </small>
                     </td>
                     <td data-label="Guardian">{r.guardian}</td>
                     <td data-label="Stage">
@@ -275,7 +288,9 @@ export function OnboardingPage() {
             </table>
           </div>
         ) : (
-          <p className="finance-empty">{term ? 'No cases match this search.' : empty[view]}</p>
+          <p className="finance-empty">
+            {term || branch !== allBranches ? 'No cases match this search.' : empty[view]}
+          </p>
         )}
       </section>
       {open && (

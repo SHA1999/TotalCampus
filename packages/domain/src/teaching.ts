@@ -60,7 +60,7 @@ async function schoolWeek(tx: Tx): Promise<SchoolWeek> {
 type StaffSlot = Slot & { login: string | null }
 async function slotsFor(tx: Tx, year: number) {
   const { rows } =
-    await tx.execute(sql`SELECT l.weekday,l.period,l.section_id AS "sectionId",s.grade,s.name AS section,
+    await tx.execute(sql`SELECT l.weekday,l.period,l.section_id AS "sectionId",s.grade,campus.section_label(s.name,s.branch_id) AS section,
       l.subject_id AS "subjectId",u.name AS subject,l.teacher AS login,t.name AS teacher,r.name AS room
     FROM campus.timetable_lessons l JOIN campus.sections s ON (s.school_id,s.id)=(l.school_id,l.section_id)
     JOIN campus.subjects u ON (u.school_id,u.id)=(l.school_id,l.subject_id)
@@ -73,7 +73,7 @@ const plain = (slots: StaffSlot[]): Slot[] => slots.map(({ login: _, ...slot }) 
 
 async function written(tx: Tx, from: string, to: string) {
   const { rows } =
-    await tx.execute(sql`SELECT l.day::text,l.period,l.section_id AS "sectionId",s.grade,s.name AS section,
+    await tx.execute(sql`SELECT l.day::text,l.period,l.section_id AS "sectionId",s.grade,campus.section_label(s.name,s.branch_id) AS section,
       l.subject_id AS "subjectId",u.name AS subject,l.topic,l.note,l.lesson_id AS "lessonId",l.version,l.meeting,l.recording,
       campus.attached(NULL,NULL,NULL,l.section_id,l.day,l.period) AS files
     FROM campus.learning_lectures l JOIN campus.sections s ON (s.school_id,s.id)=(l.school_id,l.section_id)

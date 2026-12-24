@@ -28,6 +28,7 @@ import { schoolId } from './schools'
 import { stages, sources } from './leads'
 import { z } from 'zod'
 import { gradeNumber } from './classes'
+import { branchId } from './branches'
 export * from './classes'
 export const temperatures = ['Unrated', 'Cold', 'Warm', 'Hot'] as const
 const info = z.string().trim().max(120)
@@ -52,6 +53,8 @@ export const enquiry = z.strictObject({
   email: contactEmail.optional(),
   grade: gradeNumber,
   source: z.enum(sources),
+  // Null is not decided yet. Left out, it stays as it is, or a new lead gets the only branch.
+  branchId: branchId.nullable().optional(),
   followUp: z.iso.date().nullable(),
   note: z.string().trim().max(500),
   // A parent, student or staff member who referred the family.
@@ -109,9 +112,11 @@ export const createSection = z.strictObject({
   year: z.number().int().min(2000).max(2100),
   grade: gradeNumber,
   name: sectionName,
+  // The school's first branch when left out.
+  branchId: branchId.optional(),
   capacity: z.number().int().min(1).max(999),
 })
-// The class and year of a section are fixed, because its students, lessons and marks follow them.
+// The class, year and branch of a section are fixed, because its students, lessons and marks follow them.
 export const editSection = z.strictObject({
   name: createSection.shape.name,
   capacity: createSection.shape.capacity,
@@ -168,7 +173,14 @@ export const promoteSection = z.strictObject({
 })
 export type Section = z.infer<typeof createSection>
 // Seats taken in a section, closed enrolments included.
-export type SectionSeats = Section & { enrolled: number; archived: number; version: number }
+export type SectionSeats = Omit<Section, 'branchId'> & {
+  branchId: string
+  // The name to show, with the branch after it in a school with several branches.
+  label: string
+  enrolled: number
+  archived: number
+  version: number
+}
 export type SectionEdit = z.input<typeof editSection>
 export type SectionStudents = z.input<typeof changeSectionStudents>
 export type SectionDraft = z.input<typeof createSection>
@@ -195,6 +207,8 @@ export type Enrollment = {
   admissionNo: string
   course: string
   placement?: Placement
+  // The branch the student studies at, for people who see the roster.
+  branchId?: string
   history?: AnnualRecord[]
   amount?: number
   // Balance left on the admission charge after payments and concessions.
@@ -240,6 +254,7 @@ export type Workspace = {
   rules: import('./school').SchoolRules
   operator: string
   sections: SectionSeats[]
+  branches: import('./branches').Branch[]
   // The signed-in person's own photo.
   photo?: string
   // Work waiting for this person, shown beside the page names.
@@ -250,3 +265,4 @@ export type Lesson = { title: string; text: string; question: string }
 export * from './notifications'
 export * from './photos'
 export * from './school'
+export * from './branches'

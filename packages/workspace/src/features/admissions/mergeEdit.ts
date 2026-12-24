@@ -8,6 +8,7 @@ const names: Record<string, string> = {
   grade: 'class',
   phone: 'phone number',
   source: 'source',
+  branchId: 'branch',
   followUp: 'follow-up date',
   note: 'notes',
   referredBy: 'referred by',
@@ -25,7 +26,12 @@ const names: Record<string, string> = {
   temperature: 'temperature',
 }
 const blank = (key: string, value: unknown) =>
-  value ?? (key === 'followUp' || key === 'grade' ? null : key === 'temperature' ? 'Unrated' : '')
+  value ??
+  (key === 'followUp' || key === 'grade' || key === 'branchId'
+    ? null
+    : key === 'temperature'
+      ? 'Unrated'
+      : '')
 
 // Two people edited one lead. Fields this person left alone take the latest value; the rest keep
 // what they typed. "both" names the fields that the two of them changed to different values.

@@ -14,6 +14,7 @@ import {
 } from '@campus/contracts'
 import { Button, Dialog, Form, Select } from '@campus/ui'
 import { Refused, request } from '@campus/api-client'
+import { branchOptions, useBranches } from '@campus/workspace/features/branches/Branches'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { academicLabel, money, pretty } from '@campus/workspace/lib/format'
@@ -42,10 +43,11 @@ const labels: Record<Step, string> = {
   move: 'Move to another stage',
   record_payment: 'Record a payment received at the office',
   place: 'Choose the class section',
+  branch: 'Choose the branch',
 }
 // Copy link and Send link have their own buttons.
-// So does the class section.
-const linkSteps = ['share', 'resend', 'fill_in', 'place']
+// So do the class section and the branch.
+const linkSteps = ['share', 'resend', 'fill_in', 'place', 'branch']
 // The steps that move an admission forward open by themselves, in this order.
 // Everything else, above all ending the case, is only ever a deliberate choice.
 const forward: Step[] = ['retry', 'record_payment', 'approve', 'activation', 'resume']
@@ -82,6 +84,9 @@ export function CaseDialog({
 }) {
   const { token } = useWorkspace()
   const [c, setCase] = useState<OnboardingCase>()
+  const { branches, several, name: branchName } = useBranches()
+  // The class sections at the branch the student joins.
+  const sections = c?.sections.filter((x) => !several || x.branch === c.branch) ?? []
   const [step, setStep] = useState<Step>()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -414,20 +419,35 @@ export function CaseDialog({
           <div className="record-step">
             {c.actions.includes('place') && (
               <section aria-label="Class section" className="onboarding-section">
-                <strong>Class section</strong>
+                <strong>{several ? 'Branch and class section' : 'Class section'}</strong>
+                {several && (
+                  <Select
+                    key={'branch' + c.version}
+                    label="Branch the student joins"
+                    placeholder="Select branch"
+                    disabled={saving}
+                    defaultValue={c.branch ?? undefined}
+                    options={branchOptions(branches, c.branch)}
+                    onChange={(value) =>
+                      void run({ action: 'branch', version: c.version, branch: value })
+                    }
+                  />
+                )}
                 <p className="finance-copy">
-                  {c.sections.length
-                    ? `The student joins this section of ${classTitle(c.grade)} when the admission is complete.`
-                    : `${classTitle(c.grade)} has no sections in ${academicLabel(c.year)} yet. Add one under Classes, or place the student by hand later.`}
+                  {several && !c.branch
+                    ? 'Choose the branch before you approve this admission.'
+                    : sections.length
+                      ? `The student joins this section of ${classTitle(c.grade)} when the admission is complete.`
+                      : `${classTitle(c.grade)} has no sections in ${academicLabel(c.year)}${several ? ` at ${branchName(c.branch)}` : ''} yet. Add one under Classes, or place the student by hand later.`}
                 </p>
                 <Select
                   key={c.version}
                   label="Section the student joins"
-                  disabled={saving || !c.sections.length}
+                  disabled={saving || !sections.length}
                   defaultValue={c.section ?? 'any'}
                   options={[
                     { value: 'any', label: 'Any section with room' },
-                    ...c.sections.map((x) => ({
+                    ...sections.map((x) => ({
                       value: x.id,
                       label: `Section ${x.name} · ${x.filled} of ${x.seats} filled${x.filled >= x.seats && x.id !== c.section ? ' (full)' : ''}`,
                     })),
@@ -550,7 +570,9 @@ export function CaseDialog({
                                     }
                                   : step === 'place'
                                     ? { action: step, version, section: null }
-                                    : { action: step, version }
+                                    : step === 'branch'
+                                      ? { action: step, version, branch: c.branch ?? '' }
+                                      : { action: step, version }
                   await run(body)
                 }}
               >

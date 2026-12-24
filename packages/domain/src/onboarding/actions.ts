@@ -15,6 +15,7 @@ import { channelsReady, messageRule, placeMessage } from '../messaging'
 import { chargeStudents, planGoods, instalmentShare } from '../billing'
 import { concessions, digest, lockLedger, post, receivable, schoolToday } from '../ledger'
 import { feeAdvances, paymentGateway } from '../onlineFees'
+import { joiningBranch } from '../branches'
 import { placeStudent } from '../academics'
 import { registerActions, registerWorkflow, type JobContext } from '../workflow'
 import { runChecks, recordChecks } from './checks'
@@ -291,7 +292,14 @@ async function verify(ctx: JobContext) {
     await ctx.note('Check', `${r.kind}: ${r.detail}`, { result: r.result })
   const s = await settingsOf(ctx.tx)
   await ctx.setFacts({ alwaysReview: s.alwaysReview })
-  const passed = !exceptions.length && !manual
+  // With several branches, somebody has to say which one before the student is made.
+  const [{ undecided }] = (
+    await ctx.tx.execute(
+      sql`SELECT branch_id IS NULL AS undecided FROM campus.enquiries WHERE id=${c.lead_id}`,
+    )
+  ).rows
+  if (undecided) await ctx.note('Check', 'Nobody has chosen the branch the student joins.')
+  const passed = !exceptions.length && !manual && !undecided
   await ctx.raise(
     passed ? 'verification.passed' : 'verification.exceptions',
     { exceptions: exceptions.length, manual },
@@ -405,6 +413,7 @@ async function createStudent(ctx: JobContext) {
   ).rows
   if (earlier)
     throw new Problem(409, 'This lead was admitted by hand. Link the student and move the case on.')
+  const branch = await joiningBranch(tx, c.lead_id)
   const main = data.guardians.find((g) => g.phone === c.phone) ?? data.guardians[0]
   const profile = {
     ...((lead.profile ?? {}) as Record<string, unknown>),
@@ -474,10 +483,10 @@ async function createStudent(ctx: JobContext) {
   }
   // The section staff chose, while it still has room; otherwise the emptiest one with room.
   const [section] = (
-    await tx.execute(sql`SELECT s.id,s.name,coalesce(max(p.roll),0)+1 AS roll FROM campus.sections s
+    await tx.execute(sql`SELECT s.id,campus.section_label(s.name,s.branch_id) AS name,coalesce(max(p.roll),0)+1 AS roll FROM campus.sections s
       LEFT JOIN campus.placements p ON (p.school_id,p.section_id)=(s.school_id,s.id)
-      WHERE s.year=${c.year} AND s.grade=${c.grade}
-      GROUP BY s.id,s.capacity,s.name HAVING count(p.*)<s.capacity
+      WHERE s.year=${c.year} AND s.grade=${c.grade} AND s.branch_id=${branch}
+      GROUP BY s.id,s.branch_id,s.capacity,s.name HAVING count(p.*)<s.capacity
       ORDER BY s.id IS NOT DISTINCT FROM ${c.section_id}::uuid DESC,count(p.*),s.name LIMIT 1`)
   ).rows
   if (c.section_id && section && section.id !== c.section_id)

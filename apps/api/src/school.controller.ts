@@ -30,6 +30,8 @@ import {
   removeLogo,
   schoolProfile,
   saveSchoolProfile,
+  listBranches,
+  saveBranch,
 } from '@campus/domain'
 import { run } from './session'
 
@@ -67,6 +69,15 @@ export class SchoolController {
     @Body() body: unknown,
   ) {
     return run(auth, (tx) => saveSchoolProfile(tx, body))
+  }
+  @Get('school/branches') branches(@Headers('authorization') auth: string) {
+    return run(auth, listBranches)
+  }
+  @Post('school/branches') changeBranch(
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => saveBranch(tx, body))
   }
   @Get('erp/sections/:id/rolls') rolls(
     @Headers('authorization') auth: string,

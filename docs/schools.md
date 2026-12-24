@@ -20,6 +20,25 @@ This creates the school, its code, its classes and default settings, and one adm
 
 A code has 4 to 10 letters or numbers. It is not a secret and gives no access. It only finds the school.
 
+## Branches
+
+A school can have several branches, or campuses, under one account. Each school starts with one, called **Main branch**. While there is only one, no screen asks for a branch.
+
+An administrator adds and renames branches on **My apps → Branches** (`/access/branches`). From the second branch on:
+
+- Every class section belongs to one branch for good. Two branches can each have a 5 A, shown as **A, Kondapur**.
+- A lead has a branch, or waits as not decided. The public enquiry and application forms ask families to choose. The walk-in desk always asks.
+- An admission case takes the branch of its lead. The branch must be known before the case is approved. Choosing a section of another branch moves the case there.
+- A student is at the branch of their section. Moving them to a section elsewhere moves them. Before placement they are at the branch of their admission.
+- An uploaded student list needs a `branch` column with the name of the branch.
+- Leads and Students can be filtered by branch.
+
+The first branch cannot be closed. Another branch can be closed once it has no current students. It then keeps its records and takes no new ones.
+
+All staff see all branches. Fee plans, accounts, receipt numbers and admission numbers are shared by the whole school. For branches with separate books, add separate schools.
+
+Migration `068_school_branches.sql` adds `campus.branches` and puts existing records in the main branch. `GET` and `POST /school/branches` list and save them. Only an administrator can save. The [branch checks](../tests/branch-checks.mjs) cover the rules.
+
 ## The directory
 
 `GET /public/schools/:code` answers with the school's name, code and server, or 404. It works like a phone book: it holds no usernames, passwords or records, and no request lists the schools. `campus.school_directory` has row security with no grants. The API can only ask for one code through `campus.find_school`.

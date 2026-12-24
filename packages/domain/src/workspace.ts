@@ -1,6 +1,7 @@
 import { sql, type Tx } from '@campus/database'
 import { type Workspace } from '@campus/contracts'
 import { member } from './base'
+import { listBranches } from './branches'
 import { dashboard } from './dashboard'
 import { waitingWork } from './leadLists'
 import { photoLinks } from './photos'
@@ -23,7 +24,8 @@ export async function workspace(tx: Tx): Promise<Workspace> {
       : []
   const sections = p.roster
     ? (
-        await tx.execute(sql`SELECT s.id,s.year,s.grade,s.name,s.capacity,s.version,
+        await tx.execute(sql`SELECT s.id,s.year,s.grade,s.name,s.branch_id AS "branchId",
+            campus.section_label(s.name,s.branch_id) AS label,s.capacity,s.version,
             coalesce(n.enrolled,0)::int AS enrolled,coalesce(n.archived,0)::int AS archived
           FROM campus.sections s LEFT JOIN (
             SELECT q.section_id,count(*) AS enrolled,count(*) FILTER(WHERE NOT h.active) AS archived
@@ -45,6 +47,7 @@ export async function workspace(tx: Tx): Promise<Workspace> {
     permissions: p,
     assignments,
     sections,
+    branches: await listBranches(tx),
     crm: await dashboard(tx, String(meta.school)),
     waiting: p.crmRead ? await waitingWork(tx) : { followUps: 0, tasks: 0, late: 0 },
     photo: (await photoLinks(tx, ['login:' + login]))['login:' + login],

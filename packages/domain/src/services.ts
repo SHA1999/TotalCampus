@@ -40,7 +40,7 @@ export async function services(tx: Tx, input: unknown, query: unknown): Promise<
   ).rows
   const { rows: places } =
     await tx.execute(sql`SELECT m.id,m.group_id AS "groupId",s.id AS "studentId",s.name AS student,
-      ${admissionNo} AS "admissionNo",a.grade,c.name AS section,m.stop,m.starts::text,m.ends::text,m.version
+      ${admissionNo} AS "admissionNo",a.grade,campus.section_label(c.name,c.branch_id) AS section,m.stop,m.starts::text,m.ends::text,m.version
     FROM ${from}
     LEFT JOIN campus.annual_enrolments a ON (a.school_id,a.student_id)=(s.school_id,s.id) AND a.active
     LEFT JOIN campus.placements q ON (q.school_id,q.enrolment_id)=(a.school_id,a.id)

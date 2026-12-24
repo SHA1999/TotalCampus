@@ -19,7 +19,7 @@ export const finishAttempts = (tx: Tx) => tx.execute(sql`SELECT campus.finish_at
 // Row security leaves out the classes this person cannot mark.
 export async function workRows(tx: Tx, where: ReturnType<typeof sql>) {
   const { rows } =
-    await tx.execute(sql`SELECT w.id,w.section_id AS "sectionId",s.grade,s.name AS section,w.subject_id AS "subjectId",
+    await tx.execute(sql`SELECT w.id,w.section_id AS "sectionId",s.grade,campus.section_label(s.name,s.branch_id) AS section,w.subject_id AS "subjectId",
       u.name AS subject,w.kind,w.title,w.due::text,w.maximum,w.minutes,w.published,w.version,w.lesson_id AS "lessonId",
       n.students,n.submitted,n."toMark",round(n.marks*100/w.maximum,1)::float8 AS average
     FROM campus.learning_work w JOIN campus.sections s ON (s.school_id,s.id)=(w.school_id,w.section_id)

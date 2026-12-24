@@ -15,7 +15,7 @@ import { schoolToday } from './ledger'
 const lock = (tx: Tx) =>
   tx.execute(sql`SELECT pg_advisory_xact_lock(24,hashtext(campus.school_ctx()))`)
 const admissionNo = sql`campus.admission_label(x.admission_no,s.own_admission_no)`
-const studentRows = sql`SELECT s.id,s.name,${admissionNo} AS "admissionNo",a.grade,a.year,c.name AS section,
+const studentRows = sql`SELECT s.id,s.name,${admissionNo} AS "admissionNo",a.grade,a.year,campus.section_label(c.name,c.branch_id) AS section,
     c.id AS "sectionId",q.roll,x.enrolled::text AS admitted,
     coalesce(campus.student_record_birth_date(s.id)::text,'') AS "birthDate",
     (SELECT blood_group FROM campus.student_record_details(s.id)) AS "bloodGroup",
@@ -65,7 +65,7 @@ export async function certificateDesk(tx: Tx, input: unknown): Promise<Certifica
     let where = sql`strpos(lower(s.name||' '||${admissionNo}),${text})>0`
     if (f.view === 'ID cards') {
       desk.groups =
-        (await get(sql`SELECT a.grade,c.name AS section,c.id AS "sectionId" FROM ${enrolled}
+        (await get(sql`SELECT a.grade,campus.section_label(c.name,c.branch_id) AS section,c.id AS "sectionId" FROM ${enrolled}
         WHERE w.student_id IS NULL AND a.grade IS NOT NULL GROUP BY 1,2,3
         ORDER BY 1,2 NULLS LAST`)) as unknown as CertificateDesk['groups']
       const [first] = desk.groups

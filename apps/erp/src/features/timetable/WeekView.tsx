@@ -24,7 +24,7 @@ export function WeekView({
 }) {
   const { sections: all } = useWorkspace().data
   const sections = all.filter((s) => s.year === setup.year)
-  const className = new Map(sections.map((s) => [s.id, `${classTitle(s.grade)} · ${s.name}`]))
+  const className = new Map(sections.map((s) => [s.id, `${classTitle(s.grade)} · ${s.label}`]))
   const subjects = new Map(setup.subjects.map((s) => [s.id, s.name]))
   const rooms = new Map(setup.rooms.map((r) => [r.id, r.name]))
   const teachers = new Map(setup.teachers.map((t) => [t.login, t.name]))

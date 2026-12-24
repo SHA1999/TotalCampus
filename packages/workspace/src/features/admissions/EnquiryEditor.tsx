@@ -19,6 +19,7 @@ import { Button, Checkbox, Dialog, Select, Form, DatePicker } from '@campus/ui'
 import { Refused, request } from '@campus/api-client'
 import { day, pretty } from '../../lib/format'
 import { mergeEdit } from './mergeEdit'
+import { branchOptions, useBranches } from '../branches/Branches'
 import { useWorkspace } from '../../layouts/workspace'
 
 // The star is for the eye. The field itself tells assistive technology that it is required.
@@ -49,6 +50,7 @@ export function Editor({
   done: (msg: string) => void
 }) {
   const { data } = useWorkspace()
+  const branches = useBranches()
   const [key] = useState(() => entry?.id || crypto.randomUUID())
   const [phone, setPhone] = useState(entry?.phone ?? '')
   const [stage, setStage] = useState<Stage>(entry?.stage || 'New')
@@ -118,6 +120,8 @@ export function Editor({
             grade: Number(field('grade')) || null,
             phone: field('phone'),
             source: field('source') as Draft['source'],
+            // Only asked when the school has several branches.
+            ...(branches.several ? { branchId: field('branch') || null } : {}),
             followUp: field('followUp') || null,
             note: field('note'),
             referredBy: field('referredBy'),
@@ -262,6 +266,18 @@ export function Editor({
                 ]}
               />
             </label>
+            {branches.several && (
+              <label>
+                Branch
+                <Select
+                  name="branch"
+                  label="Branch"
+                  placeholder="Not decided yet"
+                  defaultValue={entry?.branchId ?? undefined}
+                  options={branchOptions(branches.branches, entry?.branchId)}
+                />
+              </label>
+            )}
             <label>
               Date of birth
               <input
