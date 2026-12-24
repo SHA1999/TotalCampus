@@ -179,6 +179,9 @@ test('The way the driver took becomes the way of the route', () => {
   }))
   const wild = { ...at(17.9, 78.9), at: a.at(-1).at + 5 }
   assert.deepEqual(drivenLegs(places, [...a, ...still, wild, ...b]), [first, second])
+  // Neither does an old place at the start.
+  const old = { ...at(17.9, 78.9), at: -5 }
+  assert.deepEqual(drivenLegs(places, [old, ...seen]), [first, second])
 })
 test('A part of the route that the bus did not show is not learned', () => {
   const places = [at(17.4), at(17.42), at(17.46)]
@@ -191,4 +194,24 @@ test('A part of the route that the bus did not show is not learned', () => {
   const [first, second] = drivenLegs(places, silent)
   assert.ok(first)
   assert.equal(second, null)
+})
+
+test('Far from the whole route there is a distance and no time', () => {
+  const view = (place, passed = 0) => {
+    const stopsNow = tripStops(stops, 'Pickup', state.school)
+    const trip = { id: '1', direction: 'Pickup', started: '2026-12-24T01:40:00Z', age: 1 }
+    const now = { ...trip, stops: stopsNow, passed, lat: place.lat, lng: place.lng, heading: null }
+    return busView({ ...state, trip: now }).trip
+  }
+  // Lake View is 267 km north of here.
+  const lost = view(at(15))
+  assert.equal(lost.far, 267)
+  assert.ok(lost.stops.every((x) => x.km === null && x.minutes === null))
+  assert.deepEqual([lost.position.lat, lost.position.lng], [15, 78.4])
+  // 44 km away is a long first drive, but a drive.
+  const near = view(at(17))
+  assert.equal(near.far, null)
+  assert.ok(near.stops[0].minutes > 100)
+  // Once every stop is done, the bus may go anywhere.
+  assert.equal(view(at(15), 4).far, null)
 })

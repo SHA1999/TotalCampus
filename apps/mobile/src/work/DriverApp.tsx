@@ -8,7 +8,7 @@ import { color } from '../theme'
 import { Button, Heading, Note, TextButton, Txt } from '../screens/basics'
 import { LiveBus, StopList } from '../screens/bus/LiveBus'
 import { usePolled } from '../screens/bus/poll'
-import { nextWords, span, tripName } from '../screens/bus/words'
+import { farFrom, nextWords, span, tripName } from '../screens/bus/words'
 import { feel } from '../screens/feel'
 import { firstName, joined, time } from '../screens/phone'
 import { Sheet } from '../screens/Sheet'
@@ -191,6 +191,11 @@ function Drive({
           {trouble ? 'Not sharing' : sharing.state === 'on' ? 'Sharing' : 'Starting'}
         </Pill>
       </View>
+      {!!trip.far && (
+        <Problem>
+          {`You are far from ${farFrom(trip)}, about ${trip.far} km. Families see no time until you are near the route.`}
+        </Problem>
+      )}
       {trouble && (
         <>
           <Problem>{sharing.problem ?? ''}</Problem>

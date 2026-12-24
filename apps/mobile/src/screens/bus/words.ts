@@ -1,4 +1,4 @@
-import type { Bus, NextTrip } from '@campus/contracts'
+import type { Bus, BusTrip, NextTrip } from '@campus/contracts'
 import { count } from '@campus/workspace/lib/lectures'
 import { daysBetween, joined, longDay, time } from '../phone'
 import { oldAfter } from './map'
@@ -24,15 +24,30 @@ export const span = (minutes: number) =>
 export const tripName = (direction: NextTrip['direction']) =>
   direction === 'Pickup' ? 'Morning bus' : 'Afternoon bus'
 
+// The place a bus or its driver is far from, such as "the pickup point Film Nagar".
+export function farFrom({ direction, stops, passed }: BusTrip, own = '') {
+  const next = stops.slice(passed).find((x) => x.place)
+  if (!own && next?.school) return 'the school'
+  return `the ${direction === 'Pickup' ? 'pickup' : 'drop'} point ${own || (next?.name ?? '')}`
+}
+
 // What to say first about a bus on its way. Without a stop of their own, people see the next one.
 export function liveWords({ trip, stop }: Bus): { title: string; sub: string } {
   if (!trip) return { title: '', sub: '' }
   const { passed, stops, position } = trip
   const own = stops.findIndex((x) => x.name === stop)
+  const waits = own >= 0 && passed <= own
+  const lost = trip.far
+    ? {
+        title: 'Bus far away',
+        sub: `It is still far from ${farFrom(trip, waits ? stops[own].name : '')}. The time shows here once it is near the route.`,
+      }
+    : null
   if (!position)
     return { title: 'The bus has started', sub: 'Its place on the map appears in a moment.' }
   const far = (km: number | null) => km !== null && km + ' km'
-  if (own >= 0 && passed <= own) {
+  if (waits) {
+    if (lost) return lost
     const { minutes, km } = stops[own]
     const before = own - passed
     const where = before ? count(before, 'stop') + ' before yours' : 'Your stop is next'
@@ -48,6 +63,7 @@ export function liveWords({ trip, stop }: Bus): { title: string; sub: string } {
       : { title: 'Last stop reached', sub: 'The afternoon trip is done.' }
   if (own >= 0 && trip.direction === 'Drop')
     return { title: 'Your stop is done', sub: 'The bus has gone on to ' + next.name + '.' }
+  if (lost) return lost
   const aim = own >= 0 ? stops[stops.length - 1] : next
   const title = aim.school ? 'On the way to school' : 'Next: ' + aim.name
   return {

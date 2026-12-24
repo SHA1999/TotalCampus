@@ -130,7 +130,12 @@ function drivenPath(seen: Seen[]) {
   for (const x of seen) {
     const last = path.at(-1)
     const km = last ? kilometres(last, x) : Infinity
-    if (last && (km < 0.015 || km > (Math.max(1, x.at - last.at) / 3600) * fastest)) continue
+    if (last && km < 0.015) continue
+    if (last && km > (Math.max(1, x.at - last.at) / 3600) * fastest) {
+      // A phone often begins with an old place, so the second one wins over the first.
+      if (path.length === 1) path[0] = x
+      continue
+    }
     path.push(x)
   }
   return path

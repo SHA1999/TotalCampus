@@ -50,6 +50,9 @@ export type BusTrip = {
   stops: BusStop[]
   // Null until the road is known. Straight lines take its place.
   road: BusRoad | null
+  // Kilometres in a straight line to the next stop, while the bus is far from its whole route. No
+  // stop has a time then. Null when the bus is where it should be.
+  far: number | null
   // `age` is in seconds.
   position: (MapPlace & { heading: number | null; age: number }) | null
 }

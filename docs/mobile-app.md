@@ -26,6 +26,7 @@ The app does not depend on the portal or any other product. It calls the API and
 A driver presses **Start morning trip** or **Start afternoon trip**. From then until **Finish trip**, the phone sends the place of the bus every five seconds. The family of each student on that route sees it on a map, with the minutes and the stops before their own, and Home says how far away it is. Without a trip there is no map, only when the next bus starts. The office sets the driver, the stops and the school's place, see [services](services.md#the-live-bus).
 
 - **The estimate is simple on purpose.** It takes the way along the roads from the bus through each stop ahead and assumes 20 km an hour. It knows nothing about traffic.
+- **Far from the route.** While the bus is more than 50 km from every stop and the school, there is no time and the map shows only the route. The driver reads "You are far from the pickup point" and families read "Bus far away". The app never asks a parent for their own location, so it does not matter where they are.
 - A stop counts as reached when the bus comes within 120 metres. The driver can also tap **Reached**, or go back one stop.
 - An older place says so: after a minute and a half without news the map shows "Last seen 2 minutes ago".
 - Families see only the bus their child has a place on, and never how many or which children ride it.
@@ -34,7 +35,7 @@ A driver presses **Start morning trip** or **Start afternoon trip**. From then u
 - **The suggested way** comes from the [OpenStreetMap routing server](https://routing.openstreetmap.de/about.html), which is free, needs no key and gives no guarantee. The worker asks it once when the office saves a route or moves the school, at most one request a second, and keeps the answer. It sends only the places, never a name. The server knows cars, not buses, so a road can be too narrow. Until the way is known, and where no road leads to a stop, the map draws straight lines and the estimate makes them 30% longer. When the bus takes another road, a dotted line leads straight to its next stop. `TC_ROUTE_SERVER` on the worker names another [OSRM](https://project-osrm.org) server, and `none` turns this off. For many schools, run your own.
 - **The map** is [MapLibre](https://maplibre.org) with pictures from [OpenFreeMap](https://openfreemap.org), which needs no key, account or payment and gives no guarantee. Without it the bus, stops and minutes still show on a plain ground. `TC_MAP_STYLE` on the API names another MapLibre style, such as one from your own server. `plain` uses no map service at all.
 
-To try it on one computer, open `/m` in two browsers: `demodriver` in one, which asks for the location, and `demoparent` in the other. The demo route is in Hyderabad, so elsewhere the minutes are very large until you move the stops near you.
+To try it on one computer, open `/m` in two browsers: `demodriver` in one, which asks for the location, and `demoparent` in the other. The demo route is in Hyderabad, so elsewhere the app says that the bus is far away until you move the stops near you.
 
 ## From a code to a school
 

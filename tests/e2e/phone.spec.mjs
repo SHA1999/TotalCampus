@@ -355,9 +355,9 @@ export default function phoneUseCases(useCase) {
     await parent.page.getByText(/^(Next bus starts|Not started yet)/).waitFor()
     assert.equal(await parent.page.locator('iframe').count(), 0)
 
-    // The driver starts at the school and shares the place of the phone.
+    // The driver starts by mistake in another city, and then at the school.
     const driver = await enter(openTab, logins.driver, {
-      geolocation: at(17.4319, 78.4073),
+      geolocation: at(15.2, 77),
       permissions: ['geolocation'],
     })
     await driver.page.getByRole('heading', { name: 'Hello Raju' }).waitFor()
@@ -374,6 +374,12 @@ export default function phoneUseCases(useCase) {
     // The parent's page turns into the map by itself.
     const slow = { timeout: 25_000 }
     await map(parent).waitFor(slow)
+    await driver.page
+      .getByText(/^You are far from the drop point Film Nagar, about \d+ km/)
+      .waitFor()
+    await parent.page.getByRole('heading', { name: 'Bus far away' }).waitFor(slow)
+    await parent.page.getByText(/^It is still far from the drop point Darga Road/).waitFor()
+    await driver.page.context().setGeolocation(at(17.4319, 78.4073))
     await parent.page.getByRole('heading', { name: /^\d+ min away$/ }).waitFor(slow)
     await parent.page.getByText(/^1 stop before yours, [\d.]+ km, about /).waitFor()
     await parent.page.frameLocator('iframe').getByText('Your stop').waitFor()

@@ -56,7 +56,8 @@ export function mapMessage(bus: Bus, style: string, pad: MapMessage['pad']): Map
       label: own ? 'Your stop' : state === 'next' ? x.name : undefined,
     }
   })
-  const position = trip?.position
+  // A bus far from its route would shrink the map to a whole state, so it shows the route instead.
+  const position = trip?.far ? null : trip?.position
   return {
     type: 'show',
     style,

@@ -26,6 +26,8 @@ const mapStyle = () => process.env.TC_MAP_STYLE || 'https://tiles.openfreemap.or
 // The estimate is plain on purpose: the way along the roads at one average speed. Where the road is
 // not known, it takes straight lines and makes them longer, because roads bend. It knows nothing about traffic.
 export const averageSpeed = 20
+// Farther than this from every place of its route, the bus is not on its way yet. In kilometres.
+const away = 50
 // How long after the last planned stop a trip that never started is still expected, in minutes.
 const patience = 60
 
@@ -129,14 +131,24 @@ export function nextTrip(state: BusState): NextTrip | null {
   return null
 }
 
+// How far the next stop is, when the bus is far from all of them.
+export function farOff(at: MapPlace, stops: TripStop[], passed: number) {
+  const next = stops.slice(passed).find((x) => x.place)?.place
+  if (!next || stops.some((x) => x.place && kilometres(at, x.place) <= away)) return null
+  return Math.round(kilometres(at, next))
+}
+
 export function busView(state: BusState): Bus {
   const { trip, riders } = state
   const count = (name: string) => (riders ? (riders[name] ?? 0) : null)
   const at =
     trip && trip.lat !== null && trip.lng !== null ? { lat: trip.lat, lng: trip.lng } : null
+  const far = trip && at && farOff(at, trip.stops, trip.passed)
+  // From far away neither a time nor a line to the bus would mean anything.
+  const from = far ? null : at
   const seen = state.track?.map(([lat, lng, at]) => ({ lat, lng, at }))
-  const road = trip && tripRoad(trip, state.school, state.road, at, seen)
-  const distances = trip ? ahead(at, trip.stops, trip.passed, road?.steps) : []
+  const road = trip && tripRoad(trip, state.school, state.road, from, seen)
+  const distances = trip ? ahead(from, trip.stops, trip.passed, road?.steps) : []
   return {
     today: state.today,
     route: state.route,
@@ -153,6 +165,7 @@ export function busView(state: BusState): Bus {
         riders: x.school ? null : count(x.name),
       })),
       road: road?.view ?? null,
+      far,
       position: at && { ...at, heading: trip.heading, age: Math.max(0, trip.age ?? 0) },
     },
     next: trip ? null : nextTrip(state),
@@ -256,7 +269,8 @@ export async function moveBus(tx: Tx, key: string, input: unknown) {
     heading=${c.heading},located=now(),passed=CASE WHEN passed=${trip.passed} THEN ${passed} ELSE passed END
     WHERE id=${trip.id} AND ended IS NULL`)
   if (!saved.rowCount) throw over()
-  // The path teaches the route. A bus that stands still adds nothing to it.
+  // The path teaches the route. A bus that stands still or is far away adds nothing to it.
+  if (farOff(c, trip.stops, 0)) return { passed }
   await tx.execute(sql`INSERT INTO campus.bus_tracks(school_id,trip_id,lat,lng)
     SELECT campus.school_ctx(),${trip.id},${c.lat},${c.lng} WHERE NOT EXISTS(
       SELECT FROM (SELECT lat,lng FROM campus.bus_tracks WHERE trip_id=${trip.id} ORDER BY seen DESC LIMIT 1) p
