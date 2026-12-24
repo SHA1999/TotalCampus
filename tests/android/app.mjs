@@ -178,12 +178,17 @@ try {
   console.error(quiet('logcat', '-d', '-t', '300', '*:W'))
   throw err
 } finally {
-  const { execFileSync } = await import('node:child_process')
+  const { chromium } = await import('playwright')
+  const { readFileSync } = await import('node:fs')
+  const b = await chromium.launch()
+  const pg = await b.newPage({ viewport: { width: 420, height: 933 } })
   const { readdirSync } = await import('node:fs')
   for (const f of readdirSync(shots).filter((x) => /^(13|14|15|failure).*png$/.test(x))) {
-    const jpg = execFileSync('convert', [shots + '/' + f, '-resize', '420x', '-quality', '55', 'jpg:-'], { maxBuffer: 1e8 })
+    await pg.setContent(`<body style="margin:0"><img width=420 src="data:image/png;base64,${readFileSync(shots + '/' + f).toString('base64')}">`)
+    const jpg = await pg.screenshot({ type: 'jpeg', quality: 55 })
     console.log('PICTURE ' + f)
     for (const x of jpg.toString('base64').match(/.{1,1000}/g)) console.log('B64 ' + x)
   }
+  await b.close()
   await campus.stop()
 }
