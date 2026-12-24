@@ -432,13 +432,15 @@ export function Editor({
         )}
         {duplicate && (
           <div role="alert" className="notice">
-            Possible duplicate.{' '}
-            <a href={'/admissions?lead=' + duplicate.id} target="_blank" rel="noreferrer">
-              {duplicate.student}
-            </a>{' '}
-            is already a lead ({duplicate.stage}, added{' '}
-            {pretty(duplicate.created.slice(0, 10), true)}
-            ). Select Add lead again to add a second lead anyway.
+            <p>
+              Possible duplicate.{' '}
+              <a href={'/admissions?lead=' + duplicate.id} target="_blank" rel="noreferrer">
+                {duplicate.student}
+              </a>{' '}
+              is already a lead ({duplicate.stage}, added{' '}
+              {pretty(duplicate.created.slice(0, 10), true)}
+              ). Select Add lead again to add a second lead anyway.
+            </p>
           </div>
         )}
         {error && <div role="alert">{error}</div>}

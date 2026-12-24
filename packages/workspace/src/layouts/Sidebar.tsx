@@ -240,7 +240,7 @@ export function Sidebar({
                           }
                         >
                           <span className={waiting.late ? 'pill overdue' : 'pill'}>
-                            {waiting.tasks}
+                            {waiting.late || waiting.tasks}
                           </span>
                         </Tooltip>
                       )}

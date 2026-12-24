@@ -206,8 +206,8 @@ export default function onboardingUseCases(useCase) {
       .getByText(/Consistency: /)
       .first()
       .waitFor()
-    await tab.choose(dialog, 'Next step', 'Approve and ask for the fee')
-    await tab.press('Approve and ask for the fee')
+    await tab.choose(dialog, 'Next step', 'Approve this admission')
+    await tab.press('Approve this admission')
     await dialog.getByText(/^Approved/).waitFor()
   })
 
@@ -328,8 +328,8 @@ export default function onboardingUseCases(useCase) {
     // Every case is reviewed by staff, even when the checks pass.
     await open('Needs action')
     await dialog.getByText('birth-certificate.pdf · Verified').waitFor({ timeout: 30_000 })
-    await choose(dialog, 'Next step', 'Approve and ask for the fee')
-    await press('Approve and ask for the fee')
+    await choose(dialog, 'Next step', 'Approve this admission')
+    await press('Approve this admission')
     await dialog.getByText(/^Approved/).waitFor()
     await press('Done')
     await closed()
@@ -388,8 +388,9 @@ export default function onboardingUseCases(useCase) {
       await tab.app('CRM')
       await tab.open('Leads')
       await page.getByText(name).first().click()
-      // One click wins the lead: a won deal and an admission case.
+      // Winning is confirmed once, then makes a won deal and an admission case.
       await press('Win')
+      await press('Mark as won')
       await press('Open admission case')
       await dialog.getByText(name).first().waitFor({ timeout: 20_000 })
       // The father is at the counter, so staff open the form with him instead of sending a link.

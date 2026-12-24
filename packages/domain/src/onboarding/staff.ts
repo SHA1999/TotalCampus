@@ -74,6 +74,9 @@ const rowColumns = sql`o.id,o.reference,o.student,o.guardian,o.grade,o.year,o.st
         AND d.status IN ('Submitted','Verified'))) AS "missingDocuments",
   (SELECT count(*)::int FROM campus.onboarding_documents d WHERE (d.school_id,d.onboarding_id)=(o.school_id,o.id)
     AND d.status='Submitted') AS "toVerify",
+  (o.state='Completed' AND EXISTS(SELECT FROM campus.annual_enrolments a
+    WHERE (a.school_id,a.student_id,a.year)=(o.school_id,o.student_id,o.year) AND a.active
+      AND NOT EXISTS(SELECT FROM campus.placements p WHERE (p.school_id,p.enrolment_id)=(a.school_id,a.id)))) AS unplaced,
   o.created::text,o.updated::text`
 const joined = sql`campus.onboardings o LEFT JOIN campus.workflow_instances i
   ON (i.school_id,i.workflow,i.subject_id)=(o.school_id,${onboardingWorkflow},o.id)`

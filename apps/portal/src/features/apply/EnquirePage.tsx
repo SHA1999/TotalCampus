@@ -34,9 +34,11 @@ export function EnquirePage({ school }: { school: string }) {
       <PublicFrame title="Thank you" school={form.school}>
         <section className="panel apply-done" aria-live="polite">
           <p>We have your enquiry. Someone from the admissions team will contact you soon.</p>
-          <a className="text-action" href={`/apply/${school}`}>
-            Ready to apply? Fill in the full application
-          </a>
+          {form.applications && (
+            <a className="text-action" href={`/apply/${school}`}>
+              Ready to apply? Fill in the full application
+            </a>
+          )}
         </section>
       </PublicFrame>
     )

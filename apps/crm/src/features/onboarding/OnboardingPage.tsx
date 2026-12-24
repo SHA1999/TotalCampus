@@ -43,7 +43,8 @@ const views: Record<string, (r: OnboardingRow) => boolean> = {
     r.status === 'Failed' ||
     r.escalated ||
     r.state === 'Review' ||
-    r.linkPending,
+    r.linkPending ||
+    r.unplaced,
   'Pending documents': (r) =>
     (['Invited', 'Collecting', 'Corrections'] as OnboardingState[]).includes(r.state),
   'Payment due': (r) => r.state === 'AwaitingPayment',
@@ -70,10 +71,10 @@ export function OnboardingPage() {
   // The automation moves cases in the background, so the desk refreshes while it is open.
   useEffect(() => {
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible' && !open && !settings) void reload()
+      if (document.visibilityState === 'visible' && !settings) void reload()
     }, 10_000)
     return () => clearInterval(timer)
-  }, [reload, open, settings])
+  }, [reload, settings])
   if (!data)
     return error ? (
       <div role="alert">
@@ -249,7 +250,9 @@ export function OnboardingPage() {
                     <td data-label="Stage">
                       <StateBadge row={r} />
                       {r.error && <small className="error-text">{r.error}</small>}
-                      {r.linkPending && !r.error && <small>Link not sent yet</small>}
+                      {r.linkPending && r.state !== 'Invited' && !r.error && (
+                        <small>Link not sent yet</small>
+                      )}
                     </td>
                     <td data-label="What’s next" className="wrap">
                       {nextStep(r)}

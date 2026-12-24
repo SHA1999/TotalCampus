@@ -5,7 +5,7 @@ import { Thread } from './inbox/Thread'
 import { CallPopup } from './inbox/CallPopup'
 import { pretty } from '@campus/workspace/lib/format'
 import { useSearchParams } from 'next/navigation'
-import { Button } from '@campus/ui'
+import { Button, useConfirmation } from '@campus/ui'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { RecordsPage } from '@campus/workspace/features/records/RecordsPage'
 import { Editor } from '@campus/workspace/features/admissions/EnquiryEditor'
@@ -115,6 +115,7 @@ function LeadList({ section }: { section: 'Leads' | 'Follow-ups' }) {
 function LeadRecord({ lead, section }: { lead: string; section: string }) {
   const { open } = useWorkspace()
   const [editing, setEditing] = useState<Enquiry>()
+  const { ask, confirmation } = useConfirmation()
   const [winning, setWinning] = useState(false)
   const [winError, setWinError] = useState('')
   const {
@@ -161,6 +162,13 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
   const pending = !admitted && deals.some((d) => d.stage === 'Won')
   // Win opens the admission case; the student is created there, never from Edit lead.
   const win = async () => {
+    const yes = await ask({
+      title: `Win ${e.student}?`,
+      description:
+        'This marks the deal as won and opens the admission case, where the form, documents and fee are collected. No student is created yet.',
+      action: 'Mark as won',
+    })
+    if (!yes) return
     setWinning(true)
     setWinError('')
     try {
@@ -264,6 +272,7 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
         </div>
       </header>
       {failure && <div role="alert">{failure}</div>}
+      {confirmation}
       {winError && <div role="alert">{winError}</div>}
       {pending && (
         <p className="crm-hint">

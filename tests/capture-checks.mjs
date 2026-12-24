@@ -86,6 +86,8 @@ export async function captureTests({ t, call, read, a, b, url, db, scoped, sql }
       await fails(404, call('public/enquiries/elm'))
       const closed = await ok(call('public/enquiries/maple'))
       assert.equal(closed.open, false)
+      // The thank-you page offers the full application only when the school takes them.
+      assert.equal(typeof closed.applications, 'boolean')
       await fails(409, post('public/enquiries/maple', enquiry()), /closed/)
       const settings = (await read(a)).crm.capture
       await ok(

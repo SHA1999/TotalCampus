@@ -416,7 +416,7 @@ export function OnboardPage({ school }: { school: string }) {
                 <input name="ps-board" maxLength={40} defaultValue={v.previousSchool.board} />
               </label>
             </div>
-            <h2>Documents</h2>
+            {c.requirements.length > 0 && <h2>Documents</h2>}
             <div className="onboard-documents">
               {c.requirements.map((r) => (
                 <div key={r.id} className="onboard-document">

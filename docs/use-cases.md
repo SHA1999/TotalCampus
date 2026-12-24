@@ -232,6 +232,11 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** Two admissions counsellors. **Where:** CRM → **Leads** → the lead → **Edit lead**.
 **Example:** Both open Dev Rao's lead. One adds the city and the other the relationship, and both changes are kept. When both change the city, the second counsellor is told, keeps what they typed, and saves again to use it.
 
+### CRM-34 Close a lead by losing its deal, and reopen it
+
+**Who:** Admissions counsellor. **Where:** CRM → **Deals** → **Edit deal**.
+**Example:** Rohan Pillai's family chooses a school nearer home. The counsellor sets the deal to **Lost** with the reason. The lead closes as Lost with the same reason, so it leaves the call list and counts in the reports. When the family returns, moving the deal back to **Qualified** reopens the lead as Contacted.
+
 ## ERP: students and guardians
 
 ### STU-01 Correct a student’s name and date of birth
@@ -924,7 +929,7 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 ### ONB-08 Win a walk-in family and fill in the form with them
 
 **Who:** Admissions counsellor. **Where:** the lead → **Win** → **Open admission case** → **Fill in with the family**.
-**Example:** Sara Thomas's father walks in. The counsellor presses **Win** on her lead, which makes a won deal and opens her admission case. Because he is at the counter, the counsellor chooses **Fill in with the family**: the form opens in a new tab without a code by SMS, already filled from the lead. They upload the birth certificate together and send it, and the case shows who opened the form.
+**Example:** Sara Thomas's father walks in. The counsellor presses **Win** on her lead and confirms, which makes a won deal and opens her admission case. Because he is at the counter, the counsellor chooses **Fill in with the family**: the form opens in a new tab without a code by SMS, already filled from the lead. They upload the birth certificate together and send it, and the case shows who opened the form.
 
 ## Team access and sign-in
 

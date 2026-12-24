@@ -260,6 +260,8 @@ export type OnboardingRow = {
   missingDocuments: string[]
   // Documents sent and not yet decided by staff or by an automatic check.
   toVerify: number
+  // Admitted, but no class section has a place for the student yet.
+  unplaced: boolean
   created: string
   updated: string
 }

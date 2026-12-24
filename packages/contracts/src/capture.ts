@@ -28,7 +28,14 @@ export const capturedLead = z
     path: ['phone'],
   })
 export type CapturedLead = z.input<typeof capturedLead>
-export type CaptureForm = { school: string; open: boolean; grades: number[]; intro: string }
+export type CaptureForm = {
+  school: string
+  open: boolean
+  grades: number[]
+  intro: string
+  // The school also takes full applications online right now.
+  applications: boolean
+}
 export type CaptureSettings = {
   version: number
   open: boolean

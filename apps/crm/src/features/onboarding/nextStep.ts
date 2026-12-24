@@ -31,7 +31,7 @@ export function nextStep(r: OnboardingRow): string {
     case 'Activating':
       return 'Creating the student record'
     case 'Completed':
-      return 'Nothing left to do'
+      return r.unplaced ? 'Give the student a section in ERP' : 'Nothing left to do'
     default:
       return 'Closed'
   }
@@ -53,8 +53,8 @@ export function stageOf(state: OnboardingRow['state']) {
 
 const events: Record<string, string> = {
   'Started: lead.won': 'Admission case opened',
-  'link.opened': 'The family opened the form',
-  'application.saved': 'The family started the form',
+  'link.opened': 'The form was opened',
+  'application.saved': 'The form was started',
   'application.submitted': 'Form and documents sent to the school',
   'verification.passed': 'Automatic checks passed',
   'verification.exceptions': 'Automatic checks found something for staff to look at',

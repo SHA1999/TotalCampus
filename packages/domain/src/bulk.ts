@@ -4,6 +4,7 @@ import type { Command } from '@campus/contracts'
 import { event, invalid, Problem } from './base'
 import { communicate } from './communicate'
 import { mailProvider } from './accounts'
+import { loseDeal } from './managePipeline'
 
 const leadList = (ids: string[]) =>
   sql`${sql.param([...new Set(ids.map((i) => i.toLowerCase()))])}::uuid[]`
@@ -26,6 +27,7 @@ export async function bulkStage(tx: Tx, c: Extract<Command, { action: 'bulkStage
     else {
       await tx.execute(sql`UPDATE campus.enquiries SET stage=${c.stage},lost_reason=${lost ? c.lostReason : ''},
         follow_up=CASE WHEN ${lost} THEN NULL ELSE follow_up END,version=version+1,updated=now() WHERE id=${id}`)
+      if (lost) await loseDeal(tx, id, c.lostReason)
       await event(
         tx,
         id,

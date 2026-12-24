@@ -25,7 +25,7 @@ import { IdCardView } from './IdCardView'
 
 type Step = OnboardingAction['action']
 const labels: Record<Step, string> = {
-  approve: 'Approve and ask for the fee',
+  approve: 'Approve this admission',
   corrections: 'Send back for corrections',
   resolve: 'Mark a check as reviewed',
   concession: 'Set a concession',
@@ -577,7 +577,7 @@ export function CaseDialog({
                       <p className="full finance-copy">
                         {unverified.length
                           ? `Verify first: ${unverified.map((r) => r.name).join(', ')}.`
-                          : 'The family then gets the payment link. With no fee the student is created at once.'}
+                          : 'If this class has an admission fee, the family is asked for it next. With no fee the student is created at once.'}
                       </p>
                     )}
                     {step === 'resend' && (
@@ -681,7 +681,8 @@ export function CaseDialog({
                 ))}
                 {c.messages.map((x) => (
                   <p key={x.id}>
-                    {x.purpose} by {x.channel} · {x.status}
+                    {x.purpose} {x.channel === 'By hand' ? 'by hand' : `by ${x.channel}`} ·{' '}
+                    {x.status}
                     {x.detail && ` · ${x.detail}`} · {when(x.created)}
                   </p>
                 ))}

@@ -149,7 +149,7 @@ Each check is a function with the case and its documents, returning Pass, Fail o
 | Duplicate student | An existing student has the same name and birth date, or the same first name and a guardian with the same phone |
 | Provider | A requirement marked Provider is sent to the configured verification provider. The demo provider is a deterministic sandbox in `integrations/kyc.ts`: identity numbers ending in `0000` fail. A real provider plugs in behind the same interface. |
 
-All Pass → `verification.passed`. Any Fail or Review → `verification.exceptions`, and the Review task lists each exception. Staff decide per document: **Verify**, **Reject** (with a reason, the requirement stays unmet) or **Ask for a correction** (with a reason). **Send back for corrections** moves the case to Corrections and messages the family. **Approve and ask for the fee** needs every mandatory requirement Verified and every exception resolved or overridden with a note.
+All Pass → `verification.passed`. Any Fail or Review → `verification.exceptions`, and the Review task lists each exception. Staff decide per document: **Verify**, **Reject** (with a reason, the requirement stays unmet) or **Ask for a correction** (with a reason). **Send back for corrections** moves the case to Corrections and messages the family. **Approve this admission** needs every mandatory requirement Verified and every exception resolved or overridden with a note.
 
 ## 1.8 Event contracts
 
@@ -289,7 +289,7 @@ For a family at the counter, open the case and choose **Fill in with the family*
 
 ## 2.4 Review a case
 
-Open a case from the dashboard. For each document choose **View**, then **Verify** or **Ask to fix** with a reason the family will see. Exceptions that need a person's look are cleared with **Mark a check as reviewed** (a possible duplicate student needs a CRM Manager or Admin). When every mandatory document is verified choose **Approve and ask for the fee**. To return the case to the family choose **Send back for corrections**. Counsellors can set a concession up to the limit in settings; larger ones need a manager.
+Open a case from the dashboard. For each document choose **View**, then **Verify** or **Ask to fix** with a reason the family will see. Exceptions that need a person's look are cleared with **Mark a check as reviewed** (a possible duplicate student needs a CRM Manager or Admin). When every mandatory document is verified choose **Approve this admission**. To return the case to the family choose **Send back for corrections**. Counsellors can set a concession up to the limit in settings; larger ones need a manager.
 
 ## 2.5 Fix a failed step
 

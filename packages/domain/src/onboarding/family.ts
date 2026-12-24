@@ -154,12 +154,12 @@ export async function sessionCase(tx: Tx, school: string, session: string, lock 
 const stateMessage: Record<string, string> = {
   Invited: 'Check the details we already have, add the rest and upload the documents.',
   Collecting: 'Check the details we already have, add the rest and upload the documents.',
-  Verifying: 'Thank you. We are checking the documents now.',
-  Review: 'Thank you. The admissions team is reviewing the documents.',
+  Verifying: 'Thank you. The school has your form and is checking it.',
+  Review: 'Thank you. The admissions team is reviewing your form.',
   Corrections:
     'Some details need attention. See the notes below, update them and send the form again.',
   AwaitingPayment:
-    'The documents are verified. Pay the admission fee online below, or at the school office by cash, UPI, cheque or bank transfer.',
+    'Your form is approved. Pay the admission fee online below, or at the school office by cash, UPI, cheque or bank transfer.',
   CreatingStudent: 'Payment received. We are creating the student record.',
   Activating: 'Payment received. We are setting up the portal accounts.',
   Completed: 'Admission complete. Welcome to the school.',
@@ -241,7 +241,10 @@ export async function familyCase(tx: Tx, school: string, session: string): Promi
             parentSignIn: `Sign in to the parent portal with the mobile number ending ${c.phone.slice(-4)} and a one-time code.`,
           }
         : null,
-    message: stateMessage[c.state] ?? '',
+    message:
+      requirements.length || !['Invited', 'Collecting'].includes(c.state)
+        ? (stateMessage[c.state] ?? '')
+        : 'Check the details we already have and add the rest.',
   }
 }
 

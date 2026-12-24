@@ -8,6 +8,7 @@ import {
 } from '@campus/contracts'
 import { byAutomation } from './history'
 import { invalid, Problem, event, requireAccess, writable, missing } from './base'
+import { loseDeal } from './managePipeline'
 
 export async function create(tx: Tx, input: Draft) {
   await writable(tx, false)
@@ -86,6 +87,7 @@ export async function edit(tx: Tx, key: string, input: Edit, direct = false) {
  source=${e.source},follow_up=${admitting || lost ? null : e.followUp},note=${e.note},stage=${e.stage},lost_reason=${reason},
  referred_by=coalesce(${e.referredBy ?? null},referred_by),version=version+1,updated=now()
  WHERE id=${id}`)
+  if (lost && old.stage !== 'Lost') await loseDeal(tx, id, reason)
   if (admitting) {
     // Only the student import comes here. Those students are already at the school, so no admission
     // fee is raised. A new family pays theirs in the admission case.

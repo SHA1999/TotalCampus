@@ -58,7 +58,10 @@ export async function checkCaptureKey(tx: Tx, school: string, key: string) {
 export async function captureForm(tx: Tx, school: string): Promise<CaptureForm> {
   const [form] = (await tx.execute(sql`SELECT * FROM campus.capture_form(${school})`)).rows
   if (!form) throw missing()
-  return form as unknown as CaptureForm
+  // The thank-you page offers the full application only while the school takes applications.
+  const [admissions] = (await tx.execute(sql`SELECT open FROM campus.admission_form(${school})`))
+    .rows
+  return { ...form, applications: !!admissions?.open } as unknown as CaptureForm
 }
 
 // The public form only says the enquiry arrived, never whether the family was already known.

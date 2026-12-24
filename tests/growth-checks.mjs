@@ -497,5 +497,41 @@ export async function growthTests({ t, call, read, a, b, worker, db, scoped, sql
     await fails(403, call('crm/reports', await member('report-hr', 'HR User')))
     await fails(400, call('crm/reports?period=week', a))
     await fails(400, call('crm/reports?owner=' + encodeURIComponent("x' OR 1=1"), a))
+
+    // A lead and its deal close together, whichever side is lost, and reopen from the deal.
+    const paired = await add()
+    const pair = async () => {
+      const now = await read(a)
+      return [
+        now.enquiries.find((x) => x.id === paired.id),
+        now.crm.deals.find((d) => d.lead === paired.id),
+      ]
+    }
+    const dealAt = async (stage, reason = '') => {
+      const [, d] = await pair()
+      await ok(
+        crm(a, {
+          action: 'deal',
+          lead: paired.id,
+          title: 'Paired',
+          amount: 100,
+          due: '2030-01-31',
+          probability: 50,
+          stage,
+          reason,
+          ...(d && { id: d.id, revision: d.revision }),
+        }),
+      )
+    }
+    await dealAt('Qualified')
+    await dealAt('Lost', 'Fees too high')
+    let [pairedLead, pairedDeal] = await pair()
+    assert.deepEqual([pairedLead.stage, pairedLead.lostReason], ['Lost', 'Fees too high'])
+    await dealAt('Qualified')
+    ;[pairedLead] = await pair()
+    assert.deepEqual([pairedLead.stage, pairedLead.lostReason], ['Contacted', ''])
+    await ok(move(pairedLead, 'Lost', { lostReason: 'Moved away' }))
+    ;[pairedLead, pairedDeal] = await pair()
+    assert.deepEqual([pairedDeal.stage, pairedDeal.reason], ['Lost', 'Moved away'])
   })
 }

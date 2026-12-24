@@ -81,6 +81,7 @@ export function PipelineFields({ model }: { model: EditorModel }) {
             <label className="full">
               Reason for loss
               <input name="reason" required defaultValue={deal?.reason} />
+              <small>The lead is closed as Lost with this reason.</small>
             </label>
           )}
         </>

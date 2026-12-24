@@ -3,6 +3,11 @@ import { event, missing, invalid, Problem } from './base'
 import { type Command } from '@campus/contracts'
 import { conflict } from './conflict'
 
+// Closes the open deal of a lead that was lost. A won deal stays: its admission case decides.
+export const loseDeal = (tx: Tx, lead: string, reason: string) =>
+  tx.execute(sql`UPDATE campus.deals SET stage='Lost',probability=0,reason=${reason},revision=revision+1
+    WHERE lead=${lead} AND stage NOT IN ('Won','Lost')`)
+
 export async function managePipeline(
   tx: Tx,
   c: Extract<Command, { action: 'deal' | 'task' | 'toggle' }>,
@@ -10,12 +15,17 @@ export async function managePipeline(
   switch (c.action) {
     case 'deal': {
       if (c.stage === 'Lost' && !c.reason) throw invalid('Enter a reason for the lost deal.')
+      // Serialize conversion with concurrent submissions and admission of this lead.
+      const [lead] = (
+        await tx.execute(sql`SELECT stage FROM campus.enquiries WHERE id=${c.lead} FOR UPDATE`)
+      ).rows
+      if (!lead) throw missing()
+      const [before] = (
+        await tx.execute(
+          sql`SELECT stage FROM campus.deals WHERE lead=${c.lead} AND id=${c.id ?? null}`,
+        )
+      ).rows
       if (!c.id) {
-        // Serialize conversion with concurrent submissions and admission of this lead.
-        const [lead] = (
-          await tx.execute(sql`SELECT stage FROM campus.enquiries WHERE id=${c.lead} FOR UPDATE`)
-        ).rows
-        if (!lead) throw missing()
         if (lead.stage === 'Admitted')
           throw new Problem(409, 'This student has already been admitted.')
         if ((await tx.execute(sql`SELECT FROM campus.deals WHERE lead=${c.lead}`)).rowCount)
@@ -34,6 +44,17 @@ export async function managePipeline(
           )
       if (!result.rowCount) throw conflict()
       await event(tx, c.lead, 'Deal · ' + c.stage)
+      // A lead has one deal, so both close and reopen together.
+      if (c.stage === 'Lost' && !['Admitted', 'Lost'].includes(String(lead.stage))) {
+        await tx.execute(sql`UPDATE campus.enquiries SET stage='Lost',lost_reason=${c.reason},follow_up=NULL,
+          version=version+1,updated=now() WHERE id=${c.lead}`)
+        await event(tx, c.lead, 'Stage changed to Lost · ' + c.reason)
+      }
+      if (c.stage !== 'Lost' && lead.stage === 'Lost' && (!before || before.stage === 'Lost')) {
+        await tx.execute(sql`UPDATE campus.enquiries SET stage='Contacted',lost_reason='',follow_up=${c.due},
+          version=version+1,updated=now() WHERE id=${c.lead}`)
+        await event(tx, c.lead, 'Stage changed to Contacted · deal reopened')
+      }
       return result.rows[0]
     }
     case 'task': {
