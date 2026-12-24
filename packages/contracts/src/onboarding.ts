@@ -204,6 +204,8 @@ export const onboardingAction = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('share'), version }),
   // Staff fill in the form with a family at the office, after checking who they are in person.
   z.strictObject({ action: z.literal('fill_in'), version }),
+  // The class section the student joins. Null lets the system pick one with room.
+  z.strictObject({ action: z.literal('place'), version, section: id.nullable() }),
   z.strictObject({ action: z.literal('activation'), version }),
   z.strictObject({ action: z.literal('retry'), version }),
   // A fee received at the school office. It is held as an advance, like an online payment.
@@ -238,6 +240,18 @@ export const documentDecision = z.strictObject({
 })
 export type DocumentDecision = z.input<typeof documentDecision>
 export const startOnboarding = z.strictObject({ lead: id })
+// A family who walks in asking for admission. The desk opens the case on the spot;
+// the lead behind it is made for them, so every admission still has one case.
+export const walkInAdmission = z.strictObject({
+  id,
+  student: name,
+  guardian: name,
+  phone: mobile,
+  email: email.default(''),
+  grade: gradeNumber,
+  section: id.nullable().default(null),
+})
+export type WalkInAdmission = z.input<typeof walkInAdmission>
 
 export type OnboardingRow = {
   id: string
@@ -364,6 +378,11 @@ export type OnboardingCase = OnboardingRow & {
   admissionNo: string | null
   idCard: IdCard | null
   ended: string
+  // Where the family came from: a lead, or the admissions desk.
+  origin: 'Lead' | 'Desk'
+  // The class section staff chose, and the sections of the case's year and class.
+  section: string | null
+  sections: { id: string; name: string; seats: number; filled: number }[]
   version: number
   requirements: DocumentRequirement[]
   documents: CaseDocument[]

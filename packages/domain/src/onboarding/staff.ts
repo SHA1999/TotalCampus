@@ -5,6 +5,8 @@ import {
   onboardingSettingsCommand,
   requirementCommand,
   startOnboarding,
+  walkInAdmission,
+  classTitle,
   id as validId,
   type CaseCheck,
   type CaseDocument,
@@ -33,7 +35,8 @@ import {
   workflowTimeline,
   type Instance,
 } from '../workflow'
-import { connectedChannels, queueMessage } from './actions'
+import { create as createLead } from '../admissions'
+import { connectedChannels, createCase, queueMessage } from './actions'
 import { recordOfficePayment } from './office'
 import { admissionNumber, caseOf, ended, pad, requirementsFor, rupees, settingsOf } from './common'
 import { onboardingWorkflow } from './definition'
@@ -204,6 +207,7 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     if (['Invited', 'Collecting', 'Corrections', 'AwaitingPayment'].includes(c.state))
       actions.push('resend', 'share')
     if (['Invited', 'Collecting', 'Corrections'].includes(c.state)) actions.push('fill_in')
+    if (beforeStudent) actions.push('place')
     if (instance.status === 'Failed') actions.push('retry')
     if (c.state === 'Completed') actions.push('activation')
   }
@@ -236,6 +240,9 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     admissionNo: c.admission_no ? admissionNumber(c.admission_no) : null,
     idCard: c.id_card as OnboardingCase['idCard'],
     ended: c.ended,
+    origin: c.origin,
+    section: c.section_id,
+    sections: await sectionsFor(tx, c),
     version: c.version,
     requirements: await requirementsFor(tx, c),
     documents,
@@ -246,6 +253,86 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     timeline: await workflowTimeline(tx, instance),
     actions,
   }
+}
+
+// The class sections a case can place its student in, with how full each is.
+async function sectionsFor(tx: Tx, c: { year: number; grade: number }) {
+  return (
+    await tx.execute(sql`SELECT s.id,s.name,s.capacity AS seats,count(p.*)::int AS filled FROM campus.sections s
+      LEFT JOIN campus.placements p ON (p.school_id,p.section_id)=(s.school_id,s.id)
+      WHERE s.year=${c.year} AND s.grade=${c.grade} GROUP BY s.school_id,s.id ORDER BY s.name`)
+  ).rows as unknown as OnboardingCase['sections']
+}
+
+// A family at the desk: make the lead for them, open the case straight away and win it,
+// so the walk-in follows the same single admission case as every other route.
+export async function admitWalkIn(tx: Tx, input: unknown) {
+  await need(tx, 'staff')
+  const w = walkInAdmission.parse(input)
+  const [done] = (await tx.execute(sql`SELECT origin FROM campus.onboardings WHERE id=${w.id}`))
+    .rows
+  if (done) return { id: w.id, existing: false }
+  // Two people at the desk can enter the same family at once; one of them waits here.
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtext('walk-in:'||campus.school_ctx()||':'||${w.phone}))`,
+  )
+  // A family that already enquired keeps its lead, and its case if it has one.
+  const [twin] = (
+    await tx.execute(sql`SELECT e.id,e.stage,o.id IS NOT NULL AS has_case FROM campus.enquiries e
+      LEFT JOIN campus.onboardings o ON o.id=e.id AND o.state NOT IN ('Cancelled','Rejected')
+      WHERE e.phone=${w.phone} AND lower(e.student)=lower(${w.student}) AND e.stage<>'Lost'
+      ORDER BY e.stage='Admitted',o.id IS NULL,e.created DESC LIMIT 1`)
+  ).rows
+  if (twin?.stage === 'Admitted')
+    throw new Problem(409, `${w.student} is already admitted. Find the student under Students.`)
+  if (twin) {
+    const lead = String(twin.id)
+    if (!twin.has_case) {
+      const [old] = (await tx.execute(sql`SELECT state FROM campus.onboardings WHERE id=${lead}`))
+        .rows
+      if (old)
+        throw new Problem(
+          409,
+          `${w.student} has an admission case that was cancelled or rejected. Find it under Admissions → Closed.`,
+        )
+      await createCase(tx, lead, 'Desk')
+      if (w.section) await chooseSection(tx, lead, w.section)
+      await winLead(tx, lead)
+    }
+    return { id: lead, existing: true }
+  }
+  await createLead(tx, {
+    id: w.id,
+    student: w.student,
+    guardian: w.guardian,
+    phone: w.phone,
+    grade: w.grade,
+    source: 'Walk-in',
+    note: 'Came to the admissions desk.',
+    ...(w.email ? { email: w.email } : {}),
+  })
+  await createCase(tx, w.id, 'Desk')
+  if (w.section) await chooseSection(tx, w.id, w.section)
+  await winLead(tx, w.id)
+  return { id: w.id, existing: false }
+}
+
+async function chooseSection(tx: Tx, id: string, section: string | null) {
+  const c = await caseOf(tx, id)
+  if (section) {
+    const [s] = (
+      await tx.execute(sql`SELECT s.name,s.capacity-(SELECT count(*) FROM campus.placements p
+          WHERE (p.school_id,p.section_id)=(s.school_id,s.id)) AS room
+        FROM campus.sections s WHERE s.id=${section} AND s.year=${c.year} AND s.grade=${c.grade}`)
+    ).rows
+    if (!s) throw new Problem(409, `Choose a section of ${classTitle(c.grade)} for ${c.year}.`)
+    if (Number(s.room) <= 0)
+      throw new Problem(409, `Section ${String(s.name)} is full. Choose another.`)
+  }
+  await tx.execute(
+    sql`UPDATE campus.onboardings SET section_id=${section},version=version+1,updated=now() WHERE id=${id}`,
+  )
+  return c
 }
 
 // Starts onboarding for a lead with a won deal, for example one won before onboarding existed.
@@ -481,6 +568,32 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
         link: linkUrl(r.school, c) + '#s=' + familySession(r.school, id, c.link_version),
         office: true,
       }
+    }
+    case 'place': {
+      if (
+        ![
+          'Invited',
+          'Collecting',
+          'Verifying',
+          'Review',
+          'Corrections',
+          'AwaitingPayment',
+        ].includes(c.state)
+      )
+        throw new Problem(409, 'The student is already being created.')
+      await chooseSection(tx, id, a.section)
+      const [s] = (
+        await tx.execute(sql`SELECT name FROM campus.sections WHERE id=${a.section ?? null}::uuid`)
+      ).rows
+      await recordHistory(
+        tx,
+        instance,
+        'Manual',
+        s
+          ? `Section ${String(s.name)} chosen for the student`
+          : 'Section left for the system to pick',
+      )
+      return { ok: true }
     }
     case 'share': {
       if (!['Invited', 'Collecting', 'Corrections', 'AwaitingPayment'].includes(c.state))

@@ -32,6 +32,7 @@ import {
   saveOnboardingSettings,
   saveRequirement,
   startOnboardingFor,
+  admitWalkIn,
   submitFamilyApplication,
   uploadFamilyDocument,
   verifyLink,
@@ -58,6 +59,12 @@ export class OnboardingController {
   }
   @Post('onboarding/start') start(@Headers('authorization') auth: string, @Body() body: unknown) {
     return run(auth, (tx) => startOnboardingFor(tx, body))
+  }
+  @Post('onboarding/walk-in') walkIn(
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => admitWalkIn(tx, body))
   }
   @Get('onboarding-settings') settings(@Headers('authorization') auth: string) {
     return run(auth, onboardingSettings)

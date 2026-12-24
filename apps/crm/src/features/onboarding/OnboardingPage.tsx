@@ -2,7 +2,7 @@
 import dynamic from 'next/dynamic'
 import { Person } from '@campus/workspace/features/photos/Photos'
 import { useEffect, useState } from 'react'
-import { Play, Search, Settings2, X } from 'lucide-react'
+import { Play, Search, Settings2, UserPlus, X } from 'lucide-react'
 import {
   classTitle,
   classLabel,
@@ -24,6 +24,9 @@ import './onboarding.css'
 const CaseDialog = dynamic(() => import('./CaseDialog').then((m) => m.CaseDialog), {
   loading: () => <LoadingOverlay />,
 })
+const WalkInDialog = dynamic(() => import('./WalkInDialog').then((m) => m.WalkInDialog), {
+  loading: () => <LoadingOverlay />,
+})
 const OnboardingSettingsDialog = dynamic(
   () => import('./OnboardingSettingsDialog').then((m) => m.OnboardingSettingsDialog),
   { loading: () => <LoadingOverlay /> },
@@ -35,7 +38,7 @@ const empty: Record<string, string> = {
   'Payment due': 'No admission fee is waiting to be paid.',
   Admitted: 'No admissions are finished yet.',
   Closed: 'No cases were cancelled or rejected.',
-  All: 'No admission cases yet. Open a lead and choose Win to start one.',
+  All: 'No admission cases yet. Open a lead and choose Win, or admit a walk-in family.',
 }
 const views: Record<string, (r: OnboardingRow) => boolean> = {
   'Needs action': (r) =>
@@ -60,6 +63,7 @@ export function OnboardingPage() {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<string>()
   const [settings, setSettings] = useState(false)
+  const [walkIn, setWalkIn] = useState(false)
   const [starting, setStarting] = useState('')
   const [problem, setProblem] = useState('')
   const { setNotice, toast } = useNotice()
@@ -147,11 +151,18 @@ export function OnboardingPage() {
             them, the fee is paid, and the student record is created.
           </p>
         </div>
-        {data.canConfigure && (
+        {(data.canWrite || data.canConfigure) && (
           <div className="finance-actions">
-            <Button onClick={() => setSettings(true)}>
-              <Settings2 size={16} /> Onboarding settings
-            </Button>
+            {data.canWrite && (
+              <Button onClick={() => setWalkIn(true)}>
+                <UserPlus size={16} /> Admit a walk-in
+              </Button>
+            )}
+            {data.canConfigure && (
+              <Button variant="secondary" onClick={() => setSettings(true)}>
+                <Settings2 size={16} /> Onboarding settings
+              </Button>
+            )}
           </div>
         )}
       </header>
@@ -273,6 +284,21 @@ export function OnboardingPage() {
           close={() => setOpen(undefined)}
           changed={(message) => {
             setNotice(message)
+            void reload()
+          }}
+        />
+      )}
+      {walkIn && (
+        <WalkInDialog
+          close={() => setWalkIn(false)}
+          opened={(id, existing) => {
+            setWalkIn(false)
+            setNotice(
+              existing
+                ? 'This family already enquired, so their admission case is opened.'
+                : 'Admission case opened. Fill in the form with the family.',
+            )
+            setOpen(id)
             void reload()
           }}
         />

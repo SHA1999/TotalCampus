@@ -40,9 +40,11 @@ const labels: Record<Step, string> = {
   resume: 'Resume the automation',
   move: 'Move to another stage',
   record_payment: 'Record a payment received at the office',
+  place: 'Choose the class section',
 }
 // Copy link and Send link have their own buttons.
-const linkSteps = ['share', 'resend', 'fill_in']
+// So does the class section.
+const linkSteps = ['share', 'resend', 'fill_in', 'place']
 // The steps that move an admission forward open by themselves, in this order.
 // Everything else, above all ending the case, is only ever a deliberate choice.
 const forward: Step[] = ['retry', 'record_payment', 'approve', 'activation', 'resume']
@@ -150,7 +152,9 @@ export function CaseDialog({
             ? 'Payment recorded'
             : body.action === 'resend'
               ? 'New link sent'
-              : 'Case updated',
+              : body.action === 'place'
+                ? 'Section saved'
+                : 'Case updated',
       )
       await load()
     } catch (err) {
@@ -396,6 +400,36 @@ export function CaseDialog({
             {c.idCard && <IdCardView card={c.idCard} />}
           </div>
           <div className="record-step">
+            {c.actions.includes('place') && (
+              <section aria-label="Class section" className="onboarding-section">
+                <strong>Class section</strong>
+                <p className="finance-copy">
+                  {c.sections.length
+                    ? `The student joins this section of ${classTitle(c.grade)} when the admission is complete.`
+                    : `${classTitle(c.grade)} has no sections in ${c.year} yet. Add one under Classes, or place the student by hand later.`}
+                </p>
+                <Select
+                  key={c.version}
+                  label="Section the student joins"
+                  disabled={saving || !c.sections.length}
+                  defaultValue={c.section ?? 'any'}
+                  options={[
+                    { value: 'any', label: 'Any section with room' },
+                    ...c.sections.map((x) => ({
+                      value: x.id,
+                      label: `Section ${x.name} · ${x.filled} of ${x.seats} filled${x.filled >= x.seats && x.id !== c.section ? ' (full)' : ''}`,
+                    })),
+                  ]}
+                  onChange={(value) =>
+                    void run({
+                      action: 'place',
+                      version: c.version,
+                      section: value === 'any' ? null : value,
+                    })
+                  }
+                />
+              </section>
+            )}
             {c.actions.includes('share') && (
               <section aria-label="Family link" className="onboarding-section onboarding-share">
                 <strong>Family’s form link</strong>
@@ -489,7 +523,9 @@ export function CaseDialog({
                                       posted: text('posted'),
                                       amount: toPaise(text('amount')),
                                     }
-                                  : { action: step, version }
+                                  : step === 'place'
+                                    ? { action: step, version, section: null }
+                                    : { action: step, version }
                   await run(body)
                 }}
               >

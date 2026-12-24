@@ -423,4 +423,57 @@ export default function onboardingUseCases(useCase) {
         .waitFor()
     },
   )
+  useCase(
+    'ONB-09',
+    'Admit a walk-in family at the desk into the section staff choose',
+    async ({ openTab, call }) => {
+      const name = 'Dev Malhotra'
+      const admin = (await call('demo', null, { school: 'maple' })).data.token
+      // A section of Class 4 for each year the case could be for.
+      for (const y of [year - 1, year]) {
+        const made = await call('erp/sections', admin, {
+          id: randomUUID(),
+          grade: 4,
+          year: y,
+          name: 'WB',
+          capacity: 30,
+        })
+        assert.equal(made.status, 201, JSON.stringify(made.data))
+      }
+      const tab = await desk(openTab)
+      const { page, dialog, press, choose } = tab
+      // No lead first: the family is at the desk, so staff open the case straight away.
+      await press('Admit a walk-in')
+      await dialog.getByLabel('Student name').fill(name)
+      await choose(dialog, 'Class', 'Class 4')
+      await dialog.getByLabel('Parent or guardian').fill('Ritu Malhotra')
+      await dialog.getByLabel('Mobile number').fill('9833300091')
+      await press('Open admission case')
+      await dialog.getByText(/opened at the desk/).waitFor({ timeout: 20_000 })
+      await dialog.getByText(name).first().waitFor()
+      // Staff choose the class section the student joins.
+      await choose(dialog, 'Section the student joins', 'Section WB · 0 of 30 filled')
+      await dialog.getByText('Section WB chosen for the student').waitFor({ timeout: 20_000 })
+      // Then they fill in the form with the family, already named from the desk.
+      const [form] = await Promise.all([
+        page.context().waitForEvent('page'),
+        press('Fill in with the family'),
+      ])
+      await form.waitForLoadState()
+      const fields = form.getByRole('form', { name: 'Admission form' })
+      await fields.waitFor({ timeout: 20_000 })
+      assert.equal(await fields.getByLabel('Full name').first().inputValue(), name)
+      await form.close()
+      // The same family entered again opens the same case, not a second one.
+      await page.keyboard.press('Escape')
+      await tab.closed()
+      await press('Admit a walk-in')
+      await dialog.getByLabel('Student name').fill(name)
+      await choose(dialog, 'Class', 'Class 4')
+      await dialog.getByLabel('Parent or guardian').fill('Ritu Malhotra')
+      await dialog.getByLabel('Mobile number').fill('9833300091')
+      await press('Open admission case')
+      await page.getByText('This family already enquired').first().waitFor({ timeout: 20_000 })
+    },
+  )
 }

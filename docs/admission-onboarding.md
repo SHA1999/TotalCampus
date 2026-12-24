@@ -52,7 +52,8 @@ Policy differences from upstream are listed under 1.12.
     - A message goes by the first channel that works, in the school's order. Without one it waits under **Tasks → Needs sending**. See [messaging](messaging.md). A case whose link has not been opened, copied or sent shows **Link not sent yet** and sits under **Needs action**; the dashboard warns when no channel is connected. **Send link** refuses when no connector is set up instead of pretending to send.
     - **Always review** (`always_review`) is now on by default: a person verifies every case before the fee is asked, even when every check passes.
     - Accounts or Admin can **Record a payment received at the office** (Cash, UPI, Cheque or Bank transfer, with a reference except for cash, the full fee, a date on or before today). It posts a normal fee receipt to Fee advances (2300) through the same code as an online payment, links it on `onboardings.receipt_id`, closes the open online order so the family cannot pay twice, and raises `payment.captured` with the receipt in the dedupe key. Student creation then applies that advance to the admission bill exactly as for an online payment, and the bill payment carries the real method and reference. A request ID makes a retried form submit safe.
-13. **One student per case, enforced by the database.** `onboardings.student_id` is unique and set in the same transaction as the enrolment. The enrolment's unique `enquiry_id` already prevents a second student for the same lead, so a repeated payment event or a retried job finds the student and continues.
+13. **Admission at the desk (066).** A family who walks in gets a case on the spot from **Admissions → Admit a walk-in**, with no lead to create by hand. Behind it the system still makes a lead (source Walk-in, the same id as the case) and a won "Admission" deal, so Deals, reports and the one-case rule hold for every route. The case row is written in the same request and marked `origin='Desk'`, so staff can go on at once; nothing is sent to the family. Entering a family that already enquired (same mobile and student name) opens their lead's case instead of a second one, and two people entering the same family at once are serialised by a lock on the mobile number. Any open case can name the class section the student joins (`onboardings.section_id`); a full section or one of another class or year is refused, and if the chosen section fills up before the student is created, the student joins the emptiest section with room and the history says so.
+14. **One student per case, enforced by the database.** `onboardings.student_id` is unique and set in the same transaction as the enrolment. The enrolment's unique `enquiry_id` already prevents a second student for the same lead, so a repeated payment event or a retried job finds the student and continues.
 
 ## 1.4 The onboarding workflow
 
@@ -178,8 +179,9 @@ Staff (session token, CRM admissions roles):
 | --- | --- | --- |
 | GET /onboarding | Admissions readers | Dashboard metrics and the case list with queue filters |
 | GET /onboarding/:id | Admissions readers | Case, documents, checks, fee, tasks and the full timeline |
-| POST /onboarding/start | Admissions staff | `{ lead }`: start for a lead that already has a Won deal |
-| POST /onboarding/:id | Admissions staff, managers for some | `{ action, version, ... }`: approve, corrections, resolve, reject, concession, resend, share, activation (re-issues the student's activation link), retry, pause, resume, move, cancel |
+| POST /onboarding/start | Admissions staff | `{ lead }`: Win the lead and open its case |
+| POST /onboarding/walk-in | Admissions staff | `{ id, student, guardian, phone, email, grade, section }`: open a case at the desk; answers `{ id, existing }` |
+| POST /onboarding/:id | Admissions staff, managers for some | `{ action, version, ... }`: approve, corrections, resolve, reject, concession, resend, share, fill_in, place (`section` or null), record_payment, activation (re-issues the student's activation link), retry, pause, resume, move, cancel |
 | POST /onboarding/:id/documents/:doc | Admissions staff | `{ decision, reason, version }` |
 | GET /onboarding/:id/documents/:doc/file | Admissions staff | The decrypted file, `Content-Disposition: attachment`, audited |
 | GET, POST /onboarding-settings | Readers, CRM Admin and Admin to change | Settings and document requirements with versions |
@@ -269,11 +271,15 @@ Gateway: the existing `POST /hooks/:school/Razorpay` webhook settles onboarding 
 
 ## 2.2 One admission case per family
 
-Every student now comes through one admission case, whose id is the family's lead id (and their online application's id, when they applied online). There are three ways in, and all three open the same case:
+Every student now comes through one admission case, whose id is the family's lead id (and their online application's id, when they applied online). There are four ways in, and all of them open the same case:
 
 - **Win** on the lead page. It moves the lead's deal to Won, or makes a deal called "Admission" if there is none, so **Deals** always agrees with **Admissions**.
 - A deal set to **Won** in **Deals**. The won deal shows **Open admission case →**.
 - **Start the admission case** on an online application the family accepted (**Admissions → Online applications**). Interviews, the application fee and the offer stay on the application; the case then carries its details. The application becomes Admitted when the case creates the student.
+
+- **Admit a walk-in** on the Admissions desk, for a family at the office who never enquired. Enter the student, class, parent and mobile number and choose **Open admission case**. The lead is made for you as a Walk-in with a won deal. If the family already enquired, their own case opens instead.
+
+On any open case, **Class section** sets the section the student joins when the admission completes; leave it on **Any section with room** to let the system pick.
 
 **Edit lead** no longer offers Admitted, and bulk moves never did, so nothing skips the documents, checks and fee. Importing students the school already has (**Import students**) is the one direct path, for school records rather than new admissions.
 

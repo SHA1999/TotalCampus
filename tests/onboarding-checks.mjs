@@ -1,3 +1,4 @@
+import { seedStudent } from './seed-student.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
@@ -966,6 +967,198 @@ export async function onboardingTests({
       ])
       const student = (await read(a)).students.find((s) => s.admissionNo === c.admissionNo)
       assert.deepEqual([student.student, student.paid], ['Ishaan Rao', true])
+    },
+  )
+  await t.test(
+    'A walk-in family is admitted at the desk without a lead, into the section staff choose',
+    async () => {
+      const walkIn = {
+        id: randomUUID(),
+        student: 'Kabir Desai',
+        guardian: 'Neha Desai',
+        phone: '9822200051',
+        email: '',
+        grade: 4,
+      }
+      // Only staff who work on admissions open a case, and the details are checked first.
+      await fails(403, call('onboarding/walk-in', viewer, walkIn))
+      await fails(400, call('onboarding/walk-in', a, { ...walkIn, phone: '12345' }), /10 digit/)
+      const first = await ok(call('onboarding/walk-in', a, walkIn))
+      assert.deepEqual(first, { id: walkIn.id, existing: false })
+      // A retry after a lost answer opens nothing new.
+      assert.deepEqual(await ok(call('onboarding/walk-in', a, walkIn)), first)
+      // A second person at the desk enters the same family: they get the same case.
+      assert.deepEqual(
+        await ok(
+          call('onboarding/walk-in', counsellor, {
+            ...walkIn,
+            id: randomUUID(),
+            student: 'kabir desai',
+          }),
+        ),
+        { id: walkIn.id, existing: true },
+      )
+      // The case exists at once, so staff go on without waiting for the automation.
+      const before = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+        tx.execute(sql`SELECT origin,state FROM campus.onboardings WHERE id=${walkIn.id}`),
+      )
+      assert.deepEqual(before.rows, [{ origin: 'Desk', state: 'Invited' }])
+      // Behind it is a lead from the desk with a won deal, like every other admission.
+      const crm = await read(a)
+      const made = crm.enquiries.filter((e) => e.phone === walkIn.phone)
+      assert.deepEqual(
+        made.map((e) => [e.id, e.student, e.source]),
+        [[walkIn.id, 'Kabir Desai', 'Walk-in']],
+      )
+      assert.deepEqual(
+        crm.crm.deals.filter((d) => d.lead === walkIn.id).map((d) => d.stage),
+        ['Won'],
+      )
+      await settle()
+      let c = await caseOf(walkIn.id)
+      assert.equal(c.origin, 'Desk')
+      assert.equal(c.state, 'Invited')
+      // Nothing is sent to a family who is standing at the desk.
+      assert.deepEqual(c.messages, [])
+      assert.ok(c.timeline.some((h) => /opened at the desk/.test(h.summary)))
+      assert.ok(c.actions.includes('fill_in') && c.actions.includes('place'))
+      // The class has no sections yet, so the system will place the student later.
+      assert.deepEqual(c.sections, [])
+      const section = (name, capacity, grade = 4) => ({
+        id: randomUUID(),
+        grade,
+        year: c.year,
+        name,
+        capacity,
+      })
+      const full = section('KA', 1)
+      const chosen = section('KB', 30)
+      const other = section('KC', 30, 5)
+      for (const s of [full, chosen, other]) await ok(call('erp/sections', a, s))
+      const filler = lead({ student: 'Seat Holder', phone: '9822200052', grade: 4 })
+      await ok(call('enquiries', a, filler))
+      await seedStudent({ db: api, scoped, sql }, filler.id)
+      const holder = (await read(a)).students.find((x) => x.enquiryId === filler.id)
+      await ok(
+        call('students/' + holder.id + '/placement', a, {
+          sectionId: full.id,
+          roll: 1,
+          version: 0,
+        }),
+      )
+      c = await caseOf(walkIn.id)
+      assert.deepEqual(
+        c.sections.map((s) => [s.name, s.filled, s.seats]),
+        [
+          ['KA', 1, 1],
+          ['KB', 0, 30],
+        ],
+      )
+      const place = (section, version = c.version, token = a) =>
+        act(walkIn.id, { action: 'place', version, section }, token)
+      await fails(403, place(chosen.id, c.version, viewer))
+      await fails(409, place(full.id), /full/)
+      await fails(409, place(other.id), /Choose a section of Class 4/)
+      await ok(place(chosen.id))
+      // Someone else saved first, so a stale screen is refused, not silently overwritten.
+      await fails(409, place(null, c.version))
+      c = await caseOf(walkIn.id)
+      assert.equal(c.section, chosen.id)
+      assert.ok(c.timeline.some((h) => /Section KB chosen/.test(h.summary)))
+      // Staff fill in the form with the family and add the documents they brought.
+      const office = await ok(act(walkIn.id, { action: 'fill_in', version: c.version }))
+      const desk = family(new URLSearchParams(new URL(office.link).hash.slice(1)).get('s'))
+      const view = await ok(desk('case'))
+      assert.equal(view.student, 'Kabir Desai')
+      await ok(
+        desk('draft', {
+          draft: {
+            ...draft,
+            student: {
+              name: 'Kabir Desai',
+              birthDate: '2017-03-10',
+              gender: 'Male',
+              identityNumber: 'ID55660000',
+            },
+            guardians: [
+              {
+                name: 'Neha Desai',
+                relationship: 'Mother',
+                phone: walkIn.phone,
+                email: '',
+                occupation: '',
+              },
+            ],
+            previousSchool: { name: '', lastGrade: '', board: '' },
+          },
+          version: view.version,
+        }),
+      )
+      for (const r of view.requirements)
+        await ok(
+          upload(
+            desk,
+            r.id,
+            r.name.toLowerCase().replaceAll(' ', '-') + '.pdf',
+            pdf(r.name + ' of Kabir'),
+            r.needsExpiry ? at(300) : '',
+          ),
+        )
+      await ok(desk('submit', { consent: true, version: (await ok(desk('case'))).version }))
+      await settle()
+      c = await caseOf(walkIn.id)
+      assert.equal(c.state, 'Review', JSON.stringify(c.timeline.slice(-4)))
+      for (const d of c.documents.filter((d) => d.status === 'Submitted'))
+        await ok(
+          call('onboarding/' + walkIn.id + '/documents/' + d.id, a, {
+            decision: 'Verified',
+            reason: '',
+            version: d.version,
+          }),
+        )
+      for (const x of c.checks.filter((x) => x.result !== 'Pass' && !x.resolvedBy))
+        await ok(
+          act(walkIn.id, {
+            action: 'resolve',
+            version: (await caseOf(walkIn.id)).version,
+            check: x.id,
+            note: 'Seen at the desk',
+          }),
+        )
+      await ok(act(walkIn.id, { action: 'approve', version: (await caseOf(walkIn.id)).version }))
+      await settle()
+      c = await caseOf(walkIn.id)
+      if (c.state === 'AwaitingPayment') {
+        await ok(
+          act(walkIn.id, {
+            action: 'record_payment',
+            version: c.version,
+            requestId: randomUUID(),
+            method: 'Cash',
+            reference: '',
+            posted: today,
+            amount: c.feeNet,
+          }),
+        )
+        await settle()
+        c = await caseOf(walkIn.id)
+      }
+      assert.equal(c.state, 'Completed', JSON.stringify(c.timeline.slice(-5)))
+      assert.ok(!c.actions.includes('place'))
+      // The student is in the section staff chose, not the emptiest one.
+      const placed = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+        tx.execute(sql`SELECT s.name FROM campus.placements p
+          JOIN campus.sections s ON (s.school_id,s.id)=(p.school_id,p.section_id)
+          JOIN campus.enrolments e ON (e.school_id,e.id)=(p.school_id,p.enrolment_id)
+          WHERE e.enquiry_id=${walkIn.id}`),
+      )
+      assert.deepEqual(placed.rows, [{ name: 'KB' }])
+      // The family is admitted now, so the desk does not open a second case for them.
+      await fails(
+        409,
+        call('onboarding/walk-in', a, { ...walkIn, id: randomUUID() }),
+        /already admitted/,
+      )
     },
   )
   await t.test('A CRM User opens onboarding only for their own leads', async () => {

@@ -942,6 +942,12 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 **Who:** Admissions counsellor. **Where:** the lead → **Win** → **Open admission case** → **Fill in with the family**.
 **Example:** Sara Thomas's father walks in. The counsellor presses **Win** on her lead and confirms, which makes a won deal and opens her admission case. Because he is at the counter, the counsellor chooses **Fill in with the family**: the form opens in a new tab without a code by SMS, already filled from the lead. They upload the birth certificate together and send it, and the case shows who opened the form.
 
+### ONB-09 Admit a walk-in family at the desk into the section staff choose
+
+**Who:** Admissions counsellor. **Where:** CRM → **Admissions** → **Admit a walk-in**.
+**Example:** Dev Malhotra's mother comes to the office asking for a place in Class 4. With no lead to create first, the counsellor enters the student, class, parent and mobile number and chooses **Open admission case**. The case opens at once (marked as opened at the desk, with nothing sent to the family) and the lead behind it is made as a Walk-in with a won deal. The counsellor picks **Section WB** under Class section, then **Fill in with the family** opens the form already named from the desk.
+**Checks:** entering the same family again opens their case instead of a second one ("This family already enquired"). A full section, or one of another class, is refused. A family that is already admitted is refused with a pointer to Students. When the student is created they join the section chosen, or the emptiest one with room if it filled up meanwhile.
+
 ## Team access and sign-in
 
 ### ACC-01 Add a team member with app roles

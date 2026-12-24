@@ -93,76 +93,80 @@ const academicYear = (value: unknown) => {
   return m ? Number(m[1]) : undefined
 }
 
+// Makes the case from its lead (and the online application with the same id, if any).
+export async function createCase(tx: Tx, id: string, origin: 'Lead' | 'Desk' = 'Lead') {
+  const s = await settingsOf(tx)
+  const [lead] = (
+    await tx.execute(sql`SELECT e.student,e.guardian,e.phone,e.grade,e.profile,e.stage,coalesce(k.email,'') AS email
+      FROM campus.enquiries e LEFT JOIN campus.contacts k ON (k.school_id,k.lead)=(e.school_id,e.id)
+      WHERE e.id=${id} FOR UPDATE OF e`)
+  ).rows
+  if (!lead) throw new Problem(409, 'The lead no longer exists.')
+  if (lead.stage === 'Admitted') throw new Problem(409, 'This lead is already admitted.')
+  if (!lead.grade) throw new Problem(409, 'The lead has no class. Add one to the lead, then retry.')
+  if (!/^[6-9]\d{9}$/.test(String(lead.phone)))
+    throw new Problem(
+      409,
+      'The lead has no 10 digit mobile number. Add one to the lead, then retry.',
+    )
+  const [app] = (
+    await tx.execute(sql`SELECT year,birth_date::text,relationship,email,address,previous_school,previous_admission,status
+      FROM campus.applications WHERE id=${id}`)
+  ).rows
+  const [window] = (await tx.execute(sql`SELECT year FROM campus.admission_settings`)).rows
+  const profile = (lead.profile ?? {}) as Record<string, string>
+  const year =
+    (app?.year as number | undefined) ??
+    academicYear(profile.academicYear) ??
+    (window?.year as number | undefined) ??
+    Number(await schoolToday(tx).then((d) => d.slice(0, 4)))
+  const [n] = (
+    await tx.execute(sql`SELECT campus.next_number('reference',${s.referencePrefix},${year}) AS n`)
+  ).rows
+  const reference = `${s.referencePrefix}-${year}-${pad(Number(n.n), 6)}`
+  const email = String(app?.email || lead.email || '')
+  const previous = String(app?.previous_school || profile.previousSchool || '')
+  const prefill: Partial<FamilyApplication> = {
+    student: {
+      name: String(lead.student),
+      birthDate: String(app?.birth_date || profile.birthDate || ''),
+      gender: undefined as never,
+      identityNumber: '',
+    },
+    guardians: [
+      {
+        name: String(lead.guardian),
+        relationship: String(app?.relationship || profile.relationship || 'Parent'),
+        phone: String(lead.phone),
+        email,
+        occupation: '',
+      },
+    ],
+    address: String(app?.address || profile.address || ''),
+    previousSchool: { name: previous, lastGrade: '', board: '' },
+    admissionType: app?.previous_admission ? 'Returning' : previous ? 'Transfer' : 'New',
+    medical: '',
+  }
+  await tx.execute(sql`INSERT INTO campus.onboardings(school_id,id,reference,lead_id,application_id,year,grade,admission_type,
+      student,guardian,phone,email,prefill,link_expires,state,origin)
+    VALUES(campus.school_ctx(),${id},${reference},${id},${app ? id : null},${year},${lead.grade},${prefill.admissionType},
+      ${lead.student},${lead.guardian},${lead.phone},${email},${JSON.stringify(prefill)}::jsonb,
+      ${days(s.linkDays).toISOString()}::timestamptz,${'Invited'},${origin})`)
+  await leadEvent(tx, id, 'Onboarding started · ' + reference)
+}
+
 // Invited: create the case from the lead, issue the link and queue the invitation.
 async function open(ctx: JobContext) {
   const { tx, instance } = ctx
   const id = instance.subjectId
   const s = await settingsOf(tx)
   const existing = await tx.execute(sql`SELECT reference FROM campus.onboardings WHERE id=${id}`)
-  if (!existing.rowCount) {
-    const [lead] = (
-      await tx.execute(sql`SELECT e.student,e.guardian,e.phone,e.grade,e.profile,e.stage,coalesce(k.email,'') AS email
-        FROM campus.enquiries e LEFT JOIN campus.contacts k ON (k.school_id,k.lead)=(e.school_id,e.id)
-        WHERE e.id=${id} FOR UPDATE OF e`)
-    ).rows
-    if (!lead) throw new Problem(409, 'The lead no longer exists.')
-    if (lead.stage === 'Admitted') throw new Problem(409, 'This lead is already admitted.')
-    if (!lead.grade)
-      throw new Problem(409, 'The lead has no class. Add one to the lead, then retry.')
-    if (!/^[6-9]\d{9}$/.test(String(lead.phone)))
-      throw new Problem(
-        409,
-        'The lead has no 10 digit mobile number. Add one to the lead, then retry.',
-      )
-    const [app] = (
-      await tx.execute(sql`SELECT year,birth_date::text,relationship,email,address,previous_school,previous_admission,status
-        FROM campus.applications WHERE id=${id}`)
-    ).rows
-    const [window] = (await tx.execute(sql`SELECT year FROM campus.admission_settings`)).rows
-    const profile = (lead.profile ?? {}) as Record<string, string>
-    const year =
-      (app?.year as number | undefined) ??
-      academicYear(profile.academicYear) ??
-      (window?.year as number | undefined) ??
-      Number(await schoolToday(tx).then((d) => d.slice(0, 4)))
-    const [n] = (
-      await tx.execute(
-        sql`SELECT campus.next_number('reference',${s.referencePrefix},${year}) AS n`,
-      )
-    ).rows
-    const reference = `${s.referencePrefix}-${year}-${pad(Number(n.n), 6)}`
-    const email = String(app?.email || lead.email || '')
-    const previous = String(app?.previous_school || profile.previousSchool || '')
-    const prefill: Partial<FamilyApplication> = {
-      student: {
-        name: String(lead.student),
-        birthDate: String(app?.birth_date || profile.birthDate || ''),
-        gender: undefined as never,
-        identityNumber: '',
-      },
-      guardians: [
-        {
-          name: String(lead.guardian),
-          relationship: String(app?.relationship || profile.relationship || 'Parent'),
-          phone: String(lead.phone),
-          email,
-          occupation: '',
-        },
-      ],
-      address: String(app?.address || profile.address || ''),
-      previousSchool: { name: previous, lastGrade: '', board: '' },
-      admissionType: app?.previous_admission ? 'Returning' : previous ? 'Transfer' : 'New',
-      medical: '',
-    }
-    await tx.execute(sql`INSERT INTO campus.onboardings(school_id,id,reference,lead_id,application_id,year,grade,admission_type,
-        student,guardian,phone,email,prefill,link_expires,state)
-      VALUES(campus.school_ctx(),${id},${reference},${id},${app ? id : null},${year},${lead.grade},${prefill.admissionType},
-        ${lead.student},${lead.guardian},${lead.phone},${email},${JSON.stringify(prefill)}::jsonb,
-        ${days(s.linkDays).toISOString()}::timestamptz,${instance.state})`)
-    await leadEvent(tx, id, 'Onboarding started · ' + reference)
-  }
+  if (!existing.rowCount) await createCase(tx, id)
   const c = await caseOf(tx, id)
   await ctx.setFacts({ alwaysReview: s.alwaysReview, reference: c.reference })
+  // The family is at the desk, so staff fill in the form with them; nothing is sent.
+  if (c.origin === 'Desk')
+    return `Case ${c.reference} opened at the desk. Staff fill in the form with the family.`
   if (!s.autoInvite)
     return `Case ${c.reference} created. Staff send the link: Copy link or Send link.`
   const sent = await queueMessage(tx, c, 'Invitation', 'invite:1')
@@ -451,13 +455,19 @@ async function createStudent(ctx: JobContext) {
       VALUES(campus.school_ctx(),${student.id},${sibling.guardian_id},${main.relationship},'Verified') ON CONFLICT DO NOTHING`)
     await ctx.setFacts({ parentLogin: String(sibling.login) })
   }
-  // A section with room in the admission year, if there is one.
+  // The section staff chose, while it still has room; otherwise the emptiest one with room.
   const [section] = (
-    await tx.execute(sql`SELECT s.id,coalesce(max(p.roll),0)+1 AS roll FROM campus.sections s
+    await tx.execute(sql`SELECT s.id,s.name,coalesce(max(p.roll),0)+1 AS roll FROM campus.sections s
       LEFT JOIN campus.placements p ON (p.school_id,p.section_id)=(s.school_id,s.id)
       WHERE s.year=${c.year} AND s.grade=${c.grade}
-      GROUP BY s.id,s.capacity,s.name HAVING count(p.*)<s.capacity ORDER BY count(p.*),s.name LIMIT 1`)
+      GROUP BY s.id,s.capacity,s.name HAVING count(p.*)<s.capacity
+      ORDER BY s.id IS NOT DISTINCT FROM ${c.section_id}::uuid DESC,count(p.*),s.name LIMIT 1`)
   ).rows
+  if (c.section_id && section && section.id !== c.section_id)
+    await ctx.note(
+      'Action',
+      `The chosen section is full, so the student joins section ${String(section.name)}.`,
+    )
   let placed = ''
   if (section)
     try {
