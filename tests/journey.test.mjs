@@ -21,6 +21,7 @@ import { assignmentTests } from './assignment-checks.mjs'
 import { captureTests } from './capture-checks.mjs'
 import { growthTests } from './growth-checks.mjs'
 import { onboardingTests } from './onboarding-checks.mjs'
+import { twoPeopleTests } from './two-people-checks.mjs'
 import { leadImportTests } from './lead-import-checks.mjs'
 import { messagingTests } from './messaging-checks.mjs'
 import { photoTests } from './photo-checks.mjs'
@@ -389,6 +390,7 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     scoped,
     sql,
   })
+  await twoPeopleTests({ t, call, a, b, worker, api: api.db, processEvents })
   await leadImportTests({ t, call, read, a, b })
   await photoTests({
     t,

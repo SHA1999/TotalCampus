@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } fro
 import { Plus, MessageCircle } from 'lucide-react'
 import { toQuery, type Command, type CRMRecords } from '@campus/contracts'
 import { Button, Pagination, useConfirmation } from '@campus/ui'
-import { request } from '@campus/api-client'
+import { Refused, request } from '@campus/api-client'
 import { Modal } from './editor/types'
 import { leadName, operator } from './format'
 import { combine } from './records'
@@ -112,6 +112,13 @@ export function useCRM(page: (typeof crmPages)[number], team = false, record?: s
       await reload()
       if (msg) setNotice(typeof msg === 'function' ? msg(result) : msg)
       return true
+    } catch (err) {
+      // Someone else got there first, so show what they saved.
+      if (err instanceof Refused && err.status === 409) {
+        await refresh()
+        await reload()
+      }
+      throw err
     } finally {
       pending.current = false
       setBusy(false)

@@ -31,7 +31,8 @@ export class CaptureController {
     @Param('school') school: string,
     @Body() body: unknown,
   ) {
-    spend(req, 'enquire', 10)
+    // Families at an open day share the school's Wi-Fi, and mobile networks put many behind one address.
+    spend(req, 'enquire', 60)
     return runPublic(school, (tx) => submitEnquiry(tx, school, body))
   }
   // For websites, landing pages and tools such as Zapier or Make. The key goes in a header.

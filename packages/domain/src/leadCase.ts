@@ -1,0 +1,76 @@
+// What a lead and its admission case keep in step.
+import type { Edit } from '@campus/contracts'
+import { sql, type Tx } from '@campus/database'
+import { event, Problem } from './base'
+
+// The reference of the lead's admission case while it is under way, and '' while it is being opened.
+export async function openCase(tx: Tx, lead: string) {
+  const [r] = (await tx.execute(sql`SELECT campus.open_case(${lead}::uuid) AS reference`)).rows
+  return r.reference as string | null
+}
+export const caseOpen = (reference: string) =>
+  `Admission case ${reference ? reference + ' ' : ''}is open for this lead. Cancel it under Admissions first.`
+// A lead with a running admission case is closed from the case, so the family's link stops as well.
+export async function refuseOpenCase(tx: Tx, lead: string) {
+  const reference = await openCase(tx, lead)
+  if (reference !== null) throw new Problem(409, caseOpen(reference))
+}
+
+type Details = Pick<Edit, 'student' | 'guardian' | 'phone' | 'grade'> & { email: string }
+type Person = Record<string, unknown>
+type Form = { student?: Person; guardians?: Person[] }
+
+// A correction to the lead reaches its admission case. Contact details do so until the case ends.
+// The names and the class do so until the family sends the form, which then holds the answer.
+export async function correctCase(tx: Tx, lead: string, old: Details, now: Details) {
+  const contact = old.phone !== now.phone || old.email !== now.email
+  const answers =
+    old.student !== now.student || old.guardian !== now.guardian || old.grade !== now.grade
+  if (!contact && !answers) return
+  const [c] = (
+    await tx.execute(sql`SELECT reference,state,phone,email,prefill,draft FROM campus.onboardings
+      WHERE lead_id=${lead} AND state NOT IN ('Completed','Cancelled','Rejected') FOR UPDATE`)
+  ).rows
+  if (!c) return
+  const form = ['Invited', 'Collecting', 'Corrections'].includes(String(c.state))
+  if (answers && !form)
+    throw new Problem(
+      409,
+      `The family has already sent the admission form of ${c.reference}. Use Ask for corrections in the case to change the names or the class.`,
+    )
+  if (!now.phone || !now.grade)
+    throw new Problem(
+      409,
+      `Admission case ${c.reference} needs a mobile number and a class. Change them, but do not remove them.`,
+    )
+  // Only what still reads as it did on the lead changes. What the family typed stays.
+  const follow = (value: unknown): Form => {
+    const f = { ...((value ?? {}) as Form) }
+    if (f.student && f.student.name === old.student) f.student = { ...f.student, name: now.student }
+    f.guardians = f.guardians?.map((g) => ({
+      ...g,
+      ...(g.name === old.guardian && { name: now.guardian }),
+      ...(g.phone === old.phone && { phone: now.phone }),
+      ...(g.email === old.email && { email: now.email }),
+    }))
+    return f
+  }
+  const phone = c.phone === old.phone ? now.phone : String(c.phone)
+  const email = c.email === old.email ? now.email : String(c.email)
+  const moved = phone !== c.phone
+  await tx.execute(sql`UPDATE campus.onboardings SET student=CASE WHEN ${form} THEN ${now.student} ELSE student END,
+    guardian=CASE WHEN ${form} THEN ${now.guardian} ELSE guardian END,grade=CASE WHEN ${form} THEN ${now.grade} ELSE grade END,
+    phone=${phone},email=${email},version=version+1,updated=now(),
+    prefill=${JSON.stringify(form ? follow(c.prefill) : c.prefill)}::jsonb,
+    draft=${JSON.stringify(form ? follow(c.draft) : c.draft)}::jsonb WHERE lead_id=${lead}`)
+  // The person with the old number must not be able to use the link.
+  if (moved)
+    await tx.execute(sql`UPDATE campus.onboardings SET link_version=link_version+1,link_shared=NULL,opened=NULL,
+      code_hash=NULL,code_expires=NULL,code_attempts=0,codes_sent=0 WHERE lead_id=${lead}`)
+  await event(
+    tx,
+    lead,
+    `Admission case ${c.reference} corrected` +
+      (moved ? ' · the old link stopped, send the new one' : ''),
+  )
+}

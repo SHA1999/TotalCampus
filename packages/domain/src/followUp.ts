@@ -2,8 +2,9 @@ import { sql, type Tx, type DB } from '@campus/database'
 import type { Command } from '@campus/contracts'
 import { event, invalid, missing, Problem } from './base'
 import { conflict } from './conflict'
+import { openCase } from './leadCase'
 
-// Folds a duplicate lead into the one to keep: conversation, files, tasks and deal move across,
+// Folds a duplicate lead into the one to keep: conversation, files, tasks, visits and deal move across,
 // missing contact details are filled in, and the duplicate closes as lost.
 export async function mergeLeads(tx: Tx, c: Extract<Command, { action: 'merge' }>) {
   const keep = c.keep.toLowerCase(),
@@ -21,6 +22,14 @@ export async function mergeLeads(tx: Tx, c: Extract<Command, { action: 'merge' }
   if (gone.stage === 'Admitted')
     throw new Problem(409, 'Keep the admitted lead and merge the other into it.')
   if (gone.stage === 'Lost') throw new Problem(409, 'This lead is already closed.')
+  // Someone else may have just merged this pair the other way round.
+  if (kept.stage === 'Lost')
+    throw new Problem(
+      409,
+      'The lead you chose to keep is closed as Lost. Refresh and choose again.',
+    )
+  if ((await openCase(tx, remove)) !== null)
+    throw new Problem(409, 'Keep the lead with the admission case and merge the other into it.')
   if (gone.applied)
     throw new Problem(
       409,
@@ -29,7 +38,7 @@ export async function mergeLeads(tx: Tx, c: Extract<Command, { action: 'merge' }
   if (Number(gone.deals) && Number(kept.deals))
     throw new Problem(409, 'Both leads have deals. Close one deal before merging.')
   await tx.execute(sql`SET CONSTRAINTS campus.media_call_fkey DEFERRED`)
-  for (const table of ['interactions', 'media', 'tasks', 'deals'] as const)
+  for (const table of ['interactions', 'media', 'tasks', 'deals', 'visits'] as const)
     await tx.execute(
       sql`UPDATE ${sql.identifier('campus')}.${sql.identifier(table)} SET lead=${keep} WHERE lead=${remove}`,
     )

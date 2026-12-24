@@ -58,7 +58,11 @@ export const twinQuery = z.strictObject({
   phone: z.string().max(10).default(''),
   email: z.string().trim().max(254).default(''),
 })
-export type LeadTwin = Pick<Enquiry, 'id' | 'student' | 'stage' | 'created'>
+// Someone else's lead has no id for staff who may open only their own.
+export type LeadTwin = Pick<Enquiry, 'student' | 'stage' | 'created'> & {
+  id: string | null
+  owner: string
+}
 
 export const recordViews = [
   // Named leads with everything linked to them.
@@ -98,7 +102,7 @@ export type CRMRecords = {
   enquiries: Enquiry[]
   contacts: Contact[]
   deals: (Row<'deal'> & { revision: number })[]
-  tasks: (Row<'task'> & { done: boolean })[]
+  tasks: (Row<'task'> & { done: boolean; revision: number })[]
   log: Interaction[]
   media: Media[]
   visits: Visit[]

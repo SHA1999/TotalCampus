@@ -70,6 +70,9 @@
   padding: 22px 24px;
   font-size: 14px;
 }
+.apply-done > button {
+  justify-self: start;
+}
 .apply-done h2 {
   padding: 0 !important;
 }

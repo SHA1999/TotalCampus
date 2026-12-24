@@ -24,6 +24,7 @@ export function toCommand(
   const { kind, key } = modal
   const person = crm.contacts.find((x) => x.id === key)
   const deal = crm.deals.find((x) => x.id === key)
+  const org = crm.orgs.find((x) => x.id === key)
   const task = crm.tasks.find((x) => x.id === key)
   const rule = crm.rules.find((x) => x.id === key)
   const stageTask = crm.stageTasks.find((x) => x.id === key)
@@ -69,7 +70,14 @@ export function toCommand(
       }
       break
     case 'org':
-      cmd = { action: kind, ...base, name, city: v('city'), website: v('website') }
+      cmd = {
+        action: kind,
+        ...base,
+        revision: org?.revision,
+        name,
+        city: v('city'),
+        website: v('website'),
+      }
       break
     case 'field':
       cmd = { action: kind, name }
@@ -78,6 +86,7 @@ export function toCommand(
       cmd = {
         action: kind,
         ...base,
+        revision: task?.revision,
         title,
         lead: lead || v('lead'),
         owner,

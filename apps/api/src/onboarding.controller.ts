@@ -152,7 +152,8 @@ export class OnboardingController {
     @Query() query: unknown,
     @Body() body: unknown,
   ) {
-    spend(req, 'onboarding-upload', 60)
+    // The office attaches papers for one family after another from the same address.
+    spend(req, 'onboarding-upload', 200)
     return runAs(asSchool(school), (tx) => uploadFamilyDocument(tx, school, session, query, body))
   }
   @HttpCode(200) @Post('public/onboarding/:school/submit') submit(

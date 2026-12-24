@@ -139,6 +139,7 @@ export const crmCommand = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('org'),
     id: id.optional(),
+    revision: revision.optional(),
     name: title,
     city: optional,
     website: z.union([z.literal(''), z.url({ protocol: /^https?$/ }).max(256)]),
@@ -173,6 +174,7 @@ export const crmCommand = z.discriminatedUnion('action', [
     action: z.literal('task'),
     ...link,
     id: id.optional(),
+    revision: revision.optional(),
     owner: login,
     title,
     priority: z.enum(['High', 'Normal', 'Low']),
@@ -249,6 +251,8 @@ export const crmCommand = z.discriminatedUnion('action', [
     action: z.literal('reassign'),
     leads: z.array(id).min(1).max(200),
     owner: login,
+    // The owner on the screen of the person changing it.
+    from: login.optional(),
     note: optional,
   }),
   // The public enquiry form.
@@ -448,6 +452,7 @@ export type Media = {
   expires: string | null
   created: string
 }
+// Deals, tasks, contacts and organisations carry the revision that an edit is made from.
 export type Row<A> = Omit<Extract<Command, { action: A }>, 'action' | 'id' | 'revision'> & {
   id: string
 }
@@ -457,7 +462,7 @@ export type CRM = {
   role: Role
   staffOnly: boolean
   team: Member[]
-  orgs: Row<'org'>[]
+  orgs: (Row<'org'> & { revision: number })[]
   fields: string[]
   templates: Row<'template'>[]
   rules: AssignmentRule[]

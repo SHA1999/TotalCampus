@@ -11,12 +11,13 @@ export async function manageContacts(
     case 'org': {
       const result = c.id
         ? await tx.execute(
-            sql`UPDATE campus.organisations SET name=${c.name},city=${c.city},website=${c.website} WHERE id=${c.id} RETURNING id`,
+            sql`UPDATE campus.organisations SET name=${c.name},city=${c.city},website=${c.website}
+              WHERE id=${c.id} AND revision=${c.revision ?? null} RETURNING id`,
           )
         : await tx.execute(
             sql`INSERT INTO campus.organisations VALUES(campus.school_ctx(),DEFAULT,${c.name},${c.city},${c.website}) RETURNING id`,
           )
-      if (!result.rowCount) throw missing()
+      if (!result.rowCount) throw conflict()
       return result.rows[0]
     }
     case 'field':

@@ -2,11 +2,12 @@ import { sql, type Tx } from '@campus/database'
 import { event, missing, invalid, Problem } from './base'
 import { type Command } from '@campus/contracts'
 import { conflict } from './conflict'
+import { refuseOpenCase } from './leadCase'
 
-// Closes the open deal of a lead that was lost. A won deal stays: its admission case decides.
+// Closes the deal of a lead that was lost. A lead with a running admission case cannot be lost.
 export const loseDeal = (tx: Tx, lead: string, reason: string) =>
   tx.execute(sql`UPDATE campus.deals SET stage='Lost',probability=0,reason=${reason},revision=revision+1
-    WHERE lead=${lead} AND stage NOT IN ('Won','Lost')`)
+    WHERE lead=${lead} AND stage<>'Lost'`)
 
 export async function managePipeline(
   tx: Tx,
@@ -34,6 +35,11 @@ export async function managePipeline(
             'This lead already has a deal. Refresh and open the existing deal.',
           )
       }
+      if (before?.stage === 'Won' && c.stage !== 'Won') {
+        if (lead.stage === 'Admitted')
+          throw new Problem(409, 'This student has been admitted, so the deal stays Won.')
+        await refuseOpenCase(tx, c.lead)
+      }
       const probability = c.stage === 'Won' ? 100 : c.stage === 'Lost' ? 0 : c.probability
       const result = c.id
         ? await tx.execute(
@@ -60,22 +66,24 @@ export async function managePipeline(
     case 'task': {
       const result = c.id
         ? await tx.execute(
-            sql`UPDATE campus.tasks SET owner=${c.owner},title=${c.title},priority=${c.priority},due=${c.due} WHERE id=${c.id} AND lead=${c.lead} RETURNING id`,
+            sql`UPDATE campus.tasks SET owner=${c.owner},title=${c.title},priority=${c.priority},due=${c.due}
+              WHERE id=${c.id} AND lead=${c.lead} AND revision=${c.revision ?? null} RETURNING id`,
           )
         : await tx.execute(
             sql`INSERT INTO campus.tasks(school_id,lead,owner,title,priority,due) VALUES(campus.school_ctx(),${c.lead},${c.owner},${c.title},${c.priority},${c.due}) RETURNING id`,
           )
-      if (!result.rowCount) throw missing()
+      if (!result.rowCount) throw conflict()
       await event(tx, c.lead, 'Task assigned · ' + c.owner)
       return result.rows[0]
     }
     case 'toggle': {
       const [r] = (
-        await tx.execute(
-          sql`UPDATE campus.tasks SET done=${c.done} WHERE id=${c.id} RETURNING lead`,
-        )
+        await tx.execute(sql`SELECT lead,done FROM campus.tasks WHERE id=${c.id} FOR UPDATE`)
       ).rows
       if (!r) throw missing()
+      // Someone else already did the same.
+      if (r.done === c.done) break
+      await tx.execute(sql`UPDATE campus.tasks SET done=${c.done} WHERE id=${c.id}`)
       await event(tx, String(r.lead), c.done ? 'Task completed' : 'Task reopened')
       break
     }

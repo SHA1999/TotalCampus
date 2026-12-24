@@ -928,4 +928,134 @@ export default function crmUseCases(useCase) {
     await deal('Qualified')
     await page.locator('.lead-title').getByText('Contacted', { exact: true }).waitFor()
   })
+
+  useCase('CRM-35', 'Change one deal, task and owner from two desks', async ({ openTab, call }) => {
+    const owners = ['Farah Qureshi', 'Joel DSouza']
+    const admin = (await call('demo', null, { school: 'maple' })).data.token
+    for (const [i, name] of owners.entries())
+      await call('crm', admin, {
+        action: 'staff',
+        login: 'counsellor-' + (i + 1),
+        name,
+        active: true,
+        password: randomUUID(),
+        role: 'Counsellor',
+      })
+    const desks = [await crm(openTab, 'Leads'), await crm(openTab, 'Leads')]
+    const [one, two] = desks
+    await one.press('New lead')
+    await one.dialog.getByLabel('Student name').fill('Tanvi Kulkarni')
+    await one.dialog.getByLabel('Guardian name').fill('Sunil Kulkarni')
+    await one.dialog.getByLabel('Phone number').fill('9000004435')
+    await one.choose(one.dialog, 'Class', 'Class 3')
+    await one.choose(one.dialog, 'Source', 'Phone')
+    await one.press('Add lead')
+    await one.closed()
+    await one.page.getByText('Tanvi Kulkarni').first().click()
+    await one.press('Add task')
+    await one.dialog.getByLabel('Task title').fill('Call the father')
+    await one.press('Save task')
+    await one.closed()
+    await one.press('Convert to deal')
+    await one.dialog.getByLabel('Value (₹)').fill('30000')
+    await one.press('Save deal')
+    await one.closed()
+    await two.press('Refresh data')
+    await two.page.getByText('Tanvi Kulkarni').first().click()
+
+    // Different fields of the deal: both changes are kept.
+    for (const desk of desks) await desk.press('Edit deal')
+    await one.dialog.getByLabel('Value (₹)').fill('35000')
+    await one.press('Save deal')
+    await one.closed()
+    await two.dialog.getByLabel('Probability (%)').fill('80')
+    await two.press('Save deal')
+    await two.closed()
+    const deal = two.page.locator('.linked-deal')
+    await deal.getByText('₹35,000').waitFor()
+    await deal.getByText('80%').waitFor()
+
+    // The same field of the task: the second person is asked, and what they typed stays.
+    const task = ({ page }) =>
+      page
+        .locator('.lead-links .panel')
+        .filter({ has: page.getByRole('heading', { name: 'Tasks' }) })
+        .getByRole('button', { name: 'Edit' })
+    for (const desk of desks) await task(desk).click()
+    await one.dialog.getByLabel('Task title').fill('Call the father at work')
+    await one.press('Save task')
+    await one.closed()
+    await two.dialog.getByLabel('Task title').fill('Call the mother')
+    await two.press('Save task')
+    await two.alert('Someone else also changed the title')
+    assert.equal(await two.dialog.getByLabel('Task title').inputValue(), 'Call the mother')
+    await two.press('Save task')
+    await two.closed()
+    await two.page.locator('.lead-links').getByText('Call the mother').waitFor()
+
+    // The owner: the second person learns who has the lead now.
+    for (const [i, desk] of desks.entries()) {
+      await desk.press('Change owner')
+      await desk.choose(desk.dialog, 'Assigned to', owners[i])
+    }
+    await one.press('Save owner')
+    await one.closed()
+    await two.press('Save owner')
+    await two.alert('Someone else has just given this lead to ' + owners[0])
+    await two.press('Save owner')
+    await two.closed()
+  })
+
+  useCase('CRM-36', 'Add the same family from two desks', async ({ openTab }) => {
+    const desks = [await crm(openTab, 'Leads'), await crm(openTab, 'Leads')]
+    for (const { dialog, press, choose } of desks) {
+      await press('New lead')
+      await dialog.getByLabel('Student name').fill('Ishaan Bose')
+      await dialog.getByLabel('Guardian name').fill('Mita Bose')
+      await dialog.getByLabel('Phone number').fill('9000004436')
+      await choose(dialog, 'Class', 'Class 2')
+      await choose(dialog, 'Source', 'Walk-in')
+    }
+    await Promise.all(desks.map((desk) => desk.press('Add lead')))
+    // One desk saves the lead. The other is told, and adds nothing.
+    const warned = await Promise.any(
+      desks.map(async (desk) => {
+        await desk.alert('Ishaan Bose is already a lead')
+        return desk
+      }),
+    )
+    const other = desks.find((desk) => desk !== warned)
+    await other.closed()
+    await warned.press('Cancel')
+    await warned.press('Refresh data')
+    await warned.row('Ishaan Bose').waitFor()
+    assert.equal(await warned.row('Ishaan Bose').count(), 1)
+  })
+
+  useCase('CRM-37', 'Enquire for a second child of the same family', async ({ openTab }) => {
+    const { page, open, row } = await crm(openTab, 'Leads')
+    const form = await openTab()
+    await form.page.goto(new URL('/apply/maple/enquire', form.page.url()).href)
+    const fields = form.page.getByRole('form', { name: 'Enquiry form' })
+    const send = () => form.press('Send enquiry')
+    await fields.getByLabel('Parent or guardian name').fill('Leena Thomas')
+    await fields.getByLabel('Child’s name').fill('Neil Thomas')
+    await fields.getByLabel('Mobile number').fill('12345')
+    await send()
+    await form.alert('Enter a 10 digit mobile number', form.page)
+    await fields.getByLabel('Mobile number').fill('+91 90000 04437')
+    await send()
+    await form.heading('Thank you')
+    await form.press('Enquire for another child')
+    // The parent's own details are still there.
+    assert.equal(await fields.getByLabel('Parent or guardian name').inputValue(), 'Leena Thomas')
+    await fields.getByLabel('Child’s name').fill('Nora Thomas')
+    await send()
+    await form.heading('Thank you')
+    await form.phone('Enquiry sent')
+    await page.reload()
+    await open('Leads')
+    await row('Neil Thomas').waitFor()
+    await row('Nora Thomas').waitFor()
+  })
 }

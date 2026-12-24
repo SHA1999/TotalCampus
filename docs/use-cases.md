@@ -237,6 +237,21 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** Admissions counsellor. **Where:** CRM → **Deals** → **Edit deal**.
 **Example:** Rohan Pillai's family chooses a school nearer home. The counsellor sets the deal to **Lost** with the reason. The lead closes as Lost with the same reason, so it leaves the call list and counts in the reports. When the family returns, moving the deal back to **Qualified** reopens the lead as Contacted.
 
+### CRM-35 Change one deal, task and owner from two desks
+
+**Who:** Two admissions counsellors. **Where:** CRM → **Leads** → the lead.
+**Example:** Both open Tanvi Kulkarni's deal. One changes the value and the other the probability, and both changes are kept. When both rename the same task, the second counsellor is told, keeps what they typed, and saves again to use it. When both give the lead to someone, the second is told who has it now.
+
+### CRM-36 Add the same family from two desks
+
+**Who:** Two people at the front desk. **Where:** CRM → **Leads** → **New lead**.
+**Example:** Mita Bose has phoned and then walks in, so two people type Ishaan Bose at the same time. One lead is saved. The other person is told that Ishaan is already a lead and who has it. This also works when that lead belongs to a counsellor whose leads they cannot open.
+
+### CRM-37 Enquire for a second child of the same family
+
+**Who:** Parent. **Where:** the school's enquiry form, `/apply/<school>/enquire`.
+**Example:** Leena Thomas asks about Class 1 for Neil. On the thank-you page they press **Enquire for another child**, and only type Nora's name and class. The school gets two leads. If Leena asks about Neil again, no third lead appears: Neil's lead shows **Enquired again** with the new question.
+
 ## ERP: students and guardians
 
 ### STU-01 Correct a student’s name and date of birth

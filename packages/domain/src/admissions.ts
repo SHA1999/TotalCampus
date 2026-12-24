@@ -5,10 +5,25 @@ import {
   id as validId,
   type Edit,
   type Draft,
+  type LeadTwin,
 } from '@campus/contracts'
 import { byAutomation } from './history'
 import { invalid, Problem, event, requireAccess, writable, missing } from './base'
 import { loseDeal } from './managePipeline'
+import { correctCase, refuseOpenCase } from './leadCase'
+
+// An open lead for the same child, whoever owns it.
+export async function findTwin(
+  tx: Tx,
+  e: { student: string; phone: string; email: string },
+  except: string | null = null,
+) {
+  const [twin] = (
+    await tx.execute(sql`SELECT id,student,stage,created,owner
+      FROM campus.lead_twin(${e.student},${e.phone},${e.email},${except}::uuid)`)
+  ).rows
+  return twin as LeadTwin | undefined
+}
 
 export async function create(tx: Tx, input: Draft) {
   await writable(tx, false)
@@ -19,6 +34,12 @@ export async function create(tx: Tx, input: Draft) {
   if (!e.phone && !email) throw invalid('Enter a guardian email or mobile number.')
   if (!e.phone && (e.contact?.opted || e.contact?.consent))
     throw invalid('Add a phone number before recording phone consent.')
+  if (e.checkTwin) {
+    // Two desks adding the same family at once wait for each other here, as captured leads do.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(26,hashtext(campus.school_ctx()))`)
+    const twin = await findTwin(tx, { ...e, email }, e.id)
+    if (twin) throw new Problem(409, `${twin.student} is already a lead with ${twin.owner}.`)
+  }
   const result = await tx.execute(sql`INSERT INTO campus.enquiries
  (school_id,id,student,guardian,grade,source,phone,follow_up,note,profile,referred_by)
  VALUES(campus.school_ctx(),${e.id},${e.student},${e.guardian},${e.grade},${e.source},${e.phone},${e.followUp},${e.note},${JSON.stringify(e.profile ?? {})}::jsonb,${e.referredBy ?? ''})
@@ -75,6 +96,7 @@ export async function edit(tx: Tx, key: string, input: Edit, direct = false) {
       409,
       'Use Win to open the admission case. The student is created there once the documents and fee are done.',
     )
+  if (lost && old.stage !== 'Lost') await refuseOpenCase(tx, id)
   if (admitting) {
     // A family that applied online is admitted from Applications, after accepting the offer.
     const [application] = (
@@ -87,6 +109,16 @@ export async function edit(tx: Tx, key: string, input: Edit, direct = false) {
  source=${e.source},follow_up=${admitting || lost ? null : e.followUp},note=${e.note},stage=${e.stage},lost_reason=${reason},
  referred_by=coalesce(${e.referredBy ?? null},referred_by),version=version+1,updated=now()
  WHERE id=${id}`)
+  if (!direct)
+    await correctCase(
+      tx,
+      id,
+      { ...(old as Edit), email: String(contact.email) },
+      {
+        ...e,
+        email: e.email ?? String(contact.email),
+      },
+    )
   if (lost && old.stage !== 'Lost') await loseDeal(tx, id, reason)
   if (admitting) {
     // Only the student import comes here. Those students are already at the school, so no admission

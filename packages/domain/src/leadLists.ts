@@ -14,6 +14,7 @@ import {
 } from '@campus/contracts'
 import { member, requireAccess } from './base'
 import { byAutomation } from './history'
+import { findTwin } from './admissions'
 
 type SQL = ReturnType<typeof sql>
 type Rows = Record<string, unknown>[]
@@ -138,13 +139,7 @@ export async function leadTwin(tx: Tx, input: unknown): Promise<{ twin: LeadTwin
   await requireAccess(tx, 'crmRead')
   const f = twinQuery.parse(input)
   if (!f.phone && !f.email) return { twin: null }
-  const [twin] = (
-    await tx.execute(sql`SELECT e.id,e.student,e.stage,e.created FROM ${leads}
-      WHERE e.stage<>'Lost' AND lower(e.student)=lower(${f.student})
-        AND ((${f.phone}<>'' AND e.phone=${f.phone}) OR (${f.email}<>'' AND lower(c.email)=lower(${f.email})))
-      ORDER BY e.updated DESC LIMIT 1`)
-  ).rows
-  return { twin: (twin as LeadTwin) ?? null }
+  return { twin: (await findTwin(tx, f)) ?? null }
 }
 
 const empty = (view: CRMRecords['view']): CRMRecords => ({
@@ -199,7 +194,7 @@ export async function crmRecords(tx: Tx, input: unknown): Promise<CRMRecords> {
     out.deals =
       (await get(sql`SELECT id,lead,title,amount::float8,stage,probability,due::text,reason,revision
       FROM campus.deals WHERE lead=ANY(${list}) ORDER BY due,id`)) as never[]
-    out.tasks = (await get(sql`SELECT id,lead,title,owner,priority,due::text,done
+    out.tasks = (await get(sql`SELECT id,lead,title,owner,priority,due::text,done,revision
       FROM campus.tasks WHERE lead=ANY(${list}) ORDER BY done,due,id LIMIT 2000`)) as never[]
     out.log = (await get(sql`SELECT ${callColumns} FROM campus.interactions i
       WHERE i.lead=ANY(${list}) ORDER BY i.created DESC LIMIT 2000`)) as never[]
@@ -325,7 +320,7 @@ export async function crmRecords(tx: Tx, input: unknown): Promise<CRMRecords> {
       count(*) FILTER(WHERE ${tabs.Overdue})::int AS "Overdue" FROM ${from} WHERE ${some}`)
     out.counts = n as Record<string, number>
     out.tasks = show(
-      await get(sql`SELECT t.id,t.lead,t.title,t.owner,t.priority,t.due::text,t.done FROM ${from}
+      await get(sql`SELECT t.id,t.lead,t.title,t.owner,t.priority,t.due::text,t.done,t.revision FROM ${from}
         WHERE ${where} ORDER BY t.done,t.due,t.id ${limit}`),
     )
     out.tasks.forEach((t) => t.lead && named.add(t.lead))

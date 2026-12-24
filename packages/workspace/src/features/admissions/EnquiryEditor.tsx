@@ -58,6 +58,10 @@ export function Editor({
   const [duplicate, setDuplicate] = useState<LeadTwin>()
   // The lead as someone else saved it while this form was open.
   const [latest, setLatest] = useState<Enquiry>()
+  const findTwin = (e: { student: string; phone: string; email: string }) =>
+    request<{ twin: LeadTwin | null }>('leads/twin', token, e)
+      .then((r) => r.twin)
+      .catch(() => null)
   const locked = readonly || entry?.stage === 'Admitted'
   useEffect(() => {
     if (entry)
@@ -100,11 +104,7 @@ export function Editor({
             const email = field('email')
             // The server checks again when it saves, so a failed lookup does not stop the lead.
             setSaving(true)
-            const { twin } = await request<{ twin: LeadTwin | null }>('leads/twin', token, {
-              student: field('student'),
-              phone: mobile,
-              email,
-            }).catch(() => ({ twin: null }))
+            const twin = await findTwin({ student: field('student'), phone: mobile, email })
             setSaving(false)
             if (twin) {
               setDuplicate(twin)
@@ -183,6 +183,8 @@ export function Editor({
             } else
               await request('enquiries', token, {
                 ...details,
+                // Another desk may add the same family between the check above and this save.
+                checkTwin: !duplicate,
                 grade: Number(details.grade),
                 id: key,
                 contact: {
@@ -192,7 +194,16 @@ export function Editor({
               } satisfies Draft)
             done(entry ? 'Lead updated' : 'Lead added')
           } catch (err) {
-            setError((err as Error).message)
+            const twin =
+              !entry && !duplicate && err instanceof Refused && err.status === 409
+                ? await findTwin({
+                    student: details.student,
+                    phone: contactPhone.parse(details.phone),
+                    email: details.email,
+                  })
+                : null
+            if (twin) setDuplicate(twin)
+            else setError((err as Error).message)
             setSaving(false)
           }
         }}
@@ -434,12 +445,17 @@ export function Editor({
           <div role="alert" className="notice">
             <p>
               Possible duplicate.{' '}
-              <a href={'/admissions?lead=' + duplicate.id} target="_blank" rel="noreferrer">
-                {duplicate.student}
-              </a>{' '}
+              {duplicate.id ? (
+                <a href={'/admissions?lead=' + duplicate.id} target="_blank" rel="noreferrer">
+                  {duplicate.student}
+                </a>
+              ) : (
+                duplicate.student
+              )}{' '}
               is already a lead ({duplicate.stage}, added{' '}
-              {pretty(duplicate.created.slice(0, 10), true)}
-              ). Select Add lead again to add a second lead anyway.
+              {pretty(duplicate.created.slice(0, 10), true)}, with {duplicate.owner}).{' '}
+              {!duplicate.id && 'Speak to them first. '} Select Add lead again to add a second lead
+              anyway.
             </p>
           </div>
         )}

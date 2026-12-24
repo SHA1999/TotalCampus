@@ -125,6 +125,21 @@ export async function reassign(tx: Tx, c: Extract<Command, { action: 'reassign' 
         AND EXISTS(SELECT FROM campus.contacts WHERE lead=${lead})`)
     ).rows
     if (!row) throw missing()
+    if (c.from) {
+      // The owner on this person's screen. Someone else may have changed it since.
+      const [now] = (
+        await tx.execute(sql`SELECT owner FROM campus.contacts WHERE lead=${lead} FOR UPDATE`)
+      ).rows
+      if (now && now.owner !== c.from && now.owner !== c.owner) {
+        const [who] = (
+          await tx.execute(sql`SELECT name FROM campus.directory() WHERE login=${now.owner}`)
+        ).rows
+        throw new Problem(
+          409,
+          `Someone else has just given this lead to ${who?.name ?? now.owner}. Save again to change it anyway.`,
+        )
+      }
+    }
     if (await changeOwner(tx, lead, c.owner, 'Manual', c.note)) moved++
   }
   if (!moved && leads.length === 1) throw new Problem(409, 'This lead already has that owner.')

@@ -78,6 +78,16 @@ export async function saveVisit(tx: Tx, c: Of<'visit'>) {
   if (c.version === 0) {
     if (c.status !== 'Scheduled') throw invalid('A new visit starts as Scheduled.')
     if (starts.getTime() < Date.now() - 3600000) throw invalid('Choose a time in the future.')
+    const [lead] = (
+      await tx.execute(sql`SELECT stage FROM campus.enquiries WHERE id=${c.lead} FOR UPDATE`)
+    ).rows
+    if (lead && ['Admitted', 'Lost'].includes(String(lead.stage)))
+      throw new Problem(
+        409,
+        lead.stage === 'Lost'
+          ? 'This lead is closed as Lost. Reopen it before you book a visit.'
+          : 'This student has already been admitted.',
+      )
     const done =
       await tx.execute(sql`INSERT INTO campus.visits(school_id,id,lead,kind,starts,host,note)
       VALUES(campus.school_ctx(),${c.id},${c.lead},${c.kind},${c.starts},${c.host},${c.note})

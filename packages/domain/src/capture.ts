@@ -28,7 +28,7 @@ async function step<T>(op: () => Promise<T>) {
 }
 
 type Via = 'Form' | 'Webhook' | 'Hook'
-// Saves a lead from outside the CRM. A family that already has an open lead is not added again.
+// Saves a lead from outside the CRM. A child who already has an open lead is not added again.
 export async function captureLead(
   tx: Tx,
   school: string,
@@ -64,6 +64,14 @@ export async function captureForm(tx: Tx, school: string): Promise<CaptureForm> 
   return { ...form, applications: !!admissions?.open } as unknown as CaptureForm
 }
 
+const fieldHints: Record<string, string> = {
+  phone: 'Enter a 10 digit mobile number that starts with 6, 7, 8 or 9.',
+  email: 'Enter a valid email address.',
+  student: 'Enter the child’s name.',
+  guardian: 'Enter the name of the parent or guardian.',
+  grade: 'Choose a class.',
+  note: 'Keep your question under 500 characters.',
+}
 // The public form only says the enquiry arrived, never whether the family was already known.
 export async function submitEnquiry(tx: Tx, school: string, input: unknown) {
   if (!input || typeof input !== 'object') throw invalid('Complete the form.')
@@ -72,7 +80,8 @@ export async function submitEnquiry(tx: Tx, school: string, input: unknown) {
   if (!parsed.success) {
     // Only messages written for families end in a full stop.
     const issue = parsed.error.issues.find((i) => /^[A-Z].*\.$/.test(i.message))
-    throw invalid(issue?.message ?? 'Check your details and try again.')
+    const field = String(parsed.error.issues[0]?.path[0])
+    throw invalid(issue?.message ?? fieldHints[field] ?? 'Check your details and try again.')
   }
   if (!parsed.data.grade) throw invalid('Choose a class.')
   await captureLead(tx, school, parsed.data, 'Form')

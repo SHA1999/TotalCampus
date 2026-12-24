@@ -5,6 +5,7 @@ import { event, invalid, Problem } from './base'
 import { communicate } from './communicate'
 import { mailProvider } from './accounts'
 import { loseDeal } from './managePipeline'
+import { caseOpen, openCase } from './leadCase'
 
 const leadList = (ids: string[]) =>
   sql`${sql.param([...new Set(ids.map((i) => i.toLowerCase()))])}::uuid[]`
@@ -20,10 +21,12 @@ export async function bulkStage(tx: Tx, c: Extract<Command, { action: 'bulkStage
   const skipped: { lead: string; reason: string }[] = []
   for (const r of rows) {
     const id = String(r.id)
+    const running = lost && r.stage !== 'Lost' ? await openCase(tx, id) : null
     if (r.stage === 'Admitted') skipped.push({ lead: id, reason: 'Admitted leads are locked.' })
     else if (r.stage === c.stage) skipped.push({ lead: id, reason: 'Already at this stage.' })
     else if (c.stage === 'Applied' && !r.grade)
       skipped.push({ lead: id, reason: 'Add a class first.' })
+    else if (running !== null) skipped.push({ lead: id, reason: caseOpen(running) })
     else {
       await tx.execute(sql`UPDATE campus.enquiries SET stage=${c.stage},lost_reason=${lost ? c.lostReason : ''},
         follow_up=CASE WHEN ${lost} THEN NULL ELSE follow_up END,version=version+1,updated=now() WHERE id=${id}`)

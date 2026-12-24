@@ -69,6 +69,8 @@ export const createEnquiry = enquiry.extend({
       consent: z.boolean().default(false),
     })
     .optional(),
+  // Refuse the lead when the same child is already one.
+  checkTwin: z.boolean().optional(),
 })
 export const changeEnquiry = enquiry.extend({
   contactRevision: z.number().int().positive().optional(),
