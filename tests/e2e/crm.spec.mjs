@@ -90,9 +90,10 @@ export default function crmUseCases(useCase) {
     await row(lead.student).getByText('Contacted').waitFor()
   })
 
-  useCase('CRM-04', 'Win an enquiry to open its admission case', async ({ openTab }) => {
+  useCase('CRM-04', 'Win an enquiry to open its admission case', async ({ openTab, seed }) => {
     const { page, dialog, press } = await crm(openTab, 'Leads')
     await page.getByText(lead.student).click()
+    const id = new URL(page.url()).searchParams.get('lead')
     // Edit lead no longer offers Admitted: the admission case creates the student.
     await press('Win')
     await page.getByText(/^Won\. The admission case/).waitFor()
@@ -102,6 +103,9 @@ export default function crmUseCases(useCase) {
       .getByText(/ADM-\d{4}-\d{6}/)
       .first()
       .waitFor()
+    // The STU, FIN and later use cases work with this student. The ONB use cases walk a case
+    // to the end; here a fixture stands in for that.
+    await seed(id)
   })
 
   useCase(
