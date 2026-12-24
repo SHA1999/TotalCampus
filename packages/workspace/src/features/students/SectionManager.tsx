@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, Search, Trash2, UserPlus } from 'lucide-react'
 import {
   classTitle,
+  sectionName,
   type Enrollment,
   type SectionEdit,
   type SectionSeats,
@@ -370,9 +371,11 @@ function SectionDetails({
         onSubmit={(event) => {
           event.preventDefault()
           const capacity = Number(new FormData(event.currentTarget).get('capacity'))
-          const next = name.trim().toUpperCase()
-          if (!/^[A-Z0-9]{1,12}$/.test(next)) {
-            setError('Section name can only have letters and numbers, up to 12.')
+          const next = sectionName.safeParse(name).data
+          if (!next) {
+            setError(
+              'Use up to 12 letters and numbers. Words can have a space or hyphen between them.',
+            )
             return
           }
           if (capacity < section.enrolled) {

@@ -101,12 +101,16 @@ export function Today() {
       label: 'In school today',
       value: attendance.closed
         ? 'Closed'
-        : attendance.marked
-          ? Math.round((attendance.present / attendance.marked) * 100) + '%'
-          : '–',
+        : !attendance.marked
+          ? '–'
+          : attendance.unmarked.length
+            ? String(attendance.present) // A share of only some sections would mislead.
+            : Math.round((attendance.present / attendance.marked) * 100) + '%',
       note:
         attendance.closed ??
-        `${attendance.present} of ${count(attendance.marked, 'student', 'students')} marked so far`,
+        (attendance.unmarked.length
+          ? `Of ${attendance.marked} marked. ${count(attendance.unmarked.length, 'section', 'sections')} still to mark`
+          : `${attendance.present} of ${count(attendance.marked, 'student', 'students')}`),
       Icon: ClipboardCheck,
     },
     now &&

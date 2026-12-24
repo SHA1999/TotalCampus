@@ -95,15 +95,18 @@ export type Enquiry = Edit & {
   noteAt?: string
 }
 export type LeadEvent = { summary: string; created: string; actor: string | null }
+// Letters and numbers, with single spaces or hyphens between words, such as Red House.
+export const sectionName = z
+  .string()
+  .trim()
+  .max(12)
+  .regex(/^[a-zA-Z0-9]+([ -][a-zA-Z0-9]+)*$/)
+  .toUpperCase()
 export const createSection = z.strictObject({
   id: z.uuid(),
   year: z.number().int().min(2000).max(2100),
   grade: gradeNumber,
-  name: z
-    .string()
-    .trim()
-    .regex(/^[a-zA-Z0-9]{1,12}$/)
-    .toUpperCase(),
+  name: sectionName,
   capacity: z.number().int().min(1).max(999),
 })
 // The class and year of a section are fixed, because its students, lessons and marks follow them.

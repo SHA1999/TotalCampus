@@ -3,6 +3,7 @@ import {
   classFromTitle,
   classOptions,
   classTitle,
+  sectionName,
   nextRoll,
   type Enrollment,
   type SectionSeats,
@@ -45,9 +46,11 @@ export function CreateSection({
           event.preventDefault()
           if (saving) return
           const form = new FormData(event.currentTarget)
-          const normalizedName = name.trim().toUpperCase()
-          if (!/^[A-Z0-9]{1,12}$/.test(normalizedName)) {
-            setError('Section name can only have letters and numbers, up to 12.')
+          const normalizedName = sectionName.safeParse(name).data
+          if (!normalizedName) {
+            setError(
+              'Use up to 12 letters and numbers. Words can have a space or hyphen between them.',
+            )
             return
           }
           setSaving(true)
@@ -110,7 +113,7 @@ export function CreateSection({
                 placeholder="A"
                 autoCapitalize="characters"
               />
-              <small>Letters and numbers only.</small>
+              <small>Up to 12 letters and numbers.</small>
             </label>
             <label>
               Capacity

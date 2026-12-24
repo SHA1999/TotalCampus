@@ -79,7 +79,7 @@ export function NotificationsPage() {
           />
         </div>
         {view === 'Templates' ? (
-          <div className="table-wrap finance-table template-table">
+          <div className="table-wrap finance-table left-table">
             <table>
               <thead>
                 <tr>
@@ -141,7 +141,7 @@ export function NotificationsPage() {
 function DeliveryLog({ rows }: { rows: Delivery[] }) {
   if (!rows.length) return <p className="finance-empty">Nothing to show yet.</p>
   return (
-    <div className="table-wrap finance-table">
+    <div className="table-wrap finance-table left-table">
       <table>
         <thead>
           <tr>

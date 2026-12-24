@@ -388,7 +388,7 @@ export function IssueDialog({
     >
       <p className="full finance-copy">
         {plan.students
-          ? `${plan.name} charges ${exactMoney(plan.total)} to each of the ${plan.students} students in ${classTitle(plan.grade)}, ${academicLabel(plan.year)}. Anyone who already has a bill with this name is skipped.`
+          ? `${plan.name} charges ${exactMoney(plan.total)} to ${plan.students === 1 ? 'the 1 student' : `each of the ${plan.students} students`} in ${classTitle(plan.grade)}, ${academicLabel(plan.year)}. Anyone who already has a bill with this name is skipped.`
           : `No students are placed in ${classTitle(plan.grade)}, ${academicLabel(plan.year)} yet. Place them from Students first.`}
       </p>
       {goods.length > 0 && (

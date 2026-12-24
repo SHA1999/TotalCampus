@@ -173,17 +173,18 @@ export async function academicTests({ t, call, read, a, b, form, db, scoped, sql
       // Details: seats cannot go below the students, and stale or duplicate edits are refused.
       await refused(edit(from, { name: 'EDIT', capacity: 2, version: 1 }), 409, /at least 3 seats/)
       await refused(edit(from, { name: 'NEXT', capacity: 3, version: 1 }), 409, /already has/)
-      await refused(edit(from, { name: 'A?', capacity: 3, version: 1 }), 400)
+      for (const name of ['A?', 'RED  HOUSE', 'RED-', 'A NAME TOO LONG'])
+        await refused(edit(from, { name, capacity: 3, version: 1 }), 400)
       await refused(edit(from, { name: 'EDIT', capacity: 3, version: 1, year: 2027 }), 400)
       await refused(edit(from, { name: 'EDIT', capacity: 9, version: 1 }, b), 404)
-      const renamed = { name: 'lotus', capacity: 5, version: 1 }
+      const renamed = { name: ' lotus pond ', capacity: 5, version: 1 }
       assert.equal((await edit(from, renamed)).status, 201)
       assert.equal((await edit(from, renamed)).status, 201)
       await refused(edit(from, { ...renamed, capacity: 6 }), 409)
       const saved = await find(from)
       assert.deepEqual(
         [saved.name, saved.capacity, saved.version, saved.enrolled],
-        ['LOTUS', 5, 2, 3],
+        ['LOTUS POND', 5, 2, 3],
       )
 
       // Moving keeps a free roll number and otherwise gives the next one.
@@ -240,7 +241,7 @@ export async function academicTests({ t, call, read, a, b, form, db, scoped, sql
       assert.deepEqual(
         rows.filter((e) => e.detail),
         [
-          { action: 'Section changed', detail: 'EDIT, 3 seats to LOTUS, 5 seats' },
+          { action: 'Section changed', detail: 'EDIT, 3 seats to LOTUS POND, 5 seats' },
           { action: 'Section deleted', detail: 'Class 7 NEXT, 2026, 2 seats' },
         ],
       )

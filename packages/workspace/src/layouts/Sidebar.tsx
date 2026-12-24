@@ -131,6 +131,15 @@ export function Sidebar({
       { duration: 190, easing: 'cubic-bezier(.22,.75,.25,1)' },
     )
   }, [active])
+  // A page far down the list keeps its highlight in sight when it opens from a link.
+  useLayoutEffect(() => {
+    const item = highlight.current?.parentElement
+    const menu = item?.closest('aside')
+    if (!item || !menu) return
+    const [row, frame] = [item.getBoundingClientRect(), menu.getBoundingClientRect()]
+    if (row.top < frame.top || row.bottom > frame.bottom)
+      menu.scrollTop += row.top - frame.top - (frame.height - row.height) / 2
+  }, [active])
   const marker = <span className="nav-highlight" ref={highlight} aria-hidden />
   const workspace = !sso && data.crm.staffOnly ? 'Staff workspace' : 'School workspace'
   return (
@@ -155,7 +164,8 @@ export function Sidebar({
         <span className="info">
           <strong>{data.name}</strong>
         </span>
-        <ChevronsUpDown size={15} />
+        {/* With single sign-on this opens the account menu; there is no school to switch to. */}
+        {!sso && <ChevronsUpDown size={15} />}
       </button>
       <nav aria-label="Workspace">
         {((app ? [app] : ['Apps', ...pms.apps, ...settingsPages]) as Page[])

@@ -44,7 +44,7 @@ export default function financeUseCases(useCase) {
   useCase('FIN-02', 'Issue term bills to every student in the plan', async ({ openTab }) => {
     const { page, dialog, button, closed, alert } = await erp(openTab, 'Fee billing')
     await button('Issue bills for Day scholar').click()
-    await dialog.getByText(/each of the 1 students/).waitFor()
+    await dialog.getByText(/the 1 student in/).waitFor()
     await dialog.getByLabel('Term or month').fill('Term 1')
     await dialog.getByRole('button', { name: 'Issue bills' }).click()
     await closed()

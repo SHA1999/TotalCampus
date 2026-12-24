@@ -12,14 +12,31 @@ const fields = [
     name: 'address',
     label: 'Address',
     max: 200,
-    placeholder: '12 Lake Road, Hyderabad, Telangana 500034',
+    placeholder: 'For example, 12 Lake Road, Hyderabad, Telangana 500034',
     wide: true,
   },
-  { name: 'phone', label: 'Phone', max: 40, placeholder: '040 2345 6789', type: 'tel' },
-  { name: 'email', label: 'Email', max: 200, placeholder: 'office@school.in', type: 'email' },
-  { name: 'website', label: 'Website', max: 100, placeholder: 'www.school.in' },
-  { name: 'board', label: 'Board', max: 60, placeholder: 'CBSE, New Delhi' },
-  { name: 'affiliation', label: 'Affiliation number', max: 40, placeholder: '3630123' },
+  {
+    name: 'phone',
+    label: 'Phone',
+    max: 40,
+    placeholder: 'For example, 040 2345 6789',
+    type: 'tel',
+  },
+  {
+    name: 'email',
+    label: 'Email',
+    max: 200,
+    placeholder: 'For example, office@school.in',
+    type: 'email',
+  },
+  { name: 'website', label: 'Website', max: 100, placeholder: 'For example, www.school.in' },
+  { name: 'board', label: 'Board', max: 60, placeholder: 'For example, CBSE, New Delhi' },
+  {
+    name: 'affiliation',
+    label: 'Affiliation number',
+    max: 40,
+    placeholder: 'For example, 3630123',
+  },
 ] as const
 
 export function SchoolProfilePage() {
