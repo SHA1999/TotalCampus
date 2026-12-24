@@ -218,6 +218,8 @@ export function CollectionsPanel({
                 <tbody>
                   {data.orders.map((order) => {
                     const advance = order.advance - order.advanceRefunded
+                    // Closed by the system because it was replaced, paid at the office or left too long.
+                    const closed = order.note === 'Order expired'
                     return (
                       <tr key={order.id}>
                         <td>
@@ -231,17 +233,23 @@ export function CollectionsPanel({
                           </span>
                         </td>
                         <td data-label="Bills" className="wrap">
-                          {order.bills.map((b) => `${b.student} · ${b.label}`).join(', ')}
-                          {order.note && <small>{order.note}</small>}
+                          {order.bills
+                            .map((b) => [b.student, b.label].filter(Boolean).join(' · '))
+                            .join(', ')}
+                          {order.note && !closed && <small>{order.note}</small>}
                         </td>
                         <td className="amount" data-label="Amount">
                           {exactMoney(order.amount)}
                           {advance > 0 && <small>{exactMoney(advance)} advance</small>}
                         </td>
                         <td data-label="Status">
-                          <span className={'badge ' + orderTones[order.status]}>
+                          <span className={'badge ' + (closed ? 's0' : orderTones[order.status])}>
                             <i />
-                            {order.status === 'Created' ? 'Not paid' : order.status}
+                            {closed
+                              ? 'Closed, not paid'
+                              : order.status === 'Created'
+                                ? 'Not paid'
+                                : order.status}
                           </span>
                         </td>
                         <td>

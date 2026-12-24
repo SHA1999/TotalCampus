@@ -528,7 +528,12 @@ export async function feeReport(tx: Tx, input: unknown): Promise<FeeReport> {
   const { rows: receipts } =
     await tx.execute(sql`SELECT e.voucher,m.posted::text,m.method,m.reference,m.amount::float8,
     coalesce((SELECT string_agg(DISTINCT s.name,', ') FROM campus.journal_lines l JOIN campus.students s
-      ON (s.school_id,s.id)=(l.school_id,l.student_id) WHERE (l.school_id,l.entry_id)=(e.school_id,e.id)),'') AS students
+      ON (s.school_id,s.id)=(l.school_id,l.student_id) WHERE (l.school_id,l.entry_id)=(e.school_id,e.id)),
+      -- An admission fee is received before the student record exists.
+      (SELECT n.student||' · Admission fee' FROM campus.fee_receipts f
+        LEFT JOIN campus.payment_orders o ON (o.school_id,o.receipt_id)=(f.school_id,f.id)
+        JOIN campus.onboardings n ON n.school_id=f.school_id AND (n.receipt_id=f.id OR n.id=o.onboarding_id)
+        WHERE (f.school_id,f.entry_id)=(e.school_id,e.id) LIMIT 1),'') AS students
     FROM ${money} JOIN campus.journal_entries e ON e.id=m.entry_id ORDER BY m.posted DESC,e.number DESC LIMIT 300`)
   const [{ refunds }] = (
     await tx.execute(sql`SELECT coalesce(sum(amount),0)::float8 AS refunds FROM campus.payment_refunds
@@ -569,10 +574,14 @@ async function paymentOrders(tx: Tx): Promise<PaymentOrder[]> {
   const { rows } = await tx.execute(sql`SELECT o.id,o.gateway,o.gateway_order AS "gatewayOrder",
     o.gateway_payment AS "gatewayPayment",o.amount::float8,o.status,o.note,o.created_by AS "createdBy",o.created::text,
     e.voucher AS receipt,coalesce(r.advance,0)::float8 AS advance,coalesce(r.advance_refunded,0)::float8 AS "advanceRefunded",
-    (SELECT jsonb_agg(jsonb_build_object('bill',a->>'bill','amount',(a->>'amount')::bigint,'label',b.label,'student',s.name))
+    -- An admission fee is asked for before there is a student or a bill.
+    CASE WHEN o.onboarding_id IS NOT NULL THEN (SELECT jsonb_build_array(jsonb_build_object('bill',o.id,'amount',o.amount,
+        'label','Admission fee','student',coalesce(max(n.student),'')))
+      FROM campus.onboardings n WHERE (n.school_id,n.id)=(o.school_id,o.onboarding_id))
+    ELSE (SELECT coalesce(jsonb_agg(jsonb_build_object('bill',a->>'bill','amount',(a->>'amount')::bigint,'label',b.label,'student',s.name)),'[]')
       FROM jsonb_array_elements(o.allocations) a
       LEFT JOIN campus.fee_bills b ON b.school_id=o.school_id AND b.id=(a->>'bill')::uuid
-      LEFT JOIN campus.students s ON (s.school_id,s.id)=(b.school_id,b.student_id)) AS bills,
+      LEFT JOIN campus.students s ON (s.school_id,s.id)=(b.school_id,b.student_id)) END AS bills,
     (SELECT coalesce(jsonb_agg(jsonb_build_object('scope',f.scope,'amount',f.amount,'status',f.status,'created',f.created)
       ORDER BY f.created),'[]') FROM campus.payment_refunds f WHERE (f.school_id,f.order_id)=(o.school_id,o.id)) AS refunds
     FROM campus.payment_orders o

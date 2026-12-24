@@ -481,6 +481,12 @@ export async function onboardingTests({
       c.payments.map((p) => [p.amount, p.status]),
       [[180_000, 'Created']],
     )
+    // The fee desk sees the request too, although there is no student or bill yet.
+    const { orders } = await ok(call(`erp/fee-reports?from=${today}&to=${today}`, a))
+    assert.deepEqual(
+      orders.find((o) => o.amount === 180_000).bills.map((b) => [b.student, b.label]),
+      [['Anaya Kulkarni', 'Admission fee']],
+    )
   })
 
   await t.test('Only a verified gateway event moves the case on, once', async () => {
