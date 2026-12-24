@@ -80,8 +80,9 @@ export function useComposer({
         live,
       })
       if (ok) {
-        setSubject('')
-        setBody('')
+        // What they typed while this was being sent stays.
+        setSubject((now) => (now === subject ? '' : now))
+        setBody((now) => (now === body ? '' : now))
         setActivity(false)
       }
     } catch (err) {

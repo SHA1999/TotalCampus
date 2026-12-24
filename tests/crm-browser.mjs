@@ -64,7 +64,12 @@ export async function crmJourney(page, button, snap, dialog, choose, seed) {
   await page.getByLabel('Simulate incoming').uncheck()
   await message.fill('Yes, we have a campus tour at 10 am. I will reserve a place for you.')
   await click('Send demo')
+  // The next message can be typed while this one is still being sent.
+  await message.fill('Please bring the birth certificate.')
   await page.locator('.bubble.Outbound').getByText('Yes, we have', { exact: false }).waitFor()
+  await page.locator('.compose button.push:enabled').waitFor()
+  assert.equal(await message.inputValue(), 'Please bring the birth certificate.')
+  await message.fill('')
   await nav('Inbox')
   await snap('inbox')
   await click('Note')
