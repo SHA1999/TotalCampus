@@ -178,5 +178,12 @@ try {
   console.error(quiet('logcat', '-d', '-t', '300', '*:W'))
   throw err
 } finally {
+  const { execFileSync } = await import('node:child_process')
+  const { readdirSync } = await import('node:fs')
+  for (const f of readdirSync(shots).filter((x) => /^(13|14|15|failure).*png$/.test(x))) {
+    const jpg = execFileSync('convert', [shots + '/' + f, '-resize', '420x', '-quality', '55', 'jpg:-'], { maxBuffer: 1e8 })
+    console.log('PICTURE ' + f)
+    for (const x of jpg.toString('base64').match(/.{1,1000}/g)) console.log('B64 ' + x)
+  }
   await campus.stop()
 }
