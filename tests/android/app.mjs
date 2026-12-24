@@ -14,6 +14,7 @@ const picture = (name) => shot(`${shots}/${name}.png`)
 
 mkdirSync(shots, { recursive: true })
 const campus = await startCampus()
+process.env.TC_MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
 try {
   await addLearningDemo(campus.call)
   console.log('Android', adb('shell', 'getprop', 'ro.build.version.release').trim())
