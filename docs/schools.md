@@ -55,7 +55,7 @@ The books are shared. The ledger, reports, receipt numbers and admission numbers
 
 ### In the code
 
-Migration `068_school_branches.sql` adds `campus.branches` and puts existing records in the main branch. `GET` and `POST /school/branches` list and save them. Only an administrator can save. Migration `069_branch_access.sql` adds `campus.staff_branches`, the restrictive row security policies `own_branches`, and `fee_plans.branch_id`. A new table about a lead or a student needs an `own_branches` policy too, and a new `SECURITY DEFINER` function that reads one must ask `campus.sees_student` or `campus.opens_lead`. The [branch checks](../tests/branch-checks.mjs) cover the rules.
+Migration `068_school_branches.sql` adds `campus.branches` and puts existing records in the main branch. `GET` and `POST /school/branches` list and save them. Only an administrator can save. Migration `069_branch_access.sql` adds `campus.staff_branches`, the restrictive row security policies `own_branches`, and `fee_plans.branch_id`. Migration `070_branch_lookup.sql` keeps adding many leads or students at once quick. A new table about a lead or a student needs an `own_branches` policy too, and a new `SECURITY DEFINER` function that reads one must ask `campus.sees_student` or `campus.opens_lead`. The [branch checks](../tests/branch-checks.mjs) cover the rules.
 
 ## The directory
 
