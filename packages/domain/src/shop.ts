@@ -38,6 +38,15 @@ const goodsBills = sql`(SELECT g.bill_id,bool_or(g.quantity>${handed}) AS waitin
   FROM campus.fee_bill_goods g JOIN campus.sale_products p ON (p.school_id,p.id)=(g.school_id,g.product_id)
   LEFT JOIN campus.stock_items i ON (i.school_id,i.id)=(g.school_id,g.item_id) GROUP BY g.bill_id)`
 
+// Bills whose uniforms or books are still to be given to the family.
+export async function goodsToHandOver(tx: Tx) {
+  const [{ waiting }] = (
+    await tx.execute(sql`SELECT count(*)::int AS waiting FROM ${goodsBills} w
+      JOIN campus.fee_bills b ON b.id=w.bill_id WHERE w.waiting AND b.cancel_entry IS NULL`)
+  ).rows
+  return Number(waiting)
+}
+
 export async function shop(tx: Tx): Promise<Shop> {
   await requireAccess(tx, 'fees')
   const { rows: products } = await tx.execute(sql`SELECT p.id,p.name,p.kind,p.active,p.version,
@@ -48,11 +57,11 @@ export async function shop(tx: Tx): Promise<Shop> {
           WHERE (x.school_id,x.item_id)=(i.school_id,i.id) ORDER BY x.seq DESC LIMIT 1) m ON true
         WHERE (i.school_id,i.product_id)=(p.school_id,p.id)) AS sizes
     FROM campus.sale_products p ORDER BY p.active DESC,p.kind DESC,p.name`)
-  const [{ waiting }] = (
-    await tx.execute(sql`SELECT count(*)::int AS waiting FROM ${goodsBills} w
-      JOIN campus.fee_bills b ON b.id=w.bill_id WHERE w.waiting AND b.cancel_entry IS NULL`)
-  ).rows
-  return { today: await schoolToday(tx), products, waiting } as unknown as Shop
+  return {
+    today: await schoolToday(tx),
+    products,
+    waiting: await goodsToHandOver(tx),
+  } as unknown as Shop
 }
 
 export async function listGoodsBills(tx: Tx, input: unknown): Promise<GoodsBills> {

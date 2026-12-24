@@ -1,6 +1,7 @@
 import { seedStudent } from './seed-student.mjs'
 import { crmTests } from './crm-checks.mjs'
 import { academicTests } from './academic-checks.mjs'
+import { erpTests } from './erp-checks.mjs'
 import { progressionTests } from './progression-checks.mjs'
 import { studentRecordTests } from './student-record-checks.mjs'
 import { financeTests } from './finance-checks.mjs'
@@ -420,5 +421,6 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   })
   await preschoolTests({ t, call, read, a, b, db: api.db, scoped, sql })
   await schoolTests({ t, call, url, a, b })
+  await erpTests({ t, call, read, a, b, db: api.db, scoped, sql })
   await busTests({ t, call, a, b, db: api.db, worker, scoped, sql })
 })

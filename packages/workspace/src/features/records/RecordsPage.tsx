@@ -1,9 +1,8 @@
 'use client'
 import { Plus, Search } from 'lucide-react'
 import { Button, Pagination } from '@campus/ui'
-import { pages } from '../../layouts/navigation'
 import { useState, type ReactNode } from 'react'
-import { useRecords, type RecordsModel } from './useRecords'
+import { useRecords, type LeadSection, type RecordsModel } from './useRecords'
 import { RecordSummary } from './RecordSummary'
 import { RecordToolbar } from './RecordToolbar'
 import { RecordTable } from './RecordTable'
@@ -15,16 +14,9 @@ const EnquiryBoard = dynamic(() => import('./EnquiryBoard').then((m) => m.Enquir
   loading: () => <LoadingPanel />,
 })
 
-const help = [
-  'Manage leads and track each student through admission.',
-  'Plan calls and visits for open leads.',
-  'Review admitted students and their class placements.',
-  'Track admission fees and record simulated payments.',
-]
 export function RecordsPage({
   section,
   onOpen,
-  dialogs,
   bulk,
   tools,
 }: {
@@ -33,8 +25,7 @@ export function RecordsPage({
   bulk?: (ids: string[], clear: () => void) => ReactNode
   // More buttons beside New lead. They get the leads on screen and the ticked ones.
   tools?: (model: RecordsModel, ids: string[]) => ReactNode
-  section: (typeof pages)[number]
-  dialogs?: (model: RecordsModel) => ReactNode
+  section: LeadSection
 }) {
   const records = useRecords(section)
   const [ids, setIds] = useState<Set<string>>(new Set())
@@ -81,7 +72,11 @@ export function RecordsPage({
       <header className="heading">
         <div>
           <h1>{section}</h1>
-          <p>{help[pages.findIndex((x) => x === section)]}</p>
+          <p>
+            {admissions
+              ? 'Manage leads and track each student through admission.'
+              : 'Plan calls and visits for open leads.'}
+          </p>
         </div>
         <div className="finance-actions">
           {tools?.(model, [...ids])}
@@ -140,7 +135,6 @@ export function RecordsPage({
         )}
       </section>
       <RecordDialogs model={model} />
-      {dialogs?.(model)}
     </>
   )
 }

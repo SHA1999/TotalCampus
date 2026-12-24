@@ -2,6 +2,7 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { classTitle, type Certificate, type CertificateStudent } from '@campus/contracts'
+import { Letterhead } from '@campus/workspace/features/forms/Letterhead'
 import { pretty } from '@campus/workspace/lib/format'
 import { IdCard } from './IdCard'
 
@@ -96,12 +97,10 @@ export function PrintSheet({
     <section className="receipt-sheet" aria-label="Printable certificates">
       {certificates?.map((c) => (
         <article className="certificate-page" key={c.id}>
-          <header>
-            <h1>{school}</h1>
-            <p>
-              No. {c.serial} · Issued {pretty(c.issued, true)} · Demo record
-            </p>
-          </header>
+          <Letterhead />
+          <p className="certificate-serial">
+            No. {c.serial} · Issued {pretty(c.issued, true)}
+          </p>
           <CertificateText c={c} />
           <div className="report-signatures certificate-signatures">
             <span>Class teacher</span>

@@ -31,8 +31,8 @@ Stop the app with Ctrl+C and run `pnpm db:stop`, `pnpm auth:stop` and `pnpm stor
 
 1. In Maple Grove School, open **CRM → Admissions** and use **New enquiry**. Enter two fictional names, a class, a ten-digit sample mobile number such as 9000000001 and a follow-up date. Siblings may share a number.
 2. Open **Follow-ups**. Select the student, set **Contacted** and save. On **Admissions**, switch to the board or search for the student. Reopen the record, set **Admitted** and confirm.
-3. Check **Students** for the admission number for the class course. The enquiry is locked. Admission creates a demo fee of ₹2,500.
-4. On **Fees**, record the simulated payment and check its status. Open the student's details again to see recent activity once the worker has processed it.
+3. Check **Students** for the admission number for the class course. The enquiry is locked. The admission case billed the fee you chose.
+4. On **Fee billing**, open the student's bill, record a payment and check its status. Open the student's details again to see recent activity once the worker has processed it.
 5. Sign out and sign in as `staff-cedar@cedar`, or switch schools in `pnpm dev:local`. Search for the new student and verify the record is absent. Switch back to see it again.
 
 To add a third school, see [schools and school codes](docs/schools.md).
@@ -41,24 +41,24 @@ To add a third school, see [schools and school codes](docs/schools.md).
 
 See [the code structure and shared UI guide](docs/code-structure.md) for routes, package boundaries and an example change.
 
-| Path | Purpose |
-| --- | --- |
-| apps/web | Unified launcher and shell on port 3000 |
-| apps/crm, apps/erp, apps/lms, apps/hrms | Separate Next.js projects with [standalone commands](docs/code-structure.md#running-individual-apps) |
-| packages/workspace | Shared session, layouts, navigation, record controls and styles |
-| apps/mobile | The [phone app](docs/mobile-app.md) for students and parents, in Expo, as a page at `/m` and an Android app |
-| apps/api | NestJS with Fastify, Keycloak sign-in, sessions and HTTP routes on 4010 |
-| apps/worker | Processes school events into local activity entries |
-| packages/ui | Shared React controls and base styles, including an adapted shadcn/ui Button |
-| packages/api-client | Same-origin browser requests and API error handling |
-| infra/keycloak | Keycloak image, Compose files, realm, roles and sign-in page |
-| packages/integrations | Keycloak, Gmail, WhatsApp, Twilio, Exotel, recording downloads and signature checks |
-| infra/storage | MinIO Compose file, bucket setup and example settings |
-| packages/storage | One object storage interface with MinIO, OCI and offline providers |
-| packages/contracts | Shared Zod input schemas and TypeScript response types |
-| packages/domain | Admission, validation, enrolment, fee and activity rules |
-| packages/database | Drizzle, pg, numbered SQL migrations, roles, RLS and synthetic seed |
-| tools | Local PostgreSQL 17 startup on 55432 and a read-only Frappe inventory scanner |
+| Path                                    | Purpose                                                                                                     |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| apps/web                                | Unified launcher and shell on port 3000                                                                     |
+| apps/crm, apps/erp, apps/lms, apps/hrms | Separate Next.js projects with [standalone commands](docs/code-structure.md#running-individual-apps)        |
+| packages/workspace                      | Shared session, layouts, navigation, record controls and styles                                             |
+| apps/mobile                             | The [phone app](docs/mobile-app.md) for students and parents, in Expo, as a page at `/m` and an Android app |
+| apps/api                                | NestJS with Fastify, Keycloak sign-in, sessions and HTTP routes on 4010                                     |
+| apps/worker                             | Processes school events into local activity entries                                                         |
+| packages/ui                             | Shared React controls and base styles, including an adapted shadcn/ui Button                                |
+| packages/api-client                     | Same-origin browser requests and API error handling                                                         |
+| infra/keycloak                          | Keycloak image, Compose files, realm, roles and sign-in page                                                |
+| packages/integrations                   | Keycloak, Gmail, WhatsApp, Twilio, Exotel, recording downloads and signature checks                         |
+| infra/storage                           | MinIO Compose file, bucket setup and example settings                                                       |
+| packages/storage                        | One object storage interface with MinIO, OCI and offline providers                                          |
+| packages/contracts                      | Shared Zod input schemas and TypeScript response types                                                      |
+| packages/domain                         | Admission, validation, enrolment, fee and activity rules                                                    |
+| packages/database                       | Drizzle, pg, numbered SQL migrations, roles, RLS and synthetic seed                                         |
+| tools                                   | Local PostgreSQL 17 startup on 55432 and a read-only Frappe inventory scanner                               |
 
 The database owner performs setup. Runtime connections use separate API and worker roles. The API checks school membership in a transaction and sets transaction-local school and actor IDs. The browser holds an HttpOnly session cookie and no Keycloak token. In `pnpm dev:local` it holds a 12-hour demo token for the tab. The server filters the workspace by school and app permissions before sending records to the browser.
 

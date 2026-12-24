@@ -52,7 +52,7 @@ export function AttendancePage() {
           <div className="toolbar">
             <Tabs values={views} value={view} select={setView} />
             {view === 'Register' && (
-              <div className="grid attendance-day">
+              <div className="grid inline-dates">
                 <DatePicker
                   label="Date"
                   name="day"

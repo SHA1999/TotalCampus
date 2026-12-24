@@ -3,15 +3,6 @@
   color: var(--sub);
   font-size: 12.5px;
 }
-.grid.attendance-day {
-  display: block;
-  padding: 0;
-}
-.attendance-day .date-field {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
 .grid.attendance-filters {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

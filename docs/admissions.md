@@ -16,12 +16,12 @@ The same child (name, date of birth and mobile number) cannot have two open appl
 
 Open a row on the Applications desk. **Next step** lists only the steps the current status allows. The server checks the same rules.
 
-| Status | Steps |
-| --- | --- |
+| Status               | Steps                                                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Submitted, Interview | Book an interview or test, record the fee, add notes, offer a place, move to the waitlist, do not offer a place, record a withdrawal |
-| Waitlisted | Offer a place, rebook, record the fee, notes, do not offer, withdrawal |
-| Offered | Record the family's answer, record the fee, notes |
-| Accepted | **Start the admission case**, record the fee, withdrawal |
+| Waitlisted           | Offer a place, rebook, record the fee, notes, do not offer, withdrawal                                                               |
+| Offered              | Record the family's answer, record the fee, notes                                                                                    |
+| Accepted             | **Start the admission case**, record the fee, withdrawal                                                                             |
 
 - **Interview slots** holds dated interview or test sittings with a room and a number of families. A new slot must be in the future. A full or closed slot cannot be booked. Closing a slot keeps existing bookings.
 - An offer needs the application fee paid, waived or not required, and an answer-by date. The family cannot accept after that date.
@@ -59,22 +59,23 @@ The **ID cards** tab picks a class section and previews the cards. **Print** lay
 - **CRM → Applications → Import students** expects `student, birthDate, grade, guardian, relationship, phone, email`. Optional columns: `previousSchool`, `address`. Dates may be `2016-02-14`, `14/02/2016` or `14-02-2016`. `grade` may be `5`, `Class 5`, `Playgroup`, `Nursery`, `LKG` or `UKG`. Phones may carry `+91` or spaces.
 - **HRMS → Staff → Import staff** expects `code, name, designation, department, joined`. It needs HR Manager.
 - Choosing a file checks every row and lists the line numbers and what to fix. Nothing is saved while any row has an error. Up to 500 rows per file.
-- An imported student goes through the same admission step as an online application, including the demo admission charge. A row whose child and phone already exist as a lead is refused.
+- Administrators find the student import on **ERP → Students** as well.
+- An imported student is already at the school, so the import raises no admission bill. Bill them from a fee plan like everyone else. A row whose child and phone already exist as a lead is refused.
 - The import ID is fixed for the chosen file, so sending it again after a lost response saves nothing new.
 
 ## API
 
-| Endpoint | Who | What |
-| --- | --- | --- |
-| GET /public/admissions/:school | Anyone | Form settings: school name, open, year, classes, fee, note |
-| POST /public/admissions/:school | Anyone | Sends an application. Returns the reference, access code and fee |
-| POST /public/admissions/:school/status | Anyone with reference and code | Progress |
-| POST /public/admissions/:school/answer | Anyone with reference and code | Accept, decline or withdraw |
-| GET /applications, GET /applications/:id | CRM readers | Desk and one application with history and earlier-record matches |
-| POST /applications/:id | CRM writers | One step, with the version last seen |
-| POST /admission-settings, POST /admission-slots | CRM writers | Settings and slots, with versions |
-| POST /imports | CRM writers for students, HR Manager for staff | Preview (`commit: false`) or import |
-| GET /erp/certificates, POST /erp/certificates, POST /erp/certificates/:id/cancel, POST /erp/withdrawals | Admin, ERP Admin | Certificates desk, issue, cancel, record leaving |
+| Endpoint                                                                                                | Who                                            | What                                                             |
+| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------- |
+| GET /public/admissions/:school                                                                          | Anyone                                         | Form settings: school name, open, year, classes, fee, note       |
+| POST /public/admissions/:school                                                                         | Anyone                                         | Sends an application. Returns the reference, access code and fee |
+| POST /public/admissions/:school/status                                                                  | Anyone with reference and code                 | Progress                                                         |
+| POST /public/admissions/:school/answer                                                                  | Anyone with reference and code                 | Accept, decline or withdraw                                      |
+| GET /applications, GET /applications/:id                                                                | CRM readers                                    | Desk and one application with history and earlier-record matches |
+| POST /applications/:id                                                                                  | CRM writers                                    | One step, with the version last seen                             |
+| POST /admission-settings, POST /admission-slots                                                         | CRM writers                                    | Settings and slots, with versions                                |
+| POST /imports                                                                                           | CRM writers for students, HR Manager for staff | Preview (`commit: false`) or import                              |
+| GET /erp/certificates, POST /erp/certificates, POST /erp/certificates/:id/cancel, POST /erp/withdrawals | Admin, ERP Admin                               | Certificates desk, issue, cancel, record leaving                 |
 
 The public routes take the school from the URL and run without a user. They only reach the database through `SECURITY DEFINER` functions (`admission_form`, `submit_application`, `application_status`, `answer_application`) that name the school and touch only applications. Staff tables use forced row security by school with the CRM roles for applications and the student record roles for certificates and withdrawals. The access code hash column is not granted to the API role. See the [contracts](../packages/contracts/src/admissions.ts) and the [integration checks](../tests/admission-checks.mjs).
 

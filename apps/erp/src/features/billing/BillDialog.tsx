@@ -10,6 +10,7 @@ import {
   type SettleBill,
 } from '@campus/contracts'
 import { Button, DatePicker, Dialog, Select } from '@campus/ui'
+import { Letterhead } from '@campus/workspace/features/forms/Letterhead'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
@@ -314,8 +315,8 @@ function Receipt({
   ]
   return createPortal(
     <section className="receipt-sheet" aria-label="Printable receipt">
-      <h1>{bill.school}</h1>
-      <h2>Fee receipt · Demo record</h2>
+      <Letterhead />
+      <h2>Fee receipt</h2>
       <dl>
         {fields.map(([label, value]) => (
           <div key={label} style={{ display: 'contents' }}>

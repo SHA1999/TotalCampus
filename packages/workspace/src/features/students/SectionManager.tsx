@@ -23,6 +23,8 @@ import { toQuery } from '@campus/contracts'
 import { useWorkspace } from '../../layouts/workspace'
 import { useQuery, useSettled } from '../../lib/useQuery'
 import { PersonAvatar } from '../photos/Photos'
+import { PromoteStudents } from './PromoteStudents'
+import { CreateSection } from './StudentDialogs'
 import { academicYear, availableSeats, sectionLabel } from './AcademicSections'
 
 const views = ['Students', 'Details'] as const
@@ -178,7 +180,9 @@ function SectionPupils({
   changed,
   edit,
   add,
+  promote,
 }: Manager & {
+  promote: (students: { id: string; version: number }[]) => void
   others: SectionSeats[]
   edit: (student: Enrollment) => void
   add: () => void
@@ -258,6 +262,14 @@ function SectionPupils({
               </Button>
             </>
           )}
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={saving}
+            onClick={() => promote(students)}
+          >
+            Next year
+          </Button>
           <Button
             type="button"
             variant="secondary"
@@ -470,14 +482,38 @@ export function SectionManager({
   edit: (student: Enrollment) => void
   removed: () => Promise<void>
 }) {
+  const { token } = useWorkspace()
   const [view, setView] = useState<string>(views[0])
   const [adding, setAdding] = useState(false)
+  const [promoting, setPromoting] = useState<{ id: string; version: number }[]>()
+  const [creating, setCreating] = useState<{ year: number; grade: number }>()
   const others = sections.filter(
     (s) => s.id !== section.id && s.grade === section.grade && s.year === section.year,
   )
+  // Creating next year's section takes over the screen and then returns to the promotion.
+  if (creating)
+    return (
+      <CreateSection
+        token={token}
+        grade={classTitle(creating.grade)}
+        year={creating.year}
+        close={() => setCreating(undefined)}
+        done={async (message) => {
+          await changed(message)
+          setCreating(undefined)
+        }}
+      />
+    )
   return (
     <Dialog title={sectionLabel(section)} close={close}>
-      {adding ? (
+      {promoting ? (
+        <PromoteStudents
+          {...{ section, sections, changed }}
+          students={promoting}
+          back={() => setPromoting(undefined)}
+          create={(year, grade) => setCreating({ year, grade })}
+        />
+      ) : adding ? (
         <AddStudents section={section} changed={changed} back={() => setAdding(false)} />
       ) : (
         <>
@@ -485,7 +521,11 @@ export function SectionManager({
             <Tabs values={views} value={view} select={setView} />
           </div>
           {view === 'Students' ? (
-            <SectionPupils {...{ section, others, changed, edit }} add={() => setAdding(true)} />
+            <SectionPupils
+              {...{ section, others, changed, edit }}
+              add={() => setAdding(true)}
+              promote={setPromoting}
+            />
           ) : (
             // A saved change starts the form again from the new values.
             <SectionDetails key={section.version} {...{ section, changed, close, removed }} />

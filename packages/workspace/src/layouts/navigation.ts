@@ -15,7 +15,6 @@ export const pages = [
   'Notifications',
   'Family messages',
   'Certificates',
-  'Fees',
   'Fee billing',
   'Uniforms and books',
   'Accounting',
@@ -43,7 +42,13 @@ export const crmPages = [
 ] as const
 export type Page = keyof typeof paths
 // School-wide settings. They belong to the main shell, not to an app, so they show without an app sidebar.
-export const settingsPages = ['Team access', 'Audit log', 'AI', 'Security'] as const
+export const settingsPages = [
+  'Team access',
+  'School profile',
+  'Audit log',
+  'AI',
+  'Security',
+] as const
 export const isSetting = (page: Page) => (settingsPages as readonly Page[]).includes(page)
 export const paths = {
   Apps: '/',
@@ -53,6 +58,7 @@ export const paths = {
   HRMS: '/hrms',
   Portal: '/portal',
   'Team access': '/access',
+  'School profile': '/access/school',
   'Audit log': '/access/audit',
   AI: '/access/ai',
   Security: '/access/security',
@@ -70,7 +76,6 @@ export const paths = {
   Notifications: '/erp/notifications',
   'Family messages': '/erp/messages',
   Certificates: '/erp/certificates',
-  Fees: '/erp/fees',
   'Fee billing': '/erp/billing',
   'Uniforms and books': '/erp/shop',
   Accounting: '/erp/accounting',
@@ -107,7 +112,6 @@ export const erpGroups = [
       'Timetable',
       'Exams',
       'Certificates',
-      'Fees',
       'Fee billing',
       'Uniforms and books',
       'Transport',
@@ -150,6 +154,7 @@ export function allowed(page: Page, p: Permissions) {
     case 'Apps':
       return true
     case 'Team access':
+    case 'School profile':
     case 'Audit log':
     case 'AI':
       return p.schoolAdmin
@@ -175,7 +180,6 @@ export function allowed(page: Page, p: Permissions) {
       return p.manageAcademics
     case 'Family messages':
       return p.roster
-    case 'Fees':
     case 'Fee billing':
     case 'Uniforms and books':
     case 'Accounting':

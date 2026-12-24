@@ -12,6 +12,11 @@ import {
   studentRecord,
   changeStudentRecord,
   progressStudent,
+  promoteStudents,
+  findGuardians,
+  erpToday,
+  schoolProfile,
+  saveSchoolProfile,
 } from '@campus/domain'
 import { run } from './session'
 
@@ -22,6 +27,21 @@ export class SchoolController {
   }
   @Get('students/summary') summary(@Headers('authorization') auth: string) {
     return run(auth, studentSummary)
+  }
+  @Get('erp/today') today(@Headers('authorization') auth: string) {
+    return run(auth, erpToday)
+  }
+  @Get('erp/guardians') guardians(@Headers('authorization') auth: string, @Query() query: unknown) {
+    return run(auth, (tx) => findGuardians(tx, query))
+  }
+  @Get('school/profile') profile(@Headers('authorization') auth: string) {
+    return run(auth, schoolProfile)
+  }
+  @Post('school/profile') saveProfile(
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => saveSchoolProfile(tx, body))
   }
   @Get('erp/sections/:id/rolls') rolls(
     @Headers('authorization') auth: string,
@@ -65,6 +85,13 @@ export class SchoolController {
     @Body() body: unknown,
   ) {
     return run(auth, (tx) => changeStudentsInSection(tx, id, body))
+  }
+  @Post('erp/sections/:id/promote') promote(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => promoteStudents(tx, id, body))
   }
   @Post('students/:id/placement') placement(
     @Headers('authorization') auth: string,

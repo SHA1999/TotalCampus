@@ -1,6 +1,6 @@
 'use client'
 import type { CSSProperties } from 'react'
-import { ArrowUpRight, ScrollText, ShieldCheck, Sparkles, UserCog } from 'lucide-react'
+import { ArrowUpRight, School, ScrollText, ShieldCheck, Sparkles, UserCog } from 'lucide-react'
 
 import { allowed, sections } from '@campus/workspace/layouts/navigation'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -13,6 +13,7 @@ import './launcher.css'
 // School-wide pages that used to sit in the sidebar of My apps.
 const tools = [
   { page: 'Team access', icon: UserCog, hint: 'Members and app roles' },
+  { page: 'School profile', icon: School, hint: 'Address on receipts and reports' },
   { page: 'Audit log', icon: ScrollText, hint: 'Who changed what' },
   { page: 'AI', icon: Sparkles, hint: 'Provider, key and limits' },
   { page: 'Security', icon: ShieldCheck, hint: 'Your sign-in and sessions' },

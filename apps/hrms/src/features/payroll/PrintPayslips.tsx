@@ -2,7 +2,7 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import type { Payslip } from '@campus/contracts'
-import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { Letterhead } from '@campus/workspace/features/forms/Letterhead'
 import { exactMoney } from '@campus/workspace/lib/format'
 import './payslips.css'
 
@@ -14,7 +14,6 @@ export const monthLabel = (month: string) =>
   })
 
 export function PrintPayslips({ slips, done }: { slips: Payslip[]; done: () => void }) {
-  const { name: school } = useWorkspace().data
   useEffect(() => {
     window.addEventListener('afterprint', done, { once: true })
     window.print()
@@ -24,8 +23,8 @@ export function PrintPayslips({ slips, done }: { slips: Payslip[]; done: () => v
     <section className="receipt-sheet" aria-label="Printable payslips">
       {slips.map((s) => (
         <article className="payslip" key={s.employeeId + s.month}>
-          <h1>{school}</h1>
-          <h2>Payslip for {monthLabel(s.month)} · Demo record</h2>
+          <Letterhead />
+          <h2>Payslip for {monthLabel(s.month)}</h2>
           <dl>
             <dt>Name</dt>
             <dd>{s.name}</dd>

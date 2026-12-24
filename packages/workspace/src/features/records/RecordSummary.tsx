@@ -1,10 +1,9 @@
-import { Banknote, CalendarDays, ClipboardList, Clock3, GraduationCap, Inbox } from 'lucide-react'
-import { money } from '../../lib/format'
+import { CalendarDays, ClipboardList, Clock3, GraduationCap, Inbox } from 'lucide-react'
 import { Sparkline } from '../admissions/EnquiryDetails'
 import type { RecordsModel } from './useRecords'
 
 export function RecordSummary({ model }: { model: RecordsModel }) {
-  const { admissions, follow, summary, totals, data, reset, stage, setStage } = model
+  const { admissions, follow, summary, data, reset, stage, setStage } = model
   const none = { count: 0, days: [] }
   const metrics = [
     { title: 'Total leads', group: summary?.total, value: 'All stages', Icon: ClipboardList },
@@ -48,22 +47,14 @@ export function RecordSummary({ model }: { model: RecordsModel }) {
           ))}
         </div>
       )}
-      {!admissions && (
+      {follow && (
         <div className="banner">
-          <span className="metric-icon">{follow ? <Clock3 /> : <Banknote />}</span>
+          <span className="metric-icon">
+            <Clock3 />
+          </span>
           <div>
-            <b>
-              {follow
-                ? data.waiting.followUps + ' due or overdue'
-                : !totals
-                  ? loading
-                  : money(totals.unpaidFees ?? 0) + ' outstanding'}
-            </b>
-            <p>
-              {follow
-                ? 'Open a lead to update the follow-up date or stage.'
-                : 'Admission fees only. Payments are simulated.'}
-            </p>
+            <b>{data.waiting.followUps} due or overdue</b>
+            <p>Open a lead to update the follow-up date or stage.</p>
           </div>
         </div>
       )}

@@ -1,0 +1,13 @@
+.letterhead {
+  padding-bottom: 12px;
+  border-bottom: 1px solid currentColor;
+  text-align: center;
+}
+.letterhead h1 {
+  margin: 0;
+}
+.letterhead p {
+  margin: 3px 0 0;
+  font-size: 0.86em;
+  line-height: 1.45;
+}

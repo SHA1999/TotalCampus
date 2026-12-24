@@ -26,6 +26,9 @@ export const money = (paise: number) =>
 // The year 2026 is the school year 2026–27.
 export const academicLabel = (year: number) =>
   year + '–' + String((year + 1) % 100).padStart(2, '0')
+// The school year a day falls in. It starts in April.
+export const schoolYear = (date: string) =>
+  academicLabel(Number(date.slice(0, 4)) - (Number(date.slice(5, 7)) < 4 ? 1 : 0))
 const stamp = new Intl.DateTimeFormat('en-IN', {
   day: 'numeric',
   month: 'short',

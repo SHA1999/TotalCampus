@@ -8,6 +8,7 @@ import {
   nextClass,
   nextRoll,
   progressEnrolment,
+  promoteSection,
   removeSection,
   id as validId,
 } from '@campus/contracts'
@@ -66,14 +67,24 @@ export async function changeSection(tx: Tx, key: string, input: unknown) {
   const used = await tx.execute(sql`SELECT 1 FROM campus.sections
     WHERE year=${old.year} AND grade=${old.grade} AND name=${c.name} AND id<>${id}`)
   if (used.rowCount)
-    throw new Problem(409, 'This class already has a section with that name for this academic year.')
+    throw new Problem(
+      409,
+      'This class already has a section with that name for this academic year.',
+    )
   const taken = await seatsTaken(tx, id)
   if (c.capacity < taken)
-    throw new Problem(409, `This section has ${people(taken)}, so it needs at least ${taken} seats.`)
+    throw new Problem(
+      409,
+      `This section has ${people(taken)}, so it needs at least ${taken} seats.`,
+    )
   await tx.execute(sql`UPDATE campus.sections SET name=${c.name},capacity=${c.capacity},version=version+1
     WHERE id=${id}`)
-  await sectionEvent(tx, id, 'Section changed',
-    `${old.name}, ${old.capacity} seats to ${c.name}, ${c.capacity} seats`)
+  await sectionEvent(
+    tx,
+    id,
+    'Section changed',
+    `${old.name}, ${old.capacity} seats to ${c.name}, ${c.capacity} seats`,
+  )
   return { ok: true }
 }
 
@@ -86,7 +97,10 @@ export async function deleteSection(tx: Tx, key: string, input: unknown) {
   if (old.version !== c.version) throw conflict()
   const taken = await seatsTaken(tx, id)
   if (taken)
-    throw new Problem(409, `This section has ${people(taken)}, past years included. Only an empty section can be deleted.`)
+    throw new Problem(
+      409,
+      `This section has ${people(taken)}, past years included. Only an empty section can be deleted.`,
+    )
   try {
     await tx.execute(sql`DELETE FROM campus.sections WHERE id=${id}`)
   } catch (err) {
@@ -97,8 +111,12 @@ export async function deleteSection(tx: Tx, key: string, input: unknown) {
       )
     throw err
   }
-  await sectionEvent(tx, id, 'Section deleted',
-    `${classTitle(Number(old.grade))} ${old.name}, ${old.year}, ${old.capacity} seats`)
+  await sectionEvent(
+    tx,
+    id,
+    'Section deleted',
+    `${classTitle(Number(old.grade))} ${old.name}, ${old.year}, ${old.capacity} seats`,
+  )
   return { ok: true }
 }
 
@@ -120,7 +138,9 @@ async function annualRecord(tx: Tx, id: string) {
 
 async function targetSection(tx: Tx, sectionId: string) {
   const [section] = (
-    await tx.execute(sql`SELECT year,grade,name,capacity,version FROM campus.sections WHERE id=${sectionId}`)
+    await tx.execute(
+      sql`SELECT year,grade,name,capacity,version FROM campus.sections WHERE id=${sectionId}`,
+    )
   ).rows
   if (!section) throw missing()
   return section
@@ -128,7 +148,9 @@ async function targetSection(tx: Tx, sectionId: string) {
 
 async function seatsTaken(tx: Tx, sectionId: string) {
   const [{ taken }] = (
-    await tx.execute(sql`SELECT count(*)::int AS taken FROM campus.placements WHERE section_id=${sectionId}`)
+    await tx.execute(
+      sql`SELECT count(*)::int AS taken FROM campus.placements WHERE section_id=${sectionId}`,
+    )
   ).rows
   return Number(taken)
 }
@@ -139,14 +161,22 @@ async function reserveSeat(tx: Tx, id: string, sectionId: string, roll: number, 
       FROM campus.placements WHERE section_id=${sectionId} AND enrolment_id<>${id}`)
   ).rows
   if (seats.taken) throw new Problem(409, 'This roll number is already in use in the section.')
-  if (Number(seats.occupied) >= capacity)
-    throw new Problem(409, 'This section is full.')
+  if (Number(seats.occupied) >= capacity) throw new Problem(409, 'This section is full.')
 }
 
-async function savePlacement(tx: Tx, id: string, grade: number, sectionId: string, roll: number, version: number) {
+async function savePlacement(
+  tx: Tx,
+  id: string,
+  grade: number,
+  sectionId: string,
+  roll: number,
+  version: number,
+) {
   // A student who left a section and joins one again carries on from the last recorded version.
   const [{ last }] = (
-    await tx.execute(sql`SELECT greatest(${version}::int,max(version)) AS last FROM campus.academic_events WHERE enrolment_id=${id}`)
+    await tx.execute(
+      sql`SELECT greatest(${version}::int,max(version)) AS last FROM campus.academic_events WHERE enrolment_id=${id}`,
+    )
   ).rows
   const next = Number(last) + 1
   const saved =
@@ -168,8 +198,7 @@ export async function placeStudent(tx: Tx, key: string, input: unknown) {
   const current = await annualRecord(tx, id)
   const version = Number(current.version ?? 0)
   const same = current.section_id === sectionId && current.roll === placement.roll
-  if (same && [0, version, version - 1].includes(placement.version))
-    return { ok: true }
+  if (same && [0, version, version - 1].includes(placement.version)) return { ok: true }
   if (version !== placement.version) throw conflict()
 
   const section = await targetSection(tx, sectionId)
@@ -241,7 +270,10 @@ export async function changeStudentsInSection(tx: Tx, key: string, input: unknow
   for (const s of waiting) {
     if (c.action === 'add') {
       if (s.section_id) throw new Problem(409, `${s.name} is already in another section.`)
-      if (s.grade !== to.grade) throw invalid(`${s.name} is in ${classTitle(s.grade)}, not ${classTitle(Number(to.grade))}.`)
+      if (s.grade !== to.grade)
+        throw invalid(
+          `${s.name} is in ${classTitle(s.grade)}, not ${classTitle(Number(to.grade))}.`,
+        )
       if (s.year !== null && s.year !== to.year)
         throw invalid(`${s.name} is enrolled in a different academic year.`)
     } else if (s.section_id !== id || s.version !== versions.get(s.id)) throw conflict()
@@ -268,20 +300,70 @@ export async function changeStudentsInSection(tx: Tx, key: string, input: unknow
     if (!roll) throw new Problem(409, `Section ${to.name} has no free roll number.`)
     rolls.add(roll)
     if (s.year === null)
-      await tx.execute(sql`UPDATE campus.annual_enrolments SET year=${to.year} WHERE id=${s.id} AND active AND year IS NULL`)
+      await tx.execute(
+        sql`UPDATE campus.annual_enrolments SET year=${to.year} WHERE id=${s.id} AND active AND year IS NULL`,
+      )
     await savePlacement(tx, s.id, Number(to.grade), String(target), roll, Number(s.version ?? 0))
   }
   return { ok: true }
 }
 
+type Progress = {
+  requestId: string
+  kind: 'Promotion' | 'Repeat'
+  sectionId: string
+  roll: number
+}
+
+// Checks that a section is where a student of this class and year goes next, and returns its class.
+function nextYearClass(
+  kind: Progress['kind'],
+  from: { year: number; grade: number },
+  section: Record<string, unknown>,
+) {
+  if (Number(section.year) <= from.year) throw invalid('Choose a section in a later academic year.')
+  const grade = kind === 'Promotion' ? nextClass(from.grade) : from.grade
+  if (!grade || section.grade !== grade)
+    throw invalid(
+      kind === 'Promotion'
+        ? 'Choose a section in the next class.'
+        : 'Choose a section in the same class.',
+    )
+  return grade
+}
+
+// Closes this year's enrolment and opens the next one in its section.
+async function startNextYear(
+  tx: Tx,
+  id: string,
+  student: string,
+  year: number,
+  grade: number,
+  c: Progress,
+  hash: string,
+) {
+  const closed = await tx.execute(
+    sql`UPDATE campus.annual_enrolments SET active=false WHERE id=${id} AND active RETURNING id`,
+  )
+  if (!closed.rowCount) throw conflict()
+  const next = randomUUID()
+  await tx.execute(sql`INSERT INTO campus.annual_enrolments(school_id,id,student_id,year,grade,active,kind,request_id,previous_id,actor,payload_hash)
+    VALUES(campus.school_ctx(),${next},${student},${year},${grade},true,${c.kind},${c.requestId},${id},campus.user_ctx(),${hash})`)
+  await savePlacement(tx, next, grade, c.sectionId, c.roll, 0)
+}
+
+const digest = (value: string) => createHash('sha256').update(value).digest('hex')
+
 export async function progressStudent(tx: Tx, key: string, input: unknown) {
   await requireAccess(tx, 'manageAcademics')
   const id = validId.parse(key).toLowerCase()
   const c = progressEnrolment.parse(input)
-  const hash = createHash('sha256').update(JSON.stringify(c)).digest('hex')
+  const hash = digest(JSON.stringify(c))
   await lockAcademics(tx)
   const [previous] = (
-    await tx.execute(sql`SELECT previous_id,payload_hash FROM campus.annual_enrolments WHERE request_id=${c.requestId}`)
+    await tx.execute(
+      sql`SELECT previous_id,payload_hash FROM campus.annual_enrolments WHERE request_id=${c.requestId}`,
+    )
   ).rows
   if (previous) {
     if (previous.previous_id !== id || previous.payload_hash !== hash)
@@ -295,18 +377,97 @@ export async function progressStudent(tx: Tx, key: string, input: unknown) {
   if (current.version !== c.version) throw conflict()
 
   const section = await targetSection(tx, c.sectionId)
-  if (Number(section.year) <= Number(current.year))
-    throw invalid('Choose a section in a later academic year.')
-  const grade = c.kind === 'Promotion' ? nextClass(Number(current.grade)) : Number(current.grade)
-  if (!grade || section.grade !== grade)
-    throw invalid(c.kind === 'Promotion' ? 'Choose a section in the next class.' : 'Choose a section in the same class.')
+  const grade = nextYearClass(
+    c.kind,
+    { year: Number(current.year), grade: Number(current.grade) },
+    section,
+  )
   await reserveSeat(tx, id, c.sectionId, c.roll, Number(section.capacity))
+  await startNextYear(tx, id, String(current.student_id), Number(section.year), grade, c, hash)
+  return { ok: true }
+}
 
-  const closed = await tx.execute(sql`UPDATE campus.annual_enrolments SET active=false WHERE id=${id} AND active RETURNING id`)
-  if (!closed.rowCount) throw conflict()
-  const next = randomUUID()
-  await tx.execute(sql`INSERT INTO campus.annual_enrolments(school_id,id,student_id,year,grade,active,kind,request_id,previous_id,actor,payload_hash)
-    VALUES(campus.school_ctx(),${next},${current.student_id},${section.year},${grade},true,${c.kind},${c.requestId},${id},campus.user_ctx(),${hash})`)
-  await savePlacement(tx, next, grade, c.sectionId, c.roll, 0)
+// Moves the chosen students of a section into the next academic year. Either all of them move or none do.
+export async function promoteStudents(tx: Tx, key: string, input: unknown) {
+  await requireAccess(tx, 'manageAcademics')
+  const id = validId.parse(key).toLowerCase()
+  const c = promoteSection.parse(input)
+  await lockAcademics(tx)
+  const section = await targetSection(tx, id)
+  const target = await targetSection(tx, c.sectionId)
+  const grade = nextYearClass(
+    c.kind,
+    { year: Number(section.year), grade: Number(section.grade) },
+    target,
+  )
+  // Every student has an ID of their own that a retry works out again.
+  const requests = new Map(
+    c.students.map((s) => {
+      const h = digest(`${c.requestId}:${s.id}`)
+      return [
+        s.id,
+        `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`,
+      ]
+    }),
+  )
+  const hash = digest(JSON.stringify({ ...c, from: id }))
+  const earlier = (
+    await tx.execute(sql`SELECT payload_hash FROM campus.annual_enrolments
+      WHERE request_id=ANY(${sql.param([...requests.values()])}::uuid[])`)
+  ).rows
+  if (earlier.length) {
+    if (earlier.length !== c.students.length || earlier.some((e) => e.payload_hash !== hash))
+      throw new Problem(409, 'This request ID is already in use.')
+    return { ok: true }
+  }
+
+  const versions = new Map(c.students.map((s) => [s.id, s.version]))
+  const students = (
+    await tx.execute(sql`SELECT a.id,a.student_id,s.name,a.active,p.section_id,p.version
+      FROM campus.annual_enrolments a JOIN campus.students s ON (s.school_id,s.id)=(a.school_id,a.student_id)
+      LEFT JOIN campus.placements p ON (p.school_id,p.enrolment_id)=(a.school_id,a.id)
+      WHERE a.id=ANY(${sql.param([...versions.keys()])}::uuid[]) ORDER BY p.roll,a.id`)
+  ).rows as {
+    id: string
+    student_id: string
+    name: string
+    active: boolean
+    section_id: string | null
+    version: number | null
+  }[]
+  if (students.length !== versions.size) throw missing()
+  const closed = students.find((s) => !s.active)
+  if (closed) throw new Problem(409, `${closed.name} has moved on from this academic year.`)
+  if (students.some((s) => s.section_id !== id || s.version !== versions.get(s.id)))
+    throw conflict()
+
+  const rolls = new Set(
+    (
+      await tx.execute(sql`SELECT roll FROM campus.placements WHERE section_id=${c.sectionId}`)
+    ).rows.map((row) => Number(row.roll)),
+  )
+  const free = Math.max(0, Number(target.capacity) - rolls.size)
+  if (students.length > free)
+    throw new Problem(
+      409,
+      free
+        ? `Section ${target.name} has ${free} free ${free === 1 ? 'seat' : 'seats'}, and you chose ${people(students.length)}.`
+        : `Section ${target.name} is full.`,
+    )
+  // They keep the order of this year's roll numbers.
+  for (const s of students) {
+    const roll = nextRoll(rolls)
+    if (!roll) throw new Problem(409, `Section ${target.name} has no free roll number.`)
+    rolls.add(roll)
+    await startNextYear(
+      tx,
+      s.id,
+      s.student_id,
+      Number(target.year),
+      grade,
+      { requestId: requests.get(s.id)!, kind: c.kind, sectionId: c.sectionId, roll },
+      hash,
+    )
+  }
   return { ok: true }
 }

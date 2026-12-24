@@ -196,9 +196,9 @@ export default function admissionUseCases(useCase) {
       .getByLabel('CSV file')
       .setInputFiles(file(header + 'Asha Pillai,2016-02-14,5,Mohan Pillai,Father,9811100003,\n'))
     await dialog.getByText('1 of 1 rows ready').waitFor()
-    await press('Import 1 students')
+    await press('Import 1 student')
     await closed()
-    await page.getByText('1 students admitted').waitFor()
+    await page.getByText('1 student imported').waitFor()
   })
 
   useCase('CERT-01', 'Issue a certificate and ID cards', async ({ openTab }) => {

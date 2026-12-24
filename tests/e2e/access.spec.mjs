@@ -71,7 +71,6 @@ export default function accessUseCases(useCase) {
         'Timetable',
         'Exams',
         'Certificates',
-        'Fees',
         'Fee billing',
         'Uniforms and books',
         'Transport',
@@ -113,7 +112,6 @@ export default function accessUseCases(useCase) {
         'ERP',
         ...core,
         'School',
-        'Fees',
         'Fee billing',
         'Uniforms and books',
         'Transport',
@@ -242,5 +240,43 @@ export default function accessUseCases(useCase) {
     assert.equal(await dialog.count(), 0)
     await page.setViewportSize({ width: 390, height: 844 })
     await fits('AI settings')
+  })
+
+  useCase('ACC-08', 'Put the school’s address on everything it prints', async ({ openTab }) => {
+    const { page, dialog, press, app, open, alert, heading, printed, row, fits } = await openTab()
+    await press('School profile')
+    await heading('School profile')
+    await page.getByLabel('Address').fill('12 Lake Road, Hyderabad 500034')
+    await page.getByLabel('Phone').fill('ask the office')
+    await press('Save school profile')
+    await alert('Use digits', page)
+    await page.getByLabel('Phone').fill('040 2345 6789')
+    await page.getByLabel('Board').fill('CBSE, New Delhi')
+    await press('Save school profile')
+    await page.getByText('School profile saved').waitFor()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await fits('School profile')
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.reload()
+    await heading('School profile')
+    assert.equal(await page.getByLabel('Phone').inputValue(), '040 2345 6789')
+    await press('Apps')
+    await app('ERP')
+    await open('Fee billing')
+    await page.getByLabel('Search', { exact: true }).fill('Fernandes')
+    await row('Admission')
+      .getByRole('button', { name: /^Open bill/ })
+      .first()
+      .click()
+    const print = () =>
+      dialog
+        .getByRole('button', { name: /^Print receipt/ })
+        .first()
+        .click()
+    await printed(print, '12 Lake Road, Hyderabad 500034')
+    const paper = await page.evaluate(() => window.printedText)
+    assert.match(paper, /Affiliated to CBSE, New Delhi/)
+    assert.match(paper, /Phone: 040 2345 6789/)
+    assert.doesNotMatch(paper, /demo/i)
   })
 }

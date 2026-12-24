@@ -14,7 +14,7 @@ import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useSettled } from '@campus/workspace/lib/useQuery'
-import { money, pretty } from '@campus/workspace/lib/format'
+import { money, pretty, schoolYear } from '@campus/workspace/lib/format'
 import { ActionDialog, useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { IdCard, classOf } from './IdCard'
 import './certificates.css'
@@ -297,7 +297,7 @@ export function CertificatesPage() {
           (students.length ? (
             <div className="id-preview" aria-label="ID card preview">
               {students.map((s) => (
-                <IdCard key={s.id} student={s} school={data.school} year={data.today.slice(0, 4)} />
+                <IdCard key={s.id} student={s} school={data.school} year={schoolYear(data.today)} />
               ))}
               {data.total > 6 && <p className="finance-empty">And {data.total - 6} more.</p>}
             </div>
@@ -336,7 +336,7 @@ export function CertificatesPage() {
         <PrintSheet
           {...printing}
           school={data.school}
-          year={data.today.slice(0, 4)}
+          year={schoolYear(data.today)}
           done={() => setPrinting(undefined)}
         />
       )}

@@ -358,7 +358,7 @@ export type Admission = {
   source?: 'Website' | 'Walk-in'
 }
 // The existing admission flow: an enquiry moved to Admitted creates the enrolment, the
-// student and guardian records and the admission charge.
+// student and guardian records.
 export async function admitFamily(tx: Tx, f: Admission) {
   const profile = {
     birthDate: f.birthDate,

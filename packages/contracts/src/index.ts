@@ -154,6 +154,13 @@ export const progressEnrolment = z.strictObject({
   version: z.number().int().positive(),
   kind: z.enum(['Promotion', 'Repeat']),
 })
+// Moves the chosen students of a section into the next academic year together.
+export const promoteSection = z.strictObject({
+  requestId: z.uuid().toLowerCase(),
+  sectionId: z.uuid().toLowerCase(),
+  kind: progressEnrolment.shape.kind,
+  students: placed,
+})
 export type Section = z.infer<typeof createSection>
 // Seats taken in a section, closed enrolments included.
 export type SectionSeats = Section & { enrolled: number; archived: number; version: number }
@@ -163,6 +170,7 @@ export type SectionDraft = z.input<typeof createSection>
 export type Placement = z.infer<typeof changePlacement>
 export type PlacementEdit = z.input<typeof changePlacement>
 export type Progression = z.input<typeof progressEnrolment>
+export type SectionPromotion = z.input<typeof promoteSection>
 export type AnnualRecord = {
   id: string
   year: number | null
@@ -222,6 +230,8 @@ export type Workspace = {
   crm: CRM
   school: School
   name: string
+  // The address and contacts printed under the school's name.
+  letterhead: import('./school').Letterhead
   operator: string
   sections: SectionSeats[]
   // The signed-in person's own photo.
@@ -233,3 +243,4 @@ export const id = z.uuid()
 export type Lesson = { title: string; text: string; question: string }
 export * from './notifications'
 export * from './photos'
+export * from './school'

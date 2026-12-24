@@ -132,7 +132,7 @@ export default function staffUseCases(useCase) {
       .getByLabel('CSV file')
       .setInputFiles(file(header + 'T-014,Farah Qureshi,Teacher,Science,2024-06-01\n'))
     await dialog.getByText('1 of 1 rows ready').waitFor()
-    await press('Import 1 staff members')
+    await press('Import 1 staff member')
     await closed()
     await page.getByText('1 staff members added').waitFor()
     await row('Farah Qureshi').getByText('Teacher').waitFor()

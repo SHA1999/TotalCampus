@@ -1,5 +1,5 @@
-// Test fixture: makes an existing lead a student the way a student import does (enrolment and
-// the admission charge), for checks that only need a student. Staff admit new families through
+// Test fixture: makes an existing lead a student and raises an admission charge, for checks
+// that only need a student with a bill. Staff admit new families through
 // the admission case, which tests/onboarding-checks.mjs covers; Edit lead can no longer admit.
 export async function seedStudent({ db, scoped, sql }, id, school = 'maple') {
   await scoped(db, { school, user: 'automation' }, async (tx) => {

@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 import {
+  type GuardianOption,
   type GuardianRecord,
   type PortalLogin,
   type StudentRecord,
   type StudentRecordCommand,
   contactEmail,
   contactPhone,
-  id,
 } from '@campus/contracts'
 import { Button, DatePicker, Form } from '@campus/ui'
 import { day } from '../../lib/format'
@@ -223,30 +223,29 @@ export function LinkGuardian({ busy, cancel, save, reportError }: Actions) {
       cancel={cancel}
       action="Link guardian"
       submit={(form) => {
-        const guardianId = id.safeParse(value(form, 'guardianId'))
+        const guardianId = value(form, 'guardianId')
         const relationship = value(form, 'relationship')
-        if (!guardianId.success) return reportError('Enter a valid guardian ID.')
+        if (!guardianId) return reportError('Choose a guardian.')
         if (!relationship) return reportError('Enter the guardian’s relationship to this student.')
-        void save({ action: 'link', guardianId: guardianId.data, relationship }, 'Guardian linked')
+        void save({ action: 'link', guardianId, relationship }, 'Guardian linked')
       }}
     >
       <h3 className="full">Link existing guardian</h3>
       <p className="full student-dialog-copy">
-        Copy the guardian ID from the record of a sibling or another linked student at this school.
-        The existing guardian’s contact details will be shared.
+        Use this when a brother or sister is already at the school. Both children then share one
+        guardian record, so a new phone number is changed once.
       </p>
-      <label className="full">
-        Guardian ID
-        <input
-          name="guardianId"
-          type="text"
-          required
-          maxLength={36}
-          placeholder="Guardian record ID"
-          autoComplete="off"
-          autoFocus
-        />
-      </label>
+      <SearchSelect<GuardianOption>
+        name="guardianId"
+        path="erp/guardians"
+        label="Guardian"
+        find="Find by guardian, mobile number or child"
+        empty="This school has no guardians yet."
+        choice={(g) => ({
+          value: g.id,
+          label: [g.name, g.phone, g.students.join(', ')].filter(Boolean).join(' · '),
+        })}
+      />
       <label className="full">
         Relationship
         <input

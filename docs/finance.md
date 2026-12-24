@@ -12,7 +12,7 @@ Open **ERP → Fee billing** to bill a class and record what families pay. Open 
 
 A fee can include uniforms or books for each student to collect. See [selling uniforms and books](supplies.md#sell-uniforms-and-books).
 
-The admission workflow still raises its nominal ₹2,500 charge. It now appears as an **Admission** bill and posts to the ledger. The **Fees** screen settles the remaining admission balance in cash.
+The admission charges of earlier versions appear as **Admission** bills. The admission case bills new families from a fee plan. Imported students are not billed. **Fee billing** is the one page for all of them.
 
 ## Keep the accounts
 
@@ -23,15 +23,15 @@ The admission workflow still raises its nominal ₹2,500 charge. It now appears 
 - Fees receivable (1200) changes only through fee bills, payments and concessions, so it always equals the unpaid bills.
 - Supplier bills, stock and assets post their own entries. See the [supplies guide](supplies.md). Manual journals cannot use their accounts.
 
-| Event | Debit | Credit | Voucher |
-| --- | --- | --- | --- |
-| Fee bill | Fees receivable | Income account of each charge | FB |
-| Payment in cash | Cash in hand | Fees receivable | RC |
-| Payment by UPI, bank transfer or cheque | Bank account | Fees receivable | RC |
-| Concession | Fee concessions | Fees receivable | CN |
-| Journal entry | As entered | As entered | JV |
-| Reversal or cancellation | Opposite of the original | Opposite of the original | RV |
-| Year close | Income, and General fund for a deficit | Expenses, and General fund for a surplus | CL |
+| Event                                   | Debit                                  | Credit                                   | Voucher |
+| --------------------------------------- | -------------------------------------- | ---------------------------------------- | ------- |
+| Fee bill                                | Fees receivable                        | Income account of each charge            | FB      |
+| Payment in cash                         | Cash in hand                           | Fees receivable                          | RC      |
+| Payment by UPI, bank transfer or cheque | Bank account                           | Fees receivable                          | RC      |
+| Concession                              | Fee concessions                        | Fees receivable                          | CN      |
+| Journal entry                           | As entered                             | As entered                               | JV      |
+| Reversal or cancellation                | Opposite of the original               | Opposite of the original                 | RV      |
+| Year close                              | Income, and General fund for a deficit | Expenses, and General fund for a surplus | CL      |
 
 Voucher numbers run in sequence for each school, type and financial year, for example `RC/2026-27/0001`.
 
@@ -43,39 +43,39 @@ Admin, ERP Admin and Accounts Manager can post. Accounts User can read. Other ro
 
 Migration `010_accounting.sql` adds the tables, imports existing admission charges and receipts, and gives every school a starting chart of accounts. Amounts are integer paise.
 
-| Boundary | Where it is enforced |
-| --- | --- |
-| Balanced entries | Deferred database trigger at commit, plus a check in the domain |
-| Posted entries are permanent | No update or delete grants. Lines can join an entry only in the transaction that created it |
-| One school at a time | Composite keys and forced row security on every table |
-| Closed years | Database trigger on new entries |
-| No double posting | A request UUID with a payload hash. The same request returns the same result |
-| No overpayment | A per-school lock covers the balance check and the posting |
-| One bill per student, plan and term | Partial unique index that ignores cancelled bills |
+| Boundary                            | Where it is enforced                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------------------- |
+| Balanced entries                    | Deferred database trigger at commit, plus a check in the domain                             |
+| Posted entries are permanent        | No update or delete grants. Lines can join an entry only in the transaction that created it |
+| One school at a time                | Composite keys and forced row security on every table                                       |
+| Closed years                        | Database trigger on new entries                                                             |
+| No double posting                   | A request UUID with a payload hash. The same request returns the same result                |
+| No overpayment                      | A per-school lock covers the balance check and the posting                                  |
+| One bill per student, plan and term | Partial unique index that ignores cancelled bills                                           |
 
 Code lives in `packages/domain/src/{ledger,accounting,billing}.ts`, `packages/contracts/src/finance.ts`, `apps/api/src/finance.controller.ts` and `apps/erp/src/features/{billing,accounting}`. Shared form and report helpers are in `packages/workspace/src/features/forms`. Checks are in [finance-checks.mjs](../tests/finance-checks.mjs) and [finance-browser.mjs](../tests/finance-browser.mjs).
 
-| API under `/erp` | Purpose |
-| --- | --- |
-| GET `ledger?year=` | Account balances for a financial year |
-| GET `journal?year=&account=&page=` | Entries, optionally for one account |
-| POST `journal`, `journal/:id/reverse` | Post or reverse a manual entry |
-| POST `accounts` | Add, rename or turn off an account |
-| POST `fiscal-years/:year/close` | Close a past year |
-| GET `billing?q=&status=&page=`, `bills/:id` | Plans, totals, ageing and bills |
-| POST `fee-plans`, `fee-plans/:id`, `fee-plans/:id/issue` | Create, archive or bill a plan |
-| POST `bills/:id/payments`, `bills/:id/cancel`, `payments/:id/reverse` | Settle or correct a bill |
+| API under `/erp`                                                      | Purpose                               |
+| --------------------------------------------------------------------- | ------------------------------------- |
+| GET `ledger?year=`                                                    | Account balances for a financial year |
+| GET `journal?year=&account=&page=`                                    | Entries, optionally for one account   |
+| POST `journal`, `journal/:id/reverse`                                 | Post or reverse a manual entry        |
+| POST `accounts`                                                       | Add, rename or turn off an account    |
+| POST `fiscal-years/:year/close`                                       | Close a past year                     |
+| GET `billing?q=&status=&page=`, `bills/:id`                           | Plans, totals, ageing and bills       |
+| POST `fee-plans`, `fee-plans/:id`, `fee-plans/:id/issue`              | Create, archive or bill a plan        |
+| POST `bills/:id/payments`, `bills/:id/cancel`, `payments/:id/reverse` | Settle or correct a bill              |
 
 ## Reference and differences
 
 The workflow was compared with record definitions in [ERPNext 8c6e8065](https://github.com/frappe/erpnext/tree/8c6e80651d9d1a312ae61e6b6a18d40948a0b6ed/erpnext/accounts/doctype) (Account, Fiscal Year, Journal Entry, GL Entry, Payment Entry, Period Closing Voucher) and [Education e02f404c](https://github.com/frappe/education/tree/e02f404c9c911a49a334ce50f0af7e801dc8524f/education/education/doctype) (Fee Structure, Fee Schedule). Their controllers and a running copy were not checked. No upstream code is used.
 
-| Here | Frappe apps |
-| --- | --- |
-| Flat list of accounts | Account tree with groups |
+| Here                                                                    | Frappe apps                                      |
+| ----------------------------------------------------------------------- | ------------------------------------------------ |
+| Flat list of accounts                                                   | Account tree with groups                         |
 | One receipt can settle several bills. See [online fees](online-fees.md) | One payment can be split across several invoices |
-| Concession entered on a bill | Pricing rules and student categories |
-| Rupees only | Multiple currencies |
+| Concession entered on a bill                                            | Pricing rules and student categories             |
+| Rupees only                                                             | Multiple currencies                              |
 
 ## Decisions for the school's accountant
 

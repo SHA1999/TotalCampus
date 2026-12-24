@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { sql, type Tx } from '@campus/database'
 import {
+  findQuery,
   id as validId,
   studentRecordCommand,
+  type GuardianOption,
   type StudentRecord,
   type StudentRecordCommand,
 } from '@campus/contracts'
@@ -12,7 +14,8 @@ import { invalid, missing, Problem, requireAccess } from './base'
 async function readRecord(tx: Tx, id: string): Promise<StudentRecord> {
   const [student] = (
     await tx.execute(sql`SELECT s.id,s.name,coalesce(campus.student_record_birth_date(s.id)::text,'') AS "birthDate",s.version,
-      (SELECT login FROM campus.portal_logins p WHERE p.student_id=s.id) AS login
+      (SELECT login FROM campus.portal_logins p WHERE p.student_id=s.id) AS login,
+      (SELECT o.lead_id FROM campus.onboardings o WHERE o.student_id=s.id AND campus.onboarding_staff()) AS "admissionCase"
       FROM campus.students s WHERE s.id=${id}`)
   ).rows
   if (!student) throw missing()
@@ -125,6 +128,20 @@ async function applyRecordCommand(tx: Tx, id: string, c: StudentRecordCommand) {
     case 'portal':
       return linkPortal(tx, id, c)
   }
+}
+
+// Finds a guardian to link to another child, by their name, mobile number or a child they already have.
+export async function findGuardians(tx: Tx, input: unknown): Promise<GuardianOption[]> {
+  await requireAccess(tx, 'manageAcademics')
+  const q = findQuery.parse(input).q.toLowerCase()
+  const { rows } = await tx.execute(sql`SELECT * FROM (
+      SELECT g.id,g.name,g.phone,coalesce((SELECT array_agg(s.name ORDER BY s.name)
+        FROM campus.student_guardians l JOIN campus.students s ON (s.school_id,s.id)=(l.school_id,l.student_id)
+        WHERE (l.school_id,l.guardian_id)=(g.school_id,g.id)),'{}') AS students
+      FROM campus.guardians g) x
+    WHERE strpos(lower(concat_ws(' ',name,phone,array_to_string(students,' '))),${q})>0
+    ORDER BY name,id LIMIT 20`)
+  return rows as GuardianOption[]
 }
 
 export async function changeStudentRecord(tx: Tx, key: string, input: unknown) {

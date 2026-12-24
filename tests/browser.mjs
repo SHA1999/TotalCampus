@@ -187,9 +187,11 @@ try {
           )
         }
         sidebars.set(product, await tab.locator('aside nav button').allTextContents())
-        const section = ['Inbox', 'Fees', 'Library'][index]
+        const section = ['Inbox', 'Students', 'Library'][index]
         if (section) {
-          await tab.getByRole('button', { name: 'Open ' + section, exact: true }).click()
+          // The ERP home shows work to do in place of a list of pages.
+          const name = (product === 'erp' ? '' : 'Open ') + section
+          await tab.getByRole('button', { name, exact: true }).click()
           await tab.getByRole('heading', { name: section, exact: true }).waitFor()
         } else await tab.getByRole('button', { name: 'Open Staff', exact: true }).waitFor()
         console.log(product + ' standalone passed')
@@ -419,16 +421,12 @@ try {
   await button('← Back to Leads').click()
   await page.getByText('Test Learner').locator('xpath=ancestor::tr').getByText('Admitted').waitFor()
   await switchProduct('ERP')
-  await page.getByText('Open Students to create your first section.').waitFor()
+  await page.getByText('Create your first class section').waitFor()
   await button('Students').click()
   await page.getByText('Class 5 Foundations').first().waitFor()
   const openStudent = (name) => button('Open student record for ' + name).press('Enter')
   await openStudent('Test Learner')
   await dialog.getByText('updated@example.org', { exact: true }).waitFor()
-  const studentId = await dialog
-    .getByRole('region', { name: 'Student details' })
-    .locator('code')
-    .innerText()
   await button('Edit student details').click()
   await dialog.getByLabel('Student name').fill('Test Learner Rao')
   await dialog.getByLabel('Date of birth', { exact: true }).fill('04/02/2015')
@@ -443,10 +441,10 @@ try {
   await dialog.getByLabel('Relationship').fill('Aunt')
   await button('Add guardian').click()
   const aunt = dialog.getByRole('article').filter({ hasText: 'Demo Aunt' })
-  const guardianId = await aunt.locator('code').innerText()
+  await aunt.waitFor()
   await button('Done').click()
   await page.reload()
-  await page.getByLabel('Search', { exact: true }).fill(studentId)
+  await page.getByLabel('Search', { exact: true }).fill('Learner Rao')
   await openStudent('Test Learner Rao')
   await aunt.waitFor()
   await button('Revoke verification').waitFor()
@@ -457,7 +455,8 @@ try {
   await page.getByLabel('Search', { exact: true }).fill('')
   await openStudent('Anaya Gupta')
   await button('Link existing guardian').click()
-  await dialog.getByLabel('Guardian ID').fill(guardianId)
+  await dialog.getByLabel('Find by guardian').fill('Aunt')
+  await choose(dialog, 'Guardian', 'Demo Aunt · 9000000002 · Test Learner Rao')
   await dialog.getByLabel('Relationship').fill('Mother')
   await button('Link guardian').click()
   await aunt.getByText('Linked to 2 students').waitFor()
@@ -494,14 +493,6 @@ try {
   await page.getByRole('button', { name: /View students in Class 5 · A/ }).click()
   await pupil.waitFor()
   assert.equal(await page.locator('tbody tr').count(), 1)
-  await button('Fees').click()
-  await page
-    .locator('tr')
-    .filter({ hasText: 'Test Learner' })
-    .getByRole('button', { name: 'Record payment' })
-    .click()
-  await button('Confirm payment').click()
-  await page.locator('tr').filter({ hasText: 'Test Learner' }).getByText('Paid').waitFor()
   await financeJourney({ page, button, snap, dialog, choose, switchProduct })
   await schoolDayJourney({ page, button, snap, dialog, choose })
   await examJourney({ page, button, snap, dialog, choose })
@@ -580,7 +571,7 @@ try {
       await page.keyboard.press('Escape')
       await dialog.waitFor({ state: 'hidden' })
       await button('Open navigation').click()
-      await button('Fees').click()
+      await button('Fee billing').click()
       await page.getByText('₹2,500', { exact: true }).first().waitFor()
       await switchProduct('LMS')
       await button('Open navigation').click()
@@ -615,7 +606,6 @@ try {
       'Notifications',
       'Family messages',
       'Certificates',
-      'Fees',
       'Fee billing',
       'Accounting',
       'Purchasing',

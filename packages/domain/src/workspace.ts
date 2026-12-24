@@ -4,6 +4,7 @@ import { member } from './base'
 import { dashboard } from './dashboard'
 import { waitingWork } from './leadLists'
 import { photoLinks } from './photos'
+import { schoolProfile } from './schoolProfile'
 
 // What every screen needs. Lists of leads, students and CRM records load on their own, a page at a time.
 export async function workspace(tx: Tx): Promise<Workspace> {
@@ -31,8 +32,10 @@ export async function workspace(tx: Tx): Promise<Workspace> {
           ) n ON n.section_id=s.id ORDER BY s.year DESC,s.grade,s.name,s.id`)
       ).rows
     : []
+  const { version: _, ...letterhead } = await schoolProfile(tx)
   return {
     ...meta,
+    letterhead,
     permissions: p,
     assignments,
     sections,

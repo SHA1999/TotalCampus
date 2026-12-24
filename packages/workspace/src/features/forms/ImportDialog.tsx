@@ -37,7 +37,8 @@ export function ImportDialog({
   const [result, setResult] = useState<ImportResult>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const label = kind === 'students' ? 'students' : 'staff members'
+  const one = result?.valid === 1
+  const label = (kind === 'students' ? 'student' : 'staff member') + (one ? '' : 's')
   const send = (body: Record<string, string>[], commit: boolean) =>
     request<ImportResult>('imports', token, { kind, rows: body, commit, requestId })
 
@@ -90,7 +91,7 @@ export function ImportDialog({
           Choose a CSV file with a header row. Columns:{' '}
           <code>{importColumns[kind].join(', ')}</code>.
           {kind === 'students' &&
-            ' Each student is admitted through the usual admission step, which also raises the admission charge.'}
+            ' Use this for students who are already at the school. No fee is raised for them.'}
         </p>
         <details>
           <summary>Example file</summary>

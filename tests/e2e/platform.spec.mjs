@@ -46,7 +46,7 @@ export default function platform(useCase) {
     await app('CRM')
     for (const [product, sections] of [
       ['CRM', ['Leads', 'Follow-ups', 'Contacts', 'Tasks']],
-      ['ERP', ['Students', 'Fees', 'Attendance', 'Timetable']],
+      ['ERP', ['Students', 'Fee billing', 'Attendance', 'Timetable']],
       ['LMS', ['Library']],
       ['HRMS', ['Staff', 'Payroll']],
     ]) {
@@ -88,5 +88,21 @@ export default function platform(useCase) {
     await page.getByText('No matching records').waitFor()
     await school(schools.maple)
     await press('Open CRM')
+  })
+
+  useCase('PLT-07', 'See what needs doing on the ERP home page', async ({ openTab }) => {
+    const { page, app, heading, fits } = await openTab()
+    await app('ERP')
+    const todo = page.getByRole('region', { name: 'To do' })
+    await todo.getByRole('button', { name: /students have no section/ }).waitFor()
+    await todo.getByRole('button', { name: /Add the school’s address/ }).waitFor()
+    await page.getByRole('button', { name: /Fees outstanding/ }).click()
+    await heading('Fee billing')
+    await page.goBack()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await todo.getByRole('button', { name: /Create your first class section/ }).waitFor()
+    await fits('ERP home')
+    await todo.getByRole('button', { name: /Create your first class section/ }).click()
+    await heading('Students')
   })
 }

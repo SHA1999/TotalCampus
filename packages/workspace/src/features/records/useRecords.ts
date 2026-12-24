@@ -5,16 +5,14 @@ import {
   toQuery,
   type CRMRecords,
   type Enquiry,
-  type Enrollment,
   type LeadPage,
   type LeadSummary,
-  type StudentPage,
-  type StudentSummary,
 } from '@campus/contracts'
 import { request } from '@campus/api-client'
-import { pages } from '../../layouts/navigation'
 import { useWorkspace } from '../../layouts/workspace'
 import { useQuery, useSettled } from '../../lib/useQuery'
+
+export type LeadSection = 'Leads' | 'Follow-ups'
 
 // A lead on its own, for a screen that only knows its ID.
 export async function findLead(id: string, token: string) {
@@ -22,16 +20,8 @@ export async function findLead(id: string, token: string) {
   return found.enquiries.find((e) => e.id === id)
 }
 
-export function useRecords(section: (typeof pages)[number]) {
-  const {
-    data,
-    token,
-    refresh: load,
-    openInbox,
-    busy: loading,
-    version,
-    standalone,
-  } = useWorkspace()
+export function useRecords(section: LeadSection) {
+  const { data, token, refresh: load, openInbox, busy: loading, version } = useWorkspace()
   const [stage, setStage] = useState('All stages'),
     [grade, setGrade] = useState('All classes'),
     [q, setQ] = useState(''),
@@ -40,15 +30,13 @@ export function useRecords(section: (typeof pages)[number]) {
     [source, setSource] = useState('All sources'),
     [owner, setOwner] = useState('All owners'),
     [rows, setRows] = useState(8)
-  const [editing, setEditing] = useState<Enquiry | 'new' | null>(null),
-    [paying, setPaying] = useState<Enrollment | null>(null)
+  const [editing, setEditing] = useState<Enquiry | 'new' | null>(null)
   const [notice, setNotice] = useState(''),
     [error, setError] = useState(''),
     [saving, setSaving] = useState(false)
   const busy = loading || saving
   const admissions = section === 'Leads',
-    follow = section === 'Follow-ups',
-    roster = !admissions && !follow
+    follow = section === 'Follow-ups'
   function reset() {
     setQueued(false)
     setStage('All stages')
@@ -65,7 +53,6 @@ export function useRecords(section: (typeof pages)[number]) {
   }, [notice])
   function done(message: string) {
     setEditing(null)
-    setPaying(null)
     setNotice(message)
     reset()
     void load()
@@ -84,46 +71,30 @@ export function useRecords(section: (typeof pages)[number]) {
   }
   const at = (admissions && board) || page < 0 ? 0 : page
   const leads = useQuery<LeadPage>(
-    roster
-      ? undefined
-      : 'leads' +
-          toQuery({
-            ...filters,
-            section,
-            stage: pick(stage, 'All stages'),
-            source: pick(source, 'All sources'),
-            owner: pick(owner, 'All owners'),
-            won: queued,
-            board: admissions && board,
-            page: at,
-            size: admissions && board ? depth : count,
-          }),
-    version,
-  )
-  const students = useQuery<StudentPage>(
-    roster ? 'students' + toQuery({ ...filters, page: at, size: count }) : undefined,
+    'leads' +
+      toQuery({
+        ...filters,
+        section,
+        stage: pick(stage, 'All stages'),
+        source: pick(source, 'All sources'),
+        owner: pick(owner, 'All owners'),
+        won: queued,
+        board: admissions && board,
+        page: at,
+        size: admissions && board ? depth : count,
+      }),
     version,
   )
   const summary = useQuery<LeadSummary>(admissions ? 'leads/summary' : undefined, version).data
-  const totals = useQuery<StudentSummary>(roster ? 'students/summary' : undefined, version).data
-  const shown = roster ? students : leads
   const list = leads.data?.rows ?? []
-  const people = students.data?.rows ?? []
-  const total = shown.data?.total ?? 0
+  const total = leads.data?.total ?? 0
   const last = Math.max(0, Math.ceil(total / count) - 1),
     start = Math.min(page, last) * count
   // Fewer rows than before can leave the page number past the end.
-  const loaded = !!shown.data
+  const loaded = !!leads.data
   useEffect(() => {
     if (loaded && page > last) setPage(last)
   }, [loaded, page, last])
-  // The lead of a student opens beside the list. The ERP on its own address has no leads.
-  const leadOf = (s: Enrollment) => (standalone === 'ERP' ? undefined : s.enquiryId)
-  function openLead(id: string) {
-    findLead(id, token)
-      .then((lead) => lead && setEditing(lead))
-      .catch((err) => setError((err as Error).message))
-  }
 
   // The filters a saved view stores, and how to bring them back.
   const current = { q, stage, grade, source, owner, rows }
@@ -139,15 +110,12 @@ export function useRecords(section: (typeof pages)[number]) {
   }
   return {
     loaded,
-    loading: shown.loading || q.trim() !== search,
-    failure: shown.error,
+    loading: leads.loading || q.trim() !== search,
+    failure: leads.error,
     ready: summary?.ready ?? 0,
     summary,
-    totals,
     lanes: leads.data?.lanes ?? {},
     more: depth < 200 ? () => setDepth((n) => Math.min(200, n + 50)) : undefined,
-    leadOf,
-    openLead,
     current,
     apply,
     source,
@@ -164,7 +132,6 @@ export function useRecords(section: (typeof pages)[number]) {
     write,
     admissions,
     follow,
-    roster,
     busy,
     setEditing,
     reset,
@@ -178,10 +145,8 @@ export function useRecords(section: (typeof pages)[number]) {
     board,
     setBoard,
     list,
-    setPaying,
     start,
     count,
-    people,
     total,
     last,
     page,
@@ -191,7 +156,6 @@ export function useRecords(section: (typeof pages)[number]) {
     token,
     done,
     load,
-    paying,
     setSaving,
     setError,
     notice,

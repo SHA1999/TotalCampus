@@ -712,6 +712,18 @@ fieldset {
   background: var(--muted);
   opacity: 1;
 }
+/* Dates beside a toolbar or a title, with their labels on the same line. */
+.grid.inline-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 0;
+}
+.inline-dates .date-field {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
 .full {
   grid-column: 1/-1;
 }
@@ -1067,13 +1079,6 @@ footer {
   .table-wrap td:nth-child(4),
   .table-wrap td:nth-child(7) {
     display: none;
-  }
-  .table-wrap .roster td:nth-child(4) {
-    display: flex;
-    grid-row: 3;
-    grid-column: 1/-1;
-    padding-left: 41px;
-    font-weight: 550;
   }
   .person,
   .person span:not(.avatar) {

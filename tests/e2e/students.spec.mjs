@@ -58,11 +58,15 @@ export default function studentUseCases(useCase) {
     const { dialog, press, page } = tab
     await record(tab, student)
     const aunt = dialog.getByRole('article').filter({ hasText: 'Demo Aunt' })
-    const guardianId = await aunt.locator('code').innerText()
+    await aunt.waitFor()
     await press('Done')
     await record(tab, sibling)
     await press('Link existing guardian')
-    await dialog.getByLabel('Guardian ID').fill(guardianId)
+    await press('Link guardian')
+    await tab.alert('')
+    // The office searches by the brother, whose family it knows.
+    await dialog.getByLabel('Find by guardian').fill('Tejas')
+    await tab.choose(dialog, 'Guardian', 'Demo Aunt · 9000000002 · ' + student)
     await dialog.getByLabel('Relationship').fill('Mother')
     await press('Link guardian')
     await aunt.getByText('Linked to 2 students').waitFor()
@@ -122,13 +126,24 @@ export default function studentUseCases(useCase) {
   })
 
   useCase('STU-06', 'Record a payment for the admission fee', async ({ openTab }) => {
-    const { page, press, app, open, row } = await openTab()
+    const { page, dialog, press, app, open, row, closed } = await openTab()
+    // The address of the page that only listed admission fees.
     await app('ERP')
-    await open('Fees')
-    await row('Fernandes').getByRole('button', { name: 'Record payment' }).click()
-    await press('Confirm payment')
-    await row('Fernandes').getByText('Paid').waitFor()
-    await page.getByText('₹2,500', { exact: true }).first().waitFor()
+    await page.goto(new URL('/erp/fees', page.url()).href)
+    await page.waitForURL('**/erp/billing')
+    await open('Fee billing')
+    await page.getByLabel('Search', { exact: true }).fill('Fernandes')
+    await page.getByText('Showing 1–1 of 1').waitFor()
+    await row('Fernandes')
+      .getByRole('button', { name: /^Open bill/ })
+      .click()
+    await press('Record payment')
+    assert.equal(await dialog.getByLabel('Amount').inputValue(), '2500')
+    await press('Save payment')
+    await dialog.getByText('Paid', { exact: true }).waitFor()
+    await page.keyboard.press('Escape')
+    await closed()
+    await row('Fernandes').getByText('Paid', { exact: true }).waitFor()
   })
 
   useCase('STU-07', 'Add a photo to a student record', async ({ openTab }) => {
@@ -278,5 +293,63 @@ export default function studentUseCases(useCase) {
     await page.getByRole('button', { name: /^Manage LKG · BEES/ }).click()
     await dialog.getByRole('heading', { name: /LKG · BEES/ }).waitFor()
     await deleteSection(tab)
+  })
+
+  useCase('STU-11', 'Move a class to the next academic year', async ({ openTab }) => {
+    const tab = await students(openTab)
+    const { page, dialog, press, choose, closed, alert } = tab
+    // Two students who are already at the school come in from a spreadsheet, without a fee.
+    await press('Import students')
+    await dialog.getByLabel('CSV file').setInputFiles({
+      name: 'class11.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        'student,birthDate,grade,guardian,relationship,phone,email\n' +
+          'Ravi Iyer,2010-02-14,11,Uma Iyer,Mother,9811180001,\n' +
+          'Zoya Khan,2010-06-02,11,Imran Khan,Father,9811180002,\n',
+      ),
+    })
+    await press('Import 2 students')
+    await closed()
+    await page.getByText('2 students imported').waitFor()
+    await createSection(tab, 11, 'OLD', '10')
+    await manage(tab, '11 · OLD').click()
+    await press('Add students')
+    await dialog.getByLabel('Select everyone').click()
+    await press('Add 2 students')
+    await dialog.getByText('Roll no. 2', { exact: false }).waitFor()
+    await dialog.getByLabel('Select everyone').click()
+    await press('Next year')
+    // Next year has no Class 12 yet. Its section is made without losing the chosen students.
+    await dialog.getByText('Class 12 has no section for 2027–28 yet.', { exact: false }).waitFor()
+    await press('Create section')
+    assert.equal(await dialog.getByLabel('Academic year').inputValue(), '2027')
+    await dialog.getByLabel('Section name').fill('NEW')
+    await dialog.getByLabel('Capacity').fill('1')
+    await press('Create section')
+    await choose(dialog, 'Section', 'NEW · 2027–28 · 1 free seat')
+    await alert('1 free seat, and you chose 2 students')
+    assert.ok(await dialog.getByRole('button', { name: 'Move 2 students' }).isDisabled())
+    await press('Back to the section')
+    await dialog.getByLabel('Select Ravi Iyer').click()
+    await press('Next year')
+    await choose(dialog, 'Section', 'NEW · 2027–28 · 1 free seat')
+    await page.setViewportSize({ width: 390, height: 844 })
+    assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await press('Move 1 student')
+    await page.getByText('1 student moved to Class 12 NEW, 2027–28').waitFor()
+    await dialog.getByText('Zoya Khan').waitFor()
+    assert.equal(await dialog.getByText('Ravi Iyer').count(), 0)
+    // Zoya needs another year in Class 11.
+    await dialog.getByLabel('Select Zoya Khan').click()
+    await press('Next year')
+    await choose(dialog, 'Next year they', 'Repeat Class 11')
+    await dialog.getByText('Class 11 has no section for 2027–28 yet.', { exact: false }).waitFor()
+    await press('Cancel')
+    await page.keyboard.press('Escape')
+    await closed()
+    await page.reload()
+    await tab.row('Ravi Iyer').getByText('Class 12', { exact: true }).waitFor()
   })
 }

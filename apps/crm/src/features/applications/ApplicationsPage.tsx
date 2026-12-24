@@ -233,7 +233,7 @@ export function ApplicationsPage() {
           close={() => setDialog(undefined)}
           done={(saved) => {
             setDialog(undefined)
-            setNotice(`${saved} students admitted`)
+            setNotice(saved === 1 ? '1 student imported' : `${saved} students imported`)
             void reload()
           }}
         />

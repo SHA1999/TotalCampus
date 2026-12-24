@@ -1,6 +1,16 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { Check, Clock3, GraduationCap, LayoutGrid, Pencil, Plus, Search, X } from 'lucide-react'
+import {
+  Check,
+  Clock3,
+  GraduationCap,
+  LayoutGrid,
+  Pencil,
+  Plus,
+  Search,
+  Upload,
+  X,
+} from 'lucide-react'
 import {
   grades,
   classFromTitle,
@@ -21,7 +31,7 @@ import { CreateSection, EditPlacement } from './StudentDialogs'
 import { AcademicSections, academicYear, availableSeats, sectionLabel } from './AcademicSections'
 import { SectionManager } from './SectionManager'
 import { StudentRecordDialog } from './StudentRecordDialog'
-import { CopyIdentifier } from './CopyIdentifier'
+import { ImportDialog } from '../forms/ImportDialog'
 import './students.css'
 
 const all = 'all'
@@ -39,6 +49,7 @@ export function StudentRoster() {
   const [requestedPage, setPage] = useState(0)
   const [filter, setFilter] = useState(all)
   const [creating, setCreating] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [placing, setPlacing] = useState<Enrollment | null>(null)
   const [managingId, setManagingId] = useState<string>()
   const [recordId, setRecordId] = useState<string>()
@@ -133,9 +144,17 @@ export function StudentRoster() {
           <p>Manage permanent student records, class sections and roll numbers.</p>
         </div>
         {permissions.manageAcademics && (
-          <Button disabled={busy} onClick={() => setCreating(true)}>
-            <Plus size={17} /> Create section
-          </Button>
+          <div className="finance-actions">
+            {/* An import also adds each family to CRM, so it needs both roles. */}
+            {permissions.crmWrite && (
+              <Button variant="secondary" disabled={busy} onClick={() => setImporting(true)}>
+                <Upload size={17} /> Import students
+              </Button>
+            )}
+            <Button disabled={busy} onClick={() => setCreating(true)}>
+              <Plus size={17} /> Create section
+            </Button>
+          </div>
         )}
       </header>
 
@@ -224,7 +243,7 @@ export function StudentRoster() {
                   filter !== all &&
                   filter !== pending &&
                   value !== 'All classes' &&
-                  'Class ' + byId.get(filter)?.grade !== value
+                  byId.get(filter)?.grade !== classFromTitle(value)
                 )
                   setFilter(all)
               }}
@@ -300,14 +319,6 @@ export function StudentRoster() {
                               </button>
                             ) : (
                               <div className="person">{person}</div>
-                            )}
-                            {s.studentId && (
-                              <CopyIdentifier
-                                value={s.studentId}
-                                label="Student ID"
-                                owner={s.student}
-                                compact
-                              />
                             )}
                           </div>
                         </td>
@@ -401,6 +412,17 @@ export function StudentRoster() {
       )}
       {creating && (
         <CreateSection token={token} grade={grade} close={() => setCreating(false)} done={done} />
+      )}
+      {importing && (
+        <ImportDialog
+          kind="students"
+          close={() => setImporting(false)}
+          done={(saved) => {
+            setImporting(false)
+            setNotice(saved === 1 ? '1 student imported' : `${saved} students imported`)
+            void refresh()
+          }}
+        />
       )}
       {placing && (
         <EditPlacement

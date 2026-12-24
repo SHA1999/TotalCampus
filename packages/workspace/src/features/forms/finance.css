@@ -322,6 +322,10 @@
     font-weight: 600;
   }
 }
+/* The last column of this table is one more channel, not an action. */
+.table-wrap.template-table td:last-child {
+  text-align: left;
+}
 /* Picking several open bills for one receipt. */
 .finance-pick {
   display: grid;

@@ -233,6 +233,14 @@ export default function onboardingUseCases(useCase) {
     await page.getByRole('button', { name: 'Activate' }).click()
     await page.getByText(shared.studentNumber.toLowerCase()).waitFor()
     await page.getByRole('button', { name: 'Activate' }).waitFor({ state: 'detached' })
+    // The office finds the family's papers again from the student's record.
+    const erp = await openTab()
+    await erp.app('ERP')
+    await erp.open('Students')
+    await erp.button('Open student record for ' + student).press('Enter')
+    await erp.dialog.getByRole('link', { name: 'Admission form and documents →' }).click()
+    await erp.page.getByRole('heading', { name: 'Admissions', exact: true }).waitFor()
+    await erp.dialog.getByText(student).first().waitFor({ timeout: 20_000 })
   })
 
   useCase('ONB-07', 'Record a fee paid at the office', async ({ openTab, call }) => {

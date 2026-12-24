@@ -9,7 +9,6 @@ import { Button, Dialog } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { EditablePhoto } from '../photos/Photos'
 import { pretty } from '../../lib/format'
-import { CopyIdentifier } from './CopyIdentifier'
 import {
   EditRelationship,
   EditStudentDetails,
@@ -70,7 +69,6 @@ function GuardianCard({
           <dd>{guardian.login ?? 'Not linked'}</dd>
         </div>
       </dl>
-      <CopyIdentifier value={guardian.id} label="Guardian ID" owner={guardian.name} />
       <small className="record-link-count">
         Linked to {guardian.studentCount} {guardian.studentCount === 1 ? 'student' : 'students'}
       </small>
@@ -308,7 +306,6 @@ export function StudentRecordDialog({
                         <strong>{record.name}</strong>
                       </div>
                     </div>
-                    <CopyIdentifier value={record.id} label="Student ID" owner={record.name} />
                     <dl className="record-fields">
                       <div>
                         <dt>Date of birth</dt>
@@ -321,6 +318,14 @@ export function StudentRecordDialog({
                         <dd>{record.login ?? 'Not linked'}</dd>
                       </div>
                     </dl>
+                    {record.admissionCase && (
+                      <a
+                        className="text-action"
+                        href={'/admissions/onboarding?case=' + record.admissionCase}
+                      >
+                        Admission form and documents →
+                      </a>
+                    )}
                     <Button
                       variant="secondary"
                       disabled={saving}

@@ -87,14 +87,10 @@ export async function edit(tx: Tx, key: string, input: Edit, direct = false) {
  referred_by=coalesce(${e.referredBy ?? null},referred_by),version=version+1,updated=now()
  WHERE id=${id}`)
   if (admitting) {
-    // Demo policy: admission grants the class course and raises one INR 2,500 invoice.
-    const [student] = (
-      await tx.execute(sql`INSERT INTO campus.enrolments(school_id,enquiry_id,grade)
-      VALUES(campus.school_ctx(),${id},${e.grade}) RETURNING id`)
-    ).rows
-    await tx.execute(
-      sql`INSERT INTO campus.invoices VALUES(campus.school_ctx(),${student.id},250000)`,
-    )
+    // Only the student import comes here. Those students are already at the school, so no admission
+    // fee is raised. A new family pays theirs in the admission case.
+    await tx.execute(sql`INSERT INTO campus.enrolments(school_id,enquiry_id,grade)
+      VALUES(campus.school_ctx(),${id},${e.grade})`)
   }
   const changed = changes(old, e, e.email !== undefined && e.email !== contact.email)
   const moved =

@@ -27,7 +27,7 @@ export function Certificate({
         <p>completed the course</p>
         <h2>{course}</h2>
         <p>on {pretty(finished, true)}</p>
-        <small>Certificate {code} · Demo record</small>
+        <small>Certificate {code}</small>
       </article>
     </section>,
     document.body,

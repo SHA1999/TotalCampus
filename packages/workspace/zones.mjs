@@ -59,6 +59,9 @@ export function productConfig(name) {
     },
     // The library took the place of the sample Learning page.
     async redirects() {
+      // Admission fees moved into Fee billing with every other bill.
+      if (name === 'erp')
+        return [{ source: '/erp/fees', destination: '/erp/billing', permanent: false }]
       if (name !== 'lms') return []
       return [{ source: '/lms/learning', destination: '/lms/library', permanent: false }]
     },

@@ -3,17 +3,16 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { classTitle, type ReportCard } from '@campus/contracts'
 import { academicLabel, resultOf } from '../../lib/format'
+import { Letterhead } from '../forms/Letterhead'
 import './reportCards.css'
 
 export function ReportCards({
   cards,
-  school,
   exam,
   year,
   done,
 }: {
   cards: ReportCard[]
-  school: string
   exam: { name: string; grade: number; issue: number }
   year: number
   done: () => void
@@ -27,9 +26,9 @@ export function ReportCards({
     <section className="receipt-sheet" aria-label="Printable report cards">
       {cards.map((card) => (
         <article className="report-card" key={card.enrolmentId}>
-          <h1>{school}</h1>
+          <Letterhead />
           <h2>
-            Report card · {exam.name} {academicLabel(year)} · Demo record
+            Report card · {exam.name} {academicLabel(year)}
           </h2>
           <dl>
             <dt>Student</dt>

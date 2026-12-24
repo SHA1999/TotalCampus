@@ -99,8 +99,6 @@ export function RecordToolbar({ model }: { model: RecordsModel }) {
   const {
     admissions,
     follow,
-    roster,
-
     stage,
     setStage,
     q,
@@ -117,7 +115,7 @@ export function RecordToolbar({ model }: { model: RecordsModel }) {
         <Search size={17} />
         <input
           aria-label="Search"
-          placeholder={roster ? 'Search students…' : 'Search leads…'}
+          placeholder="Search leads…"
           value={q}
           onChange={(e) => {
             setQ(e.target.value)
@@ -139,29 +137,25 @@ export function RecordToolbar({ model }: { model: RecordsModel }) {
         )}
       </label>
       <div className="tools">
-        {!roster && (
-          <Select
-            label="Filter stage"
-            options={['All stages', ...stages.filter((s) => !follow || s !== 'Admitted')]}
-            value={stage}
-            onChange={(v) => {
-              setPage(0)
-              setStage(v)
-            }}
-          />
-        )}
-        {!roster && (
-          <Select
-            label="Filter source"
-            options={['All sources', ...sources]}
-            value={model.source}
-            onChange={(v) => {
-              setPage(0)
-              model.setSource(v)
-            }}
-          />
-        )}
-        {!roster && model.data.crm.team.length > 0 && (
+        <Select
+          label="Filter stage"
+          options={['All stages', ...stages.filter((s) => !follow || s !== 'Admitted')]}
+          value={stage}
+          onChange={(v) => {
+            setPage(0)
+            setStage(v)
+          }}
+        />
+        <Select
+          label="Filter source"
+          options={['All sources', ...sources]}
+          value={model.source}
+          onChange={(v) => {
+            setPage(0)
+            model.setSource(v)
+          }}
+        />
+        {model.data.crm.team.length > 0 && (
           <Select
             label="Filter owner"
             options={[
@@ -179,14 +173,14 @@ export function RecordToolbar({ model }: { model: RecordsModel }) {
         )}
         <Select
           label="Filter class"
-          options={['All classes', ...grades, ...(roster ? [] : [classLabel(null)])]}
+          options={['All classes', ...grades, classLabel(null)]}
           value={grade}
           onChange={(v) => {
             setPage(0)
             setGrade(v)
           }}
         />
-        {!roster && !board && (
+        {!board && (
           <Select
             label="Rows per page"
             options={[8, 25, 50, 100].map((n) => ({ value: String(n), label: n + ' per page' }))}
@@ -197,7 +191,7 @@ export function RecordToolbar({ model }: { model: RecordsModel }) {
             }}
           />
         )}
-        {!roster && <SavedViews model={model} />}
+        <SavedViews model={model} />
         {admissions && (
           <div className="toggle">
             <Tooltip label="List view">

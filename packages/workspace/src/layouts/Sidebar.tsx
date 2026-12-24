@@ -16,6 +16,7 @@ import {
   ListChecks,
   MessagesSquare,
   PhoneCall,
+  School,
   Settings,
   BookOpen,
   Building2,
@@ -52,7 +53,7 @@ import { navGroups, sections, settingsPages, allowed, Page } from './navigation'
 import { Logo } from './Logo'
 
 const icons: Record<
-  Exclude<Page, 'Apps' | App | 'Team access' | 'Audit log' | 'AI' | 'Security'>,
+  Exclude<Page, 'Apps' | App | 'Team access' | 'School profile' | 'Audit log' | 'AI' | 'Security'>,
   LucideIcon
 > = {
   Leads: Inbox,
@@ -75,7 +76,6 @@ const icons: Record<
   Timetable: CalendarDays,
   Exams: GraduationCap,
   Certificates: Award,
-  Fees: Wallet,
   'Fee billing': ReceiptText,
   'Uniforms and books': Shirt,
   Transport: Bus,
@@ -166,21 +166,23 @@ export function Sidebar({
                 ? LayoutGrid
                 : x === 'Team access'
                   ? ShieldCheck
-                  : x === 'Audit log'
-                    ? ScrollText
-                    : x === 'AI'
-                      ? Sparkles
-                      : x === 'Security'
-                        ? KeyRound
-                        : x === 'CRM'
-                          ? Handshake
-                          : x === 'ERP'
-                            ? Building2
-                            : x === 'LMS'
-                              ? BookOpen
-                              : x === 'Portal'
-                                ? House
-                                : BriefcaseBusiness
+                  : x === 'School profile'
+                    ? School
+                    : x === 'Audit log'
+                      ? ScrollText
+                      : x === 'AI'
+                        ? Sparkles
+                        : x === 'Security'
+                          ? KeyRound
+                          : x === 'CRM'
+                            ? Handshake
+                            : x === 'ERP'
+                              ? Building2
+                              : x === 'LMS'
+                                ? BookOpen
+                                : x === 'Portal'
+                                  ? House
+                                  : BriefcaseBusiness
             return (
               <button
                 key={x}

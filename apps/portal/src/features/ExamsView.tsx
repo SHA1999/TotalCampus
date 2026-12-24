@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { classTitle, type FamilyRecord } from '@campus/contracts'
-import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ReportCards } from '@campus/workspace/features/exams/ReportCards'
 import { resultOf } from '@campus/workspace/lib/format'
 import { academicLabel } from '@campus/workspace/features/forms/shared'
@@ -8,7 +7,6 @@ import { pretty } from '@campus/workspace/lib/format'
 import { Rows } from '@campus/workspace/features/forms/Rows'
 
 export function ExamsView({ record }: { record: FamilyRecord }) {
-  const { data } = useWorkspace()
   const [printing, setPrinting] = useState<FamilyRecord['reports'][number]>()
   return (
     <>
@@ -69,7 +67,6 @@ export function ExamsView({ record }: { record: FamilyRecord }) {
       {printing && (
         <ReportCards
           cards={[printing.card]}
-          school={data.name}
           exam={{ name: printing.exam, grade: printing.grade, issue: printing.issue }}
           year={printing.year}
           done={() => setPrinting(undefined)}

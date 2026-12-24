@@ -46,7 +46,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### PLT-04 Use every app on a phone without sideways scrolling
 
 **Who:** Anyone on a phone. **Where:** **Open navigation** (the menu button) on a narrow screen.
-**Example:** On a 390-pixel-wide phone, the administrator uses the menu to visit Leads, Follow-ups, Contacts and Tasks in CRM, Students, Fees, Attendance and Timetable in ERP, Learning in LMS, and Staff and Payroll in HRMS. No page scrolls sideways.
+**Example:** On a 390-pixel-wide phone, the administrator uses the menu to visit Leads, Follow-ups, Contacts and Tasks in CRM, Students, Fee billing, Attendance and Timetable in ERP, Learning in LMS, and Staff and Payroll in HRMS. No page scrolls sideways.
 
 ### PLT-05 Jump to search with Ctrl+K
 
@@ -57,6 +57,12 @@ See [App access and school roles](app-access.md) for the full permission table.
 
 **Who:** A person who works at more than one school, or the demo administrator. **Where:** **Switch schools** in the school menu.
 **Example:** At Maple Grove, Leads shows 26 enquiries including Aarav Sharma. After switching to Cedar Heights School the count changes and searching for Aarav Sharma finds nothing. Switching back shows Maple Grove's records again.
+
+### PLT-07 See what needs doing on the ERP home page
+
+**Who:** Any staff member with ERP access. **Where:** ERP home at `/erp`.
+**Example:** The administrator opens ERP in the morning. The tiles show how many students are in school, what was received today and what is outstanding. **To do** lists the sections with no register, leave to decide, family messages, overdue fees and stock running low, and each line opens its page. A new school is told to create its first class section and to add its address.
+**Checks:** each person sees only the parts their role covers.
 
 ## CRM: admissions and family communication
 
@@ -231,7 +237,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### STU-03 Link a sibling to a guardian already on file
 
 **Who:** ERP Admin. **Where:** another student's record → **Link existing guardian**.
-**Example:** The aunt is also the mother of Anaya Gupta. The office copies her guardian ID from Tejas's record and links her to Anaya as Mother. Her card shows "Linked to 2 students". Verifying and then revoking the link for Anaya does not affect Tejas, and the revoked link can be restored.
+**Example:** The aunt is also the mother of Anaya Gupta. On Anaya's record the office searches for Tejas, picks Demo Aunt from the matches and links her as Mother. Her card shows "Linked to 2 students". Verifying and then revoking the link for Anaya does not affect Tejas, and the revoked link can be restored.
 
 ### STU-04 Create a class section with a seat limit
 
@@ -246,8 +252,8 @@ See [App access and school roles](app-access.md) for the full permission table.
 
 ### STU-06 Record a payment for the admission fee
 
-**Who:** ERP Admin or Accounts Manager. **Where:** ERP → **Fees** → **Record payment**.
-**Example:** Lina pays the ₹2,500 admission fee at the counter. The office records it and Tejas's row shows **Paid**. The payment is simulated.
+**Who:** Accounts Manager. **Where:** ERP → **Fee billing** → the **Admission** bill → **Record payment**.
+**Example:** Lina pays the ₹2,500 admission fee at the counter. The office finds the bill by her son's name, records the payment and the bill shows **Paid**. The old address `/erp/fees` opens Fee billing.
 
 ### STU-07 Add a photo to a student record
 
@@ -270,6 +276,12 @@ See [App access and school roles](app-access.md) for the full permission table.
 
 **Who:** ERP Admin. **Where:** ERP → **Students** → class filter → **Create section**.
 **Example:** The school starts a preschool. The office picks LKG in the class filter and creates section BEES with 15 seats. The section appears as LKG · BEES. Playgroup, Nursery and UKG work the same way.
+
+### STU-11 Move a class to the next academic year
+
+**Who:** ERP Admin. **Where:** **Manage section** → **Students** → tick students → **Next year**.
+**Example:** The school imports two Class 11 students with **Import students**, which raises no fee, and places them in section OLD. At the end of the year the office ticks everyone and presses **Next year**. Class 12 has no section for 2027–28, so they create NEW from the same place. It has one seat, so moving both is refused. Ravi goes up to Class 12 and Zoya stays to repeat Class 11. Marks, attendance and fees stay on each record.
+**Checks:** either every chosen student moves or none does, and roll numbers follow this year's order.
 
 ## ERP: fees and accounting
 
@@ -855,7 +867,7 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 ### ADM-06 Import students from a spreadsheet
 
 **Who:** Admissions head. **Where:** CRM → **Applications** → **Import students**.
-**Example:** The school moves its existing Class 5 list across. A row with a 5-digit phone number is flagged and nothing is saved. After the fix the preview shows 1 of 1 rows ready, and importing admits Asha Pillai through the usual admission step, with her admission charge.
+**Example:** The school moves its existing Class 5 list across. A row with a 5-digit phone number is flagged and nothing is saved. After the fix the preview shows 1 of 1 rows ready, and importing adds Asha Pillai as a student. She is already at the school, so she gets no admission bill. Administrators find the same button on ERP → **Students**.
 
 ### CERT-01 Issue a certificate and ID cards
 
@@ -892,7 +904,7 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 ### ONB-06 Activate the new student's sign-in
 
 **Who:** Admissions counsellor, then the student. **Where:** **Admissions** → **Admitted** → the case → **Copy the student’s activation link**.
-**Example:** Kiara chooses a password once. The page names her sign-in, which is her Student ID in lower case, and the link stops working after use.
+**Example:** Kiara chooses a password once. The page names her sign-in, which is her Student ID in lower case, and the link stops working after use. Later the office opens Kiara's papers from her student record in ERP, with **Admission form and documents**.
 
 ### ONB-07 Record a fee paid at the office
 
@@ -931,7 +943,7 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 ### ACC-05 Open school settings from any app
 
 **Who:** Administrator. **Where:** the **School settings** (gear) button in the header.
-**Example:** While working in CRM Leads, the administrator presses **School settings** and lands on **Team access**, which opens in the main shell with no CRM sidebar. The **Audit log**, **AI** and **Security** tabs move between the four settings pages, and **Apps** returns to My apps.
+**Example:** While working in CRM Leads, the administrator presses **School settings** and lands on **Team access**, which opens in the main shell with no CRM sidebar. The **School profile**, **Audit log**, **AI** and **Security** tabs move between the five settings pages, and **Apps** returns to My apps.
 **Checks:** settings pages have no app sidebar, also while My apps loads, and the header shows the school settings tabs instead.
 
 ### ACC-06 Add your own profile photo
@@ -945,6 +957,12 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 **Who:** Administrator. **Where:** **School settings** → **AI**.
 **Example:** The administrator sees Claude, ChatGPT, Gemini and a custom provider. On a live server they add an API key, choose a model and teachers can use it at once. The demo contacts no outside service, so it shows sample text and the key buttons are off. They set a limit of 40 requests a day, turn AI off and turn the sample text on again.
 **Checks:** a limit of 0 is refused, and while AI is off teachers are told that it is not set up.
+
+### ACC-08 Put the school’s address on everything it prints
+
+**Who:** Administrator. **Where:** My apps → **School profile**.
+**Example:** The administrator enters 12 Lake Road, Hyderabad 500034, the phone number and CBSE, New Delhi. The next fee receipt prints these lines under the school's name. Report cards, certificates and payslips do too. A line left empty is left out.
+**Checks:** a phone number with words in it is refused.
 
 ## Not covered by browser tests yet
 

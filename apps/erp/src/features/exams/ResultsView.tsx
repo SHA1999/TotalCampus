@@ -151,13 +151,7 @@ export function ResultsView({
         </div>
       )}
       {printing && (
-        <ReportCards
-          cards={printing}
-          school={workspace.name}
-          exam={exam}
-          year={year}
-          done={() => setPrinting(undefined)}
-        />
+        <ReportCards cards={printing} exam={exam} year={year} done={() => setPrinting(undefined)} />
       )}
       {confirmation}
     </section>

@@ -117,6 +117,7 @@ export const studentQuery = z.strictObject({
 })
 // The first matches for a "Find a student" box.
 export const findQuery = z.strictObject({ q })
+export type GuardianOption = { id: string; name: string; phone: string; students: string[] }
 export type StudentOption = {
   id: string
   name: string

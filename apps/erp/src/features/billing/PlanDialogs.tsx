@@ -209,15 +209,14 @@ export function PlanDialog({
                 onChange={(event) => changePart(part.key, { label: event.target.value })}
               />
             </label>
-            <label>
-              Due date
-              <input
-                type="date"
-                required
-                value={part.due}
-                onChange={(event) => changePart(part.key, { due: event.target.value })}
-              />
-            </label>
+            <DatePicker
+              label="Due date"
+              name={'due-' + part.key}
+              required
+              defaultValue={part.due}
+              today={today}
+              onChange={(due) => changePart(part.key, { due })}
+            />
             <label>
               Share (%)
               <input

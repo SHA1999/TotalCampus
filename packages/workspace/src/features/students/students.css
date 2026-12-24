@@ -177,82 +177,6 @@
   justify-items: start;
 }
 
-.student-identifier {
-  display: grid;
-  min-width: 0;
-  gap: 3px;
-}
-
-.student-identifier > span:first-child {
-  color: var(--sub);
-  font-size: 11px;
-  font-weight: 550;
-}
-
-.student-identifier > div {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-
-.student-identifier code {
-  color: var(--secondary-ink);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 12px;
-  font-weight: 450;
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  user-select: all;
-}
-
-.identifier-copy {
-  width: 27px;
-  height: 27px;
-  flex-shrink: 0;
-  border-radius: 6px;
-  border: 1px solid var(--edge);
-  color: var(--sub);
-  background: var(--surface);
-}
-
-.identifier-copy:hover {
-  color: var(--ink);
-  background: var(--shade);
-}
-
-.compact-identifier {
-  max-width: 235px;
-  width: 100%;
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.compact-identifier > span:first-child {
-  font-size: 10.5px;
-}
-
-.compact-identifier > div {
-  flex: 1 1 175px;
-}
-
-.compact-identifier code {
-  font-size: 10.5px;
-}
-
-.compact-identifier .identifier-copy {
-  width: 24px;
-  height: 24px;
-}
-
-.student-identifier small[role='status'] {
-  color: var(--danger);
-  font-size: 11px;
-}
-
 .student-table .student-course {
   white-space: normal;
   min-width: 110px;
@@ -503,10 +427,6 @@
   font-size: 12px;
 }
 
-.record-profile .student-identifier {
-  width: 100%;
-}
-
 .record-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -707,10 +627,6 @@
 
   .student-table .student-section small {
     display: inline;
-  }
-
-  .compact-identifier {
-    max-width: 100%;
   }
 
   .record-overview {

@@ -1,11 +1,13 @@
 'use client'
 import { useState } from 'react'
 import type { FeeReport, PaymentOrder, RefundCommand } from '@campus/contracts'
+import { DatePicker } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
+import { useQuery } from '@campus/workspace/lib/useQuery'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
-import { ActionDialog, useReport } from '@campus/workspace/features/forms/shared'
+import { ActionDialog } from '@campus/workspace/features/forms/shared'
 
 const daysBefore = (day: string, n: number) =>
   new Date(Date.parse(day) - n * 86_400_000).toISOString().slice(0, 10)
@@ -32,8 +34,8 @@ export function CollectionsPanel({
   const [from, setFrom] = useState(() => daysBefore(today, 6))
   const [to, setTo] = useState(today)
   const [refund, setRefund] = useState<Refund>()
-  const { data, error, reload } = useReport<FeeReport>(
-    'erp/fee-reports?' + new URLSearchParams({ from, to }),
+  const { data, error, reload } = useQuery<FeeReport>(
+    from > to ? undefined : 'erp/fee-reports?' + new URLSearchParams({ from, to }),
   )
   const total = data?.days.reduce((sum, day) => sum + day.amount, 0) ?? 0
   const byMethod = new Map<string, number>()
@@ -48,28 +50,18 @@ export function CollectionsPanel({
             <h2 id="collection-title">Daily collection</h2>
             <p>Money received by date and method. Reversed payments are left out.</p>
           </div>
-          <div className="finance-actions">
-            <label className="finance-date">
-              From
-              <input
-                type="date"
-                value={from}
-                max={to}
-                onChange={(e) => e.target.value && setFrom(e.target.value)}
-              />
-            </label>
-            <label className="finance-date">
-              To
-              <input
-                type="date"
-                value={to}
-                min={from}
-                max={today}
-                onChange={(e) => e.target.value && setTo(e.target.value)}
-              />
-            </label>
+          <div className="grid inline-dates">
+            <DatePicker
+              label="From"
+              name="from"
+              defaultValue={from}
+              today={today}
+              onChange={setFrom}
+            />
+            <DatePicker label="To" name="to" defaultValue={to} today={today} onChange={setTo} />
           </div>
         </div>
+        {from > to && <div role="alert">Choose a first day on or before the last day.</div>}
         {error && (
           <div role="alert">
             {error} <button onClick={() => void reload()}>Try again</button>

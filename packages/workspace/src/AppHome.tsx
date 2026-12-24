@@ -10,15 +10,18 @@ export function AppHome({
   app,
   title,
   samples = [],
+  links: showLinks = true,
   children,
 }: {
   app: App
   title: string
   samples?: [string, string][]
+  // A home page with its own way into each page leaves the list of links out.
+  links?: boolean
   children?: ReactNode
 }) {
   const { data, open } = useWorkspace()
-  const links = sections[app].filter((page) => allowed(page, data.permissions))
+  const links = showLinks ? sections[app].filter((page) => allowed(page, data.permissions)) : []
   return (
     <>
       <header className="heading">

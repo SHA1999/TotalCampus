@@ -531,6 +531,11 @@ export async function onboardingTests({
       [student.student, student.grade, student.amount, student.paid],
       ['Anaya Kulkarni', 3, 200_000, true],
     )
+    // The student's record leads to the family's papers, for people who may open them.
+    const record = 'erp/students/' + student.studentId
+    assert.equal((await ok(call(record, a))).admissionCase, anaya.id)
+    const office = await signIn('caseoffice', 'ERP Admin')
+    assert.equal((await ok(call(record, office))).admissionCase, null)
     const balances = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
       tx.execute(sql`SELECT b.amount::float8,b.paid::float8,b.conceded::float8,b.outstanding::float8,s.student_number
         FROM campus.fee_balances b JOIN campus.students s ON (s.school_id,s.id)=(b.school_id,b.student_id)

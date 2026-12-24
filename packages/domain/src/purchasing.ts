@@ -60,6 +60,16 @@ const received = sql`coalesce((SELECT sum(x.quantity) FROM campus.supplier_bill_
   JOIN campus.supplier_bills b ON (b.school_id,b.id)=(x.school_id,x.bill_id)
   WHERE (x.school_id,x.order_id,x.order_line)=(p.school_id,p.order_id,p.line) AND b.cancel_entry IS NULL),0)::int`
 
+// Owed to suppliers, and the part that is past its due date.
+export async function supplierTotals(tx: Tx, today: string) {
+  const [row] = (
+    await tx.execute(sql`SELECT coalesce(sum(x.outstanding),0)::float8 AS outstanding,
+      coalesce(sum(x.outstanding) FILTER(WHERE b.due<${today}::date),0)::float8 AS overdue
+      FROM campus.supplier_balances x JOIN campus.supplier_bills b ON (b.school_id,b.id)=(x.school_id,x.bill_id)`)
+  ).rows
+  return row as { outstanding: number; overdue: number }
+}
+
 export async function purchasing(tx: Tx, input: unknown): Promise<Purchasing> {
   await requireAccess(tx, 'fees')
   const { q, status, page } = supplierBillQuery.parse(input)
@@ -87,11 +97,7 @@ export async function purchasing(tx: Tx, input: unknown): Promise<Purchasing> {
       CROSS JOIN LATERAL (SELECT ${received} AS received) r
       WHERE (p.school_id,p.order_id)=(o.school_id,o.id)) l
     ORDER BY (o.status='Open' AND NOT l.complete) DESC,o.ordered DESC,o.year DESC,o.number DESC LIMIT 200`)
-  const [summary] = (
-    await tx.execute(sql`SELECT coalesce(sum(x.outstanding),0)::float8 AS outstanding,
-      coalesce(sum(x.outstanding) FILTER(WHERE b.due<${today}::date),0)::float8 AS overdue
-      FROM campus.supplier_balances x JOIN campus.supplier_bills b ON (b.school_id,b.id)=(x.school_id,x.bill_id)`)
-  ).rows
+  const summary = await supplierTotals(tx, today)
   const matches = sql`FROM (${billRows(today)}) b
     WHERE (${status}::text='All' OR b.status=${status} OR (${status}='Open' AND b.outstanding>0))
       AND strpos(lower(b.supplier||' '||b."billNo"||' '||b.voucher),lower(${q}))>0`

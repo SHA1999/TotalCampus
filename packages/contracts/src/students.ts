@@ -66,5 +66,7 @@ export type StudentRecord = {
   birthDate: string
   version: number
   login: string | null
+  /** The lead of the student's admission case, for people who may open its documents. */
+  admissionCase: string | null
   guardians: GuardianRecord[]
 }
