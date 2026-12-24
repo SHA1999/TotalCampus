@@ -79,6 +79,11 @@ export const leadDownload = z.strictObject({
     ready: z.boolean(),
   }),
 })
+export const leadFixDownload = z.strictObject({
+  rows: z.number().int().min(1).max(leadImportLimit),
+  fileName: leadImportCommand.shape.fileName,
+})
+export type LeadFixDownload = z.input<typeof leadFixDownload>
 export type LeadDownload = z.input<typeof leadDownload>
 export type LeadDownloadRow = {
   student: string

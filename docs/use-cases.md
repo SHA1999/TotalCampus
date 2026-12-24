@@ -204,7 +204,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### CRM-29 Download leads
 
 **Who:** CRM Admin. **Where:** CRM → **Leads** → **Download**.
-**Example:** The admissions head filters Leads by source Website and downloads them for a mail merge. The download is recorded in the audit log.
+**Example:** The admissions head filters Leads by source Website and downloads them for a mail merge. The download is recorded in the audit log with their name and IP address.
 
 ### CRM-30 See who did what on a new lead and what to do next
 
@@ -584,7 +584,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### SEC-01 Review the audit log
 
 **Who:** School administrator. **Where:** My apps → **Audit log**.
-**Example:** The administrator checks who changed Portal Parent's account, filters by **Sign-in** and the username portalparent to see only that person's sign-ins, and reads the log on a phone.
+**Example:** The administrator checks who changed Portal Parent's account, filters by **Sign-in** and the username portalparent to see only that person's sign-ins, and reads the log on a phone. They download the filtered list. The type **Download** then shows who downloaded it, how many rows, the filters and the IP address.
 
 ### SEC-02 End a member’s session from another device
 

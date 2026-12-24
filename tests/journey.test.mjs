@@ -82,12 +82,13 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   api = await start(0)
   worker = connection('worker')
   const url = await api.server.getUrl()
-  const call = async (path, token, body, method = body ? 'POST' : 'GET') => {
+  const call = async (path, token, body, method = body ? 'POST' : 'GET', headers = {}) => {
     const res = await fetch(url + '/' + path, {
       method,
       headers: {
         ...(body ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: 'Bearer ' + token } : {}),
+        ...headers,
       },
       body: body ? JSON.stringify(body) : undefined,
     })

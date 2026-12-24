@@ -24,8 +24,23 @@ Start the local demo with `pnpm dev:local`. The demo selector still opens Maple 
 | Sessions | Each sign-in opens a row in `campus.sessions`. The signed token names that row. Every request checks that the row is open, not past its 12-hour limit and active within the idle window (120 minutes, `TC_SESSION_IDLE_MINUTES` from 5 to 720). Ending a row takes effect on the next request. A sign-in from the installed [phone app](mobile-app.md) lasts 30 days without use and 180 days at most. Demo selector sessions are reused per browser so reloads add no rows. |
 | Two-step sign-in | RFC 6238 codes, 30-second steps, one step of clock drift. Each step is accepted once. Secrets are sealed with AES-256-GCM using `mfa.key` in the server home and never leave the server after setup. Recovery codes are stored as SHA-256 hashes and each works once. Staff only. Parents and students use their password or mobile code. |
 | Mobile codes | Six digits, valid 10 minutes, five guesses, at most three per login and purpose in 15 minutes. Stored as an HMAC, never as the code. The reply is the same whether or not the number matches, and a number shared by two parent sign-ins matches neither. Codes go to the SMS service chosen in CRM settings → Messaging (MSG91 with its code template, or Twilio) when it is live; otherwise to the sandbox, which delivers nothing and shows the message only in demo mode. |
-| Audit log | `campus.audit_log` is append-only. The API role can read it only as an administrator of the same school and can write only through `campus.audit_event` (sign-in and account events). Triggers record creates, changes and deletes on students, guardians, guardian links, enquiries, annual enrolments, staff, salaries, pay runs, leave, fee plans, bills, payments, journal entries, accounts, supplier payments, report cards, notices, memberships and portal links. Changed fields are kept with old and new values cut to 200 characters. Password hashes, secrets, tokens and codes are never copied. |
+| Audit log | `campus.audit_log` is append-only. The API role can read it only as an administrator of the same school and can write only through `campus.audit_event` (sign-in and account events) and `campus.log_download`. Triggers record creates, changes and deletes on students, guardians, guardian links, enquiries, annual enrolments, staff, salaries, pay runs, leave, fee plans, bills, payments, journal entries, accounts, supplier payments, report cards, notices, memberships and portal links. Changed fields are kept with old and new values cut to 200 characters. Password hashes, secrets, tokens and codes are never copied. |
 | Demo selector | On unless `TC_STAFF_ONLY=1` or `TC_DEMO_SELECTOR=0`. When off, the shell opens the sign-in screen and `POST /demo` returns 403. The selector skips passwords and two-step sign-in, so it must stay off for any real use. |
+
+## CSV downloads
+
+Only administrators can download records as CSV. Every download is one entry of the type **Download** in the audit log, with the person, the time, the IP address, the number of rows and the filters. The entry is written in the same transaction that reads the rows, so a download that cannot be logged fails.
+
+| Download | School admin | CRM Admin | Everyone else |
+| --- | --- | --- | --- |
+| Audit log | Yes, up to the newest 10,000 matching entries | No | No |
+| Leads | Yes | Yes | No |
+| CRM report | Yes | Yes | No |
+| Rows to fix in a lead upload | Yes | Yes | No |
+
+The rows to fix come from the person's own file and stay in the browser, so for these the server checks the role and records the download without seeing the rows. The blank lead template holds no records, so anyone who can upload leads can save it and it is not logged. Lead downloads from before migration `058_download_log.sql` are under the type **Record**, without an address.
+
+A new download needs a route ending in `/download` that calls `logDownload` in `packages/domain/src/downloads.ts`, and its roles in `campus.log_download`. The address is found as described under [Limits on requests](#limits-on-requests).
 
 ## Limits on requests
 
@@ -61,6 +76,7 @@ All bodies are strict JSON. The school and actor come from the session, never fr
 | POST /auth/two-step/setup, /enable, /disable | Set up, confirm with a code (returns recovery codes) or turn off |
 | GET /auth/admin, POST /auth/accounts/:login | Administrators: accounts and sessions; `unlock`, `resetTwoStep` or `endSessions` |
 | GET /auth/audit | Administrators: `category`, `person` and `before` (an entry id) filters, 50 entries a page |
+| POST /auth/audit/download | School administrators: `category` and `person` filters, the newest 10,000 matching entries. Writes a Download entry |
 
 ## Upstream comparison
 

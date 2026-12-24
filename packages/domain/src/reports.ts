@@ -1,6 +1,7 @@
 import { sql, type Tx } from '@campus/database'
 import { dealStages, reportFilter, type CRMReport, type ReportLead } from '@campus/contracts'
 import { requireAccess } from './base'
+import { logDownload } from './downloads'
 
 // The leads a report covers, as "l". Row security already limits a CRM User to their own contacts.
 // Copies closed by a merge are left out, because they would count the same family twice.
@@ -9,6 +10,8 @@ function covered(query: unknown) {
   const year = period.startsWith('year:') ? period.slice(5) : null
   const days = Number(period) || null
   return {
+    period,
+    owner,
     everyone: period === 'all' && !owner,
     leads: sql`SELECT e.id,e.student,e.guardian,e.phone,e.grade,e.source,e.stage,e.lost_reason,e.referred_by,
         e.referral_reward,e.follow_up,e.updated,e.profile,c.email,c.owner,c.deadline,c.responded,
@@ -223,15 +226,26 @@ async function prospects(tx: Tx, leads: ReturnType<typeof sql>): Promise<CRMRepo
 }
 
 // The rows behind Export CSV, for the same leads as the report on screen.
-export async function reportLeads(tx: Tx, query: unknown): Promise<ReportLead[]> {
+export async function downloadReport(
+  tx: Tx,
+  input: unknown,
+  address: string,
+): Promise<ReportLead[]> {
   await requireAccess(tx, 'crmAdmin')
-  const { leads } = covered(query)
-  return (
-    await tx.execute(sql`WITH l AS MATERIALIZED (${leads}),
+  const { leads, period, owner } = covered(input)
+  const { rows } = await tx.execute(sql`WITH l AS MATERIALIZED (${leads}),
       deal AS (SELECT lead,sum(amount)::float8 AS amount FROM campus.deals GROUP BY lead),
       task AS (SELECT lead,count(*)::int AS open FROM campus.tasks WHERE NOT done GROUP BY lead)
     SELECT l.student,l.guardian,l.source,l.stage,l.owner,l.deadline,l.responded,
       coalesce(deal.amount,0) AS deals,coalesce(task.open,0) AS "openTasks"
     FROM l LEFT JOIN deal ON deal.lead=l.id LEFT JOIN task ON task.lead=l.id ORDER BY l.updated DESC,l.id`)
-  ).rows as unknown as ReportLead[]
+  const time =
+    period === 'all'
+      ? 'All time'
+      : period.startsWith('year:')
+        ? 'Joining ' + period.slice(5)
+        : `Last ${period} days`
+  const filters = time + (owner ? ', owner ' + owner : '')
+  await logDownload(tx, 'Lead report', rows.length, filters, address)
+  return rows as unknown as ReportLead[]
 }

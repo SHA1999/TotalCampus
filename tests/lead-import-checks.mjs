@@ -94,40 +94,60 @@ export async function leadImportTests({ t, call, read, a, b }) {
     },
   )
 
-  await t.test('Only CRM admins and managers upload, and only CRM admins download', async () => {
-    const manager = await member('listmanager', 'CRM Manager')
-    const rows = [{ guardian: 'Role Check', phone: '9700000010' }]
-    await fails(403, save(first, list(rows)))
-    await fails(403, call('leads/imports/check', first, { rows }))
-    await fails(403, call('leads/imports', first))
-    assert.equal((await ok(save(manager, list(rows)))).saved, 1)
-    const id = (await read(a)).enquiries.find((e) => e.phone === '9700000010').id
-    const everything = { q: '', stage: '', grade: null, source: '', owner: '', ready: false }
-    const ask = { leads: [id], filter: everything }
-    await fails(403, call('leads/download', manager, ask))
-    const [row] = await ok(call('leads/download', a, ask))
-    assert.deepEqual([row.guardian, row.phone, row.stage], ['Role Check', '9700000010', 'New'])
-    const find = (filter) =>
-      call('leads/download', a, { leads: [], filter: { ...everything, ...filter } })
-    assert.equal((await ok(find({}))).length, await count(a))
-    assert.equal((await ok(find({ q: '9700000010', stage: 'New', grade: 0 }))).length, 1)
-    assert.deepEqual(
-      [...new Set((await ok(find({ source: 'Website' }))).map((r) => r.source))],
-      ['Website'],
-    )
-    await fails(404, find({ q: '9700000010', grade: 5 }))
-    const { entries } = await ok(call('auth/audit', a))
-    const entry = entries.find((e) => e.action === 'Downloaded')
-    assert.ok(entry, 'download is in the audit log')
-    // Another school sees neither the lead nor the upload, and may add the same person.
-    await fails(404, call('leads/download', b, ask))
-    assert.equal((await ok(call('leads/imports', b))).length, 0)
-    assert.equal((await ok(call('leads/imports/check', b, { rows }))).ready, 1)
-    const [upload] = await ok(call('leads/imports', a))
-    await fails(404, call('leads/imports/' + upload.id + '/undo', b, {}))
-    await fails(400, save(a, list(rows, { school: 'cedar' })))
-    await fails(400, save(a, list(rows, { owner: 'staff-cedar' })), /active counsellor/)
-  })
+  await t.test(
+    'Only CRM admins and managers upload, and only CRM admins download, which is logged',
+    async () => {
+      const manager = await member('listmanager', 'CRM Manager')
+      const rows = [{ guardian: 'Role Check', phone: '9700000010' }]
+      await fails(403, save(first, list(rows)))
+      await fails(403, call('leads/imports/check', first, { rows }))
+      await fails(403, call('leads/imports', first))
+      assert.equal((await ok(save(manager, list(rows)))).saved, 1)
+      const id = (await read(a)).enquiries.find((e) => e.phone === '9700000010').id
+      const everything = { q: '', stage: '', grade: null, source: '', owner: '', ready: false }
+      const ask = { leads: [id], filter: everything }
+      await fails(403, call('leads/download', manager, ask))
+      const [row] = await ok(call('leads/download', a, ask))
+      assert.deepEqual([row.guardian, row.phone, row.stage], ['Role Check', '9700000010', 'New'])
+      const find = (filter) =>
+        call('leads/download', a, { leads: [], filter: { ...everything, ...filter } })
+      assert.equal((await ok(find({}))).length, await count(a))
+      assert.equal((await ok(find({ q: '9700000010', stage: 'New', grade: 0 }))).length, 1)
+      assert.deepEqual(
+        [...new Set((await ok(find({ source: 'Website' }))).map((r) => r.source))],
+        ['Website'],
+      )
+      await fails(404, find({ q: '9700000010', grade: 5 }))
+      // Rows to fix never reach the server, but taking them away is still for admins and logged.
+      const fix = { rows: 3, fileName: 'fair.xlsx' }
+      await fails(403, call('leads/imports/fix/download', manager, fix))
+      await fails(400, call('leads/imports/fix/download', a, { ...fix, rows: 0 }))
+      await ok(call('leads/imports/fix/download', a, fix))
+      const { entries } = await ok(call('auth/audit?category=Download', a))
+      assert.deepEqual(
+        entries.slice(0, 2).map((e) => [e.entity, e.detail, e.actor, e.ip]),
+        [
+          ['Rows to fix', { rows: 3, filters: 'From fair.xlsx' }, 'staff-maple', '127.0.0.1'],
+          [
+            'Leads',
+            { rows: entries[1].detail.rows, filters: 'Website' },
+            'staff-maple',
+            '127.0.0.1',
+          ],
+        ],
+      )
+      // Refused downloads left nothing behind.
+      assert.ok(entries.every((e) => e.actor === 'staff-maple'))
+      // Another school sees neither the lead nor the upload, and may add the same person.
+      await fails(404, call('leads/download', b, ask))
+      assert.equal((await ok(call('leads/imports', b))).length, 0)
+      assert.equal((await ok(call('leads/imports/check', b, { rows }))).ready, 1)
+      const [upload] = await ok(call('leads/imports', a))
+      await fails(404, call('leads/imports/' + upload.id + '/undo', b, {}))
+      await fails(400, save(a, list(rows, { school: 'cedar' })))
+      await fails(400, save(a, list(rows, { owner: 'staff-cedar' })), /active counsellor/)
+    },
+  )
 
   await t.test('A lead without a class needs one before Applied', async () => {
     const e = (await read(a)).enquiries.find((x) => x.phone === '9700000001')

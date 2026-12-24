@@ -19,11 +19,10 @@ export function gridStep(peak: number) {
 }
 
 export const everyone = 'All owners'
+export const reportChoice = (period: string, owner: string) =>
+  ({ period, ...(owner === everyone ? {} : { owner }) }) satisfies ReportFilter
 export const reportQuery = (period: string, owner: string) =>
-  new URLSearchParams({
-    period,
-    ...(owner === everyone ? {} : { owner }),
-  } satisfies ReportFilter).toString()
+  new URLSearchParams(reportChoice(period, owner)).toString()
 
 export const periods = (years: string[]) => [
   { value: 'all', label: 'All time' },

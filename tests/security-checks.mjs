@@ -317,6 +317,37 @@ export async function securityTests({ t, call, read, a, b, db, scoped, sql, totp
       )
   })
 
+  await t.test('Only a school admin downloads the audit log, and each time is logged', async () => {
+    const from = (token, address, body = {}) =>
+      call('auth/audit/download', token, body, 'POST', { 'x-forwarded-for': address })
+    const crmAdmin = await signIn(await member(a, 'maple', 'seccrmadmin', 'CRM Admin'))
+    await fails(403, from(crmAdmin, '203.0.113.9'))
+    await fails(400, from(a, '203.0.113.9', { category: 'Nothing' }))
+    const all = await ok(from(a, '203.0.113.9'))
+    // Everything that matches, not only the 50 on screen.
+    assert.ok(all.entries.length > 50)
+    await ok(from(a, '2001:db8::7', { category: 'Account', person: 'staff-maple' }))
+    const [second, first] = await audit(a, '?category=Download')
+    assert.deepEqual(
+      [first.entity, first.actor, first.ip, first.detail.rows],
+      ['Audit log', 'staff-maple', '203.0.113.9', all.entries.length],
+    )
+    assert.deepEqual(
+      [second.ip, second.detail.filters],
+      ['2001:db8::7', 'Account, username staff-maple'],
+    )
+    // The database refuses the wrong role and an unknown kind by itself.
+    for (const [user, kind] of [
+      ['seccrmadmin', 'Audit log'],
+      ['staff-maple', 'Anything'],
+    ])
+      await assert.rejects(
+        scoped(db, { school: 'maple', user }, (tx) =>
+          tx.execute(sql`SELECT campus.log_download(${kind},1,'',NULL)`),
+        ),
+      )
+  })
+
   await t.test('Turning the demo selector off requires a real sign-in', async () => {
     const health = await ok(call('health'))
     assert.equal(health.demo, true)

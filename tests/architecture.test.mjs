@@ -41,6 +41,20 @@ for (const [root, dependencies] of Object.entries(allowed)) {
   })
 }
 
+test('Every CSV download with records asks the server first, which checks the role and logs it', () => {
+  const callers = []
+  for (const file of globSync('{apps,packages}/*/src/**/*.{ts,tsx}')) {
+    const name = file.replaceAll('\\', '/')
+    const source = readFileSync(file, 'utf8')
+    if (name === 'packages/workspace/src/lib/csv.ts') continue
+    assert.doesNotMatch(source, /type: ['"]text\/csv/, name + ' uses saveCsv instead')
+    if (!source.includes('saveCsv(')) continue
+    callers.push(name)
+    assert.match(source, /['"][a-z/]+\/download['"]/, name)
+  }
+  assert.equal(callers.length, 4)
+})
+
 test('Only the storage package knows a storage provider', () => {
   for (const file of globSync('{apps,packages}/*/{src,package.json}{,/**/*.{ts,tsx}}')) {
     if (file.replaceAll('\\', '/').startsWith('packages/storage/') || !/\.(tsx?|json)$/.test(file))

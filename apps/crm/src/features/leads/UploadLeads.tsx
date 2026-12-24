@@ -4,6 +4,7 @@ import {
   sources,
   type LeadImportCheck,
   type LeadImportCommand,
+  type LeadFixDownload,
   type LeadImportResult,
 } from '@campus/contracts'
 import { Button, Checkbox, Dialog, Select } from '@campus/ui'
@@ -268,17 +269,24 @@ export function UploadLeads({
                 {check.rows.length > 100 && <small>The first 100 are shown.</small>}
               </>
             )}
-            {fix.length > 0 && (
+            {fix.length > 0 && data.permissions.crmAdmin && (
               <button
                 className="text-action upload-link"
+                disabled={busy}
                 onClick={() =>
-                  saveCsv('leads-to-fix.csv', [
-                    [...list.headers.map((h, i) => h || 'Column ' + (i + 1)), 'What to fix'],
-                    ...fix.map((r) => [
-                      ...list.headers.map((_, i) => list.rows[r.index][i] ?? ''),
-                      r.reason,
-                    ]),
-                  ])
+                  void attempt(async () => {
+                    await request('leads/imports/fix/download', token, {
+                      rows: fix.length,
+                      fileName: list.name.slice(0, 160),
+                    } satisfies LeadFixDownload)
+                    saveCsv('leads-to-fix.csv', [
+                      [...list.headers.map((h, i) => h || 'Column ' + (i + 1)), 'What to fix'],
+                      ...fix.map((r) => [
+                        ...list.headers.map((_, i) => list.rows[r.index][i] ?? ''),
+                        r.reason,
+                      ]),
+                    ])
+                  })
                 }
               >
                 Download {count(fix.length, 'row')} to fix

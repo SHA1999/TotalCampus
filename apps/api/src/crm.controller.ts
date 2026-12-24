@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common'
+import { Body, Controller, Get, Headers, Param, Post, Query, Req } from '@nestjs/common'
 import { crmCommand } from '@campus/contracts'
 import {
   readFile,
@@ -6,11 +6,12 @@ import {
   crmRecords,
   identityMode,
   crmReport,
-  reportLeads,
+  downloadReport,
   waitingMessages,
 } from '@campus/domain'
 import { run } from './session'
 import { saveMember } from './accounts'
+import { senderOf, type Visitor } from './limits'
 
 @Controller()
 export class CRMController {
@@ -27,8 +28,12 @@ export class CRMController {
   @Get('crm/reports') report(@Headers('authorization') auth: string, @Query() query: unknown) {
     return run(auth, (tx) => crmReport(tx, query))
   }
-  @Get('crm/reports/leads') leads(@Headers('authorization') auth: string, @Query() query: unknown) {
-    return run(auth, (tx) => reportLeads(tx, query))
+  @Post('crm/reports/download') download(
+    @Req() req: Visitor,
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => downloadReport(tx, body, senderOf(req)))
   }
   @Get('crm/messages') messages(@Headers('authorization') auth: string) {
     return run(auth, (tx) => waitingMessages(tx))

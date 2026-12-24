@@ -23,7 +23,7 @@ The Frappe person, source, owner, temperature, response deadline and conversion 
 - **Forecast.** A won deal counts on the day it was first saved as won. An open deal past its closing date counts in the current month.
 - **First replies.** Only open leads can be overdue. Lost and admitted leads no longer wait for a reply.
 
-`GET /api/crm/reports?period=&owner=` counts everything in the database and returns only totals and the five leads to call, so the page stays light for a large school. `GET /api/crm/reports/leads` returns the rows for the CSV to CRM admins. The queries are in `packages/domain/src/reports.ts`. Its lead score must give the same points as `apps/crm/src/features/crm/score.ts`.
+`GET /api/crm/reports?period=&owner=` counts everything in the database and returns only totals and the five leads to call, so the page stays light for a large school. `POST /api/crm/reports/download` returns the rows for the CSV to CRM admins and [logs the download](security.md#csv-downloads). The queries are in `packages/domain/src/reports.ts`. Its lead score must give the same points as `apps/crm/src/features/crm/score.ts`.
 
 ## Website lead capture
 

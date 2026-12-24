@@ -35,12 +35,14 @@ export const twoStepEnable = z.strictObject({ code })
 export const accountChange = z.strictObject({
   change: z.enum(['unlock', 'resetTwoStep', 'endSessions']),
 })
-export const auditCategories = ['Sign-in', 'Account', 'Record'] as const
+export const auditCategories = ['Sign-in', 'Account', 'Record', 'Download'] as const
 export const auditQuery = z.strictObject({
   category: z.enum(auditCategories).optional(),
   person: login.optional(),
   before: z.coerce.number().int().positive().optional(),
 })
+export const auditDownload = auditQuery.omit({ before: true })
+export const auditDownloadLimit = 10000
 
 export type SignInResult = { token: string } | { challenge: string }
 export type CodeSent = { message: string; preview?: string }
@@ -106,6 +108,8 @@ export type AuditEntry = {
   entity: string | null
   record: string | null
   detail: Record<string, unknown>
+  // Where a download came from.
+  ip: string | null
 }
 export type AuditPage = { entries: AuditEntry[]; more: boolean }
 export type SecurityAdmin = { accounts: AccountSecurity[]; sessions: SignInSession[] }
