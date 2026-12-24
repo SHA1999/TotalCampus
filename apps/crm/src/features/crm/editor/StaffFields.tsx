@@ -5,7 +5,7 @@ import type { EditorModel } from './useEditor'
 
 export function StaffFields({ model }: { model: EditorModel }) {
   const { kind, staff, check } = model
-  const { sso } = useWorkspace()
+  const { sso, data } = useWorkspace()
   return (
     <>
       {kind === 'staff' && (
@@ -20,10 +20,23 @@ export function StaffFields({ model }: { model: EditorModel }) {
               required
               name="login"
               pattern="[a-z][a-z0-9_\-]{1,39}"
-              data-pattern-message="A username starts with a small letter and has only small letters, numbers, - and _."
+              maxLength={40}
+              autoCapitalize="none"
+              spellCheck={false}
+              data-pattern-message={
+                'Username must be 2 to 40 characters: small letters, numbers, - or _, starting with a letter. ' +
+                (sso
+                  ? `Leave out @ and what follows. The school is added for you, as in asha@${data.school}.`
+                  : 'It cannot contain @ or spaces.')
+              }
               readOnly={!!staff}
               defaultValue={staff?.login}
             />
+            <small>
+              {sso
+                ? `Such as asha. They sign in as asha@${data.school}.`
+                : 'Such as asha or asha_rao.'}
+            </small>
           </label>
           <fieldset className="full role-grid">
             <legend>App roles</legend>

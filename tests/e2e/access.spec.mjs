@@ -1,5 +1,6 @@
 import { portrait } from './data.mjs'
 import assert from 'node:assert/strict'
+import { setTimeout as delay } from 'node:timers/promises'
 import { origin, password } from './harness.mjs'
 
 export default function accessUseCases(useCase) {
@@ -8,8 +9,18 @@ export default function accessUseCases(useCase) {
     await press('Team access')
     await press('New member')
     await dialog.getByLabel('Full name').fill('Test Employee')
-    await dialog.getByLabel('Username').fill('testemployee')
+    // Each problem names its field and says what to change.
+    await dialog.getByLabel('Username').fill('test@maple')
+    await dialog.getByLabel('Password').fill('tooshort')
+    await press('Save team member')
+    await dialog.getByText(/^Username must be 2 to 40 characters.*It cannot contain @/).waitFor()
+    await dialog.getByLabel('Username').fill('staff-maple')
+    await press('Save team member')
+    await dialog.getByText('Password needs at least 12 characters.').waitFor()
     await dialog.getByLabel('Password').fill(password)
+    await press('Save team member')
+    await dialog.getByText(/^Username staff-maple is already used by /).waitFor()
+    await dialog.getByLabel('Username').fill('testemployee')
     // Turn off the default CRM role to show that one role is required.
     await dialog.getByRole('checkbox', { name: 'CRM User', exact: true }).click()
     await press('Save team member')
@@ -143,13 +154,27 @@ export default function accessUseCases(useCase) {
     await tabs.getByRole('button', { name: 'Security', exact: true }).click()
     await heading('Security')
     assert.equal(await page.locator('aside').count(), 0)
+    // Until My apps answers, the old page stays on screen. No app sidebar may show on it.
+    await page.route(origin + '/', async (route) => {
+      await delay(500)
+      await route.continue()
+    })
+    await page.evaluate(() => {
+      new MutationObserver(() => {
+        if (!document.body.innerText.includes('Loading Apps…')) return
+        const seen = document.querySelector('aside') ? 'sidebar' : 'no sidebar'
+        if (sessionStorage.getItem('while-loading') !== 'sidebar')
+          sessionStorage.setItem('while-loading', seen)
+      }).observe(document.body, { childList: true, subtree: true })
+    })
     await press('Apps')
     await button('Open CRM').waitFor()
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('while-loading')), 'no sidebar')
   })
 
   useCase('ACC-06', 'Add your own profile photo', async ({ openTab }) => {
     const { page, dialog, press, app, alert, savePhoto, fits } = await openTab()
-    await press('Change demo school')
+    await press('Your account')
     await page.getByRole('button', { name: /^Add a photo of / }).click()
     const input = dialog.getByLabel('Photo file')
     await input.setInputFiles({
@@ -177,7 +202,7 @@ export default function accessUseCases(useCase) {
     await page.locator('aside .profile img').waitFor()
     await page.locator('.own-photo img').waitFor()
 
-    await press('Change demo school')
+    await press('Your account')
     await page.getByRole('button', { name: /^Change photo of / }).click()
     await press('Remove photo')
     await dialog.getByRole('button', { name: /^Add a photo of / }).waitFor()

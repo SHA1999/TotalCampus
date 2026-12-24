@@ -505,13 +505,14 @@ export async function secureAccount(tx: Tx, login: string, change: string) {
 export async function auditTrail(tx: Tx, input: unknown): Promise<AuditPage> {
   const q = auditQuery.parse(input)
   await requireAdmin(tx)
+  // By time, not by id: sign-in events copied from Keycloak arrive after newer entries.
   const rows = (
     await tx.execute(
       sql`SELECT id,at,actor,category,action,subject,entity,record,detail FROM campus.audit_log
        WHERE true ${q.category ? sql`AND category=${q.category}` : sql``}
         ${q.person ? sql`AND coalesce(actor,subject)=${q.person}` : sql``}
-        ${q.before ? sql`AND id<${q.before}` : sql``}
-       ORDER BY id DESC LIMIT 51`,
+        ${q.before ? sql`AND (at,id)<(SELECT at,id FROM campus.audit_log WHERE id=${q.before})` : sql``}
+       ORDER BY at DESC,id DESC LIMIT 51`,
     )
   ).rows
   const entries = rows.slice(0, 50).map((r): AuditEntry => ({

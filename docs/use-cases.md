@@ -884,7 +884,7 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 
 **Who:** Administrator. **Where:** My apps → **Team access** → **New member**.
 **Example:** The administrator creates Test Employee (testemployee) with only the Employee role.
-**Checks:** saving with no role is refused with "Choose at least one app role."
+**Checks:** a username with @, a password under 12 characters and a username that is already used are each refused with a message that names the field. Saving with no role is refused with "Choose at least one app role."
 
 ### ACC-02 Sign in with a username and see only permitted apps
 
@@ -906,7 +906,7 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 
 **Who:** Administrator. **Where:** the **School settings** (gear) button in the header.
 **Example:** While working in CRM Leads, the administrator presses **School settings** and lands on **Team access**, which opens in the main shell with no CRM sidebar. The **Audit log**, **AI** and **Security** tabs move between the four settings pages, and **Apps** returns to My apps.
-**Checks:** settings pages have no app sidebar, and the header shows the school settings tabs instead.
+**Checks:** settings pages have no app sidebar, also while My apps loads, and the header shows the school settings tabs instead.
 
 ### ACC-06 Add your own profile photo
 

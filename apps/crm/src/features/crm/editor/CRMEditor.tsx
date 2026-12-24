@@ -1,4 +1,5 @@
 import type { CRMData } from '../records'
+import { LoaderCircle } from 'lucide-react'
 import { messageCatalogue } from '@campus/contracts'
 import { Button, Dialog, Form } from '@campus/ui'
 import { Modal, Send } from './types'
@@ -102,12 +103,19 @@ export function CRMEditor({
           <Button variant="secondary" type="button" onClick={close} disabled={busy}>
             Cancel
           </Button>
-          <Button disabled={busy}>
+          <Button disabled={busy} aria-busy={busy || undefined}>
+            {busy && <LoaderCircle className="spin" size={16} aria-hidden />}
             {kind === 'testMessage'
-              ? 'Send test'
+              ? busy
+                ? 'Sending…'
+                : 'Send test'
               : kind === 'broadcast'
-                ? 'Send to ' + (modal.leads?.length ?? 0) + ' leads'
-                : 'Save ' + titles[kind]}
+                ? busy
+                  ? 'Sending…'
+                  : 'Send to ' + (modal.leads?.length ?? 0) + ' leads'
+                : busy
+                  ? 'Saving…'
+                  : 'Save ' + titles[kind]}
           </Button>
         </footer>
       </Form>

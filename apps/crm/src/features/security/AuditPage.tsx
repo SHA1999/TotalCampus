@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import {
   auditCategories,
+  automationLogin,
   type AccountSecurity,
   type AuditEntry,
   type AuditPage as Page,
@@ -285,16 +286,24 @@ function People({ view }: { view: string }) {
                   <td className="wrap">
                     <strong>{a.name}</strong>
                     <small>
-                      {a.login} · {a.profiles.join(', ')}
+                      {a.login === automationLogin
+                        ? 'Runs school workflows. Nobody can sign in as it.'
+                        : `${a.login} · ${a.profiles.join(', ')}`}
                     </small>
                   </td>
                   <td data-label="Two-step">
-                    <span className={'badge ' + (a.twoStep ? 's4' : 's1')}>
-                      {a.twoStep ? 'On' : 'Off'}
-                    </span>
+                    {a.login === automationLogin ? (
+                      'Not needed'
+                    ) : (
+                      <span className={'badge ' + (a.twoStep ? 's4' : 's1')}>
+                        {a.twoStep ? 'On' : 'Off'}
+                      </span>
+                    )}
                   </td>
                   <td data-label="Status">
-                    {!a.active ? (
+                    {a.login === automationLogin ? (
+                      <span className="badge s0">System</span>
+                    ) : !a.active ? (
                       <span className="badge s1">Inactive</span>
                     ) : a.lockedUntil ? (
                       <span className="badge s3">Locked until {when(a.lockedUntil)}</span>

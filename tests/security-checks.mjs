@@ -290,7 +290,20 @@ export async function securityTests({ t, call, read, a, b, db, scoped, sql, totp
     assert.equal(all.entries.length, 50)
     assert.ok(all.more)
     const older = await ok(call('auth/audit?before=' + all.entries.at(-1).id, a))
-    assert.ok(older.entries.every((e) => e.id < all.entries.at(-1).id))
+    const newestFirst = [...all.entries, ...older.entries]
+    assert.equal(new Set(newestFirst.map((e) => e.id)).size, newestFirst.length)
+    assert.ok(newestFirst.every((e, i) => !i || e.at <= newestFirst[i - 1].at))
+    // An event copied in late, as Keycloak's are, takes its place by time on whichever page that is.
+    const seventh = older.entries[6]
+    await scoped(db, { school: 'maple', user: 'staff-maple' }, (tx) =>
+      tx.execute(
+        sql`SELECT campus.audit_keycloak('late-event',${seventh.at}::timestamptz-interval '1 microsecond','Late event','{}'::jsonb)`,
+      ),
+    )
+    assert.ok((await audit(a)).every((e) => e.action !== 'Late event'))
+    const again = await audit(a, '?before=' + all.entries.at(-1).id)
+    assert.ok(again.findIndex((e) => e.action === 'Late event') >= 6)
+    assert.ok(again.every((e, i) => !i || e.at <= again[i - 1].at))
     // Cedar sees none of Maple's entries, and the API role cannot change or remove any.
     assert.ok((await audit(b)).every((e) => !['secreset', 'secparent'].includes(e.record)))
     for (const statement of [
