@@ -25,6 +25,11 @@ export function website(path: string) {
   else window.location.assign(path)
 }
 export const serverNow = () => current
+// The page that draws the map. While Expo runs the app it also has this page, always the newest one.
+export const mapPage = () =>
+  __DEV__ && hostUri
+    ? 'http://' + hostUri.split('/')[0] + '/map/index.html'
+    : current + '/m/map/index.html'
 export const serverOf = (school: SchoolEntry, home: string) => school.server ?? home
 
 // Asks the directory which school a code belongs to. Only the code is sent.

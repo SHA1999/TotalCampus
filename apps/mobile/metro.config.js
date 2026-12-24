@@ -13,8 +13,7 @@ config.resolver.resolveRequest = (context, name, platform) => {
 // `pnpm start:wifi`: passes the app's calls on to the demo, which only this computer can reach.
 if (process.env.TC_APP_WIFI === '1')
   config.server.enhanceMiddleware = (metro) => (req, res, next) => {
-    // The map page comes from the demo too, at the same address as on the website.
-    if (!/^\/(api|m\/map)\//.test(req.url)) return metro(req, res, next)
+    if (!/^\/api\//.test(req.url)) return metro(req, res, next)
     const target = { host: '127.0.0.1', port: 3000, path: req.url, method: req.method }
     const headers = { ...req.headers, host: '127.0.0.1:3000' }
     const call = request({ ...target, headers }, (answer) => {

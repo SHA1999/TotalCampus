@@ -299,6 +299,31 @@ export default function phoneUseCases(useCase) {
     for (const name of [/^Science exhibition/, /^Annual day celebration/])
       await events.getByRole('button', { name }).waitFor()
     await fits('Home with events')
+    // A short title and text make the banner no smaller than a long one.
+    const admin = (await call('demo', null, { school: 'maple' })).data.token
+    const eventOn = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(
+      new Date(),
+    )
+    const short = { title: 'Carols', body: 'In the hall', audience: 'Families', kind: 'Event' }
+    const added = await call('erp/notices', admin, {
+      id: randomUUID(),
+      ...short,
+      grade: 7,
+      starts: eventOn,
+      ends: eventOn,
+      pinned: false,
+      eventOn,
+      active: true,
+      version: 0,
+    })
+    assert.equal(added.status, 201, JSON.stringify(added.data))
+    await page.reload()
+    await events.getByRole('button', { name: 'Carols, Today' }).waitFor()
+    const heights = await events
+      .getByRole('button')
+      .evaluateAll((all) => all.map((x) => Math.round(x.getBoundingClientRect().height)))
+    assert.ok(heights.length >= 4)
+    assert.equal(new Set(heights).size, 1, heights.join(', '))
     // The menu item of the open screen goes back to the top.
     const scrolled = () =>
       page.getByRole('main').evaluateAll((all) => Math.max(...all.map((x) => x.scrollTop)))
@@ -311,7 +336,6 @@ export default function phoneUseCases(useCase) {
       [...document.querySelectorAll('[role=main]')].every((x) => x.scrollTop === 0),
     )
     // Once the school takes an event away, its banner goes too.
-    const admin = (await call('demo', null, { school: 'maple' })).data.token
     const { notices } = (await call('erp/notices', admin)).data
     for (const x of notices.filter((x) => x.kind === 'Event'))
       await call('erp/notices', admin, { ...x, active: false })
@@ -340,6 +364,11 @@ export default function phoneUseCases(useCase) {
     await driver.fits('Driver')
     await driver.page.getByRole('button', { name: 'Start afternoon trip' }).click()
     await driver.page.getByRole('heading', { name: 'Film Nagar', level: 1 }).waitFor()
+    await driver.page.getByText('Sharing', { exact: true }).waitFor()
+    // The driver can leave the map and come back while the trip goes on.
+    await driver.page.getByRole('button', { name: 'Back' }).click()
+    await driver.page.getByText('Afternoon bus on the road').waitFor()
+    await driver.page.getByRole('button', { name: 'Open the trip' }).click()
     await driver.page.getByText('Sharing', { exact: true }).waitFor()
 
     // The parent's page turns into the map by itself.

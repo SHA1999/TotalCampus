@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Linking, StyleSheet, View } from 'react-native'
 import WebView from 'react-native-webview'
-import { serverNow } from '../../start/server'
+import { mapPage } from '../../start/server'
 import { fromMap, type MapHandle, type MapProps } from './map'
 
 // The app shows the map page of the school's server in a web view. It needs no map account or key,
@@ -9,7 +9,7 @@ import { fromMap, type MapHandle, type MapProps } from './map'
 export function MapView({ message, told, ref }: MapProps) {
   const view = useRef<WebView<object>>(null)
   const ready = useRef(false)
-  const page = serverNow() + '/m/map/index.html'
+  const page = mapPage()
   const post = (next: unknown) =>
     view.current?.injectJavaScript(`window.receive(${JSON.stringify(next)});true`)
   if (ref)

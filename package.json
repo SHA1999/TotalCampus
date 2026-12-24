@@ -21,7 +21,7 @@
     "storage:move": "node tools/storage.mjs move",
     "storage:check": "node tools/storage.mjs check",
     "storage:clean": "node tools/storage.mjs clean",
-    "setup:demo": "pnpm db:start && pnpm db:seed && turbo run build --filter=@campus/api... --filter=@campus/worker... --filter=@campus/workspace... && pnpm storage:start && pnpm auth:start",
+    "setup:demo": "pnpm db:start && pnpm db:seed && turbo run build --filter=@campus/api... --filter=@campus/worker... --filter=@campus/workspace... --filter=@campus/mobile && pnpm --filter @campus/web phone && pnpm storage:start && pnpm auth:start",
     "dev": "pnpm setup:demo && turbo run dev --concurrency=10",
     "dev:local": "node tools/local.mjs",
     "build": "turbo run build --concurrency=2",

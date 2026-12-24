@@ -46,7 +46,8 @@ function when(day: string, today: string) {
 export function Events() {
   const { family, child, today } = usePhone()
   const [open, setOpen] = useState<Notice>()
-  const page = Math.min(useWindowDimensions().width, widest)
+  const { width: screen, fontScale } = useWindowDimensions()
+  const page = Math.min(screen, widest)
   const events = upcoming(family.notices, today, child.grade)
   if (!events.length) return null
   const width = page - 32 - (events.length > 1 ? 30 : 0)
@@ -70,9 +71,12 @@ export function Events() {
             style={[styles.card, { width }]}
           >
             <Banner event={x} today={today} />
-            <Txt size={14.5} tone={color.muted} numberOfLines={2} style={styles.text}>
-              {x.body}
-            </Txt>
+            {/* A short text leaves its second line empty, so all banners have one height. */}
+            <View style={[styles.text, { minHeight: 32 + 40 * fontScale }]}>
+              <Txt size={14.5} tone={color.muted} numberOfLines={2}>
+                {x.body}
+              </Txt>
+            </View>
           </Press>
         ))}
       </ScrollView>
@@ -95,13 +99,15 @@ export function Events() {
 }
 
 function Banner({ event, today }: { event: Notice; today: string }) {
+  // Room for a title of three lines, also with larger letters.
+  const scale = Math.min(largest, Math.max(1, useWindowDimensions().fontScale))
   const look = looks.find((x) => x.words.test(event.title)) ?? looks[2]
   return (
     <LinearGradient
       colors={look.fill}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={styles.banner}
+      style={[styles.banner, { height: 158 * scale }]}
     >
       <Image source={look.art} style={styles.art} contentFit="contain" alt="" />
       <View style={styles.words}>
@@ -110,7 +116,7 @@ function Banner({ event, today }: { event: Notice; today: string }) {
           weight={800}
           tone={color.white}
           numberOfLines={3}
-          maxFontSizeMultiplier={1.3}
+          maxFontSizeMultiplier={largest}
           style={styles.title}
         >
           {event.title}
@@ -118,7 +124,7 @@ function Banner({ event, today }: { event: Notice; today: string }) {
         {event.eventOn && (
           <View style={styles.day}>
             <CalendarDays size={15} strokeWidth={2.2} color={color.text} />
-            <Txt size={13} weight={700}>
+            <Txt size={13} weight={700} maxFontSizeMultiplier={largest}>
               {when(event.eventOn, today)}
             </Txt>
           </View>
@@ -129,6 +135,7 @@ function Banner({ event, today }: { event: Notice; today: string }) {
 }
 
 const gap = 12
+const largest = 1.3
 const styles = StyleSheet.create({
   // The strip reaches the edges of the screen, with room for the shadows.
   strip: { marginHorizontal: -16, marginBottom: -28 },
@@ -143,7 +150,6 @@ const styles = StyleSheet.create({
   },
   framed: { marginTop: 26, borderRadius: 30, overflow: 'hidden' },
   banner: {
-    minHeight: 158,
     justifyContent: 'center',
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,

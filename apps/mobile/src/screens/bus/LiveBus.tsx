@@ -10,7 +10,7 @@ import { joined, time } from '../phone'
 import { Disclosure, Initial, Pill, Row } from '../ui'
 import { mapMessage, type MapHandle } from './map'
 import { MapView } from './MapView'
-import { freshness, liveWords } from './words'
+import { freshness, liveWords, span } from './words'
 
 // A map over the whole screen with the bus on it, and a panel that says how long it still takes.
 export function LiveBus({
@@ -173,7 +173,7 @@ export function StopList({ bus: { trip, stop } }: { bus: Bus }) {
               </Small>
             </View>
             <Txt size={14} weight={600} tone={done ? color.muted : color.green}>
-              {done ? 'Done' : x.minutes === null ? '' : x.minutes + ' min'}
+              {done ? 'Done' : x.minutes === null ? '' : span(x.minutes)}
             </Txt>
           </View>
         )

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Linking, StyleSheet, View } from 'react-native'
+import { BackHandler, Linking, StyleSheet, View } from 'react-native'
 import { request } from '@campus/api-client'
 import type { Bus, Buses, StartTripCommand, TripDirection } from '@campus/contracts'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -8,7 +8,7 @@ import { color } from '../theme'
 import { Button, Heading, Note, TextButton, Txt } from '../screens/basics'
 import { LiveBus, StopList } from '../screens/bus/LiveBus'
 import { usePolled } from '../screens/bus/poll'
-import { nextWords, tripName } from '../screens/bus/words'
+import { nextWords, span, tripName } from '../screens/bus/words'
 import { feel } from '../screens/feel'
 import { firstName, joined, time } from '../screens/phone'
 import { Sheet } from '../screens/Sheet'
@@ -40,11 +40,41 @@ export function DriverApp() {
     if (trip) void startSharing(trip, token)
     else void stopSharing()
   }, [loaded, trip, token])
-  if (data && driving) return <Drive bus={driving} map={data.map} error={error} reload={reload} />
+  // The trip whose map the driver has left for a moment.
+  const [left, setLeft] = useState('')
+  const open = !!trip && left !== trip
+  useEffect(() => {
+    if (!open) return
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      setLeft(trip)
+      return true
+    })
+    return () => back.remove()
+  }, [open, trip])
+  if (data && driving && open)
+    return (
+      <Drive
+        bus={driving}
+        map={data.map}
+        error={error}
+        reload={reload}
+        back={() => setLeft(trip!)}
+      />
+    )
   return (
     <Page title={'Hello ' + firstName(session.operator)} sub={session.name} signOut={signOut}>
       {!data ? (
         <Pending error={error} reload={reload} />
+      ) : driving ? (
+        <Card label={driving.route.name}>
+          <Score
+            start={<Icon name="bus" size={64} />}
+            title={driving.route.name}
+            sub={tripName(driving.trip!.direction) + ' on the road'}
+          />
+          <Button onPress={() => setLeft('')}>Open the trip</Button>
+          <Note>Families and teachers can see where the bus is until you finish the trip.</Note>
+        </Card>
       ) : data.buses.length ? (
         data.buses.map((bus) => <Route key={bus.route.id} bus={bus} reload={reload} />)
       ) : (
@@ -108,11 +138,13 @@ function Drive({
   map,
   error,
   reload,
+  back,
 }: {
   bus: Bus
   map: string
   error: string
   reload: () => Promise<void>
+  back: () => void
 }) {
   const token = useToken()
   const sharing = useSharing()
@@ -136,7 +168,7 @@ function Drive({
     })
   const trouble = sharing.state === 'problem'
   return (
-    <LiveBus bus={bus} map={map}>
+    <LiveBus bus={bus} map={map} back={back}>
       <View style={styles.head}>
         <View style={{ flex: 1, gap: 2 }}>
           <Txt size={14} weight={600} tone={color.muted}>
@@ -150,7 +182,7 @@ function Drive({
               {joined([
                 next.time && 'Planned ' + time(next.time),
                 next.riders !== null && count(next.riders, 'student'),
-                next.minutes !== null && `${next.minutes}\u00a0min, ${next.km}\u00a0km`,
+                next.minutes !== null && `${span(next.minutes)}, ${next.km}\u00a0km`,
               ])}
             </Txt>
           )}

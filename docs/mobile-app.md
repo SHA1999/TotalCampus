@@ -78,7 +78,7 @@ cd apps/mobile
 pnpm start:wifi
 ```
 
-Scan the code with the iPhone's camera, or inside Expo Go on Android. Expo passes the app's calls on to the demo, so anyone on that Wi-Fi can reach the demo's API while it runs. Use it on a network you trust and stop it when you finish. Pages of the full website do not open this way.
+Scan the code with the iPhone's camera, or inside Expo Go on Android. The map comes from Expo itself, so a change to it also shows at once. Expo passes the app's calls on to the demo, so anyone on that Wi-Fi can reach the demo's API while it runs. Use it on a network you trust and stop it when you finish. Pages of the full website do not open this way.
 
 The sign-in through Keycloak needs an installed app, because Expo Go does not own the address that the browser returns to.
 

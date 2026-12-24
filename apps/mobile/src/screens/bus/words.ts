@@ -15,6 +15,12 @@ const about = (minutes: number) =>
     .replace(/\s/, ' ')
     .toLowerCase()
 
+// A far bus takes hours, such as one that is still on its way to the first stop.
+export const span = (minutes: number) =>
+  minutes < 90
+    ? `${minutes}\u00a0min`
+    : `${Math.floor(minutes / 60)}\u00a0h ${minutes % 60}\u00a0min`
+
 export const tripName = (direction: NextTrip['direction']) =>
   direction === 'Pickup' ? 'Morning bus' : 'Afternoon bus'
 
@@ -32,7 +38,7 @@ export function liveWords({ trip, stop }: Bus): { title: string; sub: string } {
     const where = before ? count(before, 'stop') + ' before yours' : 'Your stop is next'
     if (minutes === null) return { title: 'On the way', sub: where }
     if (minutes === 1 && !before) return { title: 'Arriving now', sub: 'At ' + stops[own].name }
-    return { title: `${minutes} min away`, sub: joined([where, far(km), about(minutes)]) }
+    return { title: `${span(minutes)} away`, sub: joined([where, far(km), about(minutes)]) }
   }
   if (own >= 0 && passed === own + 1) return { title: 'At your stop', sub: stops[own].name }
   const next = stops[passed]
@@ -46,8 +52,7 @@ export function liveWords({ trip, stop }: Bus): { title: string; sub: string } {
   const title = aim.school ? 'On the way to school' : 'Next: ' + aim.name
   return {
     title,
-    sub:
-      aim.minutes === null ? '' : joined([aim.minutes + ' min', far(aim.km), about(aim.minutes)]),
+    sub: aim.minutes === null ? '' : joined([span(aim.minutes), far(aim.km), about(aim.minutes)]),
   }
 }
 
