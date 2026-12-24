@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { decodeLine, encodeLine, simplify } from '../packages/integrations/dist/roads.js'
-import { kilometres } from '../packages/domain/dist/roads.js'
+import { drivenLegs, kilometres } from '../packages/domain/dist/roads.js'
 import { ahead, busView, nextTrip, reached, tripStops } from '../packages/domain/dist/buses.js'
 
 const at = (lat, lng = 78.4) => ({ lat, lng })
@@ -125,13 +125,70 @@ test('The bus follows the road, and its length decides the minutes', () => {
   assert.deepEqual([early.stops[0].km, early.stops[1].km], [1.4, 6.4])
   const lost = view(at(17.409, 78.39), 1)
   assert.equal(lost.road.on, false)
-  // It counts the way back to the nearest place on the road, and the road from there.
-  assert.equal(lost.stops[1].km, 6.2)
-  assert.deepEqual(decodeLine(lost.road.ahead)[0], at(17.4))
+  // Straight to Old Market with a bit more for the bends, and along the road from there.
+  assert.deepEqual([lost.stops[1].km, lost.stops[3].km], [2.1, 7.1])
+  assert.deepEqual(decodeLine(lost.road.ahead), lines[1])
+  // Behind the bus is where it really went, not where it should have.
+  const track = [
+    [17.4, 78.4, 0],
+    [17.4, 78.39, 200],
+  ]
+  assert.deepEqual(decodeLine(view(at(17.409, 78.39), 1, { track }).road.done), [
+    at(17.4),
+    at(17.4, 78.39),
+    at(17.409, 78.39),
+  ])
   assert.equal(view(at(17.46), 4).road.ahead, '')
   assert.equal(view(null, 1).road.on, true)
   // The road of older stops is not used.
   const older = { ...road, points: [at(17.4), at(17.42), at(17.5)] }
   assert.equal(view(half.position, 1, { road: older }).road, null)
   assert.equal(view(at(17.41, east), 1, { road: null }).road, null)
+})
+
+// A bus that drives through these places at 36 km an hour and tells its place every five seconds.
+const drive = (...places) => {
+  const seen = [{ ...places[0], at: 0 }]
+  for (const [i, to] of places.slice(1).entries()) {
+    const from = places[i]
+    const steps = Math.ceil(kilometres(from, to) / 0.05)
+    for (let n = 1; n <= steps; n++)
+      seen.push({
+        lat: from.lat + ((to.lat - from.lat) * n) / steps,
+        lng: from.lng + ((to.lng - from.lng) * n) / steps,
+        at: seen.at(-1).at + 5,
+      })
+  }
+  return seen
+}
+test('The way the driver took becomes the way of the route', () => {
+  const places = [at(17.4), at(17.42), at(17.46)]
+  const west = [at(17.4, 78.39), at(17.42, 78.39)]
+  const seen = drive(at(17.39), at(17.4), ...west, at(17.42), at(17.46))
+  const [first, second] = drivenLegs(places, seen)
+  assert.deepEqual(decodeLine(first.line), [at(17.4), ...west, at(17.42)])
+  assert.equal(Math.round(first.km * 10) / 10, 4.3)
+  assert.deepEqual(decodeLine(second.line), [at(17.42), at(17.46)])
+
+  // Standing still, small shakes and one wild place change nothing.
+  const [a, b] = [seen.slice(0, 60), seen.slice(60).map((x) => ({ ...x, at: x.at + 600 }))]
+  const still = [1, 2, 3].map((n) => ({
+    ...a.at(-1),
+    lat: a.at(-1).lat + 0.00005,
+    at: a.at(-1).at + n,
+  }))
+  const wild = { ...at(17.9, 78.9), at: a.at(-1).at + 5 }
+  assert.deepEqual(drivenLegs(places, [...a, ...still, wild, ...b]), [first, second])
+})
+test('A part of the route that the bus did not show is not learned', () => {
+  const places = [at(17.4), at(17.42), at(17.46)]
+  assert.deepEqual(drivenLegs(places, []), [null, null])
+  // Straight past Old Market on another road.
+  const past = drive(at(17.4), at(17.4, 78.39), at(17.46, 78.39), at(17.46))
+  assert.deepEqual(drivenLegs(places, past), [null, null])
+  // The phone was silent for a kilometre between the last two stops.
+  const silent = drive(...places).filter((x) => x.lat < 17.43 || x.lat > 17.44)
+  const [first, second] = drivenLegs(places, silent)
+  assert.ok(first)
+  assert.equal(second, null)
 })

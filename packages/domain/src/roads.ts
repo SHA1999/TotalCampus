@@ -1,6 +1,13 @@
 import type { BusRoad, MapPlace, TripDirection } from '@campus/contracts'
 import { scoped, sql, type DB } from '@campus/database'
-import { decodeLine, encodeLine, findRoads, Refused, type RoadLeg } from '@campus/integrations'
+import {
+  decodeLine,
+  encodeLine,
+  findRoads,
+  Refused,
+  simplify,
+  type RoadLeg,
+} from '@campus/integrations'
 
 // The community server of OpenStreetMap: free, no key, one request a second at most and no guarantee.
 // A school server can name its own OSRM server, or "none" for straight lines.
@@ -31,7 +38,9 @@ export async function drawRoads(db: DB) {
     try {
       const legs = JSON.stringify(await findRoads(server, want.points as MapPlace[]))
       await scoped(db, scope, (tx) =>
-        tx.execute(sql`UPDATE campus.bus_roads SET legs=${legs}::jsonb WHERE ${row}`),
+        tx.execute(
+          sql`UPDATE campus.bus_roads SET legs=${legs}::jsonb WHERE ${row} AND legs IS NULL`,
+        ),
       )
     } catch (err) {
       // No road leads there. Asking again would not help until the office moves a stop.
@@ -46,9 +55,54 @@ export async function drawRoads(db: DB) {
   return false
 }
 
+// Once a trip is over, the way it took becomes the way of its route, and its path is deleted. The
+// routing server's way stays only between stops the bus did not drive between.
+export async function learnRoads(db: DB) {
+  const { rows } = await db.execute(sql`SELECT id FROM campus.schools ORDER BY id`)
+  let learned = false
+  for (const { id } of rows)
+    learned =
+      (await scoped(db, { school: String(id), user: 'worker' }, async (tx) => {
+        const [trip] = (
+          await tx.execute(sql`UPDATE campus.bus_trips SET learned=true WHERE id=(
+            SELECT id FROM campus.bus_trips WHERE NOT learned
+              AND (ended IS NOT NULL OR started<=now()-interval '4 hours')
+            ORDER BY started LIMIT 1 FOR UPDATE SKIP LOCKED)
+            RETURNING id,route_id,direction,stops`)
+        ).rows
+        if (!trip) return false
+        const path = (
+          await tx.execute(sql`DELETE FROM campus.bus_tracks WHERE trip_id=${trip.id}
+            RETURNING lat,lng,extract(epoch FROM seen)::float8 AS at`)
+        ).rows as unknown as Seen[]
+        const key = sql`route_id=${trip.route_id} AND direction=${trip.direction}`
+        const [road] = (
+          await tx.execute(sql`SELECT points,legs FROM campus.bus_roads WHERE ${key} FOR UPDATE`)
+        ).rows as unknown as { points: MapPlace[]; legs: RoadLeg[] | null }[]
+        // The office may have moved a stop since the trip started.
+        const stops = (trip.stops as Stop[]).flatMap((x) => x.place ?? [])
+        const first = trip.direction === 'Drop' ? road?.points.slice(0, -stops.length) : []
+        if (!road || !samePlaces([...(first ?? []), ...stops], road.points)) return true
+        path.sort((a, b) => a.at - b.at)
+        const driven = drivenLegs(road.points, path)
+        const legs = driven.map((x, i) => x ?? road.legs?.[i])
+        if (driven.some(Boolean) && legs.every(Boolean))
+          await tx.execute(
+            sql`UPDATE campus.bus_roads SET legs=${JSON.stringify(legs)}::jsonb WHERE ${key}`,
+          )
+        return true
+      })) || learned
+  return learned
+}
+
 export type Road = { points: MapPlace[]; legs: RoadLeg[] }
 type Stop = { place: MapPlace | null }
+// A place on the path of a trip, with its time in seconds.
+export type Seen = MapPlace & { at: number }
 type Trip = { direction: TripDirection; stops: Stop[]; passed: number }
+
+const samePlaces = (a: MapPlace[], b: MapPlace[]) =>
+  a.length === b.length && a.every((x, i) => x.lat === b[i].lat && x.lng === b[i].lng)
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180
 export function kilometres(a: MapPlace, b: MapPlace) {
@@ -63,6 +117,47 @@ const lengthOf = (line: MapPlace[]) =>
 export const roadFactor = 1.3
 // Farther from the road than this, the bus has taken another one. In kilometres.
 const beside = 0.1
+// A stop counts as reached when the bus is this near.
+export const near = 0.12
+// No bus is faster, in kilometres an hour. A place that says so is a mistake of the phone.
+const fastest = 120
+// With a longer hole in the path, nobody knows which road the bus took.
+const hole = 0.5
+
+// The path without standing still and without wild places.
+function drivenPath(seen: Seen[]) {
+  const path: Seen[] = []
+  for (const x of seen) {
+    const last = path.at(-1)
+    const km = last ? kilometres(last, x) : Infinity
+    if (last && (km < 0.015 || km > (Math.max(1, x.at - last.at) / 3600) * fastest)) continue
+    path.push(x)
+  }
+  return path
+}
+
+// The way the bus took between each two places. Null where it missed one of them or the path has a hole.
+export function drivenLegs(places: MapPlace[], seen: Seen[]): (RoadLeg | null)[] {
+  const path = drivenPath(seen)
+  let from = 0
+  // Where the path comes nearest to each place, the first time it is there.
+  const stops = places.map((place) => {
+    const away = (i: number) => kilometres(path[i], place)
+    let best = path.findIndex((_, i) => i >= from && away(i) <= near)
+    if (best < 0) return null
+    for (let i = best; i < path.length && away(i) <= near; i++) if (away(i) < away(best)) best = i
+    from = best
+    return best
+  })
+  return stops.slice(1).map((end, i) => {
+    const start = stops[i]
+    if (start === null || end === null || end <= start) return null
+    const way = path.slice(start, end + 1)
+    if (way.some((x, n) => n && kilometres(way[n - 1], x) > hole)) return null
+    const line = simplify(way, 8)
+    return { km: lengthOf(line), line: encodeLine(line) }
+  })
+}
 
 // Cuts a line at the point next to the bus.
 function cut(line: MapPlace[], at: MapPlace) {
@@ -92,16 +187,11 @@ export function tripRoad(
   school: MapPlace | null,
   road: Road | null | undefined,
   at: MapPlace | null,
+  seen: Seen[] = [],
 ): { view: BusRoad; steps: (number | null)[] } | null {
   const first = direction === 'Drop' && school ? [school] : []
   const places = [...first, ...stops.flatMap((x) => x.place ?? [])]
-  const same = (a: MapPlace, b?: MapPlace) => a.lat === b?.lat && a.lng === b?.lng
-  if (
-    !road ||
-    road.points.length !== places.length ||
-    road.legs.length !== places.length - 1 ||
-    !places.every((x, i) => same(x, road.points[i]))
-  )
+  if (!road || road.legs.length !== places.length - 1 || !samePlaces(places, road.points))
     return null
   // Where each stop is in `places`. The leg with one number less leads to it.
   let n = first.length
@@ -119,15 +209,18 @@ export function tripRoad(
       steps,
     }
   const parts = here && cut(here, at)
-  const on = !parts || parts.away <= beside
-  // Away from the road, the way back to it is a guess.
-  if (next >= 0)
-    steps[next] = parts ? lengthOf(parts.front) + (on ? 0 : parts.away * roadFactor) : null
+  // On another road, the way to the next stop is a guess, straight to it.
+  const on = next < 0 || (!!parts && parts.away <= beside)
+  if (next >= 0) steps[next] = parts && on ? lengthOf(parts.front) : null
+  const path = drivenPath(seen)
   return {
     view: {
-      done: encodeLine([...behind, ...(parts?.behind ?? [])]),
-      ahead: encodeLine([...(parts?.front ?? []), ...front]),
-      on: next < 0 || (!!parts && on),
+      // Where the bus really went, as far as its phone told.
+      done: encodeLine(
+        path.length ? [...simplify(path, 8), at] : [...behind, ...((on && parts?.behind) || [])],
+      ),
+      ahead: encodeLine([...((on && parts?.front) || []), ...front]),
+      on,
     },
     steps,
   }

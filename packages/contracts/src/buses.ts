@@ -39,7 +39,7 @@ export type BusStop = {
   riders: number | null
 }
 // Encoded polylines along the roads: what the bus has driven and what is ahead. `on` is false when the
-// bus is not on that road, so the way from it to where `ahead` begins is a guess.
+// bus is not on that road, so the way to its next stop is a guess and `ahead` begins there.
 export type BusRoad = { done: string; ahead: string; on: boolean }
 export type BusTrip = {
   id: string

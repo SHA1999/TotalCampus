@@ -18,7 +18,7 @@ import { sql, type Tx } from '@campus/database'
 import { denied, invalid, member, missing, Problem, requireAccess } from './base'
 import { conflict } from './conflict'
 import { familyChildren } from './portal'
-import { kilometres, roadFactor, tripRoad, type Road } from './roads'
+import { kilometres, near, roadFactor, tripRoad, type Road } from './roads'
 
 // The free OpenFreeMap style. A school server can name another one, such as its own copy.
 const mapStyle = () => process.env.TC_MAP_STYLE || 'https://tiles.openfreemap.org/styles/positron'
@@ -26,8 +26,6 @@ const mapStyle = () => process.env.TC_MAP_STYLE || 'https://tiles.openfreemap.or
 // The estimate is plain on purpose: the way along the roads at one average speed. Where the road is
 // not known, it takes straight lines and makes them longer, because roads bend. It knows nothing about traffic.
 export const averageSpeed = 20
-// A stop counts as reached when the bus is this near, in kilometres.
-const near = 0.12
 // How long after the last planned stop a trip that never started is still expected, in minutes.
 const patience = 60
 
@@ -55,6 +53,8 @@ export type BusState = {
   } | null
   // The way of the trip along the roads, once the worker has found it.
   road?: Road | null
+  // Where the bus has been on this trip: latitude, longitude and seconds.
+  track?: [number, number, number][] | null
   stop?: string
   riders?: Record<string, number>
 }
@@ -134,7 +134,8 @@ export function busView(state: BusState): Bus {
   const count = (name: string) => (riders ? (riders[name] ?? 0) : null)
   const at =
     trip && trip.lat !== null && trip.lng !== null ? { lat: trip.lat, lng: trip.lng } : null
-  const road = trip && tripRoad(trip, state.school, state.road, at)
+  const seen = state.track?.map(([lat, lng, at]) => ({ lat, lng, at }))
+  const road = trip && tripRoad(trip, state.school, state.road, at, seen)
   const distances = trip ? ahead(at, trip.stops, trip.passed, road?.steps) : []
   return {
     today: state.today,
@@ -255,6 +256,11 @@ export async function moveBus(tx: Tx, key: string, input: unknown) {
     heading=${c.heading},located=now(),passed=CASE WHEN passed=${trip.passed} THEN ${passed} ELSE passed END
     WHERE id=${trip.id} AND ended IS NULL`)
   if (!saved.rowCount) throw over()
+  // The path teaches the route. A bus that stands still adds nothing to it.
+  await tx.execute(sql`INSERT INTO campus.bus_tracks(school_id,trip_id,lat,lng)
+    SELECT campus.school_ctx(),${trip.id},${c.lat},${c.lng} WHERE NOT EXISTS(
+      SELECT FROM (SELECT lat,lng FROM campus.bus_tracks WHERE trip_id=${trip.id} ORDER BY seen DESC LIMIT 1) p
+      WHERE abs(p.lat-${c.lat})<0.0001 AND abs(p.lng-${c.lng})<0.0001) ON CONFLICT DO NOTHING`)
   return { passed }
 }
 

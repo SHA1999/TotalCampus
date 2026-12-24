@@ -118,14 +118,13 @@
       geometry: { type: 'LineString', coordinates },
     })
     const { road } = shown
-    const ahead = road ? decode(road.ahead) : []
     const features = (
       road
         ? [
             feature(decode(road.done), 'done'),
-            feature(ahead, 'ahead'),
-            // Away from its road, the way back to it is only a guess.
-            feature(road.on ? [] : [...from, ...ahead.slice(0, 1)], 'guess'),
+            feature(decode(road.ahead), 'ahead'),
+            // On another road, the way to the next stop is only a guess.
+            feature(road.on ? [] : [...from, ...front.slice(0, 1)], 'guess'),
           ]
         : [
             feature([...behind, ...(behind.length ? from : [])], 'done'),
