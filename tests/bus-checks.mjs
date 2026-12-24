@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { join } from 'node:path'
+import pg from 'pg'
 
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
 
@@ -306,6 +309,57 @@ export async function busTests({ t, call, a, b, db, worker, scoped, sql }) {
     }
   })
 
+  await t.test('The next trip follows the way the driver took', async () => {
+    const { decodeLine, learnRoads } = await import('../packages/domain/dist/index.js')
+    const { other, pupil, parent } = people.maple
+    const work = (statement, school = 'maple') =>
+      scoped(worker, { school, user: 'worker' }, (tx) => tx.execute(sql.raw(statement)))
+    const road = async () => (await ok(call(`portal/students/${pupil}/bus`, parent))).bus.trip.road
+    const begin = async () => {
+      const id = randomUUID()
+      await ok(call('driver/trips', other, { ...trip, id, direction: 'Drop' }))
+      return id
+    }
+    // From the school to Old Market on a road in the west, where the suggested one goes east.
+    const id = await begin()
+    // Trips that ended before have nothing to teach any more.
+    while (await learnRoads(worker));
+    assert.ok(decodeLine((await road()).ahead).every((x) => x.lng >= 78.4))
+    const way = [[17.46, 78.4]]
+    for (let lat = 17.46; lat > 17.419; lat -= 0.004) way.push([Number(lat.toFixed(3)), 78.396])
+    for (const [lat, lng] of [...way, [17.42, 78.4]])
+      await ok(call(`driver/trips/${id}/position`, other, { lat, lng }))
+    // Another place a few metres on is no news for the path.
+    await ok(call(`driver/trips/${id}/position`, other, { lat: 17.42003, lng: 78.4 }))
+    const count = 'SELECT count(*)::int AS n FROM campus.bus_tracks'
+    assert.equal((await work(count)).rows[0].n, 13)
+    assert.equal((await work(count, 'cedar')).rows[0].n, 0)
+    // The test sends in a moment what takes a bus a quarter of an hour.
+    const read = (file) => readFileSync(join(process.env.TC_HOME, file), 'utf8')
+    const { host, port, database } = JSON.parse(read('worker.json'))
+    const password = read('owner.key').trim()
+    const owner = new pg.Client({ host, port, database, user: 'tc_owner', password })
+    await owner.connect()
+    await owner.query(`UPDATE campus.bus_tracks p SET seen=now()-interval '1 hour'+x.n*interval '1 minute'
+      FROM (SELECT trip_id,seen,row_number() OVER (ORDER BY seen) AS n FROM campus.bus_tracks) x
+      WHERE (p.trip_id,p.seen)=(x.trip_id,x.seen)`)
+    await owner.end()
+    // Families already see where the bus went. Nothing is learned before the trip ends.
+    assert.ok(decodeLine((await road()).done).some((x) => x.lng === 78.396))
+    assert.equal(await learnRoads(worker), false)
+
+    await ok(call(`driver/trips/${id}/end`, other, undefined, 'POST'))
+    assert.equal(await learnRoads(worker), true)
+    assert.equal(await learnRoads(worker), false)
+    assert.equal((await work(count)).rows[0].n, 0)
+    await begin()
+    const line = decodeLine((await road()).ahead)
+    assert.ok(line.some((x) => x.lng === 78.396))
+    // The bus never reached Lake View, so the suggested way stays for the last part.
+    assert.deepEqual(line.at(-1), { lat: 17.41, lng: 78.4 })
+    assert.ok(line.some((x) => x.lng === 78.41))
+  })
+
   await t.test('Database rules keep drivers out of school records', async () => {
     const as = (user, statement, school = 'maple') =>
       scoped(db, { school, user }, (tx) => tx.execute(sql.raw(statement)))
@@ -329,6 +383,18 @@ export async function busTests({ t, call, a, b, db, worker, scoped, sql }) {
       code('42501'),
     )
     await assert.rejects(as('busteacher', 'SELECT 1 FROM campus.bus_roads'), code('42501'))
+    // Nobody but the driver adds to the path of a trip, or reads it as it is.
+    const { rows: open } = await as(
+      'busteacher',
+      'SELECT id FROM campus.bus_trips WHERE ended IS NULL',
+    )
+    const add = `INSERT INTO campus.bus_tracks(school_id,trip_id,lat,lng) VALUES('maple','${open[0].id}',17,78)`
+    for (const user of ['busdriver', 'busteacher', 'busparent'])
+      await assert.rejects(as(user, add), code('42501'))
+    await as('busdriver2', add)
+    assert.equal((await as('busdriver2', 'SELECT 1 FROM campus.bus_tracks')).rowCount, 1)
+    for (const user of ['busdriver', 'busteacher', 'busparent'])
+      assert.equal((await as(user, 'SELECT 1 FROM campus.bus_tracks')).rowCount, 0)
     const moved = await as('busteacher', 'UPDATE campus.bus_trips SET passed=0')
     assert.equal(moved.rowCount, 0)
     const { rows } = await as('busteacher', 'SELECT DISTINCT school_id FROM campus.bus_trips')

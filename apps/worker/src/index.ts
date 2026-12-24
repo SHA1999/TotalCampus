@@ -1,5 +1,5 @@
 import { connection } from '@campus/database'
-import { connectStorage, drawRoads, processEvents } from '@campus/domain'
+import { connectStorage, drawRoads, learnRoads, processEvents } from '@campus/domain'
 const db = connection('worker')
 // Workflow jobs act as each school's automation member through the API role, so row security applies.
 const api = connection('api')
@@ -16,6 +16,7 @@ async function main() {
   while (!stopping) {
     try {
       await processEvents(db, api)
+      await learnRoads(db)
       await drawRoads(db)
     } catch (e) {
       console.error(
