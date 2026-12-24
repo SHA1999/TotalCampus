@@ -91,7 +91,7 @@ export type CaseRow = {
   fee_quote:
     | (Omit<FeeQuote, 'lines'> & {
         planId?: string
-        lines: { name: string; amount: number; account?: string }[]
+        lines: { name: string; amount: number; account?: string; gst?: number }[]
       })
     | null
   concession: number

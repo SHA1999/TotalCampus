@@ -49,7 +49,8 @@ export async function goodsToHandOver(tx: Tx) {
 
 export async function shop(tx: Tx): Promise<Shop> {
   await requireAccess(tx, 'fees')
-  const { rows: products } = await tx.execute(sql`SELECT p.id,p.name,p.kind,p.active,p.version,
+  const { rows: products } =
+    await tx.execute(sql`SELECT p.id,p.name,p.kind,p.active,p.gst,p.version,
       (SELECT jsonb_agg(jsonb_build_object('id',i.id,'size',i.size,'code',i.code,'price',i.price,
           'reorderAt',i.reorder_at,'active',i.active,'quantity',coalesce(m.balance_quantity,0),
           'low',i.active AND i.reorder_at>0 AND coalesce(m.balance_quantity,0)<=i.reorder_at) ORDER BY i.active DESC,i.code)
@@ -85,7 +86,7 @@ export async function shopStudents(tx: Tx, query: unknown) {
   await requireAccess(tx, 'payment')
   const { q } = findQuery.parse(query)
   const { rows } = await tx.execute(sql`SELECT * FROM (SELECT s.id,s.name,a.grade,
-      'TC-'||lpad(x.admission_no::text,greatest(4,length(x.admission_no::text)),'0') AS "admissionNo"
+      campus.admission_label(x.admission_no,s.own_admission_no) AS "admissionNo"
     FROM campus.students s JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)
     JOIN campus.annual_enrolments a ON (a.school_id,a.student_id)=(s.school_id,s.id) AND a.active) s
     WHERE strpos(lower(name||' '||"admissionNo"),${q.toLowerCase()})>0 ORDER BY name,"admissionNo" LIMIT 20`)
@@ -110,12 +111,12 @@ export async function saveProduct(tx: Tx, input: unknown) {
   )
   if (taken.rowCount) throw new Problem(409, 'Another uniform or book already uses this name.')
   if (old)
-    await tx.execute(sql`UPDATE campus.sale_products SET name=${c.name},kind=${c.kind},active=${c.active},
+    await tx.execute(sql`UPDATE campus.sale_products SET name=${c.name},kind=${c.kind},active=${c.active},gst=${c.gst},
       payload_hash=${hash},version=version+1 WHERE id=${c.id}`)
   else {
     const added =
-      await tx.execute(sql`INSERT INTO campus.sale_products(school_id,id,name,kind,active,payload_hash)
-        VALUES(campus.school_ctx(),${c.id},${c.name},${c.kind},${c.active},${hash}) ON CONFLICT DO NOTHING`)
+      await tx.execute(sql`INSERT INTO campus.sale_products(school_id,id,name,kind,active,gst,payload_hash)
+        VALUES(campus.school_ctx(),${c.id},${c.name},${c.kind},${c.active},${c.gst},${hash}) ON CONFLICT DO NOTHING`)
     if (!added.rowCount) throw conflict()
   }
   const { rows: saved } = await tx.execute(
@@ -282,7 +283,7 @@ export async function sellGoods(tx: Tx, input: unknown) {
   ).rows
   if (!pupil) throw missing()
   const { rows: items } =
-    await tx.execute(sql`SELECT i.id,i.name,i.price::float8,i.active AND p.active AS active,p.id AS product
+    await tx.execute(sql`SELECT i.id,i.name,i.price::float8,i.active AND p.active AS active,p.id AS product,p.gst
       FROM campus.stock_items i JOIN campus.sale_products p ON (p.school_id,p.id)=(i.school_id,i.product_id)`)
   const lines = c.lines.map((line) => {
     const item = items.find((x) => x.id === line.itemId)
@@ -290,7 +291,12 @@ export async function sellGoods(tx: Tx, input: unknown) {
     if (!item.active) throw new Problem(409, `${item.name} is no longer sold.`)
     if (item.price !== line.price)
       throw new Problem(409, `The price of ${item.name} has changed. Refresh and try again.`)
-    return { ...line, name: String(item.name), product: String(item.product) }
+    return {
+      ...line,
+      name: String(item.name),
+      product: String(item.product),
+      gst: Number(item.gst),
+    }
   })
   await chargeStudents(tx, {
     requestId: c.requestId,
@@ -308,6 +314,7 @@ export async function sellGoods(tx: Tx, input: unknown) {
           name: `${x.quantity} × ${x.name}`,
           account: shopSales,
           amount: x.quantity * x.price,
+          gst: x.gst,
         })),
         goods: lines.map((x) => ({
           productId: x.product,

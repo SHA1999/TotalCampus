@@ -107,7 +107,7 @@ Order approval, quotations, warehouses, fractional quantities, GST input credit,
 
 ## Decisions for the school's accountant
 
-- GST on uniforms and stationery. Prices include it, but it is not split out on the bill or posted to its own account.
+- Which GST rate fits each uniform and book. The rate is set on the item, see [GST](finance.md#gst).
 - Useful lives, end values and the depreciation method. Tax rules may need a different method from the accounts.
 - Whether cheap equipment should be an expense instead of an asset.
 - Whether the General fund is the right place for opening stock and assets.

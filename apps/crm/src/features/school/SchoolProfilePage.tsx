@@ -1,10 +1,11 @@
 'use client'
 import { useState } from 'react'
 import type { SchoolProfile, SchoolProfileCommand } from '@campus/contracts'
-import { Button, Form } from '@campus/ui'
+import { Button, Checkbox, Form } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
+import { LogoPanel } from './LogoPanel'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 
 const fields = [
@@ -37,6 +38,13 @@ const fields = [
     max: 40,
     placeholder: 'For example, 3630123',
   },
+  {
+    name: 'gstin',
+    label: 'GST number (optional)',
+    max: 15,
+    placeholder: 'For example, 36ABCDE1234F1Z5',
+    help: 'With it, you can set a GST rate on fees, uniforms and transport. Bills then show the tax.',
+  },
 ] as const
 
 export function SchoolProfilePage() {
@@ -64,6 +72,12 @@ export function SchoolProfilePage() {
           </p>
         </div>
       </header>
+      <LogoPanel
+        saved={(message) => {
+          setNotice(message)
+          void refresh()
+        }}
+      />
       <section className="panel" aria-label="School profile">
         <Form
           key={data.version}
@@ -82,6 +96,9 @@ export function SchoolProfilePage() {
                 website: text('website'),
                 board: text('board'),
                 affiliation: text('affiliation'),
+                gstin: text('gstin'),
+                ownAdmissionNumbers: form.has('ownAdmissionNumbers'),
+                sharedClassTeachers: form.has('sharedClassTeachers'),
                 version: data.version,
               } satisfies SchoolProfileCommand)
               setNotice('School profile saved')
@@ -110,9 +127,24 @@ export function SchoolProfilePage() {
                       'data-pattern-message':
                         'Use digits, spaces, commas and + - ( ) / in the phone number.',
                     })}
+                    {...(name === 'gstin' && {
+                      pattern: '[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z][Zz][0-9A-Za-z]',
+                      'data-pattern-message':
+                        'Check the GST number. It has 15 letters and digits, such as 36ABCDE1234F1Z5.',
+                    })}
                   />
+                  {'help' in field && <small>{field.help}</small>}
                 </label>
               ))}
+              <label className="check full">
+                <Checkbox name="ownAdmissionNumbers" defaultChecked={data.ownAdmissionNumbers} />
+                Students can have the school’s own admission numbers. Others get a number like
+                TC-0001.
+              </label>
+              <label className="check full">
+                <Checkbox name="sharedClassTeachers" defaultChecked={data.sharedClassTeachers} />
+                One teacher can be the class teacher of more than one section
+              </label>
             </div>
           </fieldset>
           {problem && <div role="alert">{problem}</div>}

@@ -5,12 +5,22 @@ import {
   type PortalLogin,
   type StudentRecord,
   type StudentRecordCommand,
+  bloodGroups,
+  categories,
+  genders,
+  ownAdmissionNo,
   contactEmail,
   contactPhone,
 } from '@campus/contracts'
-import { Button, DatePicker, Form } from '@campus/ui'
+import { Button, DatePicker, Form, Select } from '@campus/ui'
 import { day } from '../../lib/format'
+import { useWorkspace } from '../../layouts/workspace'
 import { SearchSelect } from '../forms/SearchSelect'
+
+const optional = (list: readonly string[]) => [
+  { value: '', label: 'Not recorded' },
+  ...list.map((x) => ({ value: x, label: x })),
+]
 
 type WithoutRequestId<C> = C extends { requestId: string } ? Omit<C, 'requestId'> : never
 export type RecordChange = WithoutRequestId<StudentRecordCommand>
@@ -68,6 +78,10 @@ export function EditStudentDetails({
   save,
   reportError,
 }: Actions & { student: StudentRecord }) {
+  const { details } = student
+  const { ownAdmissionNumbers } = useWorkspace().data.rules
+  // A number given earlier can still be removed after the setting is turned off.
+  const numbered = ownAdmissionNumbers || !!student.ownAdmissionNo
   return (
     <RecordForm
       busy={busy}
@@ -79,8 +93,29 @@ export function EditStudentDetails({
         if (name.length < 2) return reportError('Enter a student name of at least two characters.')
         if (birthDate && birthDate > day())
           return reportError('Date of birth cannot be in the future.')
+        const pick = <T extends string>(field: string, list: readonly T[]) =>
+          list.find((x) => x === value(form, field)) ?? ''
+        const number = value(form, 'ownAdmissionNo')
+        const own = number ? ownAdmissionNo.safeParse(number) : null
+        if (own && !own.success)
+          return reportError(
+            'Use up to 20 letters, digits, / . or - in the admission number. Numbers like TC-0001 are given by the app.',
+          )
         void save(
-          { action: 'student', name, birthDate, version: student.version },
+          {
+            action: 'student',
+            name,
+            birthDate,
+            details: {
+              gender: pick('gender', genders),
+              bloodGroup: pick('bloodGroup', bloodGroups),
+              address: value(form, 'address'),
+              category: pick('category', categories),
+              medicalNotes: value(form, 'medicalNotes'),
+            },
+            ...(numbered && { ownAdmissionNo: own?.data ?? null }),
+            version: student.version,
+          },
           'Student details saved',
         )
       }}
@@ -105,6 +140,60 @@ export function EditStudentDetails({
         today={day()}
         disabled={busy}
       />
+      <label>
+        Gender
+        <Select
+          name="gender"
+          label="Gender"
+          options={optional(genders)}
+          defaultValue={details.gender}
+        />
+      </label>
+      <label>
+        Blood group
+        <Select
+          name="bloodGroup"
+          label="Blood group"
+          options={optional(bloodGroups)}
+          defaultValue={details.bloodGroup}
+        />
+      </label>
+      <label>
+        Category
+        <Select
+          name="category"
+          label="Category"
+          options={optional(categories)}
+          defaultValue={details.category}
+        />
+      </label>
+      {numbered && (
+        <label className="full">
+          Admission number
+          <input
+            name="ownAdmissionNo"
+            maxLength={20}
+            autoComplete="off"
+            placeholder={student.ownAdmissionNo ? '' : student.admissionNo}
+            defaultValue={student.ownAdmissionNo ?? ''}
+          />
+          <small>The school’s own number. Leave empty to use the app’s.</small>
+        </label>
+      )}
+      <label className="full">
+        Address
+        <textarea name="address" rows={2} maxLength={300} defaultValue={details.address} />
+      </label>
+      <label className="full">
+        Medical notes
+        <textarea
+          name="medicalNotes"
+          rows={2}
+          maxLength={500}
+          defaultValue={details.medicalNotes}
+        />
+        <small>Allergies, conditions or medicines. Only the school office can see them.</small>
+      </label>
     </RecordForm>
   )
 }

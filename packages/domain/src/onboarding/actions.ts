@@ -23,6 +23,7 @@ import { onboardingDefinition } from './definition'
 import { identityMode, keycloakUsername } from '../identity'
 import { activationToken } from './links'
 import { account } from '../accounts'
+import { addStudentDetails } from '../studentRecords'
 
 const days = (n: number) => new Date(Date.now() + n * 86_400_000)
 const pretty = (d: Date | string) =>
@@ -220,12 +221,12 @@ export async function quoteFee(tx: Tx, c: CaseRow) {
   ).rows
   let quote: Omit<FeeQuote, 'lines'> & {
     planId?: string
-    lines: { name: string; amount: number; account?: string }[]
+    lines: { name: string; amount: number; account?: string; gst?: number }[]
   }
   if (!plan) quote = { plan: null, lines: [], instalment: null, total: 0 }
   else {
     const { rows: items } = await tx.execute(
-      sql`SELECT name,account,amount FROM campus.fee_plan_items WHERE plan_id=${plan.id} ORDER BY line`,
+      sql`SELECT name,account,amount,gst FROM campus.fee_plan_items WHERE plan_id=${plan.id} ORDER BY line`,
     )
     const { rows: parts } = await tx.execute(
       sql`SELECT label,share FROM campus.fee_instalments WHERE plan_id=${plan.id} ORDER BY line`,
@@ -235,6 +236,7 @@ export async function quoteFee(tx: Tx, c: CaseRow) {
       .map((i) => ({
         name: String(i.name),
         account: String(i.account),
+        gst: Number(i.gst),
         amount: parts.length ? instalmentShare(Number(i.amount), shares, 0) : Number(i.amount),
       }))
       .filter((l) => l.amount > 0)
@@ -412,6 +414,19 @@ async function createStudent(ctx: JobContext) {
   await tx.execute(
     sql`UPDATE campus.students SET student_number=${studentNumber},version=version+1 WHERE id=${student.id}`,
   )
+  // What the family wrote on the form goes on the student's record.
+  await addStudentDetails(
+    tx,
+    String(student.id),
+    {
+      gender: data.student.gender === 'Prefer not to say' ? '' : data.student.gender,
+      bloodGroup: '',
+      address: data.address,
+      category: '',
+      medicalNotes: data.medical,
+    },
+    null,
+  )
   // The guardian proved the mobile number with a code and the documents were checked.
   await tx.execute(
     sql`UPDATE campus.student_guardians SET status='Verified',version=version+1 WHERE student_id=${student.id}`,
@@ -500,7 +515,12 @@ async function billAdmission(tx: Tx, c: CaseRow, studentId: string, annual: stri
       {
         id: annual,
         studentId,
-        items: q.lines.map((l) => ({ name: l.name, account: String(l.account), amount: l.amount })),
+        items: q.lines.map((l) => ({
+          name: l.name,
+          account: String(l.account),
+          amount: l.amount,
+          gst: l.gst,
+        })),
         goods: await planGoods(tx, q.planId),
       },
     ],

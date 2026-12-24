@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   className,
@@ -11,6 +11,7 @@ import {
 } from '@campus/contracts'
 import { Button, DatePicker, Dialog, Select } from '@campus/ui'
 import { Letterhead } from '@campus/workspace/features/forms/Letterhead'
+import { usePrint } from '@campus/workspace/features/forms/usePrint'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
@@ -24,6 +25,7 @@ import {
   useReport,
 } from '@campus/workspace/features/forms/shared'
 import { StatusBadge } from './StatusBadge'
+import { BillSheet } from './BillSheet'
 import { BillGoodsList, HandOverDialog, TakeBackDialog, type Returned } from './BillGoods'
 
 type View = 'Payment' | 'Concession' | 'Cancel' | 'Hand over' | FeePayment
@@ -41,7 +43,7 @@ export function BillDialog({
   const canPost = useWorkspace().data.permissions.payment
   const [view, setView] = useState<View>()
   const [returning, setReturning] = useState<Returned>()
-  const [printing, setPrinting] = useState<FeePayment>()
+  const [printing, setPrinting] = useState<FeePayment | 'Bill'>()
   const back = () => {
     setView(undefined)
     setReturning(undefined)
@@ -120,7 +122,14 @@ export function BillDialog({
               <div className="finance-rows">
                 {bill.items.map((item, i) => (
                   <div key={i}>
-                    <span>{item.name}</span>
+                    <span>
+                      {item.name}
+                      {item.tax > 0 && (
+                        <small>
+                          Includes {exactMoney(item.tax)} GST at {item.gst}%
+                        </small>
+                      )}
+                    </span>
                     <span>{exactMoney(item.amount)}</span>
                   </div>
                 ))}
@@ -186,6 +195,11 @@ export function BillDialog({
             </section>
           </div>
           <footer className="finance-actions">
+            {bill.status !== 'Cancelled' && (
+              <Button variant="secondary" onClick={() => setPrinting('Bill')}>
+                Print bill
+              </Button>
+            )}
             {canPost && !bill.admission && bill.outstanding === bill.amount && (
               <Button variant="secondary" onClick={() => setView('Cancel')}>
                 Cancel bill
@@ -204,7 +218,8 @@ export function BillDialog({
               </Button>
             )}
           </footer>
-          {printing && (
+          {printing === 'Bill' && <BillSheet bill={bill} done={() => setPrinting(undefined)} />}
+          {printing && printing !== 'Bill' && (
             <Receipt bill={bill} payment={printing} done={() => setPrinting(undefined)} />
           )}
         </>
@@ -298,11 +313,9 @@ function Receipt({
   payment: FeePayment
   done: () => void
 }) {
-  useEffect(() => {
-    window.addEventListener('afterprint', done, { once: true })
-    window.print()
-    return () => window.removeEventListener('afterprint', done)
-  }, [])
+  usePrint(done)
+  const { gstin } = useWorkspace().data.letterhead
+  const tax = bill.items.reduce((sum, item) => sum + item.tax, 0)
   const fields = [
     ['Receipt number', payment.voucher],
     ['Date', pretty(payment.posted, true)],
@@ -312,6 +325,8 @@ function Receipt({
     ['Amount received', exactMoney(payment.amount)],
     ['Paid by', [payment.method, payment.reference].filter(Boolean).join(' · ')],
     ['Balance on this bill today', exactMoney(bill.outstanding)],
+    ...(gstin ? [['GST number', gstin]] : []),
+    ...(tax ? [['GST in this bill', exactMoney(tax)]] : []),
   ]
   return createPortal(
     <section className="receipt-sheet" aria-label="Printable receipt">

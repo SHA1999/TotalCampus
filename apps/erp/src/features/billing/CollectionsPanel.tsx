@@ -1,6 +1,11 @@
 'use client'
 import { useState } from 'react'
-import type { FeeReport, PaymentOrder, RefundCommand } from '@campus/contracts'
+import {
+  classTitle,
+  type FeeReport,
+  type PaymentOrder,
+  type RefundCommand,
+} from '@campus/contracts'
 import { DatePicker } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -8,6 +13,7 @@ import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useQuery } from '@campus/workspace/lib/useQuery'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
+import { useGst } from './GstSelect'
 
 const daysBefore = (day: string, n: number) =>
   new Date(Date.parse(day) - n * 86_400_000).toISOString().slice(0, 10)
@@ -31,6 +37,7 @@ export function CollectionsPanel({
   changed: (message: string) => void
 }) {
   const canPost = useWorkspace().data.permissions.payment
+  const taxed = useGst()
   const [from, setFrom] = useState(() => daysBefore(today, 6))
   const [to, setTo] = useState(today)
   const [refund, setRefund] = useState<Refund>()
@@ -127,6 +134,62 @@ export function CollectionsPanel({
           </>
         )}
       </section>
+
+      {data && (taxed || data.gst.length > 0) && (
+        <section className="panel" aria-labelledby="gst-title">
+          <div className="finance-heading">
+            <div>
+              <h2 id="gst-title">GST on bills</h2>
+              <p>
+                Bills issued in the dates above. Cancelled bills are left out, and concessions do
+                not lower the tax.
+              </p>
+            </div>
+          </div>
+          {data.gst.length ? (
+            <div className="table-wrap finance-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Rate</th>
+                    <th className="amount">Bills</th>
+                    <th className="amount">Before tax</th>
+                    <th className="amount">CGST</th>
+                    <th className="amount">SGST</th>
+                    <th className="amount">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.gst.map((row) => (
+                    <tr key={row.rate}>
+                      <td>
+                        <strong>{row.rate}%</strong>
+                      </td>
+                      <td className="amount" data-label="Bills">
+                        {row.bills}
+                      </td>
+                      <td className="amount" data-label="Before tax">
+                        {exactMoney(row.amount - row.tax)}
+                      </td>
+                      <td className="amount" data-label="CGST">
+                        {exactMoney(row.tax / 2)}
+                      </td>
+                      <td className="amount" data-label="SGST">
+                        {exactMoney(row.tax / 2)}
+                      </td>
+                      <td className="amount" data-label="Total">
+                        {exactMoney(row.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="finance-empty">No bill in these dates has GST in it.</p>
+          )}
+        </section>
+      )}
 
       {data && (
         <section className="panel" aria-labelledby="online-title">
@@ -240,7 +303,7 @@ export function CollectionsPanel({
                           <strong>{row.student}</strong>
                           <small>
                             {row.admissionNo}
-                            {row.grade ? ' · Class ' + row.grade : ''}
+                            {row.grade ? ' · ' + classTitle(row.grade) : ''}
                           </small>
                         </span>
                       </td>

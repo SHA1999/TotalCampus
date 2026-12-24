@@ -11,11 +11,30 @@ export const schoolProfileCommand = z.strictObject({
   website: line(100),
   board: line(60),
   affiliation: line(40),
+  // With a GST number, charges can carry a rate and bills show the tax inside them.
+  gstin: line(15)
+    .toUpperCase()
+    .regex(
+      /^([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z])?$/,
+      'Check the GST number. It has 15 letters and digits.',
+    ),
+  // Students keep the admission number they had before the school used this app.
+  ownAdmissionNumbers: z.boolean(),
+  // One teacher may be the class teacher of several sections in a year.
+  sharedClassTeachers: z.boolean(),
   version: z.number().int().nonnegative(),
 })
 export type SchoolProfileCommand = z.input<typeof schoolProfileCommand>
 export type SchoolProfile = z.infer<typeof schoolProfileCommand>
-export type Letterhead = Omit<SchoolProfile, 'version'>
+export type SchoolRules = Pick<SchoolProfile, 'ownAdmissionNumbers' | 'sharedClassTeachers'>
+export type Letterhead = Omit<SchoolProfile, 'version' | keyof SchoolRules> & {
+  // The saved logo, or nothing.
+  logo: string | null
+}
+
+// A logo is made smaller in the browser before it is sent.
+export const logoLimit = 300_000
+export const logoBox = { width: 600, height: 240 }
 
 // The ERP home page. A part is left out when the person's role does not cover it.
 export type ErpToday = {

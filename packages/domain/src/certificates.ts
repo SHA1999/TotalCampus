@@ -14,10 +14,11 @@ import { schoolToday } from './ledger'
 // Certificate numbers and withdrawals in one school are written one at a time.
 const lock = (tx: Tx) =>
   tx.execute(sql`SELECT pg_advisory_xact_lock(24,hashtext(campus.school_ctx()))`)
-const admissionNo = sql`'TC-'||lpad(x.admission_no::text,greatest(4,length(x.admission_no::text)),'0')`
+const admissionNo = sql`campus.admission_label(x.admission_no,s.own_admission_no)`
 const studentRows = sql`SELECT s.id,s.name,${admissionNo} AS "admissionNo",a.grade,a.year,c.name AS section,
     c.id AS "sectionId",q.roll,x.enrolled::text AS admitted,
     coalesce(campus.student_record_birth_date(s.id)::text,'') AS "birthDate",
+    (SELECT blood_group FROM campus.student_record_details(s.id)) AS "bloodGroup",
     w.left_on::text AS "leftOn",w.reason,w.conduct,
     coalesce((SELECT g.phone FROM campus.student_guardians l JOIN campus.guardians g ON (g.school_id,g.id)=(l.school_id,l.guardian_id)
       WHERE (l.school_id,l.student_id)=(s.school_id,s.id) AND l.status<>'Revoked' AND g.phone<>''

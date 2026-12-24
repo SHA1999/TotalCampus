@@ -1,8 +1,8 @@
 'use client'
-import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { classTitle, type Certificate, type CertificateStudent } from '@campus/contracts'
 import { Letterhead } from '@campus/workspace/features/forms/Letterhead'
+import { usePrint } from '@campus/workspace/features/forms/usePrint'
 import { pretty } from '@campus/workspace/lib/format'
 import { IdCard } from './IdCard'
 
@@ -80,19 +80,7 @@ export function PrintSheet({
   year: string
   done: () => void
 }) {
-  useEffect(() => {
-    window.addEventListener('afterprint', done, { once: true })
-    let open = true
-    // A photo that is still being read would print as an empty box.
-    const photos = [...document.querySelectorAll<HTMLImageElement>('.id-sheet img')]
-    void Promise.allSettled(photos.map((photo) => photo.decode())).then(() => {
-      if (open) window.print()
-    })
-    return () => {
-      open = false
-      window.removeEventListener('afterprint', done)
-    }
-  }, [])
+  usePrint(done)
   return createPortal(
     <section className="receipt-sheet" aria-label="Printable certificates">
       {certificates?.map((c) => (

@@ -308,11 +308,29 @@ export function StudentRecordDialog({
                     </div>
                     <dl className="record-fields">
                       <div>
+                        <dt>Admission number</dt>
+                        <dd>{record.admissionNo}</dd>
+                      </div>
+                      <div>
                         <dt>Date of birth</dt>
                         <dd>
                           {record.birthDate ? pretty(record.birthDate, true) : 'Not recorded'}
                         </dd>
                       </div>
+                      {(
+                        [
+                          ['Gender', record.details.gender],
+                          ['Blood group', record.details.bloodGroup],
+                          ['Category', record.details.category],
+                          ['Address', record.details.address],
+                          ['Medical notes', record.details.medicalNotes],
+                        ] as const
+                      ).map(([label, text]) => (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd>{text || 'Not recorded'}</dd>
+                        </div>
+                      ))}
                       <div>
                         <dt>Portal sign-in</dt>
                         <dd>{record.login ?? 'Not linked'}</dd>

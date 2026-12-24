@@ -144,7 +144,10 @@ export async function portalTests({ t, call, read, a, b, db, scoped, sql }) {
       for (const bill of seen.bills) {
         const real = await ok(call('erp/bills/' + bill.id, s.token))
         assert.equal(bill.outstanding, real.outstanding)
-        assert.deepEqual(bill.items, real.items)
+        assert.deepEqual(
+          bill.items,
+          real.items.map(({ name, amount }) => ({ name, amount })),
+        )
         assert.equal(bill.outstanding, bill.amount - bill.paid - bill.conceded)
         assert.ok(!('entryId' in bill))
       }

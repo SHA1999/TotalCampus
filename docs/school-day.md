@@ -6,7 +6,7 @@ Open **ERP → Timetable** and **ERP → Attendance**. Use fictional data only.
 
 1. In **Timetable → School day**, choose the working days, set the period times and add holidays. Every school starts with Monday to Saturday and eight periods.
 2. Add **Subjects** and **Rooms**. One that is no longer used can be turned off, and existing lessons keep it.
-3. In **Class teachers**, assign a staff member to each section. Only active staff with the Admin, ERP Admin or Education User role can be chosen.
+3. In **Class teachers**, assign a staff member to each section. Only active staff with the Admin, ERP Admin or Education User role can be chosen. A teacher leads one section a year, unless **School profile** allows more.
 4. In **Week**, choose a class and fill its periods. A teacher or room cannot be in two sections in the same period. The same screen shows a teacher's week.
 
 The timetable is the current weekly plan for the academic year. It has no history, substitutions or dated exceptions. A working day or period cannot be removed while it still has lessons.

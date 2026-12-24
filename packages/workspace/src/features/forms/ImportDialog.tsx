@@ -5,6 +5,7 @@ import { Button, Dialog } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '../../layouts/workspace'
 import { csvRows } from '../../lib/csv'
+import './finance.css'
 
 // Reads a CSV file with a header row. Quoted fields may hold commas, quotes and line breaks.
 export function parseCsv(text: string) {
@@ -17,6 +18,8 @@ export function parseCsv(text: string) {
 const examples = {
   students:
     'student,birthDate,grade,guardian,relationship,phone,email\nAsha Pillai,2016-02-14,5,Mohan Pillai,Father,9811100003,',
+  office:
+    'student,birthDate,grade,guardian,phone,admissionNo,section,roll,gender,bloodGroup\nAsha Pillai,2016-02-14,5,Mohan Pillai,9811100003,2021/145,A,12,Female,B+',
   staff: 'code,name,designation,department,joined\nT-014,Farah Qureshi,Teacher,Science,2024-06-01',
 }
 
@@ -29,7 +32,8 @@ export function ImportDialog({
   close: () => void
   done: (saved: number) => void
 }) {
-  const { token } = useWorkspace()
+  const { token, data } = useWorkspace()
+  const office = kind === 'students' && data.permissions.manageAcademics
   // One ID for this file, so a retried import cannot save the rows twice.
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
   const [rows, setRows] = useState<Record<string, string>[]>()
@@ -93,9 +97,16 @@ export function ImportDialog({
           {kind === 'students' &&
             ' Use this for students who are already at the school. No fee is raised for them.'}
         </p>
+        {office && (
+          <p className="finance-copy">
+            You can add any of these columns, and leave a cell empty when you don’t know it:{' '}
+            <code>{importColumns.office.join(', ')}</code>. Create the sections first. Without a
+            roll number, a student gets the next free one.
+          </p>
+        )}
         <details>
           <summary>Example file</summary>
-          <pre>{examples[kind]}</pre>
+          <pre>{office ? examples.office : examples[kind]}</pre>
         </details>
         <label className="import-file">
           CSV file

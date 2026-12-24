@@ -352,4 +352,52 @@ export default function studentUseCases(useCase) {
     await page.reload()
     await tab.row('Ravi Iyer').getByText('Class 12', { exact: true }).waitFor()
   })
+
+  useCase('STU-12', 'Import students with the numbers they already have', async ({ openTab }) => {
+    const tab = await students(openTab)
+    const { page, dialog, press, choose, closed } = tab
+    await createSection(tab, 8, 'IRIS', '5')
+    const file = (rows) => ({
+      name: 'class8.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        'student,birthDate,grade,guardian,phone,Admission No,section,roll,gender,Blood Group,address,category,medicalNotes\n' +
+          rows,
+      ),
+    })
+    const meera =
+      'Meera Pillai,2013-02-14,8,Anil Pillai,9811190001,2021/145,Iris,7,Female,B+,9 Park Lane,OBC,Uses an inhaler\n'
+    await press('Import students')
+    await dialog
+      .getByLabel('CSV file')
+      .setInputFiles(
+        file(meera + 'Kabir Das,2013-06-02,8,Leela Das,9811190002,2021/146,Rose,,,,,,\n'),
+      )
+    await dialog.getByText('Class 8 has no section Rose this academic year').waitFor()
+    await dialog
+      .getByLabel('CSV file')
+      .setInputFiles(
+        file(meera + 'Kabir Das,2013-06-02,8,Leela Das,9811190002,2021/146,Iris,,,,,,\n'),
+      )
+    await press('Import 2 students')
+    await closed()
+    await page.getByText('2 students imported').waitFor()
+    await tab.row('Meera Pillai').getByText('2021/145').waitFor()
+    await tab.row('Kabir Das').getByText('IRIS', { exact: false }).first().waitFor()
+    // The office finds the number again and corrects the details.
+    await record(tab, 'Meera Pillai')
+    await dialog.getByText('Uses an inhaler').waitFor()
+    await press('Edit student details')
+    assert.equal(await dialog.getByLabel('Admission number').inputValue(), '2021/145')
+    await choose(dialog, 'Blood group', 'O+')
+    await dialog.getByLabel('Admission number').fill('2021/146')
+    await press('Save student details')
+    await dialog.getByText('Another student has admission number 2021/146.').waitFor()
+    await dialog.getByLabel('Admission number').fill('2021/147')
+    await press('Save student details')
+    await dialog.locator('dd', { hasText: 'O+' }).waitFor()
+    await press('Done')
+    await closed()
+    await tab.row('Meera Pillai').getByText('2021/147').waitFor()
+  })
 }

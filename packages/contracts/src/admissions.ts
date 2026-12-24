@@ -220,6 +220,17 @@ export type ImportResult = {
 }
 export const importColumns = {
   students: ['student', 'birthDate', 'grade', 'guardian', 'relationship', 'phone', 'email'],
+  // Only the school office can fill these, and every one may be left out.
+  office: [
+    'admissionNo',
+    'section',
+    'roll',
+    'gender',
+    'bloodGroup',
+    'address',
+    'category',
+    'medicalNotes',
+  ],
   staff: ['code', 'name', 'designation', 'department', 'joined'],
 } as const
 

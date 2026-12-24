@@ -57,6 +57,7 @@ The **ID cards** tab picks a class section and previews the cards. **Print** lay
 ## Import students and staff from CSV
 
 - **CRM → Applications → Import students** expects `student, birthDate, grade, guardian, relationship, phone, email`. Optional columns: `previousSchool`, `address`. Dates may be `2016-02-14`, `14/02/2016` or `14-02-2016`. `grade` may be `5`, `Class 5`, `Playgroup`, `Nursery`, `LKG` or `UKG`. Phones may carry `+91` or spaces.
+- An ERP Admin can add `admissionNo, section, roll, gender, bloodGroup, address, category, medicalNotes`, in any order and with any cell empty. The section must already exist in that class for the current academic year. An empty `roll` takes the next free number. `admissionNo` keeps the number the student already has, unless **School profile** turns this off.
 - **HRMS → Staff → Import staff** expects `code, name, designation, department, joined`. It needs HR Manager.
 - Choosing a file checks every row and lists the line numbers and what to fix. Nothing is saved while any row has an error. Up to 500 rows per file.
 - Administrators find the student import on **ERP → Students** as well.

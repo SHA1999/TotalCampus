@@ -298,6 +298,12 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Example:** The school imports two Class 11 students with **Import students**, which raises no fee, and places them in section OLD. At the end of the year the office ticks everyone and presses **Next year**. Class 12 has no section for 2027–28, so they create NEW from the same place. It has one seat, so moving both is refused. Ravi goes up to Class 12 and Zoya stays to repeat Class 11. Marks, attendance and fees stay on each record.
 **Checks:** either every chosen student moves or none does, and roll numbers follow this year's order.
 
+### STU-12 Import students with the numbers they already have
+
+**Who:** ERP Admin. **Where:** ERP → **Students** → **Import students**.
+**Example:** The school moves from another system. Its file has admission number 2021/145, section Iris, roll 7, gender, blood group, address, category and a medical note for Meera Pillai, and leaves Kabir's roll number empty. Kabir's section Rose does not exist, so nothing is saved until the file is corrected. Meera keeps 2021/145 and roll 7, and Kabir gets the next free roll. Later the office changes Meera's blood group and number in the student record.
+**Checks:** two students cannot have the same admission number.
+
 ## ERP: fees and accounting
 
 ### FIN-01 Set up a fee plan for a class
@@ -978,6 +984,18 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 **Who:** Administrator. **Where:** My apps → **School profile**.
 **Example:** The administrator enters 12 Lake Road, Hyderabad 500034, the phone number and CBSE, New Delhi. The next fee receipt prints these lines under the school's name. Report cards, certificates and payslips do too. A line left empty is left out.
 **Checks:** a phone number with words in it is refused.
+
+### ACC-09 Print the school logo
+
+**Who:** Administrator. **Where:** My apps → **School profile** → **Add logo**.
+**Example:** The administrator chooses the school's logo. It is made smaller in the browser and appears above the school's name on the next bill. Receipts, report cards, certificates and payslips have it too.
+**Checks:** a file that is not a picture is refused, and printing waits until the logo can be seen.
+
+### ACC-10 Show GST on a bill
+
+**Who:** Administrator, then the accountant. **Where:** **School profile**, then ERP → **Fee billing**.
+**Example:** The administrator enters the school's GST number. A bus fee of ₹1,050 now carries 5% GST. The family still pays ₹1,050. The printed tax invoice shows ₹1,000 before tax, ₹25 CGST and ₹25 SGST, and **Collections** adds up the tax for the chosen dates.
+**Checks:** a GST number with a wrong shape is refused.
 
 ## Not covered by browser tests yet
 

@@ -1,9 +1,9 @@
 'use client'
-import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { classTitle, type ReportCard } from '@campus/contracts'
 import { academicLabel, resultOf } from '../../lib/format'
 import { Letterhead } from '../forms/Letterhead'
+import { usePrint } from '../forms/usePrint'
 import './reportCards.css'
 
 export function ReportCards({
@@ -17,11 +17,7 @@ export function ReportCards({
   year: number
   done: () => void
 }) {
-  useEffect(() => {
-    window.addEventListener('afterprint', done, { once: true })
-    window.print()
-    return () => window.removeEventListener('afterprint', done)
-  }, [])
+  usePrint(done)
   return createPortal(
     <section className="receipt-sheet" aria-label="Printable report cards">
       {cards.map((card) => (

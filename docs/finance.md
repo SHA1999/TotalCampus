@@ -41,7 +41,15 @@ Admin, ERP Admin and Accounts Manager can post. Accounts User can read. Other ro
 
 ## Implementation
 
-Migration `010_accounting.sql` adds the tables, imports existing admission charges and receipts, and gives every school a starting chart of accounts. Amounts are integer paise.
+### GST
+
+- A school that enters its GST number under **School profile** can give a rate to each charge in a fee plan, each uniform or book, and each bus route or room. Rates on offer are 0, 5 and 18%.
+- Prices include the tax, so a rate never changes what a family pays. Without a GST number no tax is taken out, whatever the rates say.
+- The tax inside an amount is `amount × rate ÷ (100 + rate)`, split in equal halves of CGST and SGST. The bill credits it to account 2400 GST payable, and the rest to income. A cancelled bill reverses both.
+- **Print bill** gives a tax invoice when the bill has GST in it. **Collections** adds up taxable amount, CGST and SGST by rate for the chosen dates.
+- Not covered: GST paid on purchases, HSN and SAC codes, IGST, and credit notes. A concession does not lower the tax. Ask an accountant which fees are exempt.
+
+Migration `065_school_rules.sql` adds the rates. Migration `010_accounting.sql` adds the tables, imports existing admission charges and receipts, and gives every school a starting chart of accounts. Amounts are integer paise.
 
 | Boundary                            | Where it is enforced                                                                        |
 | ----------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -81,5 +89,5 @@ The workflow was compared with record definitions in [ERPNext 8c6e8065](https://
 
 - The chart of accounts, and whether concessions should show as an expense or reduce income.
 - Whether fee income should be spread over the term. It is recognised in full on the bill date.
-- GST and TDS are not built. Late fees and refunds of online payments are in [online fees](online-fees.md).
+- TDS is not built. Late fees and refunds of online payments are in [online fees](online-fees.md).
 - Voucher numbering and receipt wording before any real use.

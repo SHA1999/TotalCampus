@@ -19,7 +19,7 @@ import { digest, lockLedger, schoolToday } from './ledger'
 // Serialise places in a school so a route or room is never overfilled.
 const lockPlaces = (tx: Tx) =>
   tx.execute(sql`SELECT pg_advisory_xact_lock(15,hashtext(campus.school_ctx()))`)
-const admissionNo = sql`'TC-'||lpad(x.admission_no::text,greatest(4,length(x.admission_no::text)),'0')`
+const admissionNo = sql`campus.admission_label(x.admission_no,s.own_admission_no)`
 
 export async function services(tx: Tx, input: unknown, query: unknown): Promise<Services> {
   const { permissions: p } = await member(tx)
@@ -27,7 +27,7 @@ export async function services(tx: Tx, input: unknown, query: unknown): Promise<
   const kind = serviceKind.parse(input)
   const f = placeQuery.parse(query)
   const { rows: groups } =
-    await tx.execute(sql`SELECT g.id,g.name,g.place,g.contact,g.phone,g.driver,g.capacity,g.fee,g.stops,g.active,g.version,
+    await tx.execute(sql`SELECT g.id,g.name,g.place,g.contact,g.phone,g.driver,g.capacity,g.fee,g.gst,g.stops,g.active,g.version,
       (SELECT count(*)::int FROM campus.service_members m WHERE (m.school_id,m.group_id)=(g.school_id,g.id) AND m.ends IS NULL) AS used
     FROM campus.service_groups g WHERE g.kind=${kind} ORDER BY g.active DESC,g.place,g.name,g.id`)
   const from = sql`campus.service_members m JOIN campus.students s ON (s.school_id,s.id)=(m.school_id,m.student_id)
@@ -91,7 +91,7 @@ export async function saveService(tx: Tx, input: unknown) {
   await lockPlaces(tx)
   const same =
     await tx.execute(sql`SELECT 1 FROM campus.service_groups WHERE id=${c.id} AND kind=${c.kind} AND name=${c.name}
-      AND place=${c.place} AND contact=${c.contact} AND phone=${c.phone} AND driver IS NOT DISTINCT FROM ${c.driver} AND capacity=${c.capacity} AND fee=${c.fee}
+      AND place=${c.place} AND contact=${c.contact} AND phone=${c.phone} AND driver IS NOT DISTINCT FROM ${c.driver} AND capacity=${c.capacity} AND fee=${c.fee} AND gst=${c.gst}
       AND stops=${stops}::jsonb AND active=${c.active} AND version IN (${c.version},${c.version + 1})`)
   if (same.rowCount) return { id: c.id }
   const { rows: members } = await tx.execute(
@@ -114,10 +114,10 @@ export async function saveService(tx: Tx, input: unknown) {
     )
   const saved = c.version
     ? await tx.execute(sql`UPDATE campus.service_groups SET name=${c.name},place=${c.place},contact=${c.contact},
-        phone=${c.phone},driver=${c.driver},capacity=${c.capacity},fee=${c.fee},stops=${stops}::jsonb,active=${c.active},version=version+1
+        phone=${c.phone},driver=${c.driver},capacity=${c.capacity},fee=${c.fee},gst=${c.gst},stops=${stops}::jsonb,active=${c.active},version=version+1
         WHERE id=${c.id} AND kind=${c.kind} AND version=${c.version}`)
-    : await tx.execute(sql`INSERT INTO campus.service_groups(school_id,id,kind,name,place,contact,phone,driver,capacity,fee,stops,active)
-        VALUES(campus.school_ctx(),${c.id},${c.kind},${c.name},${c.place},${c.contact},${c.phone},${c.driver},${c.capacity},${c.fee},
+    : await tx.execute(sql`INSERT INTO campus.service_groups(school_id,id,kind,name,place,contact,phone,driver,capacity,fee,gst,stops,active)
+        VALUES(campus.school_ctx(),${c.id},${c.kind},${c.name},${c.place},${c.contact},${c.phone},${c.driver},${c.capacity},${c.fee},${c.gst},
           ${stops}::jsonb,${c.active}) ON CONFLICT DO NOTHING`)
   if (!saved.rowCount) throw conflict()
   return { id: c.id }
@@ -205,7 +205,7 @@ export async function billService(tx: Tx, input: unknown, body: unknown) {
   )
   if (!account.rowCount) throw invalid('Choose an active income account.')
   const { rows } =
-    await tx.execute(sql`SELECT a.id,a.student_id,g.name,g.place,g.fee,EXISTS(SELECT FROM campus.fee_bills b
+    await tx.execute(sql`SELECT a.id,a.student_id,g.name,g.place,g.fee,g.gst,EXISTS(SELECT FROM campus.fee_bills b
         WHERE (b.school_id,b.enrolment_id)=(a.school_id,a.id) AND b.service=${kind}
         AND lower(b.label)=lower(${c.label}) AND b.cancel_entry IS NULL) AS billed
       FROM campus.service_members m JOIN campus.service_groups g ON (g.school_id,g.id)=(m.school_id,m.group_id)
@@ -230,6 +230,7 @@ export async function billService(tx: Tx, input: unknown, body: unknown) {
               : `Hostel: ${[row.place, row.name].filter(Boolean).join(' ')}`.slice(0, 80),
           account: c.account,
           amount: Number(row.fee),
+          gst: Number(row.gst),
         },
       ],
     })),

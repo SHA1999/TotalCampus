@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  Headers,
+  Param,
+  Post,
+  Query,
+  StreamableFile,
+} from '@nestjs/common'
 import {
   addSection,
   changeSection,
@@ -15,6 +25,9 @@ import {
   promoteStudents,
   findGuardians,
   erpToday,
+  readLogo,
+  saveLogo,
+  removeLogo,
   schoolProfile,
   saveSchoolProfile,
 } from '@campus/domain'
@@ -36,6 +49,18 @@ export class SchoolController {
   }
   @Get('school/profile') profile(@Headers('authorization') auth: string) {
     return run(auth, schoolProfile)
+  }
+  @Get('school/logo/:id')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async logo(@Headers('authorization') auth: string, @Param('id') id: string) {
+    return new StreamableFile(await run(auth, (tx) => readLogo(tx, id)), { type: 'image/png' })
+  }
+  // The body is the logo itself, already made smaller by the browser.
+  @Post('school/logo') changeLogo(@Headers('authorization') auth: string, @Body() body: unknown) {
+    return run(auth, (tx) => saveLogo(tx, body))
+  }
+  @Post('school/logo/remove') dropLogo(@Headers('authorization') auth: string) {
+    return run(auth, removeLogo)
   }
   @Post('school/profile') saveProfile(
     @Headers('authorization') auth: string,

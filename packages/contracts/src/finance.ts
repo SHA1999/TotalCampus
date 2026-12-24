@@ -7,6 +7,13 @@ export const billStatuses = ['Unpaid', 'Part paid', 'Paid', 'Overdue', 'Cancelle
 export type AccountType = (typeof accountTypes)[number]
 export type BillStatus = (typeof billStatuses)[number]
 
+// The rates a school meets. 0 also covers what is exempt, such as tuition.
+export const gstRates = [0, 5, 18] as const
+export const gstRate = z.number().int().min(0).max(40).default(0)
+// The GST inside an amount that includes it. CGST and SGST are half each, so it is an even number of paise.
+export const gstInside = (amount: number, rate: number) =>
+  2 * Math.round((amount * rate) / (2 * (100 + rate)))
+
 const requestId = z.uuid().toLowerCase()
 const code = z.string().regex(/^\d{4}$/)
 const name = z.string().trim().min(2).max(80)
@@ -50,6 +57,7 @@ export const feePlanCommand = z.strictObject({
         name,
         account: code,
         amount: z.number().int().min(1).max(100_000_000),
+        gst: gstRate,
         // Uniforms or books that each student collects for this charge.
         goods: z
           .array(
@@ -200,6 +208,7 @@ export type FeePlan = {
     name: string
     account: string
     amount: number
+    gst: number
     goods: { productId: string; name: string; quantity: number }[]
   }[]
   instalments: { line: number; label: string; due: string; share: number }[]
@@ -258,7 +267,8 @@ export type BillDetail = FeeBill & {
   school: string
   today: string
   admission: boolean
-  items: { name: string; amount: number }[]
+  // The tax is part of the amount.
+  items: { name: string; amount: number; gst: number; tax: number }[]
   goods: BillGoods[]
   payments: FeePayment[]
 }
@@ -302,6 +312,8 @@ export type FeeReport = {
     students: string
   }[]
   refunds: number
+  // Bills issued in these dates that carry GST, by rate. Cancelled bills are left out.
+  gst: { rate: number; bills: number; amount: number; tax: number }[]
   defaulters: {
     studentId: string
     student: string

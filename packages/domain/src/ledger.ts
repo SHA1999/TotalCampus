@@ -4,6 +4,7 @@ import { invalid, Problem } from './base'
 
 // Fees receivable mirrors the fee bills, so only bills and payments may post to it.
 export const receivable = '1200'
+export const gstPayable = '2400'
 // Salaries payable mirrors the pay runs.
 export const salariesPayable = '2200'
 // These mirror purchasing, stock and the asset register.

@@ -16,6 +16,7 @@ import {
   toPaise,
   toRupees,
 } from '@campus/workspace/features/forms/shared'
+import { GstSelect, useGst } from '../billing/GstSelect'
 
 type Row = {
   id: string
@@ -46,6 +47,7 @@ export function ProductDialog({
   done: () => void
 }) {
   const { token } = useWorkspace()
+  const taxed = useGst()
   const [kind, setKind] = useState<ProductKind>(product?.kind ?? 'Uniform')
   const [rows, setRows] = useState<Row[]>(
     () =>
@@ -71,6 +73,7 @@ export function ProductDialog({
           kind,
           active: form.get('status') !== 'Not sold',
           version: product?.version ?? 0,
+          gst: taxed ? Number(form.get('gst')) : (product?.gst ?? 0),
           sizes: rows.map((row) => ({
             id: row.id,
             size: row.size,
@@ -113,6 +116,15 @@ export function ProductDialog({
             options={['On sale', 'Not sold']}
             defaultValue={product.active ? 'On sale' : 'Not sold'}
           />
+        </label>
+      )}
+      {taxed && (
+        <label className="full">
+          GST in the price
+          <GstSelect name="gst" defaultValue={product?.gst} />
+          <small>
+            Printed on the bill and set aside as GST payable. Ask your accountant which rate fits.
+          </small>
         </label>
       )}
       <div className="full finance-lines">
@@ -195,9 +207,9 @@ export function ProductDialog({
         </div>
       </div>
       <p className="full finance-copy">
-        Prices include GST. Leave the size empty for something with one size, such as a book. “Warn
-        at” shows the item as low at or below that number, and 0 turns it off. A new price applies
-        to new sales only.
+        {taxed ? 'Prices include GST. ' : 'Enter the full price a family pays. '}Leave the size
+        empty for something with one size, such as a book. “Warn at” shows the item as low at or
+        below that number, and 0 turns it off. A new price applies to new sales only.
       </p>
     </ActionDialog>
   )

@@ -73,7 +73,7 @@ const tables = [
   { name: 'onboarding_documents', area: 'onboarding', record: 'id', keys: ['id'] },
 ]
 // Tables added after the move to object storage, so there is nothing to move.
-const neverInDatabase = ['photos']
+const neverInDatabase = ['photos', 'school_logos']
 async function withStores(work) {
   const { connectStorage } = await import('../packages/domain/dist/index.js')
   const store = await connectStorage()

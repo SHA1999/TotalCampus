@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { gstRate } from './finance'
 import { mapPlace } from './buses'
 import { gradeNumber } from './classes'
 
@@ -37,6 +38,7 @@ export const serviceCommand = z.strictObject({
   driver: z.string().min(1).max(80).nullable().default(null),
   capacity: z.number().int().min(1).max(500),
   fee: z.number().int().min(0).max(100_000_000),
+  gst: gstRate,
   stops: z.array(serviceStop).max(40),
   active: z.boolean(),
   version,

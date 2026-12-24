@@ -235,6 +235,7 @@ export type Workspace = {
   name: string
   // The address and contacts printed under the school's name.
   letterhead: import('./school').Letterhead
+  rules: import('./school').SchoolRules
   operator: string
   sections: SectionSeats[]
   // The signed-in person's own photo.

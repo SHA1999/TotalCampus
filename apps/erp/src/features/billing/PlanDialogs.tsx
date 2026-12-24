@@ -13,6 +13,7 @@ import { Button, DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import '../shop/shop.css'
+import { GstSelect, useGst } from './GstSelect'
 import { exactMoney } from '@campus/workspace/lib/format'
 import {
   academicLabel,
@@ -22,7 +23,14 @@ import {
 } from '@campus/workspace/features/forms/shared'
 
 type Goods = { key: number; productId: string; quantity: string }
-type Row = { key: number; name: string; account: string; amount: string; goods: Goods[] }
+type Row = {
+  key: number
+  name: string
+  account: string
+  amount: string
+  gst: number
+  goods: Goods[]
+}
 type Part = { key: number; label: string; due: string; percent: string }
 // Percent with up to two decimals, stored as basis points.
 const toShare = (percent: string) => Math.round(Number(percent || 0) * 100)
@@ -41,10 +49,11 @@ export function PlanDialog({
   done: () => void
 }) {
   const { token } = useWorkspace()
+  const taxed = useGst()
   const next = useRef(1)
   const first = accounts[0]?.code ?? ''
   const [rows, setRows] = useState<Row[]>([
-    { key: 0, name: '', account: first, amount: '', goods: [] },
+    { key: 0, name: '', account: first, amount: '', gst: 0, goods: [] },
   ])
   const [parts, setParts] = useState<Part[]>([])
   const changePart = (key: number, fields: Partial<Part>) =>
@@ -72,6 +81,7 @@ export function PlanDialog({
             name: row.name,
             account: row.account,
             amount: toPaise(row.amount),
+            gst: row.gst,
             goods: row.goods.map((x) => ({
               productId: x.productId,
               quantity: Number(x.quantity),
@@ -112,7 +122,12 @@ export function PlanDialog({
       </label>
       <div className="full finance-lines">
         {rows.map((row, i) => (
-          <div className="finance-line" key={row.key} role="group" aria-label={`Fee ${i + 1}`}>
+          <div
+            className={'finance-line' + (taxed ? ' taxed' : '')}
+            key={row.key}
+            role="group"
+            aria-label={`Fee ${i + 1}`}
+          >
             <label>
               Fee
               <input
@@ -142,6 +157,16 @@ export function PlanDialog({
                 onChange={(event) => change(row.key, { amount: event.target.value })}
               />
             </label>
+            {taxed && (
+              <label>
+                GST
+                <GstSelect
+                  label="GST"
+                  value={row.gst}
+                  onChange={(gst) => change(row.key, { gst })}
+                />
+              </label>
+            )}
             <button
               type="button"
               className="icon"
@@ -178,7 +203,7 @@ export function PlanDialog({
             onClick={() =>
               setRows([
                 ...rows,
-                { key: next.current++, name: '', account: first, amount: '', goods: [] },
+                { key: next.current++, name: '', account: first, amount: '', gst: 0, goods: [] },
               ])
             }
           >
@@ -190,6 +215,12 @@ export function PlanDialog({
         <span>Total for each student</span>
         <strong>{exactMoney(total)}</strong>
       </div>
+      {taxed && (
+        <p className="full finance-copy">
+          Amounts include GST. School fees such as tuition are usually exempt, so ask your
+          accountant which rate fits each fee.
+        </p>
+      )}
       <fieldset className="full finance-lines">
         <legend>Instalments (optional)</legend>
         {parts.map((part, i) => (

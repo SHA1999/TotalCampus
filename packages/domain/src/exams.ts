@@ -310,7 +310,7 @@ async function draftCards(tx: Tx, exam: ExamRow) {
       JOIN campus.subjects s ON (s.school_id,s.id)=(p.school_id,p.subject_id) WHERE p.exam_id=${exam.id} ORDER BY p.held,p.starts,s.name`)
   const { rows: students } =
     await tx.execute(sql`SELECT a.id,q.section_id,s.name AS student,q.roll,c.name AS section,
-        'TC-'||lpad(x.admission_no::text,greatest(4,length(x.admission_no::text)),'0') AS admission_no,
+        campus.admission_label(x.admission_no,s.own_admission_no) AS admission_no,
         (SELECT jsonb_object_agg(m.paper_id,jsonb_build_object('marks',m.marks,'absent',m.absent)) FROM campus.exam_marks m
           JOIN campus.exam_papers p ON (p.school_id,p.id)=(m.school_id,m.paper_id) WHERE p.exam_id=${exam.id} AND m.enrolment_id=a.id) AS marks,
         (SELECT jsonb_build_object('days',count(*),'attended',count(*) FILTER(WHERE t.status IN ('Present','Late'))

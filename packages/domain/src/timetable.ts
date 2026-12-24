@@ -17,6 +17,7 @@ import { lockAcademics } from './academics'
 import { invalid, missing, Problem, requireAccess } from './base'
 import { conflict } from './conflict'
 import { fiscalYear, schoolToday } from './ledger'
+import { schoolProfile } from './schoolProfile'
 
 type Query = ReturnType<typeof sql>
 // Schools here start the academic year in April, like the financial year.
@@ -193,7 +194,23 @@ export async function setClassTeacher(tx: Tx, key: string, input: unknown) {
   if ((old?.teacher ?? null) === c.teacher && (current === c.version || current === c.version + 1))
     return { ok: true }
   if (current !== c.version) throw conflict()
-  if (c.teacher) await checkTeacher(tx, c.teacher)
+  if (c.teacher) {
+    await checkTeacher(tx, c.teacher)
+    const { sharedClassTeachers } = await schoolProfile(tx)
+    const [other] = sharedClassTeachers
+      ? []
+      : (
+          await tx.execute(sql`SELECT s.grade,s.name FROM campus.section_teachers t
+            JOIN campus.sections s ON (s.school_id,s.id)=(t.school_id,t.section_id)
+            WHERE t.teacher=${c.teacher} AND s.id<>${id}
+              AND s.year=(SELECT year FROM campus.sections WHERE id=${id}) LIMIT 1`)
+        ).rows
+    if (other)
+      throw new Problem(
+        409,
+        `This teacher is already the class teacher of ${classTitle(Number(other.grade))} · ${other.name}. A school admin can allow several sections under School profile.`,
+      )
+  }
   await tx.execute(sql`INSERT INTO campus.section_teachers AS t(school_id,section_id,teacher)
     VALUES(campus.school_ctx(),${id},${c.teacher})
     ON CONFLICT(school_id,section_id) DO UPDATE SET teacher=excluded.teacher,version=t.version+1`)

@@ -150,7 +150,7 @@ export async function storageTests({
           start,
           (
             await rows(
-              [...tables, 'photos']
+              [...tables, 'photos', 'school_logos']
                 .map((x) => `SELECT object_key FROM campus.${x} WHERE object_key IS NOT NULL`)
                 .join(' UNION '),
             )

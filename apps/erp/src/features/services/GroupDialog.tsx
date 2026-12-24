@@ -20,6 +20,7 @@ import {
 } from '@campus/workspace/features/forms/shared'
 
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
+import { GstSelect, useGst } from '../billing/GstSelect'
 import { MapPicker, placeText, readPlace, tryPlace } from './MapPicker'
 
 // `where` is the map location as it is typed.
@@ -43,6 +44,7 @@ function RouteDialog(props: Props) {
 
 function Fields({ kind, group, close, done, setup }: Props & { setup?: TransportSetup }) {
   const { token } = useWorkspace()
+  const taxed = useGst()
   const bus = kind === 'Transport'
   const next = useRef(100)
   const [stops, setStops] = useState<Line[]>(() =>
@@ -78,6 +80,7 @@ function Fields({ kind, group, close, done, setup }: Props & { setup?: Transport
           phone: text('phone'),
           capacity: Number(text('capacity')),
           fee: toPaise(text('fee')),
+          gst: taxed ? Number(text('gst')) : (group?.gst ?? 0),
           driver: text('driver') || null,
           stops: stops.map(({ name, pickup, drop, where }) => ({
             name,
@@ -135,6 +138,13 @@ function Fields({ kind, group, close, done, setup }: Props & { setup?: Transport
         <input {...rupeeInput} name="fee" defaultValue={toRupees(group?.fee ?? 0)} />
         <small>Use 0 for no charge.</small>
       </label>
+      {taxed && (
+        <label>
+          GST in the fee
+          <GstSelect name="gst" label="GST in the fee" defaultValue={group?.gst} />
+          <small>The fee above includes it.</small>
+        </label>
+      )}
       {bus && setup && (
         <label>
           Driver’s sign-in

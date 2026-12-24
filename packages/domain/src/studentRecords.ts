@@ -5,27 +5,50 @@ import {
   id as validId,
   studentRecordCommand,
   type GuardianOption,
+  type StudentDetails,
   type StudentRecord,
   type StudentRecordCommand,
 } from '@campus/contracts'
 import { conflict } from './conflict'
+import { schoolProfile } from './schoolProfile'
 import { invalid, missing, Problem, requireAccess } from './base'
 
+// Two students of a school cannot have the same number, whether it is their own or the app's.
+export async function checkOwnNumber(tx: Tx, number: string, student: string | null) {
+  const taken = await tx.execute(sql`SELECT 1 FROM campus.students
+    WHERE own_admission_no=${number} AND id IS DISTINCT FROM ${student}::uuid`)
+  if (taken.rowCount) throw new Problem(409, `Another student has admission number ${number}.`)
+}
+
+// Fills in what the office knows about a student who has just been added.
+export async function addStudentDetails(tx: Tx, id: string, d: StudentDetails, own: string | null) {
+  if (own) await checkOwnNumber(tx, own, id)
+  const saved =
+    await tx.execute(sql`UPDATE campus.students SET own_admission_no=${own},gender=${d.gender},blood_group=${d.bloodGroup},
+      address=${d.address},category=${d.category},medical_notes=${d.medicalNotes} WHERE id=${id}`)
+  if (!saved.rowCount) throw missing()
+}
+
 async function readRecord(tx: Tx, id: string): Promise<StudentRecord> {
-  const [student] = (
+  const [row] = (
     await tx.execute(sql`SELECT s.id,s.name,coalesce(campus.student_record_birth_date(s.id)::text,'') AS "birthDate",s.version,
       (SELECT login FROM campus.portal_logins p WHERE p.student_id=s.id) AS login,
-      (SELECT o.lead_id FROM campus.onboardings o WHERE o.student_id=s.id AND campus.onboarding_staff()) AS "admissionCase"
-      FROM campus.students s WHERE s.id=${id}`)
+      (SELECT o.lead_id FROM campus.onboardings o WHERE o.student_id=s.id AND campus.onboarding_staff()) AS "admissionCase",
+      campus.admission_label(x.admission_no,s.own_admission_no) AS "admissionNo",s.own_admission_no AS "ownAdmissionNo",
+      d.gender,d.blood_group AS "bloodGroup",d.address,d.category,d.medical_notes AS "medicalNotes"
+      FROM campus.students s JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)
+      CROSS JOIN LATERAL campus.student_record_details(s.id) d WHERE s.id=${id}`)
   ).rows
-  if (!student) throw missing()
+  if (!row) throw missing()
+  const { gender, bloodGroup, address, category, medicalNotes, ...student } = row
+  const details = { gender, bloodGroup, address, category, medicalNotes }
   const { rows: guardians } =
     await tx.execute(sql`SELECT g.id,g.name,g.phone,g.email,g.version,l.relationship,l.status,l.version AS "linkVersion",
     (SELECT count(*)::int FROM campus.student_guardians other WHERE (other.school_id,other.guardian_id)=(g.school_id,g.id)) AS "studentCount",
     (SELECT login FROM campus.portal_logins p WHERE p.guardian_id=g.id) AS login
     FROM campus.student_guardians l JOIN campus.guardians g ON (g.school_id,g.id)=(l.school_id,l.guardian_id)
     WHERE l.student_id=${id} ORDER BY g.name,g.id`)
-  return { ...student, guardians } as unknown as StudentRecord
+  return { ...student, details, guardians } as unknown as StudentRecord
 }
 
 export async function studentRecord(tx: Tx, key: string) {
@@ -69,8 +92,21 @@ async function applyRecordCommand(tx: Tx, id: string, c: StudentRecordCommand) {
         if (c.birthDate < '0001-01-01' || c.birthDate > String(date.today))
           throw invalid('Enter a valid birth date on or before today.')
       }
+      const own = c.ownAdmissionNo
+      if (own) {
+        const { ownAdmissionNumbers } = await schoolProfile(tx)
+        const same = await tx.execute(
+          sql`SELECT 1 FROM campus.students WHERE id=${id} AND own_admission_no=${own}`,
+        )
+        if (!ownAdmissionNumbers && !same.rowCount)
+          throw invalid('Turn on the school’s own admission numbers under School profile first.')
+        await checkOwnNumber(tx, own, id)
+      }
+      const d = c.details
       const updated =
-        await tx.execute(sql`UPDATE campus.students SET name=${c.name},birth_date=${c.birthDate || null}::date,version=version+1
+        await tx.execute(sql`UPDATE campus.students SET name=${c.name},birth_date=${c.birthDate || null}::date,
+          ${d ? sql`gender=${d.gender},blood_group=${d.bloodGroup},address=${d.address},category=${d.category},medical_notes=${d.medicalNotes},` : sql``}
+          ${own === undefined ? sql`` : sql`own_admission_no=${own},`}version=version+1
         WHERE id=${id} AND version=${c.version} RETURNING version`)
       if (!updated.rowCount) throw conflict()
       return { guardianId: null, version: c.version + 1 }

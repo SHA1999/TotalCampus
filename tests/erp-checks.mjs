@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
 // Moving a class to the next year, the school's printed details, the ERP home page and finding a guardian.
-export async function erpTests({ t, call, read, a, b, db, scoped, sql }) {
+export async function erpTests({ t, call, url, read, a, b, db, scoped, sql }) {
   const ok = async (work) => {
     const r = await work
     assert.ok([200, 201].includes(r.status), JSON.stringify(r.data))
@@ -132,6 +132,9 @@ export async function erpTests({ t, call, read, a, b, db, scoped, sql }) {
       website: 'www.example.org',
       board: 'CBSE',
       affiliation: '3630123',
+      gstin: '',
+      ownAdmissionNumbers: true,
+      sharedClassTeachers: false,
       version: 0,
     }
     await fails(403, call('school/profile', manager, profile))
@@ -142,8 +145,13 @@ export async function erpTests({ t, call, read, a, b, db, scoped, sql }) {
     assert.equal((await ok(call('school/profile', a, profile))).version, 1)
     await fails(409, call('school/profile', a, { ...profile, address: 'Elsewhere' }))
     await ok(call('school/profile', a, { ...profile, board: '', version: 1 }))
-    const { version: _, ...printed } = { ...profile, board: '' }
+    const { version: _, ownAdmissionNumbers, sharedClassTeachers, ...lines } = profile
+    const printed = { ...lines, board: '', logo: null }
     assert.deepEqual((await ok(call('workspace', accounts))).letterhead, printed)
+    assert.deepEqual((await ok(call('workspace', accounts))).rules, {
+      ownAdmissionNumbers,
+      sharedClassTeachers,
+    })
     assert.equal((await ok(call('workspace', b))).letterhead.address, '')
     const audit = await ok(call('auth/audit?category=Record', a))
     assert.ok(audit.entries.some((e) => e.entity === 'school_profiles' && e.action === 'Changed'))
@@ -197,5 +205,318 @@ export async function erpTests({ t, call, read, a, b, db, scoped, sql }) {
     assert.deepEqual(await ok(find(b, 'parent of uma')), [])
     await fails(403, find(teacher, 'uma'))
     await fails(403, find(accounts, 'uma'))
+  })
+
+  // Saves the given lines on top of what the school has.
+  const setProfile = async (token, fields) => {
+    const now = await ok(call('school/profile', token))
+    await ok(call('school/profile', token, { ...now, ...fields }))
+  }
+  const record = (token, id) => ok(call('erp/students/' + id, token))
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
+  const year = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 4 ? 1 : 0)
+
+  await t.test('An import keeps the school’s numbers, sections, rolls and details', async () => {
+    const row = (student, fields = {}) => ({
+      student,
+      birthDate: '2014-03-0' + (student.length % 9 || 1),
+      Class: '',
+      grade: '6',
+      guardian: 'Parent of ' + student,
+      relationship: 'Mother',
+      phone: '98222' + String(10000 + student.length),
+      email: '',
+      ...fields,
+    })
+    const send = (token, rows, commit = false, requestId = randomUUID()) =>
+      call('imports', token, { kind: 'students', rows, commit, requestId })
+    for (const token of [a, b]) await section(token, { year, grade: 6, name: 'New Wing' })
+    const rows = [
+      row('Tara Menon', { 'Admission No': '2021/145', section: 'new wing' }),
+      row('Vivaan Menon', {
+        admissionNo: 'a-77',
+        section: 'New Wing',
+        roll: '1',
+        gender: 'male',
+        bloodGroup: 'ab+',
+        address: '4 Hill Road',
+        category: 'obc',
+        medicalNotes: 'Allergic to peanuts',
+      }),
+      row('Zoya Khan Menon'),
+    ]
+    const bad = async (fields, message) => {
+      const result = await ok(send(a, [row('Someone Else', fields)]))
+      assert.equal(result.errors.length, 1, JSON.stringify([fields, result]))
+      assert.match(result.errors[0].message, message)
+    }
+    await bad({ admissionNo: 'TC-0009' }, /cannot look like TC-0001/)
+    await bad({ section: 'Nowhere' }, /Class 6 has no section Nowhere/)
+    await bad({ roll: '4' }, /needs a section/)
+    await bad({ section: 'New Wing', roll: '1000' }, /1 to 999/)
+    await bad({ gender: 'x', bloodGroup: 'C', category: 'y' }, /gender.*blood group.*category/)
+    const twice = await ok(
+      send(a, [rows[0], { ...rows[2], admissionNo: '2021/145' }, { ...rows[1], roll: '1' }]),
+    )
+    assert.match(twice.errors[0].message, /repeats in the file/)
+    const crowd = ['One Pupil', 'Second Pupil', 'Pupil Three', 'Fourth One Here'].map((x) =>
+      row(x, { section: 'New Wing' }),
+    )
+    assert.match((await ok(send(a, crowd))).errors[0].message, /only 3 seats/)
+
+    // The same file goes into both schools, twice each.
+    for (const token of [a, b]) {
+      const requestId = randomUUID()
+      assert.equal((await ok(send(token, rows, true, requestId))).saved, 3)
+      assert.equal((await ok(send(token, rows, true, requestId))).saved, 3)
+    }
+    const all = (await read(a)).students
+    const [tara, vivaan, zoya] = rows.map((r) => all.find((s) => s.student === r.student))
+    assert.deepEqual([tara.admissionNo, vivaan.admissionNo], ['2021/145', 'A-77'])
+    assert.match(zoya.admissionNo, /^TC-\d{4,}$/)
+    // Vivaan asked for roll 1, so Tara gets the next one although Tara came first.
+    assert.deepEqual(
+      [tara.placement.roll, vivaan.placement.roll, zoya.placement],
+      [2, 1, undefined],
+    )
+    await bad({ section: 'New Wing', roll: '1' }, /roll number 1 is already used/)
+    await bad({ admissionNo: '2021/145' }, /another student has admission number/)
+
+    const [{ student_id: id }] = (
+      await scoped(db, { school: 'maple', user: 'erpoffice' }, (tx) =>
+        tx.execute(sql`SELECT student_id FROM campus.annual_enrolments WHERE id=${vivaan.id}`),
+      )
+    ).rows
+    const details = {
+      gender: 'Male',
+      bloodGroup: 'AB+',
+      address: '4 Hill Road',
+      category: 'OBC',
+      medicalNotes: 'Allergic to peanuts',
+    }
+    const saved = await record(manager, id)
+    assert.deepEqual([saved.details, saved.ownAdmissionNo], [details, 'A-77'])
+    await fails(403, call('erp/students/' + id, teacher))
+    await fails(404, call('erp/students/' + id, b))
+    // Private columns stay closed to a direct read, and the audit log has no health details.
+    await assert.rejects(
+      scoped(db, { school: 'maple', user: 'erpteacher' }, (tx) =>
+        tx.execute(sql`SELECT medical_notes FROM campus.students`),
+      ),
+      (e) => e.cause?.code === '42501',
+    )
+    const hidden = await scoped(db, { school: 'maple', user: 'erpteacher' }, (tx) =>
+      tx.execute(sql`SELECT * FROM campus.student_record_details(${id})`),
+    )
+    assert.equal(hidden.rowCount, 0)
+    const audit = JSON.stringify(await ok(call('auth/audit?category=Record', a)))
+    assert.ok(audit.includes('students') && !audit.includes('peanuts'))
+
+    const change = (fields) => ({
+      requestId: randomUUID(),
+      action: 'student',
+      name: 'Vivaan Menon',
+      birthDate: '2014-03-03',
+      version: saved.version,
+      ...fields,
+    })
+    const edit = (body) => call('erp/students/' + id, a, body)
+    await fails(409, edit(change({ ownAdmissionNo: '2021/145' })), /Another student has/)
+    await fails(400, edit(change({ ownAdmissionNo: 'TC-1' })))
+    const older = await ok(edit(change()))
+    assert.deepEqual(older.details, details, 'details that are not sent stay')
+    const cleared = await ok(edit(change({ ownAdmissionNo: null, version: older.version })))
+    assert.match(cleared.admissionNo, /^TC-/)
+
+    await setProfile(a, { ownAdmissionNumbers: false })
+    await bad({ admissionNo: '99' }, /turned off/)
+    await fails(400, edit(change({ ownAdmissionNo: '99', version: cleared.version })), /Turn on/)
+    await setProfile(a, { ownAdmissionNumbers: true })
+  })
+
+  await t.test('A teacher leads one section unless the school allows more', async () => {
+    const one = await section(a, { year, grade: 10, name: 'LEAD1' })
+    const two = await section(a, { year, grade: 10, name: 'LEAD2' })
+    const next = await section(a, { year: year + 1, grade: 10, name: 'LEAD1' })
+    const lead = (id, token = a) =>
+      call(`erp/sections/${id}/teacher`, token, { teacher: 'erpteacher', version: 0 })
+    await ok(lead(one))
+    await ok(lead(one))
+    await fails(409, lead(two), /already the class teacher of Class 10 · LEAD1/)
+    await ok(lead(next))
+    await setProfile(a, { sharedClassTeachers: true })
+    await ok(lead(two))
+    await setProfile(a, { sharedClassTeachers: false })
+  })
+
+  await t.test('The school logo is an image that only an administrator changes', async () => {
+    const png = Buffer.concat([
+      Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'),
+      Buffer.from('logo'),
+      Buffer.from('0000000049454e44ae426082', 'hex'),
+    ])
+    const send = async (token, body) => {
+      const res = await fetch(url + '/school/logo', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/octet-stream' },
+        body,
+      })
+      return { status: res.status, data: await res.json() }
+    }
+    const open = (token, id) =>
+      fetch(url + '/school/logo/' + id, { headers: { Authorization: 'Bearer ' + token } })
+    await fails(403, send(manager, png))
+    await fails(400, send(a, Buffer.from('<svg onload="x()"/>')), /PNG or JPG/)
+    const { id } = await ok(send(a, png))
+    assert.equal((await ok(call('workspace', teacher))).letterhead.logo, id)
+    assert.equal((await ok(call('workspace', b))).letterhead.logo, null)
+    const shown = await open(teacher, id)
+    assert.equal(shown.headers.get('content-type'), 'image/png')
+    assert.deepEqual(Buffer.from(await shown.arrayBuffer()), png)
+    assert.equal((await open(b, id)).status, 404)
+    const changed = await ok(send(a, png))
+    assert.equal((await open(a, id)).status, 404)
+    await fails(403, call('school/logo/remove', manager, {}))
+    await ok(call('school/logo/remove', a, {}))
+    assert.equal((await open(a, changed.id)).status, 404)
+    assert.equal((await ok(call('workspace', a))).letterhead.logo, null)
+  })
+
+  await t.test('GST is taken out of the price, only with a GST number', async () => {
+    const gstin = '36ABCDE1234F1Z5'
+    const now = await ok(call('school/profile', a))
+    await fails(400, call('school/profile', a, { ...now, gstin: '36ABC' }), /GST number/)
+    // A bus fee carries its own rate.
+    const route = {
+      id: randomUUID(),
+      kind: 'Transport',
+      name: 'Tax route',
+      place: 'TS 09 1',
+      contact: '',
+      phone: '',
+      capacity: 5,
+      fee: 105000,
+      gst: 5,
+      stops: [{ name: 'Gate', pickup: '07:30', drop: '15:30', place: null }],
+      driver: null,
+      active: true,
+      version: 0,
+    }
+    await ok(call('erp/services', a, route))
+    const room = await section(a, { year, grade: 9, name: 'TAX' })
+    await importClass(a, 9, ['Gopal Tax', 'Hina Tax'])
+    for (const [i, name] of ['Gopal Tax', 'Hina Tax'].entries()) {
+      const s = await found(name)
+      await ok(call(`students/${s.id}/placement`, a, { sectionId: room, roll: i + 1, version: 0 }))
+    }
+    const plan = {
+      id: randomUUID(),
+      name: 'Taxed plan',
+      year,
+      grade: 9,
+      items: [
+        { name: 'Tuition', account: '4000', amount: 100000 },
+        { name: 'Bus', account: '4000', amount: 105000, gst: 5 },
+        { name: 'Camp', account: '4000', amount: 9999, gst: 18 },
+      ],
+      instalments: [],
+      lateFee: null,
+      lateAfter: 0,
+    }
+    await ok(call('erp/fee-plans', a, plan))
+    const payable = async () => {
+      const { accounts } = await ok(call('erp/ledger?year=' + year, a))
+      assert.equal(
+        accounts.reduce((sum, x) => sum + x.opening + x.debit - x.credit, 0),
+        0,
+      )
+      const x = accounts.find((y) => y.code === '2400')
+      return x.credit - x.debit + 0
+    }
+    const issue = async (label) => {
+      const body = { requestId: randomUUID(), label, posted: today, due: today }
+      await ok(call(`erp/fee-plans/${plan.id}/issue`, a, body))
+      const { bills } = await ok(call('erp/billing?q=' + encodeURIComponent(label), a))
+      return Promise.all(bills.map((x) => ok(call('erp/bills/' + x.id, a))))
+    }
+    const tax = (bill) => bill.items.map((x) => [x.gst, x.tax])
+    const before = await payable()
+    // Without a number the family pays the same and nothing is set aside.
+    const [plain] = await issue('Plain term')
+    assert.deepEqual(tax(plain), [[0, 0], [0, 0], [0, 0]]) // prettier-ignore
+    assert.equal(await payable(), before)
+
+    await setProfile(a, { gstin: gstin.toLowerCase() })
+    assert.equal((await ok(call('workspace', accounts))).letterhead.gstin, gstin)
+    const bills = await issue('Taxed term')
+    assert.equal(bills.length, 2)
+    for (const bill of bills) {
+      assert.equal(bill.amount, plain.amount)
+      // 5% inside 1,050.00 is 50.00. 18% inside 99.99 is 15.25, made even so that its halves match.
+      assert.deepEqual(tax(bill), [[0, 0], [5, 5000], [18, 1526]]) // prettier-ignore
+    }
+    assert.equal(await payable(), before + 2 * 6526)
+    const report = async (token) =>
+      (await ok(call(`erp/fee-reports?from=${today}&to=${today}`, token))).gst
+    assert.deepEqual(await report(a), [
+      { rate: 5, bills: 2, amount: 210000, tax: 10000 },
+      { rate: 18, bills: 2, amount: 19998, tax: 3052 },
+    ])
+    assert.deepEqual(await report(b), [])
+    // A cancelled bill gives the tax back.
+    const cancel = { requestId: randomUUID(), reason: 'Issued by mistake' }
+    await ok(call(`erp/bills/${bills[0].id}/cancel`, a, cancel))
+    assert.equal(await payable(), before + 6526)
+    assert.equal((await report(a))[0].bills, 1)
+
+    // Bus fees and uniforms carry the rate that was set on the route and the item.
+    const rider = (await ok(call('erp/services/Transport/students?q=Gopal', a))).find(
+      (x) => x.name === 'Gopal Tax',
+    )
+    const seat = { id: randomUUID(), studentId: rider.id, stop: 'Gate', starts: today }
+    await ok(call(`erp/services/${route.id}/places`, a, seat))
+    const only = async (label) => {
+      const list = (await ok(call('erp/billing?q=' + encodeURIComponent(label), a))).bills
+      const all = await Promise.all(list.map((x) => ok(call('erp/bills/' + x.id, a))))
+      return all.find((x) => x.student === 'Gopal Tax')
+    }
+    const term = { requestId: randomUUID(), label: 'Bus GST', posted: today, due: today }
+    await ok(call('erp/services/Transport/bill', a, { ...term, account: '4020' }))
+    assert.deepEqual(tax(await only('Bus GST')), [[5, 5000]])
+    const cap = {
+      id: randomUUID(),
+      name: 'Taxed cap',
+      kind: 'Uniform',
+      active: true,
+      gst: 18,
+      version: 0,
+      sizes: [
+        { id: randomUUID(), size: '', code: 'CAP-T', price: 11800, reorderAt: 0, active: true },
+      ],
+    }
+    await ok(call('erp/shop/products', a, cap))
+    await ok(
+      call(`erp/stock/${cap.sizes[0].id}/count`, a, {
+        id: randomUUID(),
+        posted: today,
+        expected: 0,
+        counted: 5,
+        rate: 6000,
+        note: 'Opening stock',
+      }),
+    )
+    const sold = await ok(
+      call('erp/shop/sales', a, {
+        requestId: randomUUID(),
+        studentId: rider.id,
+        lines: [{ itemId: cap.sizes[0].id, quantity: 2, price: 11800 }],
+        posted: today,
+        due: today,
+        handOver: true,
+        payment: null,
+      }),
+    )
+    assert.deepEqual(tax(await ok(call('erp/bills/' + sold.id, a))), [[18, 3600]])
+    await setProfile(a, { gstin: '' })
   })
 }

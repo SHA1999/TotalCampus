@@ -122,9 +122,9 @@ export async function upload(
   }
 }
 
-// Photos travel as plain bytes, with the same session as every other request.
-async function photo(path: string, token: string, body?: Blob) {
-  const response = await reach(apiUrl('photos/' + path), {
+// Pictures travel as plain bytes, with the same session as every other request.
+async function picture(path: string, token: string, body?: Blob) {
+  const response = await reach(apiUrl(path), {
     method: body ? 'POST' : 'GET',
     cache: 'no-store',
     headers: {
@@ -136,9 +136,15 @@ async function photo(path: string, token: string, body?: Blob) {
   })
   if (response.ok) return response
   const info = await response.json().catch(() => null)
-  throw Error(info?.message || 'The photo could not be saved or opened. Try again.')
+  throw Error(info?.message || 'The picture could not be saved or opened. Try again.')
 }
-export const openPhoto = async (id: string, token: string) => (await photo(id, token)).blob()
+export const openPhoto = async (id: string, token: string) =>
+  (await picture('photos/' + id, token)).blob()
 export const sendPhoto = async (who: string, token: string, file: Blob) => {
-  await photo(who, token, file)
+  await picture('photos/' + who, token, file)
+}
+export const openLogo = async (id: string, token: string) =>
+  (await picture('school/logo/' + id, token)).blob()
+export const sendLogo = async (token: string, file: Blob) => {
+  await picture('school/logo', token, file)
 }

@@ -34,6 +34,7 @@
     "./features/files/files": "./src/features/files/files.ts",
     "./features/payments/usePayment": "./src/features/payments/usePayment.ts",
     "./features/work/useAnswers": "./src/features/work/useAnswers.ts",
+    "./features/forms/usePrint": "./src/features/forms/usePrint.ts",
     "./features/photos/links": "./src/features/photos/links.ts",
     "./features/photos/usePhoto": "./src/features/photos/usePhoto.ts",
     "./features/records/useRecords": "./src/features/records/useRecords.ts"

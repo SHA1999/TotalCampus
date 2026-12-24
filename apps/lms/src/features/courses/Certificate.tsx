@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import type { CourseCertificate as Award } from '@campus/contracts'
+import { SchoolLogo } from '@campus/workspace/features/forms/Letterhead'
+import { usePrint } from '@campus/workspace/features/forms/usePrint'
 import { pretty } from '@campus/workspace/lib/format'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 
@@ -12,14 +13,11 @@ export function Certificate({
   done,
 }: Award & { done: () => void }) {
   const school = useWorkspace().data.name
-  useEffect(() => {
-    window.addEventListener('afterprint', done, { once: true })
-    window.print()
-    return () => window.removeEventListener('afterprint', done)
-  }, [])
+  usePrint(done)
   return createPortal(
     <section className="receipt-sheet" aria-label="Printable certificate">
       <article className="lms-certificate">
+        <SchoolLogo />
         <p>{school}</p>
         <h1>Certificate of completion</h1>
         <p>This is to certify that</p>

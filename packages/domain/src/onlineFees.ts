@@ -534,8 +534,12 @@ export async function feeReport(tx: Tx, input: unknown): Promise<FeeReport> {
     await tx.execute(sql`SELECT coalesce(sum(amount),0)::float8 AS refunds FROM campus.payment_refunds
       WHERE status<>'Failed' AND (created AT TIME ZONE 'Asia/Kolkata')::date BETWEEN ${from}::date AND ${to}::date`)
   ).rows
+  const { rows: gst } =
+    await tx.execute(sql`SELECT i.gst AS rate,count(DISTINCT b.id)::int AS bills,sum(i.amount)::float8 AS amount,sum(i.tax)::float8 AS tax
+      FROM campus.fee_bill_items i JOIN campus.fee_bills b ON (b.school_id,b.id)=(i.school_id,i.bill_id)
+      WHERE i.tax>0 AND b.cancel_entry IS NULL AND b.issued BETWEEN ${from}::date AND ${to}::date GROUP BY 1 ORDER BY 1`)
   const { rows: defaulters } = await tx.execute(sql`SELECT s.id AS "studentId",s.name AS student,
-    'TC-'||lpad(x.admission_no::text,greatest(4,length(x.admission_no::text)),'0') AS "admissionNo",
+    campus.admission_label(x.admission_no,s.own_admission_no) AS "admissionNo",
     (SELECT a.grade FROM campus.annual_enrolments a WHERE (a.school_id,a.student_id)=(s.school_id,s.id)
       ORDER BY a.active DESC,a.year DESC,a.created DESC LIMIT 1) AS grade,
     coalesce(g.name,'') AS guardian,coalesce(g.phone,'') AS phone,
@@ -555,6 +559,7 @@ export async function feeReport(tx: Tx, input: unknown): Promise<FeeReport> {
     days,
     receipts,
     refunds: Number(refunds),
+    gst,
     defaulters,
     orders: await paymentOrders(tx),
   } as unknown as FeeReport

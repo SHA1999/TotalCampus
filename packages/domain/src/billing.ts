@@ -3,6 +3,7 @@ import {
   billQuery,
   feePlanCommand,
   feePlanStatus,
+  gstInside,
   id as validId,
   issueBills,
   reversalCommand,
@@ -14,11 +15,13 @@ import {
 import { sql, type Tx } from '@campus/database'
 import { invalid, missing, Problem, requireAccess } from './base'
 import { conflict } from './conflict'
+import { schoolProfile } from './schoolProfile'
 import {
   bank,
   checkPostingDate,
   concessions,
   digest,
+  gstPayable,
   lockLedger,
   post,
   receivable,
@@ -32,14 +35,14 @@ import {
 // before PostgreSQL has gathered statistics on the new rows.
 export const billRows = (today: string) => sql`
   SELECT b.bill_id AS id,e.voucher,s.name AS student,
-    'TC-'||lpad(x.admission_no::text,greatest(4,length(x.admission_no::text)),'0') AS "admissionNo",
+    campus.admission_label(x.admission_no,s.own_admission_no) AS "admissionNo",
     a.grade,b.label,b.issued::text,b.due::text,b.amount::float8,b.paid::float8,b.conceded::float8,b.outstanding::float8,
     CASE WHEN b.cancelled THEN 'Cancelled' WHEN b.outstanding=0 THEN 'Paid'
       WHEN b.due<${today}::date THEN 'Overdue' WHEN b.outstanding<b.amount THEN 'Part paid' ELSE 'Unpaid' END AS status,
     b.admission_id IS NOT NULL AS admission,b.entry_id,b.student_id,e.number
   FROM campus.fee_balances b
   CROSS JOIN LATERAL (SELECT voucher,number FROM campus.journal_entries e WHERE (e.school_id,e.id)=(b.school_id,b.entry_id) OFFSET 0) e
-  CROSS JOIN LATERAL (SELECT name,origin_enrolment_id FROM campus.students s WHERE (s.school_id,s.id)=(b.school_id,b.student_id) OFFSET 0) s
+  CROSS JOIN LATERAL (SELECT name,own_admission_no,origin_enrolment_id FROM campus.students s WHERE (s.school_id,s.id)=(b.school_id,b.student_id) OFFSET 0) s
   CROSS JOIN LATERAL (SELECT admission_no FROM campus.enrolments x WHERE (x.school_id,x.id)=(b.school_id,s.origin_enrolment_id) OFFSET 0) x
   CROSS JOIN LATERAL (SELECT grade FROM campus.annual_enrolments a WHERE (a.school_id,a.id)=(b.school_id,b.enrolment_id) OFFSET 0) a`
 
@@ -51,7 +54,7 @@ export async function billing(tx: Tx, input: unknown): Promise<Billing> {
   const { rows: plans } = await tx.execute(sql`SELECT p.id,p.year,p.grade,p.name,p.active,p.version,
       (SELECT sum(i.amount)::float8 FROM campus.fee_plan_items i WHERE (i.school_id,i.plan_id)=(p.school_id,p.id)) AS total,
       (SELECT count(*)::int FROM campus.annual_enrolments a WHERE a.active AND (a.school_id,a.year,a.grade)=(p.school_id,p.year,p.grade)) AS students,
-      (SELECT jsonb_agg(jsonb_build_object('name',i.name,'account',i.account,'amount',i.amount,'goods',
+      (SELECT jsonb_agg(jsonb_build_object('name',i.name,'account',i.account,'amount',i.amount,'gst',i.gst,'goods',
           (SELECT coalesce(jsonb_agg(jsonb_build_object('productId',g.product_id,'name',k.name,'quantity',g.quantity) ORDER BY k.name),'[]')
             FROM campus.fee_plan_goods g JOIN campus.sale_products k ON (k.school_id,k.id)=(g.school_id,g.product_id)
             WHERE (g.school_id,g.plan_id,g.item_line)=(i.school_id,i.plan_id,i.line))) ORDER BY i.line)
@@ -136,7 +139,7 @@ export async function billDetail(tx: Tx, key: string): Promise<BillDetail> {
   const { entry_id, student_id, number, ...bill } = await readBill(tx, id)
   const [school] = (await tx.execute(sql`SELECT name FROM campus.schools`)).rows
   const { rows: items } = await tx.execute(
-    sql`SELECT name,amount::float8 FROM campus.fee_bill_items WHERE bill_id=${id} ORDER BY line`,
+    sql`SELECT name,amount::float8,gst,tax::float8 FROM campus.fee_bill_items WHERE bill_id=${id} ORDER BY line`,
   )
   const { rows: payments } =
     await tx.execute(sql`SELECT p.id,e.voucher,CASE WHEN p.receipt_id IS NOT NULL THEN e.voucher END AS receipt,
@@ -183,7 +186,7 @@ export async function addFeePlan(tx: Tx, input: unknown) {
   if (!added.rowCount) {
     const [old] = (
       await tx.execute(sql`SELECT p.year,p.grade,p.name,p.late_fee,p.late_after,
-        (SELECT jsonb_agg(jsonb_build_array(i.name,i.account,i.amount,
+        (SELECT jsonb_agg(jsonb_build_array(i.name,i.account,i.amount,i.gst,
           (SELECT coalesce(jsonb_agg(jsonb_build_array(g.product_id,g.quantity) ORDER BY g.product_id),'[]') FROM campus.fee_plan_goods g
             WHERE (g.school_id,g.plan_id,g.item_line)=(i.school_id,i.plan_id,i.line))) ORDER BY i.line)
         FROM campus.fee_plan_items i WHERE (i.school_id,i.plan_id)=(p.school_id,p.id)) AS items,
@@ -197,6 +200,7 @@ export async function addFeePlan(tx: Tx, input: unknown) {
       item.name,
       item.account,
       item.amount,
+      item.gst,
       item.goods
         .map((x) => [x.productId, x.quantity] as const)
         .sort(([x], [y]) => (x < y ? -1 : 1)),
@@ -217,9 +221,9 @@ export async function addFeePlan(tx: Tx, input: unknown) {
     return { id: c.id }
   }
   const items = JSON.stringify(c.items.map((item, i) => ({ ...item, line: i + 1 })))
-  await tx.execute(sql`INSERT INTO campus.fee_plan_items(school_id,plan_id,line,name,account,amount)
-    SELECT campus.school_ctx(),${c.id}::uuid,x.line,x.name,x.account,x.amount
-    FROM jsonb_to_recordset(${items}::jsonb) x(line smallint,name text,account text,amount int)`)
+  await tx.execute(sql`INSERT INTO campus.fee_plan_items(school_id,plan_id,line,name,account,amount,gst)
+    SELECT campus.school_ctx(),${c.id}::uuid,x.line,x.name,x.account,x.amount,x.gst
+    FROM jsonb_to_recordset(${items}::jsonb) x(line smallint,name text,account text,amount int,gst smallint)`)
   if (goods.length)
     await tx.execute(sql`INSERT INTO campus.fee_plan_goods(school_id,plan_id,item_line,product_id,quantity)
       SELECT campus.school_ctx(),${c.id}::uuid,x.line,x."productId",x.quantity
@@ -246,7 +250,8 @@ export async function changeFeePlan(tx: Tx, key: string, input: unknown) {
   return { id }
 }
 
-type Charge = { name: string; account: string; amount: number }
+// The amount includes GST at the rate given, if any.
+type Charge = { name: string; account: string; amount: number; gst?: number }
 // Uniforms or books that come with a bill. The size is empty until it is chosen.
 export type Goods = { productId: string; itemId?: string; quantity: number }
 
@@ -294,6 +299,8 @@ export async function chargeStudents(
 ) {
   if (c.due < c.posted) throw invalid('The due date cannot be before the bill date.')
   await checkPostingDate(tx, c.posted)
+  // Without a GST number the school may not charge the tax, so it keeps the whole amount.
+  const { gstin } = await schoolProfile(tx)
   const n = await reserveNumbers(tx, 'Fee bill', c.posted, c.pupils.length)
   const rows = c.pupils.map((pupil, i) => ({
     number: n.first + i,
@@ -302,7 +309,10 @@ export async function chargeStudents(
     bill: randomUUID(),
     entry: randomUUID(),
     amount: pupil.items.reduce((sum, item) => sum + item.amount, 0),
-    items: pupil.items.map((item, line) => ({ ...item, line: line + 1 })),
+    items: pupil.items.map((item, line) => {
+      const gst = gstin ? (item.gst ?? 0) : 0
+      return { ...item, gst, tax: gstInside(item.amount, gst), line: line + 1 }
+    }),
     late: pupil.lateFor ?? null,
     goods: (pupil.goods ?? []).map((x, line) => ({
       id: randomUUID(),
@@ -321,18 +331,20 @@ export async function chargeStudents(
       campus.user_ctx(),${c.requestId},${c.hash})`)
   const batch = sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
     x(number int,student uuid,enrolment uuid,bill uuid,entry uuid,amount bigint,items jsonb,late uuid)`
-  const charges = sql`${batch} CROSS JOIN LATERAL jsonb_to_recordset(x.items) y(line smallint,name text,account text,amount bigint)`
+  const charges = sql`${batch} CROSS JOIN LATERAL jsonb_to_recordset(x.items) y(line smallint,name text,account text,amount bigint,gst smallint,tax bigint)`
   await tx.execute(sql`INSERT INTO campus.journal_entries(school_id,id,series,number,year,posted,kind,memo,actor)
     SELECT campus.school_ctx(),x.entry,${n.series},x.number,${n.year}::int,${c.posted}::date,'Fee bill',
       ${c.memo},campus.user_ctx() FROM ${batch}`)
   await tx.execute(sql`INSERT INTO campus.journal_lines(school_id,entry_id,line,account,student_id,debit,credit)
     SELECT campus.school_ctx(),x.entry,1,${receivable},x.student,x.amount,0::bigint FROM ${batch}
-    UNION ALL SELECT campus.school_ctx(),x.entry,y.line+1,y.account,NULL::uuid,0::bigint,y.amount FROM ${charges}`)
+    UNION ALL SELECT campus.school_ctx(),x.entry,y.line+1,y.account,NULL::uuid,0::bigint,y.amount-y.tax FROM ${charges}
+    UNION ALL SELECT campus.school_ctx(),x.entry,max(y.line)+2,${gstPayable},NULL::uuid,0::bigint,sum(y.tax)::bigint FROM ${charges}
+      GROUP BY x.entry HAVING sum(y.tax)>0`)
   await tx.execute(sql`INSERT INTO campus.fee_bills(school_id,id,student_id,enrolment_id,plan_id,service,schedule_id,label,issued,due,amount,entry_id,late_for)
     SELECT campus.school_ctx(),x.bill,x.student,x.enrolment,${planId}::uuid,${service}::text,${schedule}::uuid,${c.label},
       ${c.posted}::date,${c.due}::date,x.amount,x.entry,x.late FROM ${batch}`)
-  await tx.execute(sql`INSERT INTO campus.fee_bill_items(school_id,bill_id,line,name,account,amount)
-    SELECT campus.school_ctx(),x.bill,y.line,y.name,y.account,y.amount FROM ${charges}`)
+  await tx.execute(sql`INSERT INTO campus.fee_bill_items(school_id,bill_id,line,name,account,amount,gst,tax)
+    SELECT campus.school_ctx(),x.bill,y.line,y.name,y.account,y.amount,CASE WHEN y.tax>0 THEN y.gst ELSE 0 END,y.tax FROM ${charges}`)
   const goods = rows.flatMap((row) => row.goods.map((x) => ({ ...x, bill: row.bill })))
   if (goods.length)
     await tx.execute(sql`INSERT INTO campus.fee_bill_goods(school_id,id,bill_id,line,product_id,item_id,quantity)
@@ -367,7 +379,7 @@ export async function issuePlan(tx: Tx, key: string, input: unknown) {
   if (!plan) throw missing()
   if (!plan.active) throw new Problem(409, 'This fee plan is archived.')
   const { rows: items } =
-    await tx.execute(sql`SELECT i.line,i.name,i.account,i.amount,a.active FROM campus.fee_plan_items i
+    await tx.execute(sql`SELECT i.line,i.name,i.account,i.amount,i.gst,a.active FROM campus.fee_plan_items i
       JOIN campus.accounts a ON (a.school_id,a.code)=(i.school_id,i.account) WHERE i.plan_id=${planId} ORDER BY i.line`)
   if (items.some((item) => !item.active))
     throw new Problem(409, 'An income account in this plan is inactive.')
@@ -387,6 +399,7 @@ export async function issuePlan(tx: Tx, key: string, input: unknown) {
     .map((item) => ({
       name: String(item.name),
       account: String(item.account),
+      gst: Number(item.gst),
       amount: part
         ? instalmentShare(
             Number(item.amount),

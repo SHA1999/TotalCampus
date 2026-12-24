@@ -8,7 +8,7 @@ import {
 import { denied, member, requireAccess } from './base'
 
 type SQL = ReturnType<typeof sql>
-const admissionNo = sql`'TC-'||lpad(x.admission_no::text,greatest(4,length(x.admission_no::text)),'0')`
+const admissionNo = sql`campus.admission_label(x.admission_no,s.own_admission_no)`
 const current = sql`campus.annual_enrolments a JOIN campus.students s ON (s.school_id,s.id)=(a.school_id,a.student_id)
   JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)
   JOIN campus.courses c ON (c.school_id,c.grade)=(a.school_id,a.grade)

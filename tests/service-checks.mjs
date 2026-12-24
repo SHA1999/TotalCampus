@@ -125,7 +125,9 @@ export async function serviceTests({ t, call, a, b, db, scoped, sql }) {
       assert.equal(bills.length, 1)
       assert.equal(bills[0].amount, 150_000)
       const detail = await ok(call('erp/bills/' + bills[0].id, token))
-      assert.deepEqual(detail.items, [{ name: 'Bus: North route', amount: 150_000 }])
+      assert.deepEqual(detail.items, [
+        { name: 'Bus: North route', amount: 150_000, gst: 0, tax: 0 },
+      ])
       // A cancelled bill can be issued again, and a changed fee applies to new bills only.
       const reason = { requestId: randomUUID(), reason: 'Wrong fee' }
       await ok(call(`erp/bills/${bills[0].id}/cancel`, token, reason))

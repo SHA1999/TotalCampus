@@ -3,13 +3,25 @@ import { sql, type Tx } from '@campus/database'
 import {
   classNumbers,
   employeeCommand,
+  classTitle,
+  bloodGroups,
+  categories,
+  genders,
+  importColumns,
   importCommand,
+  nextRoll,
+  ownAdmissionNo,
   type EmployeeCommand,
   type ImportResult,
+  type StudentDetails,
 } from '@campus/contracts'
 import { preschoolFrom } from './capture'
 import { denied, member, Problem } from './base'
+import { placeStudent } from './academics'
+import { fiscalYear, schoolToday } from './ledger'
 import { admitFamily, type Admission } from './onlineAdmissions'
+import { schoolProfile } from './schoolProfile'
+import { addStudentDetails } from './studentRecords'
 import { saveEmployee } from './staff'
 
 // Row IDs come from the request, so sending the same import again saves nothing new.
@@ -36,14 +48,155 @@ export function csvDate(value: string) {
     : ''
 }
 
+// What the school office may add to each student in the file.
+type Office = {
+  own: string | null
+  place: { sectionId: string; roll: number } | null
+  details: StudentDetails
+}
+type StudentRow = Admission & { office?: Office }
 type Checked<T> = { rows: { row: number; value: T }[]; errors: ImportResult['errors'] }
 
-async function checkStudents(tx: Tx, input: Record<string, string>[], request: string) {
+// The class written in a row, or nothing. Preschool classes are below zero.
+function gradeOf(raw: Record<string, string>) {
+  const written = get(raw, 'grade').replace(/^class\s*/i, '')
+  const number = Number(written)
+  return number > 0 && classNumbers.includes(number) ? number : preschoolFrom(written)
+}
+const squash = (text: string) => text.toLowerCase().replace(/\s+/g, '')
+
+// Reads the office columns of one row at a time, and keeps count of seats, rolls and numbers in the file.
+async function officeReader(tx: Tx, allowed: boolean, input: Record<string, string>[]) {
+  const written = (raw: Record<string, string>) =>
+    importColumns.office.some((column) => column !== 'address' && get(raw, column))
+  const used = input.some(written)
+  const { ownAdmissionNumbers } = await schoolProfile(tx)
+  const year = fiscalYear(await schoolToday(tx))
+  const sections = new Map<
+    string,
+    { id: string; name: string; capacity: number; rolls: Set<number>; seats: number }
+  >()
+  const taken = new Set<string>()
+  if (used && allowed) {
+    const { rows } =
+      await tx.execute(sql`SELECT s.id,s.grade,s.name,s.capacity,coalesce(array_agg(p.roll) FILTER(WHERE p.roll IS NOT NULL),'{}') AS rolls
+        FROM campus.sections s LEFT JOIN campus.placements p ON (p.school_id,p.section_id)=(s.school_id,s.id)
+        WHERE s.year=${year} GROUP BY s.school_id,s.id`)
+    for (const s of rows) {
+      const rolls = (s.rolls as number[]).map(Number)
+      sections.set(`${s.grade}|${squash(String(s.name))}`, {
+        id: String(s.id),
+        name: String(s.name),
+        capacity: Number(s.capacity),
+        rolls: new Set(rolls),
+        seats: rolls.length,
+      })
+    }
+    const own = input.map((raw) => get(raw, 'admissionNo').toUpperCase()).filter(Boolean)
+    const found = await tx.execute(
+      sql`SELECT own_admission_no FROM campus.students WHERE own_admission_no=ANY(${sql.param(own)}::text[])`,
+    )
+    for (const s of found.rows) taken.add(String(s.own_admission_no))
+  }
+  // Students with a roll number in the file keep it, whatever order the rows are in.
+  const claimed = new Map<string, Set<number>>()
+  for (const raw of input) {
+    const key = `${gradeOf(raw)}|${squash(get(raw, 'section'))}`
+    const roll = Number(get(raw, 'roll'))
+    if (!roll) continue
+    if (!claimed.has(key)) claimed.set(key, new Set())
+    claimed.get(key)!.add(roll)
+  }
+  const numbers = new Set<string>()
+
+  return (raw: Record<string, string>, grade: number, problems: string[]): Office | undefined => {
+    if (!allowed) {
+      if (written(raw))
+        problems.push(
+          'only an ERP administrator can import admission numbers, sections and student details',
+        )
+      return
+    }
+    const pick = <T extends string>(
+      column: string,
+      list: readonly T[],
+      message: string,
+    ): T | '' => {
+      const value = get(raw, column)
+      const match = list.find((x) => x.toLowerCase() === value.toLowerCase())
+      if (value && !match) problems.push(message)
+      return match ?? ''
+    }
+    const gender = pick('gender', genders, 'gender must be Female, Male or Other')
+    const details = {
+      gender,
+      bloodGroup: pick('bloodGroup', bloodGroups, 'blood group must be like A+ or O-'),
+      address: get(raw, 'address'),
+      category: pick('category', categories, `category must be ${categories.join(', ')}`),
+      medicalNotes: get(raw, 'medicalNotes'),
+    }
+
+    let own: string | null = null
+    const number = get(raw, 'admissionNo')
+    if (number) {
+      const parsed = ownAdmissionNo.safeParse(number)
+      if (!ownAdmissionNumbers)
+        problems.push('the school’s own admission numbers are turned off under School profile')
+      else if (!parsed.success)
+        problems.push(
+          'admission number can have up to 20 letters, digits, / . or - and cannot look like TC-0001',
+        )
+      else if (taken.has(parsed.data))
+        problems.push(`another student has admission number ${parsed.data}`)
+      else if (numbers.has(parsed.data)) problems.push('admission number repeats in the file')
+      else own = parsed.data
+      if (parsed.success) numbers.add(parsed.data)
+    }
+
+    const wanted = get(raw, 'section')
+    const rollText = get(raw, 'roll')
+    let place: Office['place'] = null
+    if (!wanted && rollText) problems.push('a roll number needs a section')
+    if (wanted && grade) {
+      const key = `${grade}|${squash(wanted)}`
+      const section = sections.get(key)
+      const roll = Number(rollText)
+      if (!section)
+        problems.push(
+          `${classTitle(grade)} has no section ${wanted} this academic year; create it first`,
+        )
+      else if (rollText && (!Number.isInteger(roll) || roll < 1 || roll > 999))
+        problems.push('roll number must be a whole number from 1 to 999')
+      else if (rollText && section.rolls.has(roll))
+        problems.push(`roll number ${roll} is already used in section ${section.name}`)
+      else if (section.seats >= section.capacity)
+        problems.push(`section ${section.name} has only ${section.capacity} seats`)
+      else {
+        const free = roll || nextRoll(new Set([...section.rolls, ...(claimed.get(key) ?? [])]))
+        if (!free) problems.push(`section ${section.name} has no free roll number`)
+        else {
+          section.rolls.add(free)
+          section.seats++
+          place = { sectionId: section.id, roll: free }
+        }
+      }
+    }
+    return { own, place, details }
+  }
+}
+
+async function checkStudents(
+  tx: Tx,
+  input: Record<string, string>[],
+  request: string,
+  office: boolean,
+) {
+  const readOffice = await officeReader(tx, office, input)
   const [{ today, year }] = (
     await tx.execute(sql`SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text AS today,
       extract(year FROM now() AT TIME ZONE 'Asia/Kolkata')::int AS year`)
   ).rows
-  const out: Checked<Admission> = { rows: [], errors: [] }
+  const out: Checked<StudentRow> = { rows: [], errors: [] }
   const seen = new Set<string>()
   for (const [i, raw] of input.entries()) {
     const row = i + 2 // The header is line 1 of the file.
@@ -51,9 +204,7 @@ async function checkStudents(tx: Tx, input: Record<string, string>[], request: s
     const student = get(raw, 'student') || get(raw, 'name')
     const guardian = get(raw, 'guardian')
     const birthDate = csvDate(get(raw, 'birthDate') || get(raw, 'dob'))
-    const written = get(raw, 'grade').replace(/^class\s*/i, '')
-    const number = Number(written)
-    const grade = number > 0 && classNumbers.includes(number) ? number : preschoolFrom(written)
+    const grade = gradeOf(raw)
     const phone = get(raw, 'phone')
       .replace(/[\s-]/g, '')
       .replace(/^(\+91|0)/, '')
@@ -64,6 +215,8 @@ async function checkStudents(tx: Tx, input: Record<string, string>[], request: s
     if (!grade) problems.push('class must be Playgroup, Nursery, LKG, UKG or 1 to 12')
     if (!/^[6-9]\d{9}$/.test(phone)) problems.push('phone must be a 10 digit mobile number')
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problems.push('email is not valid')
+    if (get(raw, 'address').length > 300) problems.push('address must be under 300 characters')
+    const extra = readOffice(raw, grade || 0, problems)
     const key = `${student.toLowerCase()}|${birthDate}`
     if (!problems.length && seen.has(key))
       problems.push('the same student appears earlier in the file')
@@ -88,6 +241,7 @@ async function checkStudents(tx: Tx, input: Record<string, string>[], request: s
         academicYear: String(year),
         note: 'Imported from a student list',
         source: 'Walk-in',
+        office: extra,
       },
     })
   }
@@ -142,6 +296,19 @@ async function checkStaff(tx: Tx, input: Record<string, string>[], request: stri
   return out
 }
 
+async function saveStudent(tx: Tx, { office, ...family }: StudentRow) {
+  const student = await admitFamily(tx, family)
+  if (!student || !office) return
+  await addStudentDetails(tx, student, office.details, office.own)
+  if (!office.place) return
+  const [annual] = (
+    await tx.execute(
+      sql`SELECT id FROM campus.annual_enrolments WHERE student_id=${student} AND active`,
+    )
+  ).rows
+  await placeStudent(tx, String(annual.id), { ...office.place, version: 0 })
+}
+
 export async function importRecords(tx: Tx, input: unknown): Promise<ImportResult> {
   const c = importCommand.parse(input)
   const { permissions: p } = await member(tx)
@@ -158,7 +325,7 @@ export async function importRecords(tx: Tx, input: unknown): Promise<ImportResul
   }
   const checked =
     c.kind === 'students'
-      ? await checkStudents(tx, c.rows, c.requestId)
+      ? await checkStudents(tx, c.rows, c.requestId, p.manageAcademics)
       : await checkStaff(tx, c.rows, c.requestId)
   const result = {
     total: c.rows.length,
@@ -170,7 +337,7 @@ export async function importRecords(tx: Tx, input: unknown): Promise<ImportResul
   if (result.errors.length)
     throw new Problem(400, 'Fix the rows with errors, or remove them, before importing.')
   for (const r of checked.rows) {
-    if (c.kind === 'students') await admitFamily(tx, r.value as Admission)
+    if (c.kind === 'students') await saveStudent(tx, r.value as StudentRow)
     else await saveEmployee(tx, r.value)
   }
   return { ...result, saved: checked.rows.length }

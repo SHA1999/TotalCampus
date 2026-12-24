@@ -108,7 +108,7 @@ export default function schoolDayUseCases(useCase) {
     await confirm.getByRole('button', { name: 'Cancel' }).click()
     await press('Save attendance')
     await button('Open register for ' + section).waitFor()
-    await page.getByText('1 of 2 sections marked').waitFor()
+    await page.getByText('1 of 3 sections marked').waitFor()
   })
 
   useCase('SD-07', 'Check each student’s attendance percentage', async ({ openTab }) => {

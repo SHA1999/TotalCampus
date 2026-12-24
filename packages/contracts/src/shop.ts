@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { paymentMethods, type FeeBill } from './finance'
+import { gstRate, paymentMethods, type FeeBill } from './finance'
 
 export const productKinds = ['Uniform', 'Book', 'Other'] as const
 export type ProductKind = (typeof productKinds)[number]
@@ -21,6 +21,7 @@ export const productCommand = z.strictObject({
   name: z.string().trim().min(2).max(60),
   kind: z.enum(productKinds),
   active: z.boolean(),
+  gst: gstRate,
   version: z.number().int().nonnegative(),
   sizes: z
     .array(
@@ -103,6 +104,7 @@ export type Product = {
   name: string
   kind: ProductKind
   active: boolean
+  gst: number
   version: number
   sizes: ProductSize[]
 }

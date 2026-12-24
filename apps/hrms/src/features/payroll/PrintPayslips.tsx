@@ -1,8 +1,8 @@
 'use client'
-import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import type { Payslip } from '@campus/contracts'
 import { Letterhead } from '@campus/workspace/features/forms/Letterhead'
+import { usePrint } from '@campus/workspace/features/forms/usePrint'
 import { exactMoney } from '@campus/workspace/lib/format'
 import './payslips.css'
 
@@ -14,11 +14,7 @@ export const monthLabel = (month: string) =>
   })
 
 export function PrintPayslips({ slips, done }: { slips: Payslip[]; done: () => void }) {
-  useEffect(() => {
-    window.addEventListener('afterprint', done, { once: true })
-    window.print()
-    return () => window.removeEventListener('afterprint', done)
-  }, [])
+  usePrint(done)
   return createPortal(
     <section className="receipt-sheet" aria-label="Printable payslips">
       {slips.map((s) => (
