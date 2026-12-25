@@ -4,6 +4,7 @@ import {
   driverBuses,
   endTrip,
   familyBus,
+  familyBuses,
   moveBus,
   passStops,
   placeSchool,
@@ -19,6 +20,9 @@ export class BusesController {
     @Param('id') id: string,
   ) {
     return run(auth, (tx) => familyBus(tx, id))
+  }
+  @Get('portal/buses') familyAll(@Headers('authorization') auth: string) {
+    return run(auth, familyBuses)
   }
   @Get('transport/buses') all(@Headers('authorization') auth: string) {
     return run(auth, buses)

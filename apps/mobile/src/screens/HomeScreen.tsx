@@ -1,20 +1,35 @@
-import { useState, type ReactNode } from 'react'
 import { StyleSheet, View as Box } from 'react-native'
-import { ArrowRight, ChevronDown } from './glyphs'
+import { ArrowRight } from './glyphs'
 import { Events } from './Events'
 import { useIsFocused } from '@react-navigation/native'
-import type { FamilyBus, FamilyInbox, Learning, Messages } from '@campus/contracts'
+import type {
+  FamilyBill,
+  FamilyBills,
+  FamilyBuses,
+  FamilyInbox,
+  FamilyToday,
+  Learning,
+  Messages,
+} from '@campus/contracts'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { count, lectureState, nextLabel, useNow, waiting } from '@campus/workspace/lib/lectures'
 import { color } from '../theme'
 import { alertIcon, useOpenAlert } from './AlertsScreen'
 import { usePolled } from './bus/poll'
 import { liveWords } from './bus/words'
-import { busPath } from './SchoolScreens'
-import { Heading, Note, Press, TextButton, Txt } from './basics'
-import { classOf, daysBetween, firstName, shortDay, time, usePhone, type Phone } from './phone'
+import { busesPath, riders } from './SchoolScreens'
+import { Note, Press, TextButton, Txt } from './basics'
+import {
+  classOf,
+  daysBetween,
+  firstName,
+  placeOf,
+  shortDay,
+  time,
+  usePhone,
+  type Phone,
+} from './phone'
 import type { View } from './route'
-import { Sheet } from './Sheet'
 import { useData } from './store'
 import {
   Card,
@@ -54,42 +69,46 @@ const parentShortcuts: Shortcut[] = [
 
 export function HomeScreen() {
   const phone = usePhone()
-  const { child, parent, go } = phone
-  const [choosing, setChoosing] = useState(false)
-  const learning = useData<Learning>('learning/students/' + child.id)
-  const bus = usePolled<FamilyBus>(busPath(child.id), 20, useIsFocused()).data?.bus
-  const about = `Parent of ${firstName(child.name)}, ${classOf(child)}`
-  const several = phone.family.children.length > 1
-  let sub: ReactNode = parent ? about : `${classOf(child)}, ${phone.school}`
-  if (parent && several)
-    sub = (
-      <Press fade onPress={() => setChoosing(true)} style={styles.switch}>
-        <Txt size={14.5} tone={color.mint}>
-          {about}
-        </Txt>
-        <ChevronDown size={16} color={color.mint} />
-      </Press>
-    )
+  const { family, child, parent, all, go } = phone
+  const { data: found } = usePolled<FamilyBuses>(busesPath, 20, useIsFocused())
+  const live = found?.buses.filter((x) => x.trip && (all || x.children.includes(child.id))) ?? []
+  const children = family.children.filter((x) => x.active)
   return (
     <Screen
       home
+      perChild
       title={'Hello ' + firstName(phone.person)}
-      sub={sub}
+      sub={
+        all
+          ? phone.school
+          : parent
+            ? `Parent of ${firstName(child.name)}, ${placeOf(child)}`
+            : `${classOf(child)}, ${phone.school}`
+      }
       lead={
-        bus?.trip ? (
+        live.length ? (
           <Lead
             icon="bus"
-            small="School bus, live"
-            big={liveWords(bus).title}
-            open={() => go('bus')}
+            small={
+              live.length > 1
+                ? 'School buses, live'
+                : all
+                  ? riders(children, live[0]) + ', live'
+                  : 'School bus, live'
+            }
+            big={live.length > 1 ? `${live.length} on the road` : liveWords(live[0]).title}
+            open={() => go('bus', live.length > 1 ? undefined : live[0].children[0])}
           />
+        ) : all ? (
+          <FamilyFeesLead />
         ) : parent ? (
           <FeesLead phone={phone} />
         ) : (
-          <ClassLead data={learning.data} />
+          <StudentLead />
         )
       }
     >
+      {all && <Children buses={live} />}
       <Card title="My school">
         <Box style={styles.grid}>
           {(parent ? parentShortcuts : studentShortcuts).map((x) => {
@@ -124,39 +143,141 @@ export function HomeScreen() {
         </Box>
       </Card>
       <Events />
-      {!learning.data ? (
-        <Pending error={learning.error} reload={learning.reload} />
-      ) : parent ? (
-        <ChildToday learning={learning.data} />
-      ) : (
-        <DueSoon learning={learning.data} />
-      )}
-      {choosing && (
-        <Sheet label="Choose a child" close={() => setChoosing(false)}>
-          {(dismiss) => (
-            <>
-              <Heading size={22} weight={800}>
-                Choose a child
-              </Heading>
-              <List>
-                {phone.family.children.map((x) => (
-                  <Row
-                    key={x.id}
-                    start={<Initial name={x.name} />}
-                    title={x.name}
-                    sub={x.active ? classOf(x) : 'Left the school'}
-                    end={x.id === child.id ? <Pill>Showing</Pill> : undefined}
-                    open={() =>
-                      x.id === child.id ? dismiss() : dismiss(() => phone.choose(x.id, 'home'))
-                    }
-                  />
-                ))}
-              </List>
-            </>
-          )}
-        </Sheet>
-      )}
+      {!all && <OneChild />}
     </Screen>
+  )
+}
+
+function OneChild() {
+  const { child, parent } = usePhone()
+  const { data, error, reload } = useData<Learning>('learning/students/' + child.id)
+  if (!data) return <Pending error={error} reload={reload} />
+  return parent ? <ChildToday learning={data} /> : <DueSoon learning={data} />
+}
+function StudentLead() {
+  const { child } = usePhone()
+  return <ClassLead data={useData<Learning>('learning/students/' + child.id).data} />
+}
+
+// A card for every child: at school or not, what is due, and where the bus is.
+function Children({ buses }: { buses: FamilyBuses['buses'] }) {
+  const { family, choose, go } = usePhone()
+  const { data, error, reload } = useData<FamilyToday>('portal/today')
+  const inbox = useData<FamilyInbox>('portal/notifications')
+  const messages = useData<Messages>('messages')
+  const alerts = useOpenAlert()
+  if (!data) return <Pending error={error} reload={reload} />
+  const notice = inbox.data?.notifications.find((x) => !x.read && x.event === 'Notice')
+  return (
+    <>
+      {family.children.map((child) => {
+        const now = data.children.find((x) => x.id === child.id)
+        if (!now) return null
+        const { work, waiting, paper } = now
+        const bus = buses.find((x) => x.children.includes(child.id))
+        const message = messages.data?.threads.find((x) => x.unread && x.studentId === child.id)
+        const alert = inbox.data?.notifications.find(
+          (x) =>
+            !x.read &&
+            x.studentId === child.id &&
+            // Notices are for the whole family. Messages have a line of their own, and what is
+            // left to pay for all children is at the top.
+            !['Message', 'Notice', 'Fee due'].includes(x.event),
+        )
+        const soon = paper && daysBetween(data.today, paper.held) < 8 && paper
+        const [tone, text] = markOf(now.attendance)
+        return (
+          <Card
+            key={child.id}
+            label={firstName(child.name) + ' today'}
+            style={{ paddingVertical: 12 }}
+          >
+            <List>
+              <Row
+                start={<Initial name={child.name} />}
+                title={firstName(child.name)}
+                sub={placeOf(child)}
+                end={<Pill tone={tone}>{text}</Pill>}
+                open={() => choose(child.id, 'home')}
+              />
+              {bus && (
+                <Row
+                  start={<Icon name="bus" />}
+                  title={liveWords(bus).title}
+                  sub={liveWords(bus).sub}
+                  end={<Pill tone="solid">Live</Pill>}
+                  open={() => go('bus', child.id)}
+                />
+              )}
+              {message && (
+                <Row
+                  start={<Icon name="messages" />}
+                  title={'Message from ' + message.staffName}
+                  sub={message.last ?? message.subject}
+                  open={() => go('chat', message.id)}
+                />
+              )}
+              {alert && (
+                <Row
+                  start={<Icon name={alertIcon(alert)} />}
+                  title={alert.subject}
+                  sub={alert.body}
+                  open={() => alerts.open(alert)}
+                />
+              )}
+              {work && (
+                <Row
+                  start={<Icon name={work.kind === 'Quiz' ? 'quiz' : 'homework'} />}
+                  title={waiting > 1 ? count(waiting, 'piece') + ' of homework to do' : work.title}
+                  sub={waiting > 1 ? 'First: ' + work.title : work.subject}
+                  end={<DuePill work={{ ...work, submitted: null }} today={data.today} />}
+                  open={() => choose(child.id, 'work')}
+                />
+              )}
+              {soon && (
+                <Paper paper={soon} today={data.today} open={() => choose(child.id, 'results')} />
+              )}
+            </List>
+          </Card>
+        )
+      })}
+      {notice && (
+        <Card label="From school" style={{ paddingVertical: 12 }}>
+          <Row
+            start={<Icon name="notices" />}
+            title={notice.subject}
+            sub={notice.body}
+            open={() => alerts.open(notice)}
+          />
+        </Card>
+      )}
+      {alerts.shown}
+    </>
+  )
+}
+
+function Paper({
+  paper,
+  today,
+  open,
+}: {
+  paper: NonNullable<FamilyToday['children'][number]['paper']>
+  today: string
+  open: () => void
+}) {
+  const days = daysBetween(today, paper.held)
+  return (
+    <Row
+      start={<Icon name="timetable" />}
+      title={`${paper.exam}, ${paper.subject}`}
+      sub={`${shortDay(paper.held)}, ${time(paper.starts)}`}
+      end={
+        days < 8 ? (
+          <Pill tone="warn">{days ? 'In ' + count(days, 'day') : 'Today'}</Pill>
+        ) : undefined
+      }
+      open={open}
+    />
   )
 }
 
@@ -215,25 +336,44 @@ function ClassLead({ data }: { data?: Learning }) {
   return <Lead icon="timetable" small={small} big={big} open={() => go('timetable')} />
 }
 
-function FeesLead({ phone: { record, go, today } }: { phone: Phone }) {
-  const open = record.bills.filter((x) => x.outstanding > 0)
-  const due = open.reduce((sum, x) => sum + x.outstanding, 0)
-  const first = open.map((x) => x.due).sort()[0]
-  if (due)
+// What is left to pay for all children together.
+function FamilyFeesLead() {
+  const { go, family } = usePhone()
+  const { data } = useData<FamilyBills>('portal/bills')
+  const bills = data?.flatMap((x) => x.bills) ?? []
+  if (data && !bills.some((x) => x.outstanding > 0))
     return (
       <Lead
         icon="fees"
-        small={(first < today ? 'Fees were due ' : 'Fees due by ') + pretty(first)}
-        big={exactMoney(due)}
+        small={`Fees for ${count(family.children.length, 'child', 'children')}`}
+        big="Nothing to pay"
         open={() => go('fees')}
       />
     )
+  return <FeesDue bills={bills} />
+}
+function FeesLead({ phone: { record, go } }: { phone: Phone }) {
+  if (record.bills.some((x) => x.outstanding > 0)) return <FeesDue bills={record.bills} />
   return (
     <Lead
       icon="attendance"
       small="Attendance this year"
       big={record.percent === null ? 'Not marked yet' : record.percent + '%'}
       open={() => go('attendance')}
+    />
+  )
+}
+function FeesDue({ bills }: { bills: FamilyBill[] }) {
+  const { go, today } = usePhone()
+  const open = bills.filter((x) => x.outstanding > 0)
+  const due = open.reduce((sum, x) => sum + x.outstanding, 0)
+  const first = open.map((x) => x.due).sort()[0]
+  return (
+    <Lead
+      icon="fees"
+      small={first ? (first < today ? 'Fees were due ' : 'Fees due by ') + pretty(first) : 'Fees'}
+      big={first ? exactMoney(due) : '…'}
+      open={() => go('fees')}
     />
   )
 }
@@ -273,6 +413,8 @@ const marks: Record<string, [Tone, string]> = {
   'Half day': ['warn', 'Half day'],
   Leave: ['quiet', 'On leave'],
 }
+const markOf = (status?: string | null) =>
+  status ? marks[status] : (['quiet', 'Not marked yet'] as [Tone, string])
 function ChildToday({ learning }: { learning: Learning }) {
   const { record, today, child, go } = usePhone()
   const inbox = useData<FamilyInbox>('portal/notifications')
@@ -286,7 +428,7 @@ function ChildToday({ learning }: { learning: Learning }) {
   const alert = inbox.data?.notifications.find((x) => !x.read && x.event !== 'Message')
   const paper = record.papers.find((x) => x.held >= today)
   const quiet = !work && !message && !alert && !paper
-  const [tone, text] = mark ? marks[mark.status] : (['quiet', 'Not marked yet'] as const)
+  const [tone, text] = markOf(mark?.status)
   return (
     <Card title={firstName(child.name) + ' today'} aside={<Pill tone={tone}>{text}</Pill>}>
       {quiet ? (
@@ -310,23 +452,7 @@ function ChildToday({ learning }: { learning: Learning }) {
               open={() => go('task', work.id)}
             />
           )}
-          {paper && (
-            <Row
-              start={<Icon name="timetable" />}
-              title={`${paper.exam}, ${paper.subject}`}
-              sub={`${shortDay(paper.held)}, ${time(paper.starts)}`}
-              end={
-                daysBetween(today, paper.held) < 8 ? (
-                  <Pill tone="warn">
-                    {paper.held === today
-                      ? 'Today'
-                      : 'In ' + count(daysBetween(today, paper.held), 'day')}
-                  </Pill>
-                ) : undefined
-              }
-              open={() => go('results')}
-            />
-          )}
+          {paper && <Paper paper={paper} today={today} open={() => go('results')} />}
           {alert && (
             <Row
               start={<Icon name={alertIcon(alert)} />}
@@ -343,7 +469,6 @@ function ChildToday({ learning }: { learning: Learning }) {
 }
 
 const styles = StyleSheet.create({
-  switch: { alignSelf: 'flex-start', minHeight: 44, marginTop: -6, gap: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, marginHorizontal: -8 },
   shortcut: { width: '25%', flexDirection: 'column', gap: 7, paddingVertical: 4 },
   badge: {

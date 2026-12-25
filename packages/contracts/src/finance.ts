@@ -120,7 +120,7 @@ export const refundCommand = z.strictObject({
 })
 export const familyPayCommand = z.strictObject({
   requestId,
-  bills: z.array(z.uuid().toLowerCase()).min(1).max(20),
+  bills: z.array(z.uuid().toLowerCase()).min(1).max(60),
 })
 export const checkoutResult = z.strictObject({
   payment: z.string().regex(/^pay_[A-Za-z0-9]{6,40}$/),

@@ -8,6 +8,7 @@ import {
   type Buses,
   type BusStop,
   type FamilyBus,
+  type FamilyBuses,
   type MapPlace,
   type NextTrip,
   type ServiceStop,
@@ -16,6 +17,7 @@ import {
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { denied, invalid, member, missing, Problem, requireAccess } from './base'
+import { listBranches } from './branches'
 import { conflict } from './conflict'
 import { familyChildren } from './portal'
 import { kilometres, near, roadFactor, tripRoad, type Road } from './roads'
@@ -187,6 +189,23 @@ export async function familyBus(tx: Tx, key: string): Promise<FamilyBus> {
   return { map: mapStyle(), bus: row?.state ? busView(row.state as BusState) : null }
 }
 
+export async function familyBuses(tx: Tx): Promise<FamilyBuses> {
+  await requireAccess(tx, 'family')
+  const { rows } = await tx.execute(
+    sql`SELECT c.id,campus.family_bus(c.id) AS state FROM campus.family_children() c WHERE c.active`,
+  )
+  const states = new Map(rows.map((x) => [String(x.id), x.state as BusState | null]))
+  const buses: FamilyBuses['buses'] = []
+  for (const { id } of await familyChildren(tx)) {
+    const state = states.get(id)
+    if (!state) continue
+    const same = buses.find((x) => x.route.id === state.route.id && x.stop === (state.stop ?? null))
+    if (same) same.children.push(id)
+    else buses.push({ ...busView(state), children: [id] })
+  }
+  return { map: mapStyle(), buses }
+}
+
 const views = (rows: Record<string, unknown>[]): Buses => ({
   map: mapStyle(),
   buses: rows.filter((x) => x.state).map((x) => busView(x.state as BusState)),
@@ -299,21 +318,28 @@ export async function endTrip(tx: Tx, key: string) {
 
 export async function transportSetup(tx: Tx): Promise<TransportSetup> {
   await requireAccess(tx, 'manageAcademics')
-  const [school] = (await tx.execute(sql`SELECT lat,lng,version FROM campus.school_places`)).rows
+  const { rows: schools } =
+    await tx.execute(sql`SELECT b.id AS "branchId",b.name,b.main,CASE WHEN p.lat IS NOT NULL THEN
+      jsonb_build_object('lat',p.lat,'lng',p.lng,'version',p.version) END AS place
+    FROM campus.branches b LEFT JOIN campus.school_places p ON (p.school_id,p.branch_id)=(b.school_id,b.id)
+    WHERE b.active ORDER BY NOT b.main,lower(b.name)`)
   const { rows: drivers } = await tx.execute(sql`SELECT login,name FROM campus.bus_drivers()`)
-  return { map: mapStyle(), school: school ?? null, drivers } as unknown as TransportSetup
+  return { map: mapStyle(), schools, drivers } as unknown as TransportSetup
 }
 export async function placeSchool(tx: Tx, input: unknown) {
   await requireAccess(tx, 'manageAcademics')
   const c = schoolPlaceCommand.parse(input)
+  const branches = await listBranches(tx)
+  const branch = branches.find((b) => (c.branchId ? b.id === c.branchId : b.main))
+  if (!branch) throw invalid('Choose a branch of this school.')
   const same = await tx.execute(sql`SELECT 1 FROM campus.school_places
-    WHERE lat=${c.lat} AND lng=${c.lng} AND version IN (${c.version},${c.version + 1})`)
+    WHERE branch_id=${branch.id} AND lat=${c.lat} AND lng=${c.lng} AND version IN (${c.version},${c.version + 1})`)
   if (same.rowCount) return { saved: true }
   const saved = c.version
     ? await tx.execute(sql`UPDATE campus.school_places SET lat=${c.lat},lng=${c.lng},version=version+1
-        WHERE version=${c.version}`)
-    : await tx.execute(sql`INSERT INTO campus.school_places(school_id,lat,lng)
-        VALUES(campus.school_ctx(),${c.lat},${c.lng}) ON CONFLICT DO NOTHING`)
+        WHERE branch_id=${branch.id} AND version=${c.version}`)
+    : await tx.execute(sql`INSERT INTO campus.school_places(school_id,branch_id,lat,lng)
+        VALUES(campus.school_ctx(),${branch.id},${c.lat},${c.lng}) ON CONFLICT DO NOTHING`)
   if (!saved.rowCount) throw conflict()
   return { saved: true }
 }

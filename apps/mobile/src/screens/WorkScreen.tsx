@@ -6,9 +6,10 @@ import { firstName, usePhone } from './phone'
 import { useData } from './store'
 import { Card, Empty, Icon, List, Pending, Pill, Row, Screen, Segments, type Tone } from './ui'
 
-export function DuePill({ work: x, today }: { work: LearnerWork; today: string }) {
+type Due = Pick<LearnerWork, 'kind' | 'due' | 'submitted'> & Partial<LearnerWork>
+export function DuePill({ work: x, today }: { work: Due; today: string }) {
   const [tone, text]: [Tone, string] =
-    x.marks !== null
+    x.marks != null
       ? ['good', `${x.marks} of ${x.maximum}`]
       : x.submitted
         ? x.late
@@ -45,6 +46,7 @@ export function WorkScreen() {
   return (
     <Screen
       title={only?.title ?? (parent ? 'Homework' : 'Classwork')}
+      perChild
       sub={
         (parent ? firstName(child.name) + ', ' : '') +
         (data ? `${todo.length} to do, ${done.length} done` : '…')

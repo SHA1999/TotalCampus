@@ -2,9 +2,12 @@ import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/comm
 import {
   cancelFamilyLeave,
   family,
+  familyBills,
   familyRecord,
+  familyToday,
   portalLogins,
   requestFamilyLeave,
+  requestFamilyLeaves,
 } from '@campus/domain'
 import { run } from './session'
 
@@ -12,6 +15,15 @@ import { run } from './session'
 export class PortalController {
   @Get('portal') home(@Headers('authorization') auth: string) {
     return run(auth, family)
+  }
+  @Get('portal/today') today(@Headers('authorization') auth: string) {
+    return run(auth, familyToday)
+  }
+  @Get('portal/bills') bills(@Headers('authorization') auth: string) {
+    return run(auth, familyBills)
+  }
+  @Post('portal/leave') requestAll(@Headers('authorization') auth: string, @Body() body: unknown) {
+    return run(auth, (tx) => requestFamilyLeaves(tx, body))
   }
   @Get('portal/students/:id') record(
     @Headers('authorization') auth: string,

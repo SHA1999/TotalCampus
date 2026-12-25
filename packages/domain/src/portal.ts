@@ -1,24 +1,34 @@
 import {
   familyLeaveCancel,
   familyLeaveCommand,
+  familyLeavesCommand,
   id as validId,
   loginQuery,
+  waiting,
   type Family,
+  type FamilyBill,
+  type FamilyBills,
   type FamilyChild,
   type FamilyRecord,
+  type FamilyToday,
+  type LearnerWork,
   type PortalLogin,
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { lockLeave } from './attendance'
+import { finishAttempts } from './classwork'
 import { denied, invalid, missing, Problem, requireAccess } from './base'
 import { conflict } from './conflict'
+import { mondayOf } from './lectures'
 import { schoolToday } from './ledger'
 import { academicYear } from './timetable'
 
-// The database functions here return only students linked to this sign-in.
+// The database functions here return only students linked to this sign-in. The children who study here
+// come first, the oldest at the top.
 export async function familyChildren(tx: Tx) {
-  const { rows } = await tx.execute(sql`SELECT id,name,relationship,"admissionNo","enrolmentId",
-    active,year,grade,section,roll FROM campus.family_children() ORDER BY grade DESC,name,id`)
+  const { rows } = await tx.execute(sql`SELECT c.id,c.name,c.relationship,c."admissionNo",
+    c."enrolmentId",c.active,c.year,c.grade,c.section,c.roll,b.branch FROM campus.family_children() c
+    LEFT JOIN campus.family_branches() b ON b.id=c.id ORDER BY c.active DESC,c.grade DESC,c.name,c.id`)
   return rows as unknown as FamilyChild[]
 }
 
@@ -32,19 +42,73 @@ export async function family(tx: Tx): Promise<Family> {
   }
 }
 
+// The share of marked days attended. A half day counts as half.
+function percentOf(marks: FamilyRecord['attendance']) {
+  const attended = marks.reduce(
+    (sum, mark) =>
+      sum + (mark.status === 'Half day' ? 0.5 : ['Present', 'Late'].includes(mark.status) ? 1 : 0),
+    0,
+  )
+  return marks.length ? Math.round((attended / marks.length) * 1000) / 10 : null
+}
+
 export async function familyRecord(tx: Tx, key: string): Promise<FamilyRecord> {
   await requireAccess(tx, 'family')
   const id = validId.parse(key)
   const [row] = (await tx.execute(sql`SELECT campus.family_record(${id}) AS record`)).rows
   if (!row?.record) throw missing()
   const record = row.record as FamilyRecord
-  const days = record.attendance.length
-  const attended = record.attendance.reduce(
-    (sum, mark) =>
-      sum + (mark.status === 'Half day' ? 0.5 : ['Present', 'Late'].includes(mark.status) ? 1 : 0),
-    0,
+  return { ...record, percent: percentOf(record.attendance) }
+}
+
+// All children at once, for the home page. It reads the same records as the pages of each child.
+export async function familyToday(tx: Tx): Promise<FamilyToday> {
+  await requireAccess(tx, 'family')
+  await finishAttempts(tx)
+  const today = await schoolToday(tx)
+  const { rows } = await tx.execute(sql`SELECT c.id,campus.family_record(c.id) AS record,
+    campus.learner_record(c.id,${mondayOf(today)}::date)->'work' AS work
+    FROM campus.family_children() c WHERE c.active`)
+  const seen = new Map(rows.map((x) => [String(x.id), x]))
+  const children = (await familyChildren(tx)).filter((x) => seen.has(x.id))
+  return {
+    today,
+    children: children.map(({ id }) => {
+      const row = seen.get(id)!
+      const record = row.record as FamilyRecord
+      const work = (row.work as LearnerWork[])
+        .filter((x) => waiting(x, today))
+        .sort((a, b) => a.due.localeCompare(b.due))
+      const paper = record.papers[0]
+      return {
+        id,
+        attendance: record.attendance.find((x) => x.day === today)?.status ?? null,
+        percent: percentOf(record.attendance),
+        waiting: work.length,
+        work: work[0]
+          ? {
+              id: work[0].id,
+              title: work[0].title,
+              subject: work[0].subject,
+              kind: work[0].kind,
+              due: work[0].due,
+            }
+          : null,
+        paper: paper
+          ? { exam: paper.exam, subject: paper.subject, held: paper.held, starts: paper.starts }
+          : null,
+      }
+    }),
+  }
+}
+
+export async function familyBills(tx: Tx): Promise<FamilyBills> {
+  await requireAccess(tx, 'family')
+  const { rows } = await tx.execute(
+    sql`SELECT c.id,campus.family_record(c.id)->'bills' AS bills FROM campus.family_children() c`,
   )
-  return { ...record, percent: days ? Math.round((attended / days) * 1000) / 10 : null }
+  const bills = new Map(rows.map((x) => [String(x.id), x.bills as FamilyBill[]]))
+  return (await familyChildren(tx)).map(({ id }) => ({ id, bills: bills.get(id) ?? [] }))
 }
 
 export async function requestFamilyLeave(tx: Tx, key: string, input: unknown) {
@@ -79,6 +143,23 @@ export async function requestFamilyLeave(tx: Tx, key: string, input: unknown) {
       ON CONFLICT DO NOTHING`)
   if (!saved.rowCount) throw new Problem(409, 'This request ID is already in use.')
   return { id: c.id }
+}
+
+// The same leave for several children, such as for a family wedding. All are saved or none.
+export async function requestFamilyLeaves(tx: Tx, input: unknown) {
+  await requireAccess(tx, 'family')
+  const { children, ...leave } = familyLeavesCommand.parse(input)
+  const family = await familyChildren(tx)
+  for (const { studentId, id } of children) {
+    try {
+      await requestFamilyLeave(tx, studentId, { ...leave, id })
+    } catch (err) {
+      const name = children.length > 1 && family.find((x) => x.id === studentId)?.name
+      if (name && err instanceof Problem) throw new Problem(err.status, `${name}: ${err.message}`)
+      throw err
+    }
+  }
+  return { ids: children.map((x) => x.id) }
 }
 
 export async function cancelFamilyLeave(tx: Tx, key: string, leaveKey: string, input: unknown) {

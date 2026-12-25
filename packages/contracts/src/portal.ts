@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { Notice } from './services'
 import type { ReportCard } from './exams'
+import type { WorkKind } from './learning'
 import { registerDay } from './schoolDay'
 
 export const familyLeaveCommand = z.strictObject({
@@ -9,6 +10,20 @@ export const familyLeaveCommand = z.strictObject({
   to: registerDay,
   reason: z.string().trim().min(3).max(200),
 })
+// One request for several children. Each child gets a leave of their own, and all are saved or none.
+export const familyLeavesCommand = familyLeaveCommand.omit({ id: true }).extend({
+  children: z
+    .array(z.strictObject({ studentId: z.uuid().toLowerCase(), id: z.uuid().toLowerCase() }))
+    .min(1)
+    .max(20)
+    .refine(
+      (all) =>
+        new Set(all.map((x) => x.studentId)).size === all.length &&
+        new Set(all.map((x) => x.id)).size === all.length,
+      'Choose each child once.',
+    ),
+})
+export type FamilyLeavesCommand = z.input<typeof familyLeavesCommand>
 export const familyLeaveCancel = z.strictObject({ version: z.number().int().positive() })
 export type FamilyLeaveCommand = z.input<typeof familyLeaveCommand>
 
@@ -32,6 +47,8 @@ export type FamilyChild = {
   grade: number
   section: string | null
   roll: number | null
+  // Named only when the children of a family study at different branches.
+  branch: string | null
 }
 export type Family = { today: string; children: FamilyChild[]; notices: Notice[] }
 
@@ -64,6 +81,19 @@ export type FamilyBill = {
     amount: number
   }[]
 }
+// What a parent wants to know about each child today. Children who left are not in it.
+export type ChildToday = {
+  id: string
+  attendance: AttendanceMark | null
+  percent: number | null
+  // Homework and quizzes that are not handed in yet, and the one that is due first.
+  waiting: number
+  work: { id: string; title: string; subject: string; kind: WorkKind; due: string } | null
+  paper: { exam: string; subject: string; held: string; starts: string } | null
+}
+export type FamilyToday = { today: string; children: ChildToday[] }
+// The bills of every child of the family, in the order of the children.
+export type FamilyBills = { id: string; bills: FamilyBill[] }[]
 export type FamilyRecord = {
   attendance: { day: string; status: AttendanceMark }[]
   // Share of marked days attended. A half day counts as half.

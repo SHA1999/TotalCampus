@@ -51,6 +51,13 @@ async function checkEmpty(tx: Tx, branch: Branch) {
     )
 }
 
+// A route or a notice for one branch. Somebody limited to some branches can choose only those.
+export async function checkBranch(tx: Tx, id: string) {
+  const branch = (await listBranches(tx)).find((b) => b.id === id)
+  if (!branch) throw invalid('Choose a branch of this school.')
+  if (!branch.mine) throw new Problem(403, `You do not work at ${branch.name}.`)
+}
+
 // Checks a branch that somebody chose. Nothing chosen is fine: somebody who works at one branch gets
 // that one, and otherwise the database fills in the only branch, or leaves it open when there are several.
 export async function chosenBranch(tx: Tx, id: string | null | undefined) {

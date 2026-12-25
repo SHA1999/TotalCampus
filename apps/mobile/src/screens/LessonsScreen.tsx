@@ -41,6 +41,7 @@ export function LessonsScreen() {
   return (
     <Screen
       title="Lessons"
+      perChild
       sub={
         data
           ? `${count(data.subjects.length, 'subject')}, ${finished} of ${count(lessons, 'lesson')} done`

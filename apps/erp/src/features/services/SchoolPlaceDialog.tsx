@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import type { SchoolPlaceCommand, TransportSetup } from '@campus/contracts'
+import { Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
@@ -11,8 +12,10 @@ export function SchoolPlaceDialog({ close, done }: { close: () => void; done: ()
   const { token } = useWorkspace()
   const { data, error } = useReport<TransportSetup>('erp/transport')
   const [text, setText] = useState<string>()
+  const [chosen, setChosen] = useState<string>()
   if (!data) return error ? null : <LoadingOverlay />
-  const value = text ?? placeText(data.school)
+  const school = data.schools.find((x) => x.branchId === chosen) ?? data.schools[0]
+  const value = text ?? placeText(school.place)
   return (
     <ActionDialog
       title="School location"
@@ -22,7 +25,11 @@ export function SchoolPlaceDialog({ close, done }: { close: () => void; done: ()
       submit={async () => {
         const place = readPlace(value)
         if (!place) throw Error('Click the school on the map first.')
-        const body = { ...place, version: data.school?.version ?? 0 } satisfies SchoolPlaceCommand
+        const body = {
+          ...place,
+          branchId: school.branchId,
+          version: school.place?.version ?? 0,
+        } satisfies SchoolPlaceCommand
         await request('erp/transport/school', token, body)
         done()
       }}
@@ -30,8 +37,26 @@ export function SchoolPlaceDialog({ close, done }: { close: () => void; done: ()
       <p className="full finance-copy">
         Morning trips end here, and afternoon trips start here. Click the school on the map.
       </p>
+      {data.schools.length > 1 && (
+        <label className="full">
+          Branch
+          <Select
+            label="Branch"
+            value={school.branchId}
+            onChange={(branch) => {
+              setChosen(branch)
+              setText(undefined)
+            }}
+            options={data.schools.map((x) => ({
+              value: x.branchId,
+              label: x.place ? x.name : x.name + ', not on the map yet',
+            }))}
+          />
+        </label>
+      )}
       <div className="full">
         <MapPicker
+          key={school.branchId}
           style={data.map}
           pins={[{ place: tryPlace(value), text: 'S', name: 'School' }]}
           active={0}

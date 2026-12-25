@@ -19,6 +19,7 @@ import {
   useReport,
 } from '@campus/workspace/features/forms/shared'
 
+import { OneOrAllBranches } from '@campus/workspace/features/branches/Branches'
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
 import { GstSelect, useGst } from '../billing/GstSelect'
 import { MapPicker, placeText, readPlace, tryPlace } from './MapPicker'
@@ -60,6 +61,9 @@ function Fields({ kind, group, close, done, setup }: Props & { setup?: Transport
   )
   // The stop that a click on the map places.
   const [active, setActive] = useState(0)
+  // The branch the bus goes to.
+  const [branch, setBranch] = useState(group?.branchId ?? '')
+  const school = setup?.schools.find((x) => (branch ? x.branchId === branch : x.main))
   const at = Math.min(active, stops.length - 1)
   const change = (key: number, fields: Partial<Line>) =>
     setStops(stops.map((stop) => (stop.key === key ? { ...stop, ...fields } : stop)))
@@ -82,6 +86,7 @@ function Fields({ kind, group, close, done, setup }: Props & { setup?: Transport
           fee: toPaise(text('fee')),
           gst: taxed ? Number(text('gst')) : (group?.gst ?? 0),
           driver: text('driver') || null,
+          branchId: text('branch') || null,
           stops: stops.map(({ name, pickup, drop, where }) => ({
             name,
             pickup,
@@ -114,6 +119,10 @@ function Fields({ kind, group, close, done, setup }: Props & { setup?: Transport
           defaultValue={group?.place}
         />
       </label>
+      <OneOrAllBranches current={group?.branchId} onChange={setBranch}>
+        {bus && !branch && 'The bus goes to the main branch.'}
+        {bus && branch && !school?.place && 'Set the school location of this branch first.'}
+      </OneOrAllBranches>
       <label>
         {bus ? 'Driver' : 'Warden'}
         <input name="contact" maxLength={80} defaultValue={group?.contact} />
@@ -172,7 +181,7 @@ function Fields({ kind, group, close, done, setup }: Props & { setup?: Transport
           </p>
           <MapPicker
             style={setup.map}
-            school={setup.school}
+            school={school?.place ?? null}
             active={at}
             pins={stops.map((x, i) => ({
               place: tryPlace(x.where),

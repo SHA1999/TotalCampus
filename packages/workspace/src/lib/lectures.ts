@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { classTitle, type LearnerWork, type Lecture, type NextLecture } from '@campus/contracts'
+import { classTitle, type Lecture, type NextLecture } from '@campus/contracts'
 import { day as schoolDay, pretty } from './format'
 
 const clock = new Intl.DateTimeFormat('en-GB', {
@@ -68,7 +68,4 @@ export const joinable = (x: Lecture, now: Now) =>
   now.time < x.ends &&
   minutesBetween(now.time, x.starts) <= early
 
-// A quiz can no longer be answered after its due date. An assignment can still be handed in late.
-export const missed = (x: LearnerWork, today: string) =>
-  !x.submitted && x.kind === 'Quiz' && x.due < today
-export const waiting = (x: LearnerWork, today: string) => !x.submitted && !missed(x, today)
+export { missed, waiting } from '@campus/contracts'

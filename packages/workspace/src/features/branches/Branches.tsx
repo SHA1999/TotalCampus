@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Branch, PublicBranch } from '@campus/contracts'
 import { Select } from '@campus/ui'
 import { useWorkspace } from '../../layouts/workspace'
@@ -48,6 +49,33 @@ export function BranchFilter({
         ...(undecided ? [{ value: 'none', label: 'Branch not chosen' }] : []),
       ]}
     />
+  )
+}
+
+// For a route or a notice, which is for one branch or for all of them.
+export function OneOrAllBranches({
+  current,
+  onChange,
+  children,
+}: {
+  current?: string | null
+  onChange?: (branch: string) => void
+  children?: ReactNode
+}) {
+  const { branches, several } = useBranches()
+  if (!several) return null
+  return (
+    <label>
+      Branch
+      <Select
+        name="branch"
+        label="Branch"
+        defaultValue={current ?? ''}
+        onChange={onChange}
+        options={[{ value: '', label: allBranches }, ...branchOptions(branches, current)]}
+      />
+      {children && <small>{children}</small>}
+    </label>
   )
 }
 

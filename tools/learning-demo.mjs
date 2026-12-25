@@ -13,6 +13,8 @@ export const logins = {
   classmate: 'democlassmate',
   parent: 'demoparent',
   driver: 'demodriver',
+  // The mother of two children in different classes.
+  mother: 'demomother',
 }
 const section = 'LMS'
 const grade = 7
@@ -138,7 +140,7 @@ export async function addLearningDemo(call, school = 'maple') {
     const { groups } = await send('erp/services/Transport', admin)
     if (groups.some((x) => x.name === name)) return
     const setup = await send('erp/transport', admin)
-    if (!setup.school)
+    if (!setup.schools[0].place)
       await send('erp/transport/school', admin, { lat: 17.4319, lng: 78.4073, version: 0 })
     if (!setup.drivers.some((x) => x.login === logins.driver))
       await member(logins.driver, 'Raju Nayak', 'Driver')
@@ -697,6 +699,100 @@ export async function addLearningDemo(call, school = 'maple') {
   return { added: true, school }
 }
 
+// A mother with two children in different classes, who share a bus. It needs the class above.
+export async function addFamilyDemo(call, school = 'maple') {
+  const send = async (path, token, body) => {
+    const { status, data } = await call(path, token, body)
+    if (status >= 400) throw Error(`${path}: ${data.message}`)
+    return data
+  }
+  const admin = (await send('demo', null, { school })).token
+  if ((await send('students?q=Rohan%20Iyer', admin)).rows.length) return { added: false }
+  const today = dates.format(new Date())
+  const year = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 4 ? 1 : 0)
+  const person = { action: 'staff', login: logins.mother, name: 'Lakshmi Iyer', active: true }
+  await send('crm', admin, { ...person, password, role: 'Parent', additional: [] })
+  const login = 'demoteacher2'
+  const teacher = (await send('login', null, { school, login, password })).token
+  const { subjects, days, periods } = await send('erp/school-day', admin)
+  const science = subjects.find((x) => x.name === 'Science').id
+  const { groups } = await send('erp/services/Transport', admin)
+  const bus = groups.find((x) => x.name === 'Lake route')
+  let mother
+  for (const [name, grade, at, title, amount] of [
+    ['Isha Iyer', 8, 0, 'Label the parts of a cell', 300000],
+    ['Rohan Iyer', 5, 1, 'Draw your favourite leaf', 220000],
+  ]) {
+    const room = { id: randomUUID(), year, grade, name: section, capacity: 40 }
+    await send('erp/sections', admin, room)
+    const row = {
+      student: name,
+      birthDate: `${year - grade - 5}-08-20`,
+      grade: 'Class ' + grade,
+      guardian: 'Lakshmi Iyer',
+      relationship: 'Mother',
+      phone: '900000960' + at,
+      email: '',
+    }
+    const rows = { kind: 'students', rows: [row], commit: true, requestId: randomUUID() }
+    await send('imports', admin, rows)
+    const [{ id, studentId }] = (await send('students?q=' + encodeURIComponent(name), admin)).rows
+    await send(`students/${id}/placement`, admin, { sectionId: room.id, roll: 1, version: 0 })
+    const change = (body) =>
+      send('erp/students/' + studentId, admin, { requestId: randomUUID(), ...body })
+    const known = async () => (await send('erp/students/' + studentId, admin)).guardians
+    // Both children are linked to one parent record. That is what makes them a family.
+    if (!mother) mother = (await known())[0].id
+    else {
+      for (const other of await known())
+        await change({
+          action: 'relationship',
+          guardianId: other.id,
+          relationship: 'Aunt',
+          linkVersion: other.linkVersion,
+          status: 'Revoked',
+        })
+      await change({ action: 'link', guardianId: mother, relationship: 'Parent' })
+    }
+    for (let i = 0; i < 2; i++) {
+      const { linkVersion } = (await known()).find((x) => x.id === mother)
+      const link = { guardianId: mother, relationship: 'Mother', linkVersion, status: 'Verified' }
+      await change({ action: 'relationship', ...link })
+    }
+    if (!at)
+      await change({ action: 'portal', guardianId: mother, login: logins.mother, current: null })
+    // The second demo teacher is free in the periods of the first one.
+    const weekday = [...days].sort()[0]
+    const { number: period } = periods.filter((x) => (weekday + x.number) % 3 !== 2)[at]
+    const lesson = { subjectId: science, teacher: login, roomId: null }
+    await send('erp/timetable/' + room.id, admin, { weekday, period, stamp: null, lesson })
+    const due = new Date(Date.parse(today + 'T00:00:00Z') + (2 + at) * 86400000)
+    await send('learning/work', teacher, {
+      id: randomUUID(),
+      sectionId: room.id,
+      subjectId: science,
+      kind: 'Assignment',
+      title,
+      instructions: 'Use a pencil and write the names neatly.',
+      due: due.toISOString().slice(0, 10),
+      maximum: 10,
+      minutes: null,
+      questions: [],
+      published: true,
+      version: 0,
+    })
+    const plan = randomUUID()
+    const items = [{ name: 'Tuition', account: '4000', amount }]
+    const fee = { id: plan, year, grade, name: `Class ${grade} term fee`, items }
+    await send('erp/fee-plans', admin, fee)
+    const issue = { requestId: randomUUID(), label: 'Term 1', posted: today, due: today }
+    await send(`erp/fee-plans/${plan}/issue`, admin, issue)
+    const ride = { id: randomUUID(), studentId, stop: 'Darga Road', starts: today }
+    if (bus) await send(`erp/services/${bus.id}/places`, admin, ride)
+  }
+  return { added: true }
+}
+
 // Sends one request to the API at this address.
 export const caller =
   (api) =>
@@ -719,6 +815,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const api = 'http://127.0.0.1:' + (process.env.TC_API_PORT || 4010)
   const school = process.argv[2] ?? 'maple'
   const { added } = await addLearningDemo(caller(api), school)
+  await addFamilyDemo(caller(api), school)
   console.log(
     added
       ? `Added Class ${grade} ${section} to ${school}. Choose "Sign in with a username" and use ${Object.values(logins).join(', ')}. The sample password is in tools/learning-demo.mjs.`

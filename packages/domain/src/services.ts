@@ -13,6 +13,7 @@ import {
 import { sql, type Tx } from '@campus/database'
 import { denied, invalid, member, missing, Problem, requireAccess } from './base'
 import { chargeStudents, earlierIssue } from './billing'
+import { checkBranch } from './branches'
 import { conflict } from './conflict'
 import { digest, lockLedger, schoolToday } from './ledger'
 
@@ -27,7 +28,7 @@ export async function services(tx: Tx, input: unknown, query: unknown): Promise<
   const kind = serviceKind.parse(input)
   const f = placeQuery.parse(query)
   const { rows: groups } =
-    await tx.execute(sql`SELECT g.id,g.name,g.place,g.contact,g.phone,g.driver,g.capacity,g.fee,g.gst,g.stops,g.active,g.version,
+    await tx.execute(sql`SELECT g.id,g.name,g.place,g.contact,g.phone,g.driver,g.branch_id AS "branchId",g.capacity,g.fee,g.gst,g.stops,g.active,g.version,
       (SELECT count(*)::int FROM campus.service_members m WHERE (m.school_id,m.group_id)=(g.school_id,g.id) AND m.ends IS NULL) AS used
     FROM campus.service_groups g WHERE g.kind=${kind} ORDER BY g.active DESC,g.place,g.name,g.id`)
   const from = sql`campus.service_members m JOIN campus.students s ON (s.school_id,s.id)=(m.school_id,m.student_id)
@@ -88,10 +89,11 @@ export async function saveService(tx: Tx, input: unknown) {
     const known = await tx.execute(sql`SELECT 1 FROM campus.bus_drivers() WHERE login=${c.driver}`)
     if (!known.rowCount) throw invalid('Choose an active sign-in with the Driver role.')
   }
+  if (c.branchId) await checkBranch(tx, c.branchId)
   await lockPlaces(tx)
   const same =
     await tx.execute(sql`SELECT 1 FROM campus.service_groups WHERE id=${c.id} AND kind=${c.kind} AND name=${c.name}
-      AND place=${c.place} AND contact=${c.contact} AND phone=${c.phone} AND driver IS NOT DISTINCT FROM ${c.driver} AND capacity=${c.capacity} AND fee=${c.fee} AND gst=${c.gst}
+      AND place=${c.place} AND contact=${c.contact} AND phone=${c.phone} AND driver IS NOT DISTINCT FROM ${c.driver} AND branch_id IS NOT DISTINCT FROM ${c.branchId}::uuid AND capacity=${c.capacity} AND fee=${c.fee} AND gst=${c.gst}
       AND stops=${stops}::jsonb AND active=${c.active} AND version IN (${c.version},${c.version + 1})`)
   if (same.rowCount) return { id: c.id }
   const { rows: members } = await tx.execute(
@@ -114,10 +116,10 @@ export async function saveService(tx: Tx, input: unknown) {
     )
   const saved = c.version
     ? await tx.execute(sql`UPDATE campus.service_groups SET name=${c.name},place=${c.place},contact=${c.contact},
-        phone=${c.phone},driver=${c.driver},capacity=${c.capacity},fee=${c.fee},gst=${c.gst},stops=${stops}::jsonb,active=${c.active},version=version+1
+        phone=${c.phone},driver=${c.driver},branch_id=${c.branchId},capacity=${c.capacity},fee=${c.fee},gst=${c.gst},stops=${stops}::jsonb,active=${c.active},version=version+1
         WHERE id=${c.id} AND kind=${c.kind} AND version=${c.version}`)
-    : await tx.execute(sql`INSERT INTO campus.service_groups(school_id,id,kind,name,place,contact,phone,driver,capacity,fee,gst,stops,active)
-        VALUES(campus.school_ctx(),${c.id},${c.kind},${c.name},${c.place},${c.contact},${c.phone},${c.driver},${c.capacity},${c.fee},${c.gst},
+    : await tx.execute(sql`INSERT INTO campus.service_groups(school_id,id,kind,name,place,contact,phone,driver,branch_id,capacity,fee,gst,stops,active)
+        VALUES(campus.school_ctx(),${c.id},${c.kind},${c.name},${c.place},${c.contact},${c.phone},${c.driver},${c.branchId},${c.capacity},${c.fee},${c.gst},
           ${stops}::jsonb,${c.active}) ON CONFLICT DO NOTHING`)
   if (!saved.rowCount) throw conflict()
   return { id: c.id }

@@ -15,13 +15,15 @@ import {
 } from './glyphs'
 import type {
   Family,
-  FamilyBus,
+  FamilyBuses,
   FamilyChild,
   FamilyInbox,
   FamilyRecord,
   Messages,
 } from '@campus/contracts'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { hasSeveral } from '@campus/workspace/lib/child'
+import { keepChild, keptChild } from '../start/kept'
 import { useOpening } from '../start/Opening'
 import { color, installed, menuEdge, lifted } from '../theme'
 import { AlertsScreen } from './AlertsScreen'
@@ -35,8 +37,8 @@ import { PhoneContext, usePhone, type Phone } from './phone'
 import { ProfileScreen } from './ProfileScreen'
 import { ResultsScreen } from './ResultsScreen'
 import { back, go, linking, pages, stack, under, views, type Pages, type View } from './route'
-import { BusScreen, NoticesScreen, busPath } from './SchoolScreens'
-import { Store, StoreContext, useData, useToken } from './store'
+import { BusScreen, NoticesScreen, busesPath, onMap } from './SchoolScreens'
+import { Store, StoreContext, useData, useStore, useToken } from './store'
 import { TaskScreen } from './TaskScreen'
 import { TimetableScreen } from './TimetableScreen'
 import { Alone, Card, Pending, styles as shared, useSlide } from './ui'
@@ -90,19 +92,10 @@ export function MobileApp() {
   )
 }
 
-// The child that was last shown. A reload of the web page keeps it, and so does the running app.
-const key = 'tc-phone-student'
-let last: string | null = null
-const remembered = () => (installed ? last : sessionStorage.getItem(key))
-const remember = (id: string) => {
-  if (installed) last = id
-  else sessionStorage.setItem(key, id)
-}
-
 function FamilyApp() {
   const { data, error, reload } = useData<Family>('portal')
   const [chosen, setChosen] = useState(() => ({
-    id: remembered(),
+    ...keptChild(),
     view: undefined as View | undefined,
   }))
   const { signOut } = useWorkspace()
@@ -138,13 +131,19 @@ function FamilyApp() {
     )
   return (
     <ChildApp
-      key={child.id}
+      key={child.id + (chosen.all ? ' all' : '')}
       family={data}
       child={child}
       start={chosen.view}
+      all={hasSeveral(data.children) && chosen.all}
       choose={(id, view) => {
-        remember(id)
-        setChosen({ id, view })
+        // A page about one child does not change what Home shows.
+        const next = {
+          id: id ?? child.id,
+          all: view === 'home' || !hasSeveral(data.children) ? id === null : chosen.all,
+        }
+        keepChild(next)
+        setChosen({ ...next, view })
       }}
     />
   )
@@ -153,11 +152,13 @@ function FamilyApp() {
 function ChildApp({
   family,
   child,
+  all,
   start,
   choose,
 }: {
   family: Family
   child: FamilyChild
+  all: boolean
   start?: View
   choose: Phone['choose']
 }) {
@@ -165,17 +166,22 @@ function ChildApp({
   const record = useData<FamilyRecord>('portal/students/' + child.id)
   const inbox = useData<FamilyInbox>('portal/notifications')
   const messages = useData<Messages>('messages')
-  const bus = useData<FamilyBus>(busPath(child.id))
+  const bus = useData<FamilyBuses>(busesPath)
   const { toast, shown } = useToast()
-  const [view, setView] = useState<View>(start ?? 'home')
+  const [at, setAt] = useState<{ view: View; id?: string }>({ view: start ?? 'home' })
+  const { view } = at
   const parent = child.relationship !== null
-  const look = () => setView((pages.getCurrentRoute()?.name as View | undefined) ?? 'home')
+  const look = () => {
+    const route = pages.getCurrentRoute()
+    const { id } = (route?.params ?? {}) as { id?: string }
+    setAt({ view: (route?.name as View | undefined) ?? 'home', id })
+  }
   const { loaded } = useOpening()
   const settled = !!record.data || !!record.error
   useEffect(() => {
     if (settled) loaded()
   }, [settled, loaded])
-  useFresh(['portal', 'portal/students/' + child.id, 'portal/notifications', 'messages'])
+  useFresh()
   if (!record.data)
     return (
       <Alone>
@@ -188,14 +194,13 @@ function ChildApp({
     record: record.data,
     refresh: record.reload,
     parent,
+    all,
     today: family.today,
     school: session.name,
     // Students see their own name. A parent has a name of their own on the sign-in.
     person: parent ? session.operator : child.name,
     unread: inbox.data?.unread ?? 0,
-    messages: parent
-      ? (messages.data?.threads.filter((x) => x.unread && x.studentId === child.id).length ?? 0)
-      : 0,
+    messages: parent ? (messages.data?.threads.filter((x) => x.unread).length ?? 0) : 0,
     tab: false,
     go: (next, id) => go(next, id, isTab(parent, next)),
     back,
@@ -227,7 +232,7 @@ function ChildApp({
         </Stack.Navigator>
       </NavigationContainer>
       {/* The live map fills the screen. */}
-      {view !== 'chat' && !(view === 'bus' && bus.data?.bus?.trip) && (
+      {view !== 'chat' && !(view === 'bus' && onMap(bus.data, at.id)) && (
         <Menu
           tabs={parent ? parentTabs : studentTabs}
           active={(parent ? parentTabs : studentTabs).findIndex((x) => x.view === under(view))}
@@ -361,22 +366,20 @@ function useToast() {
   return { shown, toast }
 }
 
-// Phones keep an app open for days. Load the main records again when someone comes back to it.
-function useFresh(paths: string[]) {
-  const loads = paths.map((path) => useData(path).reload)
-  const latest = useRef(loads)
-  latest.current = loads
+// Phones keep an app open for days. Load the open screens again when someone comes back to it.
+function useFresh() {
+  const store = useStore()
   useEffect(() => {
     let left = 0
     const listener = AppState.addEventListener('change', (state) => {
       if (state !== 'active') left ||= Date.now()
       else {
-        if (left && Date.now() - left > 60000) latest.current.forEach((load) => void load())
+        if (left && Date.now() - left > 60000) void store.refresh()
         left = 0
       }
     })
     return () => listener.remove()
-  }, [])
+  }, [store])
 }
 
 const styles = StyleSheet.create({

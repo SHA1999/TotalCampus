@@ -16,15 +16,23 @@ A member of staff who is also a parent can hold both kinds of role. A school adm
 
 ## What families see
 
-| Page | Content |
-| --- | --- |
-| Overview | Attendance so far, fees to pay, the next exam, notices, and the bus or hostel place |
+| Page       | Content                                                                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Overview   | Attendance so far, fees to pay, the next exam, notices, and the bus or hostel place                                           |
 | Attendance | This year's marks and leave. A parent can request leave and cancel a request until the school decides. Students can only read |
-| Timetable | Lessons by day with teacher and room, and coming holidays |
-| Exams | Coming papers and published report cards, which can be printed |
-| Fees | Bills, payments, concessions and balances |
-| Messages | Conversations with the child's teachers or the school office. Parents can start one |
-| Alerts | School alerts for every linked child, and the parent's alert settings. See the [notifications guide](notifications.md) |
+| Timetable  | Lessons by day with teacher and room, and coming holidays                                                                     |
+| Exams      | Coming papers and published report cards, which can be printed                                                                |
+| Fees       | Bills, payments, concessions and balances                                                                                     |
+| Messages   | Conversations with the child's teachers or the school office. Parents can start one                                           |
+| Alerts     | School alerts for every linked child, and the parent's alert settings. See the [notifications guide](notifications.md)        |
+
+### Several children
+
+A parent of two or more children starts on a **Home** for all of them: whether each child is at school, homework, fees and the next exam. Fees, Messages and Alerts are for the whole family too. One payment can cover the bills of all children, and one leave request can name several. If one of them can't be saved, none is.
+
+**All children** at the top changes to one child, and the tabs above then show that child. The portal and the LMS remember the choice in that browser tab until it closes. The phone app has its own choice, and keeps it. A child who left the school has no card on Home, but stays in the list with last year's records.
+
+The family is every child whose link to the same parent record is verified. No screen joins children by name or phone. See [admission onboarding](admission-onboarding.md) for how the office joins two records of the same parent.
 
 Class teachers see a parent's request in **ERP → Attendance → Leave** with the others.
 
@@ -36,19 +44,24 @@ The same sign-ins open the [learning platform](learning.md) for lessons and clas
 
 Migration 016 adds the sign-in links and the database functions that return family data. Each function works out the caller's students from the session. The portal has no direct access to the school's tables, and a restrictive rule also closes the early CRM and admission tables to family sign-ins.
 
-| Endpoint | Use |
-| --- | --- |
-| GET /portal | The caller's students and notices |
-| GET /portal/students/:id | One student's record |
-| POST /portal/students/:id/leave | Request leave |
-| POST /portal/students/:id/leave/:leave/cancel | Cancel a pending request |
-| GET /erp/portal-logins | Sign-ins that can be linked, for ERP Admin |
+| Endpoint                                      | Use                                                 |
+| --------------------------------------------- | --------------------------------------------------- |
+| GET /portal                                   | The caller's students and notices                   |
+| GET /portal/students/:id                      | One student's record                                |
+| GET /portal/today                             | Today for every child                               |
+| GET /portal/bills                             | The bills of every child                            |
+| POST /portal/leave                            | Request leave for one or more children, all or none |
+| POST /portal/students/:id/leave               | Request leave for one child, for older apps         |
+| POST /portal/students/:id/leave/:leave/cancel | Cancel a pending request                            |
+| GET /erp/portal-logins                        | Sign-ins that can be linked, for ERP Admin          |
 
-Covered by [portal checks](../tests/portal-checks.mjs) in both schools and a [browser journey](../tests/portal-browser.mjs).
+Migration `073_family_home.sql` lets a payment hold up to 60 bills. Which child is open is kept by `packages/workspace/src/lib/child.ts` for all apps.
+
+Covered by [portal checks](../tests/portal-checks.mjs) and [family checks](../tests/family-checks.mjs) in both schools and a [browser journey](../tests/portal-browser.mjs).
 
 ## Not included
 
-Online payment, messages to teachers, email or SMS alerts, password reset by the family, and consent records. The demo sign-in is not secure enough for real families. See [app access](app-access.md).
+Password reset by the family, and consent records. The demo sign-in is not secure enough for real families. See [app access](app-access.md).
 
 ## Phone app
 

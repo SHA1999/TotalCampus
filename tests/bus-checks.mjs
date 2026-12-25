@@ -58,7 +58,10 @@ export async function busTests({ t, call, a, b, db, worker, scoped, sql }) {
       const stranger = await signIn(school, 'busstranger', 'Parent')
       people[school] = { driver, other, teacher, parent, stranger }
       const setup = await ok(call('erp/transport', admin))
-      assert.equal(setup.school, null)
+      assert.deepEqual(
+        setup.schools.map((x) => [x.main, x.place]),
+        [[true, null]],
+      )
       assert.deepEqual(
         setup.drivers.map((x) => x.login),
         ['busdriver', 'busdriver2'],

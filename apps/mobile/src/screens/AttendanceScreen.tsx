@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
-import type { FamilyLeave, FamilyLeaveCommand } from '@campus/contracts'
+import type { FamilyLeave, FamilyLeavesCommand } from '@campus/contracts'
 import { request } from '@campus/api-client'
+import { listed } from '@campus/workspace/lib/child'
 import { color } from '../theme'
 import { Button, Field, Heading, Note, Press, Small, TextButton, Txt } from './basics'
 import { Month, daysOf, monthName } from './Month'
@@ -19,6 +20,7 @@ import {
   Problem,
   Row,
   Screen,
+  Ticks,
   useAction,
   type Tone,
 } from './ui'
@@ -56,6 +58,7 @@ export function AttendanceScreen() {
   return (
     <Screen
       title="Attendance"
+      perChild
       sub={(parent ? firstName(child.name) + ', ' : '') + classOf(child) + ', this year'}
     >
       <Card label="This year">
@@ -195,10 +198,13 @@ function Calendar() {
 }
 
 function LeaveSheet({ close }: { close: () => void }) {
-  const { child, today, refresh } = usePhone()
+  const { family, child, today, refresh } = usePhone()
   const token = useToken()
-  // Reusing the ID on a retry stops a lost response from asking twice.
-  const [id] = useState(() => crypto.randomUUID())
+  // Reusing the IDs on a retry stops a lost response from asking twice.
+  const [ids] = useState(() => new Map(family.children.map((x) => [x.id, crypto.randomUUID()])))
+  const able = family.children.filter((x) => x.active && x.section !== null)
+  const [away, setAway] = useState([child.id])
+  const names = listed(able.filter((x) => away.includes(x.id)).map((x) => firstName(x.name)))
   const [from, setFrom] = useState(today)
   const [to, setTo] = useState(today)
   const [picking, setPicking] = useState<'from' | 'to'>()
@@ -206,14 +212,15 @@ function LeaveSheet({ close }: { close: () => void }) {
   const [sent, setSent] = useState(false)
   const { busy, problem, setProblem, run } = useAction()
   const send = () => {
+    if (!away.length) return setProblem('Choose who is away.')
     if (reason.trim().length < 3) return setProblem('Enter the reason, in 3 letters or more.')
     void run(async () => {
-      await request(`portal/students/${child.id}/leave`, token, {
-        id,
+      await request('portal/leave', token, {
+        children: away.map((studentId) => ({ studentId, id: ids.get(studentId)! })),
         from,
         to,
         reason: reason.trim(),
-      } satisfies FamilyLeaveCommand)
+      } satisfies FamilyLeavesCommand)
       setSent(true)
       await refresh()
     })
@@ -236,6 +243,7 @@ function LeaveSheet({ close }: { close: () => void }) {
         sent ? (
           <>
             <Done title="Leave asked for">
+              {able.length > 1 && names + ', '}
               {span(from, to)}. You get an alert when the school decides.
             </Done>
             <Button onPress={() => dismiss()}>Done</Button>
@@ -243,8 +251,16 @@ function LeaveSheet({ close }: { close: () => void }) {
         ) : (
           <>
             <Heading size={22} weight={800}>
-              Leave for {firstName(child.name)}
+              {'Leave for ' + (names || '…')}
             </Heading>
+            {able.length > 1 && (
+              <Ticks
+                label="Who is away"
+                options={able.map((x) => ({ value: x.id, label: firstName(x.name) }))}
+                values={away}
+                change={setAway}
+              />
+            )}
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <DayField
                 label="First day"

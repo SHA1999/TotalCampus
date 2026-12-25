@@ -1,14 +1,16 @@
+import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Check } from './glyphs'
-import type { FamilyBill, FamilyInbox } from '@campus/contracts'
+import type { FamilyBill, FamilyBills } from '@campus/contracts'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { count } from '@campus/workspace/lib/lectures'
+import { listed } from '@campus/workspace/lib/child'
 import { usePayment } from '@campus/workspace/features/payments/usePayment'
 import { color } from '../theme'
 import { Button, Heading, Note, Press, Small, Txt } from './basics'
-import { daysBetween, firstName, shortDay, usePhone } from './phone'
+import { daysBetween, firstName, joined, shortDay, usePhone } from './phone'
 import { Sheet } from './Sheet'
-import { useData } from './store'
+import { useData, useStore } from './store'
 import {
   Card,
   Disclosure,
@@ -16,6 +18,7 @@ import {
   Empty,
   Icon,
   List,
+  Pending,
   Pill,
   Problem,
   Row,
@@ -31,25 +34,43 @@ const paidBy = (bill: FamilyBill) => {
 }
 
 export function FeesScreen() {
-  const { record, child, parent, today, refresh } = usePhone()
-  const inbox = useData<FamilyInbox>('portal/notifications')
-  // The receipt arrives as an alert, so the count on the profile button changes too.
-  const pay = usePayment(record, child, async () => {
-    await Promise.all([refresh(), inbox.reload()])
-  })
-  const { open, canPay, chosen, total, due, checkout, paid } = pay
-  const settled = record.bills.filter((x) => !x.outstanding)
+  const { family, child, parent, today } = usePhone()
+  const store = useStore()
+  const { data, error, reload } = useData<FamilyBills>('portal/bills')
+  // The bills of every child, because a parent pays for all of them at once.
+  const children = family.children.map((x) => ({
+    ...x,
+    bills: data?.find((y) => y.id === x.id)?.bills ?? [],
+  }))
+  const several = parent && children.length > 1
+  const bills = children.flatMap((x) => x.bills)
+  const payer = children.filter((x) => x.relationship && x.active)
+  // The receipt arrives as an alert and Home shows what is left, so everything that is open loads again.
+  const pay = usePayment(bills, (bill) => payer.some((x) => x.bills.includes(bill)), store.refresh)
+  const { open, chosen, total, due, checkout, paid } = pay
+  const canPay = payer.length > 0
+  const settled = children.flatMap((x) =>
+    x.bills.filter((bill) => !bill.outstanding).map((bill) => ({ bill, name: firstName(x.name) })),
+  )
+  // The bills are settled by the time the tick shows, so the names are kept from before.
+  const [names, setNames] = useState('')
   const first = open.map((x) => x.due).sort()[0]
   const left = first ? daysBetween(today, first) : 0
+  if (!data)
+    return (
+      <Screen title="Fees">
+        <Pending error={error} reload={reload} />
+      </Screen>
+    )
   return (
     <Screen
       title="Fees"
       sub={
-        (parent ? firstName(child.name) + ', ' : '') +
+        (several ? 'All children, ' : parent ? firstName(child.name) + ', ' : '') +
         (open.length ? count(open.length, 'bill') + ' to pay' : 'nothing to pay')
       }
     >
-      {!record.bills.length && <Empty icon="fees">No fee bills yet.</Empty>}
+      {!bills.length && <Empty icon="fees">No fee bills yet.</Empty>}
       {open.length > 0 && (
         <Card label="To pay">
           <View style={styles.pair}>
@@ -63,7 +84,19 @@ export function FeesScreen() {
           </Txt>
           <Problem>{pay.error}</Problem>
           {canPay ? (
-            <Button disabled={!chosen.length || pay.starting} onPress={() => void pay.start()}>
+            <Button
+              disabled={!chosen.length || pay.starting}
+              onPress={() => {
+                setNames(
+                  listed(
+                    payer
+                      .filter((x) => x.bills.some((bill) => chosen.includes(bill)))
+                      .map((x) => firstName(x.name)),
+                  ),
+                )
+                void pay.start()
+              }}
+            >
               {pay.starting ? 'Opening payment…' : `Pay ${exactMoney(total)}`}
             </Button>
           ) : (
@@ -75,30 +108,40 @@ export function FeesScreen() {
           )}
         </Card>
       )}
-      {open.length > 0 && (
-        <Card title="Bills to pay">
-          <List>
-            {open.map((bill) => (
-              <Bill
-                key={bill.id}
-                bill={bill}
-                today={today}
-                chosen={canPay ? chosen.includes(bill) : undefined}
-                choose={(on) => pay.choose(bill.id, on)}
-              />
-            ))}
-          </List>
-        </Card>
-      )}
+      {children.map((x) => {
+        const theirs = x.bills.filter((bill) => bill.outstanding > 0)
+        const sum = theirs.reduce((all, bill) => all + bill.outstanding, 0)
+        if (!theirs.length) return null
+        return (
+          <Card
+            key={x.id}
+            title={several ? firstName(x.name) : 'Bills to pay'}
+            aside={several && <Txt weight={700}>{exactMoney(sum)}</Txt>}
+          >
+            {parent && !x.active && <Note>Pay these at the school office.</Note>}
+            <List>
+              {theirs.map((bill) => (
+                <Bill
+                  key={bill.id}
+                  bill={bill}
+                  today={today}
+                  chosen={payer.includes(x) ? chosen.includes(bill) : undefined}
+                  choose={(on) => pay.choose(bill.id, on)}
+                />
+              ))}
+            </List>
+          </Card>
+        )
+      })}
       {settled.length > 0 && (
         <Card title="Paid">
           <List>
-            {settled.map((bill) => (
+            {settled.map(({ bill, name }) => (
               <Row
                 key={bill.id}
                 start={<Icon name="fees" />}
                 title={bill.label}
-                sub={paidBy(bill)}
+                sub={joined([several && name, paidBy(bill)])}
                 end={<Txt weight={700}>{exactMoney(bill.amount)}</Txt>}
               />
             ))}
@@ -138,7 +181,7 @@ export function FeesScreen() {
             ) : (
               <>
                 <Done title={exactMoney(paid ?? 0) + ' paid'}>
-                  Fees for {firstName(child.name)}. The receipt is in Alerts.
+                  Fees for {names}. The receipt is in Alerts.
                 </Done>
                 <Button onPress={() => dismiss()}>Done</Button>
               </>

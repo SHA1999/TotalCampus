@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CheckoutOrder, FamilyChild, FamilyPayments, FamilyRecord } from '@campus/contracts'
+import type { CheckoutOrder, FamilyBill, FamilyPayments } from '@campus/contracts'
 import { openOutside, request } from '@campus/api-client'
 import { useWorkspace } from '../../layouts/workspace'
 import { useQuery } from '../../lib/useQuery'
@@ -22,16 +22,20 @@ function loadRazorpay() {
 }
 
 // Choosing bills and paying them, through the sandbox or Razorpay. Used by the family portal and the phone app.
-export function usePayment(record: FamilyRecord, child: FamilyChild, reload: () => Promise<void>) {
+// The bills can belong to several children. They are still paid at once.
+export function usePayment(
+  bills: FamilyBill[],
+  // Only a guardian pays. A student sign-in sees the same bills without the button.
+  canPay: (bill: FamilyBill) => boolean,
+  reload: () => Promise<void>,
+) {
   const { token } = useWorkspace()
   const payments = useQuery<FamilyPayments>('portal/payments')
-  const open = record.bills.filter((bill) => bill.outstanding > 0)
-  // Only a guardian pays. A student sign-in sees the same bills without the button.
-  const canPay = !!child.relationship && child.active
+  const open = bills.filter((bill) => bill.outstanding > 0)
   const [skipped, setSkipped] = useState<string[]>([])
-  const chosen = open.filter((bill) => !skipped.includes(bill.id))
+  const chosen = open.filter((bill) => canPay(bill) && !skipped.includes(bill.id))
   const total = chosen.reduce((sum, bill) => sum + bill.outstanding, 0)
-  const due = record.bills.reduce((sum, bill) => sum + bill.outstanding, 0)
+  const due = open.reduce((sum, bill) => sum + bill.outstanding, 0)
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
   const [checkout, setCheckout] = useState<Checkout>()
   // The amount of the last payment, in paise.
@@ -113,7 +117,6 @@ export function usePayment(record: FamilyRecord, child: FamilyChild, reload: () 
   return {
     payments,
     open,
-    canPay,
     chosen,
     total,
     due,

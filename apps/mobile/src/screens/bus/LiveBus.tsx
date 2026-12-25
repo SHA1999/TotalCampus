@@ -15,12 +15,15 @@ import { freshness, liveWords, span } from './words'
 // A map over the whole screen with the bus on it, and a panel that says how long it still takes.
 export function LiveBus({
   bus,
+  riders,
   map,
   error,
   back,
   children,
 }: {
   bus: Bus
+  // The children on it, for a parent with several.
+  riders?: string
   map: string
   // Set while the newest place could not be loaded.
   error?: string
@@ -68,7 +71,7 @@ export function LiveBus({
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.inside, { paddingBottom: 18 + bottom }]}
         >
-          {children ?? <Riders bus={bus} error={error} />}
+          {children ?? <Riders bus={bus} names={riders} error={error} />}
           {bare && <Small>The map pictures cannot load. The times still update.</Small>}
         </ScrollView>
       </View>
@@ -76,7 +79,7 @@ export function LiveBus({
   )
 }
 
-function Riders({ bus, error }: { bus: Bus; error?: string }) {
+function Riders({ bus, names, error }: { bus: Bus; names?: string; error?: string }) {
   const { title, sub } = liveWords(bus)
   const { text, old } = freshness(bus)
   const { contact, phone, place, name } = bus.route
@@ -85,6 +88,11 @@ function Riders({ bus, error }: { bus: Bus; error?: string }) {
     <>
       <View style={styles.head}>
         <View style={styles.words} aria-live="polite">
+          {!!names && (
+            <Txt weight={700} tone={color.green}>
+              {names}
+            </Txt>
+          )}
           <Heading level={1} size={27} weight={800}>
             {title}
           </Heading>

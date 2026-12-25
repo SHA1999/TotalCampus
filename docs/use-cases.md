@@ -878,6 +878,35 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 **Who:** Parent. **Where:** `/m` → **Home** or **Profile** → **Alerts**.
 **Example:** Suresh taps the alert "Bring a sweater" on Home and reads the whole notice there. The alert keeps its text after the school takes the notice away, and **See all notices** opens the Notices page. The alert about his leave request opens Attendance, a receipt opens Fees and a message opens Messages.
 
+## Families with several children
+
+Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
+
+### FAM-01 See all children on one Home
+
+**Who:** Parent of two children. **Where:** `/m` → **Home**.
+**Example:** Lakshmi sees the day and the homework of both children on one page, and one line with the ₹5,200 due for both. She taps Rohan in the header and opens Results, which names Rohan. Tapping Isha there switches the page to her. The app keeps the child after it is closed. **All children** goes back to both.
+
+### FAM-02 Ask for leave for two children at once
+
+**Who:** Parent of two children. **Where:** `/m` → **Attendance** → **Ask for leave**.
+**Example:** Lakshmi ticks Isha and Rohan and sends one request for a family function. Both children show a pending request. If one of the two can't be saved, neither is.
+
+### FAM-03 Follow the bus of both children
+
+**Who:** Parent of two children. **Where:** `/m` → **School bus**.
+**Example:** Isha and Rohan ride the Lake route to the same stop, so Lakshmi opens one page with both names on it. Children on different buses get a list of buses first.
+
+### FAM-04 Look at both children in the portal and LMS
+
+**Who:** Parent of two children. **Where:** Portal → **Home**, then LMS → **Classwork**.
+**Example:** The portal opens with both children and what is due for them. Lakshmi opens Rohan, and the LMS shows Rohan's classwork too. When she chooses Isha in the LMS, the portal follows.
+
+### FAM-05 Pay the fees of both children at once
+
+**Who:** Parent of two children. **Where:** `/m` → **Fees**.
+**Example:** Both term fees are ticked. Unticking Rohan's bill changes the button to ₹3,000. Lakshmi ticks it again, pays ₹5,200 once, and each child's bill gets its own receipt.
+
 ## Online admissions and certificates
 
 ### ADM-01 Open online applications with a fee and interview slots

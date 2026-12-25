@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
-import type { FamilyChild, FamilyLeave, FamilyLeaveCommand, FamilyRecord } from '@campus/contracts'
-import { Button, DatePicker } from '@campus/ui'
+import type { FamilyChild, FamilyLeave, FamilyLeavesCommand, FamilyRecord } from '@campus/contracts'
+import { Button, Checkbox, DatePicker } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ActionDialog, useNotice } from '@campus/workspace/features/forms/shared'
@@ -11,11 +11,14 @@ import { Rows } from '@campus/workspace/features/forms/Rows'
 export function AttendanceView({
   record,
   child,
+  kids,
   today,
   reload,
 }: {
   record: FamilyRecord
   child: FamilyChild
+  // Every child of the family, to ask for the same days for several of them.
+  kids: FamilyChild[]
   today: string
   reload: () => Promise<void>
 }) {
@@ -27,6 +30,8 @@ export function AttendanceView({
   const path = `portal/students/${child.id}/leave`
   // Students can read their record. Only a guardian asks for leave.
   const canAsk = child.relationship !== null && child.active && child.section !== null
+  const able = kids.filter((x) => x.active && x.section !== null)
+  const [ids, setIds] = useState<Record<string, string>>({})
   const marked = record.attendance.length
 
   async function cancel(leave: FamilyLeave) {
@@ -47,7 +52,13 @@ export function AttendanceView({
         <div className="finance-heading">
           <h2>Leave</h2>
           {canAsk && (
-            <Button onClick={() => setAsking(true)}>
+            <Button
+              onClick={() => {
+                // Each child gets a request of their own, and a retry sends the same ones.
+                setIds(Object.fromEntries(able.map((x) => [x.id, crypto.randomUUID()])))
+                setAsking(true)
+              }}
+            >
               <Plus size={17} /> Request leave
             </Button>
           )}
@@ -100,21 +111,34 @@ export function AttendanceView({
       </section>
       {asking && (
         <ActionDialog
-          title={'Request leave for ' + child.name}
+          title={able.length > 1 ? 'Request leave' : 'Request leave for ' + child.name}
           action="Send request"
           close={() => setAsking(false)}
-          submit={async (form, id) => {
-            await request(path, token, {
-              id,
+          submit={async (form) => {
+            const away = able.length > 1 ? form.getAll('child').map(String) : [child.id]
+            if (!away.length) throw Error('Choose who is away.')
+            await request('portal/leave', token, {
+              children: away.map((studentId) => ({ studentId, id: ids[studentId] })),
               from: String(form.get('from')),
               to: String(form.get('to')),
               reason: String(form.get('reason')),
-            } satisfies FamilyLeaveCommand)
+            } satisfies FamilyLeavesCommand)
             setAsking(false)
             setNotice('Leave requested')
             await reload()
           }}
         >
+          {able.length > 1 && (
+            <fieldset className="full portal-away">
+              <legend>Who is away</legend>
+              {able.map((x) => (
+                <label className="check" key={x.id}>
+                  <Checkbox name="child" value={x.id} defaultChecked={x.id === child.id} />
+                  {x.name}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <DatePicker label="First day" name="from" required today={today} defaultValue={today} />
           <DatePicker label="Last day" name="to" required today={today} defaultValue={today} />
           <label className="full">

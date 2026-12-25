@@ -1,31 +1,127 @@
 import { Linking, StyleSheet, View } from 'react-native'
 import { Phone as Call } from './glyphs'
 import { useIsFocused } from '@react-navigation/native'
-import type { Bus, FamilyBus, FamilyRecord } from '@campus/contracts'
+import type { Bus, FamilyBuses, FamilyChild, FamilyRecord } from '@campus/contracts'
+import { listed } from '@campus/workspace/lib/child'
 import { color } from '../theme'
 import { Button, Heading, Note, Small, Txt } from './basics'
 import { LiveBus } from './bus/LiveBus'
 import { usePolled } from './bus/poll'
-import { nextWords } from './bus/words'
-import { firstName, longDay, shortDay, time, usePhone } from './phone'
-import { Card, Empty, Icon, Initial, List, Pill, Row, Score, Screen } from './ui'
+import { liveWords, nextWords } from './bus/words'
+import { firstName, joined, longDay, shortDay, time, usePhone } from './phone'
+import { useData } from './store'
+import { Card, Empty, Icon, Initial, List, Pending, Pill, Row, Score, Screen } from './ui'
 
-export const busPath = (child: string) => `portal/students/${child}/bus`
+export const busesPath = 'portal/buses'
+// The bus the bus page is about: the one of the child in its address, or the only one there is.
+const busFor = (data?: FamilyBuses, child?: string) =>
+  child
+    ? data?.buses.find((x) => x.children.includes(child))
+    : data?.buses.length === 1
+      ? data.buses[0]
+      : undefined
+// Whether the bus page is a map that fills the screen.
+export const onMap = (data?: FamilyBuses, child?: string) => !!busFor(data, child)?.trip
 type Place = FamilyRecord['services'][number]
 
 export function BusScreen() {
-  const { record, child, parent, back } = usePhone()
-  const { data, error } = usePolled<FamilyBus>(busPath(child.id), 6, useIsFocused())
-  const live = data?.bus
+  const { family, child, parent, id, back } = usePhone()
+  const { data, error, reload } = usePolled<FamilyBuses>(busesPath, 6, useIsFocused())
+  const live = busFor(data, id)
+  if (data && live?.trip)
+    return (
+      <LiveBus
+        bus={live}
+        riders={parent && family.children.length > 1 ? riders(family.children, live) : ''}
+        map={data.map}
+        error={error}
+        back={back}
+      />
+    )
+  const children = family.children.filter((x) => x.active)
+  // One child, or children who all ride the same bus, need no list of buses.
+  if (id || children.length < 2) return <ChildBus who={id ?? child.id} live={live} />
+  if (data && live && live.children.length === children.length)
+    return <ChildBus who={live.children[0]} live={live} names={riders(children, live)} />
+  return (
+    <Screen title="School bus" sub="All children">
+      {!data ? <Pending error={error} reload={reload} /> : <BusList data={data} />}
+    </Screen>
+  )
+}
+
+// The names of the children on one bus.
+export const riders = (children: FamilyChild[], bus: { children: string[] }) =>
+  listed(children.filter((x) => bus.children.includes(x.id)).map((x) => firstName(x.name)))
+
+function BusList({ data }: { data: FamilyBuses }) {
+  const { family, go } = usePhone()
+  const children = family.children.filter((x) => x.active)
+  return (
+    <>
+      {data.buses.map((bus) => {
+        const words = bus.trip
+          ? liveWords(bus)
+          : { title: bus.route.name, sub: bus.next ? nextWords(bus.next, bus.today).line : '' }
+        return (
+          <Card
+            key={bus.children[0]}
+            title={riders(children, bus)}
+            aside={bus.trip && <Pill tone="solid">On the road</Pill>}
+          >
+            <Row
+              start={<Icon name="bus" size={54} />}
+              title={words.title}
+              sub={joined([bus.trip && bus.route.name, words.sub])}
+              open={() => go('bus', bus.children[0])}
+            />
+          </Card>
+        )
+      })}
+      {children
+        .filter((x) => !data.buses.some((bus) => bus.children.includes(x.id)))
+        .map((x) => (
+          <Card key={x.id} title={firstName(x.name)}>
+            <Row
+              start={<Icon name="bus" size={54} />}
+              title="No live bus"
+              sub="Bus or hostel place"
+              open={() => go('bus', x.id)}
+            />
+          </Card>
+        ))}
+    </>
+  )
+}
+
+// The bus or hostel place of one child, while no bus is on the road.
+function ChildBus({
+  who,
+  live,
+  names,
+}: {
+  who: string
+  live?: Bus
+  // Set when several children ride this bus.
+  names?: string
+}) {
+  const { family, child: shown, parent } = usePhone()
+  const child = family.children.find((x) => x.id === who) ?? shown
+  const { data: record, error, reload } = useData<FamilyRecord>('portal/students/' + child.id)
+  if (!record)
+    return (
+      <Screen title="School bus" sub={firstName(child.name)}>
+        <Pending error={error} reload={reload} />
+      </Screen>
+    )
   const bus = record.services.find((x) => x.kind === 'Transport')
   const hostel = record.services.find((x) => x.kind === 'Hostel')
-  if (data && live?.trip) return <LiveBus bus={live} map={data.map} error={error} back={back} />
   return (
     <Screen
       title={bus || !hostel ? 'School bus' : 'Hostel'}
       sub={
         bus
-          ? (parent ? firstName(child.name) + ', morning' : 'Morning') + ' and afternoon'
+          ? (parent ? (names ?? firstName(child.name)) + ', morning' : 'Morning') + ' and afternoon'
           : firstName(child.name)
       }
     >

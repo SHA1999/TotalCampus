@@ -1,7 +1,9 @@
 'use client'
-import type { FamilyBill, FamilyChild, FamilyPayments, FamilyRecord } from '@campus/contracts'
+import { Fragment } from 'react'
+import type { FamilyBill, FamilyChild, FamilyPayments } from '@campus/contracts'
 import { Button, Dialog } from '@campus/ui'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
+import { firstName } from '@campus/workspace/lib/child'
 import { usePayment } from '@campus/workspace/features/payments/usePayment'
 
 const state = (bill: FamilyBill, today: string) =>
@@ -16,19 +18,29 @@ const orderStatus: Record<FamilyPayments['orders'][number]['status'], string> = 
   Refunded: 'Refunded',
 }
 
+type Group = { child: FamilyChild; bills: FamilyBill[] }
+
+// The bills of one child, or of every child with one payment for all of them.
 export function FeesView({
-  record,
-  child,
+  groups,
   today,
   reload,
 }: {
-  record: FamilyRecord
-  child: FamilyChild
+  groups: Group[]
   today: string
   reload: () => Promise<void>
 }) {
-  const { payments, open, canPay, chosen, total, due, choose, start, starting, ...payment } =
-    usePayment(record, child, reload)
+  const several = groups.length > 1
+  const bills = groups.flatMap((x) => x.bills)
+  // Only a guardian pays. A student sign-in sees the same bills without the button.
+  const paying = groups.filter((x) => x.child.relationship && x.child.active)
+  const mayPay = (bill: FamilyBill) => paying.some((x) => x.bills.includes(bill))
+  const canPay = paying.length > 0
+  const { payments, open, chosen, total, due, choose, start, starting, ...payment } = usePayment(
+    bills,
+    mayPay,
+    reload,
+  )
   const { checkout, setCheckout, simulate, paid, error } = payment
   return (
     <section className="panel" aria-label="Fees">
@@ -41,7 +53,7 @@ export function FeesView({
               : 'Pay at the school office. Payments show here once the school records them.'}
           </p>
         </div>
-        {canPay && open.length > 0 && (
+        {open.some(mayPay) && (
           <Button disabled={!chosen.length || starting} onClick={() => void start()}>
             {starting ? 'Opening payment…' : `Pay ${exactMoney(total)} online`}
           </Button>
@@ -53,54 +65,26 @@ export function FeesView({
         </p>
       )}
       {error && <div role="alert">{error}</div>}
-      {!record.bills.length && <p className="finance-empty">No fee bills yet.</p>}
-      {record.bills.map((bill) => (
-        <article className="portal-bill" key={bill.id} aria-label={bill.label}>
-          <div className="portal-bill-title">
-            {canPay && bill.outstanding > 0 ? (
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={chosen.includes(bill)}
-                  aria-label={`Pay ${bill.label}`}
-                  onChange={(event) => choose(bill.id, event.target.checked)}
-                />
-                <h3>{bill.label}</h3>
-              </label>
-            ) : (
-              <h3>{bill.label}</h3>
-            )}
-            <small>{state(bill, today)}</small>
-          </div>
-          <div className="finance-rows">
-            {bill.items.map((item, i) => (
-              <div key={i}>
-                <span>{item.name}</span>
-                <span>{exactMoney(item.amount)}</span>
-              </div>
-            ))}
-            {bill.payments.map((x, i) => (
-              <div key={'paid' + i}>
-                <span>
-                  {x.kind === 'Payment'
-                    ? x.method === 'Online'
-                      ? 'Paid online'
-                      : `Paid by ${x.method}`
-                    : 'Concession'}
-                  <small>
-                    {pretty(x.posted, true)}
-                    {x.reference && ' · ' + x.reference}
-                  </small>
-                </span>
-                <span>−{exactMoney(x.amount)}</span>
-              </div>
-            ))}
-            <div>
-              <strong>Balance</strong>
-              <strong>{exactMoney(bill.outstanding)}</strong>
-            </div>
-          </div>
-        </article>
+      {!bills.length && <p className="finance-empty">No fee bills yet.</p>}
+      {groups.map((group) => (
+        <Fragment key={group.child.id}>
+          {several && group.bills.length > 0 && (
+            <h3 className="portal-bills-of">
+              {group.child.name}
+              {!group.child.active && <small>Left the school. Pay at the school office.</small>}
+            </h3>
+          )}
+          {group.bills.map((bill) => (
+            <Bill
+              key={bill.id}
+              bill={bill}
+              today={today}
+              name={several ? `${bill.label} for ${firstName(group.child.name)}` : bill.label}
+              chosen={mayPay(bill) && bill.outstanding > 0 ? chosen.includes(bill) : undefined}
+              choose={(on) => choose(bill.id, on)}
+            />
+          ))}
+        </Fragment>
       ))}
       {payments.data && payments.data.orders.length > 0 && (
         <div className="portal-orders">
@@ -154,5 +138,69 @@ export function FeesView({
         </Dialog>
       )}
     </section>
+  )
+}
+
+function Bill({
+  bill,
+  today,
+  name,
+  chosen,
+  choose,
+}: {
+  bill: FamilyBill
+  today: string
+  name: string
+  // Undefined when there is nothing this person can pay.
+  chosen?: boolean
+  choose: (on: boolean) => void
+}) {
+  return (
+    <article className="portal-bill" aria-label={name}>
+      <div className="portal-bill-title">
+        {chosen !== undefined ? (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={chosen}
+              aria-label={'Pay ' + name}
+              onChange={(event) => choose(event.target.checked)}
+            />
+            <h3>{bill.label}</h3>
+          </label>
+        ) : (
+          <h3>{bill.label}</h3>
+        )}
+        <small>{state(bill, today)}</small>
+      </div>
+      <div className="finance-rows">
+        {bill.items.map((item, i) => (
+          <div key={i}>
+            <span>{item.name}</span>
+            <span>{exactMoney(item.amount)}</span>
+          </div>
+        ))}
+        {bill.payments.map((x, i) => (
+          <div key={'paid' + i}>
+            <span>
+              {x.kind === 'Payment'
+                ? x.method === 'Online'
+                  ? 'Paid online'
+                  : `Paid by ${x.method}`
+                : 'Concession'}
+              <small>
+                {pretty(x.posted, true)}
+                {x.reference && ' · ' + x.reference}
+              </small>
+            </span>
+            <span>−{exactMoney(x.amount)}</span>
+          </div>
+        ))}
+        <div>
+          <strong>Balance</strong>
+          <strong>{exactMoney(bill.outstanding)}</strong>
+        </div>
+      </div>
+    </article>
   )
 }

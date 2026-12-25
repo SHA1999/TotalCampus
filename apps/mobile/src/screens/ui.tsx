@@ -25,7 +25,9 @@ import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FileText } from './glyphs'
+import { useRoute } from '@react-navigation/native'
 import type { FileRef } from '@campus/contracts'
+import { hasSeveral } from '@campus/workspace/lib/child'
 import { fileSize, useOpenFile } from '@campus/workspace/features/files/files'
 import { color, fill, installed, menuEdge, shadow } from '../theme'
 import { icons, mark, school, type IconName } from './art'
@@ -33,7 +35,7 @@ import { Button, Heading, Note, Press, Round, Small, Txt, easeOut } from './basi
 import { feel } from './feel'
 import { firstName, usePhone } from './phone'
 import { Player } from './Player'
-import { useToTop } from './route'
+import { useToTop, type View as Page } from './route'
 import { useStore } from './store'
 
 export type { IconName }
@@ -145,11 +147,57 @@ function TopBar({
   )
 }
 
+// The names of the children in the header. Home can also show all of them together.
+function ChildSwitch({ home }: { home?: boolean }) {
+  const { family, child, parent, all, choose } = usePhone()
+  const { name: view } = useRoute()
+  if (!parent || family.children.length < 2) return null
+  const options = [
+    ...(home && hasSeveral(family.children)
+      ? [{ id: null, label: 'All', name: 'All children' }]
+      : []),
+    ...family.children.map((x) => ({ id: x.id, label: firstName(x.name), name: x.name })),
+  ]
+  const chosen = home && all ? null : child.id
+  return (
+    <ScrollView
+      horizontal
+      role="group"
+      aria-label="Child"
+      showsHorizontalScrollIndicator={false}
+      style={styles.switch}
+      contentContainerStyle={styles.names}
+    >
+      {options.map((x) => {
+        const on = x.id === chosen
+        return (
+          <Press
+            key={x.id ?? 'all'}
+            aria-label={x.name}
+            state={{ selected: on }}
+            onPress={() => {
+              if (on) return
+              feel.choice()
+              choose(x.id, view as Page)
+            }}
+            style={[styles.name, on && { backgroundColor: color.white }]}
+          >
+            <Txt size={14.5} weight={700} tone={on ? color.green : color.white}>
+              {x.label}
+            </Txt>
+          </Press>
+        )
+      })}
+    </ScrollView>
+  )
+}
+
 // A page of the app: the green header, then cards that overlap it.
 export function Screen({
   title,
   sub,
   home,
+  perChild,
   aside,
   lead,
   foot,
@@ -160,6 +208,8 @@ export function Screen({
   title: string
   sub?: ReactNode
   home?: boolean
+  // A page about one child, which a parent can switch to another child.
+  perChild?: boolean
   // Replaces the profile button, such as with the time left in a quiz.
   aside?: ReactNode
   // Sits in the header under the title.
@@ -258,6 +308,7 @@ export function Screen({
             ) : (
               sub
             )}
+            {perChild && <ChildSwitch home={home} />}
             {lead}
           </View>
         </Header>
@@ -616,6 +667,49 @@ export function Chips({
   )
 }
 
+// Like the chips, but any number of them can be on.
+export function Ticks({
+  label,
+  options,
+  values,
+  change,
+}: {
+  label: string
+  options: { value: string; label: string }[]
+  values: string[]
+  change: (values: string[]) => void
+}) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Txt size={13.5} weight={600} tone={color.muted}>
+        {label}
+      </Txt>
+      <View role="group" aria-label={label} style={styles.chips}>
+        {options.map((x) => {
+          const on = values.includes(x.value)
+          return (
+            <Press
+              key={x.value}
+              role="checkbox"
+              state={{ checked: on }}
+              onPress={() => {
+                feel.choice()
+                change(on ? values.filter((y) => y !== x.value) : [...values, x.value])
+              }}
+              style={[styles.chip, { gap: 6 }, on && { backgroundColor: color.green }]}
+            >
+              {on && <Check size={16} strokeWidth={3} color={color.white} />}
+              <Txt size={14.5} weight={600} tone={on ? color.white : color.text}>
+                {x.label}
+              </Txt>
+            </Press>
+          )
+        })}
+      </View>
+    </View>
+  )
+}
+
 // A line that opens to show more.
 export function Disclosure({ title, children }: { title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
@@ -803,6 +897,16 @@ export const styles = StyleSheet.create({
     backgroundColor: color.orange,
   },
   title: { letterSpacing: -0.5 },
+  switch: { flexGrow: 0, marginTop: 12, marginHorizontal: -20 },
+  names: { gap: 8, paddingHorizontal: 20 },
+  name: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.38)',
+    borderRadius: 999,
+    backgroundColor: 'rgba(12, 88, 63, 0.72)',
+  },
   cards: { marginTop: -36, paddingHorizontal: 16, gap: 14 },
   card: {
     padding: 18,

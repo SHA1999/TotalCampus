@@ -30,6 +30,8 @@
     "./lib/format": "./src/lib/format.ts",
     "./features/forms/SearchSelect": "./src/features/forms/SearchSelect.tsx",
     "./lib/useQuery": "./src/lib/useQuery.ts",
+    "./lib/child": "./src/lib/child.ts",
+    "./lib/useChild": "./src/lib/useChild.ts",
     "./lib/lectures": "./src/lib/lectures.ts",
     "./features/files/files": "./src/features/files/files.ts",
     "./features/payments/usePayment": "./src/features/payments/usePayment.ts",

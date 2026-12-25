@@ -12,7 +12,7 @@ Open **LMS** from My apps. Teachers, students and parents use the same five page
 
 ## Try it
 
-With the demo running, `pnpm demo:learning` adds Class 7 LMS to Maple Grove with lessons, a worksheet, classwork, a timed quiz, an optional course and a mandatory one, three library items and sign-ins for a teacher, two students and a parent. `pnpm demo:learning cedar` does the same for Cedar Heights. The sample password is in [the script](../tools/learning-demo.mjs).
+With the demo running, `pnpm demo:learning` adds Class 7 LMS to Maple Grove with lessons, a worksheet, classwork, a timed quiz, an optional course and a mandatory one, three library items and sign-ins for a teacher, two students and a parent. It also adds a mother, `demomother`, with a child in Class 8 and one in Class 5. `pnpm demo:learning cedar` does the same for Cedar Heights. The sample password is in [the script](../tools/learning-demo.mjs).
 
 ## How the records fit together
 

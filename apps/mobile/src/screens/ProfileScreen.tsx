@@ -5,7 +5,7 @@ import { academicLabel } from '@campus/workspace/lib/format'
 import { color } from '../theme'
 import { website } from '../start/server'
 import { Button, Heading, Note, Txt } from './basics'
-import { classOf, joined, usePhone } from './phone'
+import { classOf, joined, placeOf, usePhone } from './phone'
 import { Sheet } from './Sheet'
 import { Card, Icon, Initial, List, Pill, Row, Screen } from './ui'
 
@@ -26,7 +26,7 @@ export function ProfileScreen() {
                 key={x.id}
                 start={<Initial name={x.name} />}
                 title={x.name}
-                sub={x.active ? classOf(x) : 'Left the school'}
+                sub={placeOf(x)}
                 end={
                   family.children.length > 1 && x.id === child.id ? <Pill>Showing</Pill> : undefined
                 }

@@ -16,7 +16,7 @@ Admin, ERP Admin and Accounts Manager can collect, apply late fees and refund. A
 
 ## For parents
 
-In **Portal → Fees**, a parent with a verified link sees **Pay ₹… online** with every open bill ticked. Untick any bill to leave it for later. In the sandbox a dialog offers **Pay (test)** and **Make it fail**. A failed attempt charges nothing and can be retried. After payment each bill shows "Paid online" with the payment ID, and **Online payments** lists every attempt with its status. Student sign-ins see the same bills without the button.
+In **Portal → Fees**, a parent with a verified link sees **Pay ₹… online** with every open bill ticked. A parent of several children sees the bills of all of them, grouped by child, and pays them together. One payment holds up to 60 bills. Untick any bill to leave it for later. In the sandbox a dialog offers **Pay (test)** and **Make it fail**. A failed attempt charges nothing and can be retried. After payment each bill shows "Paid online" with the payment ID, and **Online payments** lists every attempt with its status. Student sign-ins see the same bills without the button.
 
 ## How a payment is recorded
 
@@ -29,12 +29,12 @@ In **Portal → Fees**, a parent with a verified link sees **Pay ₹… online**
 
 Parents have no ledger access, so steps 2 to 6 run as the school's owner account (`staff-<school>`), the same account the existing webhooks use. If that account is turned off, payments are not recorded and the gateway retries its webhook.
 
-| Event | Debit | Credit | Voucher |
-| --- | --- | --- | --- |
-| Receipt across bills | Cash in hand, Bank account, or Payment gateway for online | Fees receivable for each bill, and Fee advances for any excess | RC |
-| Late fee | Fees receivable | Late fees | FB |
-| Full refund | Fees receivable for each bill it paid, and Fee advances still held | Payment gateway | RF |
-| Advance refund | Fee advances | Payment gateway | RF |
+| Event                | Debit                                                              | Credit                                                         | Voucher |
+| -------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------- | ------- |
+| Receipt across bills | Cash in hand, Bank account, or Payment gateway for online          | Fees receivable for each bill, and Fee advances for any excess | RC      |
+| Late fee             | Fees receivable                                                    | Late fees                                                      | FB      |
+| Full refund          | Fees receivable for each bill it paid, and Fee advances still held | Payment gateway                                                | RF      |
+| Advance refund       | Fee advances                                                       | Payment gateway                                                | RF      |
 
 **Payment gateway** (1020) holds online money until the gateway settles to the bank. Record each settlement with a journal entry: debit Bank account and Gateway charges (an expense account the school adds), credit Payment gateway.
 
@@ -48,41 +48,41 @@ The sandbox signs with `payments.key`, which `pnpm db:seed` creates beside the d
 
 Migration `020_online_fees.sql` adds `fee_instalments`, late-fee columns on `fee_plans` and `fee_bills.late_for`, `fee_receipts` with `fee_payments.receipt_id`, `payment_orders`, `payment_refunds` and `gateway_events`, the three accounts, the `RF` voucher series and the `Online` method. Every new table has forced row security. Families reach orders only through `family_open_bills()`, `family_owns_bills()` and `family_orders()`.
 
-| Boundary | Where it is enforced |
-| --- | --- |
-| Every posting balances | The existing deferred trigger. Checks reconcile Fees receivable to unpaid bills after each step |
-| One late fee per bill | Partial unique index on `fee_bills.late_for` |
-| A receipt settles each bill once | Partial unique index on `fee_payments(receipt_id,bill_id)` |
-| A payment is recorded once | Unique gateway payment ID per gateway, order row lock, and the per-school ledger lock |
-| A webhook is handled once | Primary key on `gateway_events(school,gateway,event_id)` |
-| A parent pays only their children's bills | Insert policy on `payment_orders` and the domain check |
-| A refund happens once | Request ID on the refund entry and a unique full refund per order |
-| The gateway is never called on a failed posting | The refund call is the last step of the transaction |
+| Boundary                                        | Where it is enforced                                                                            |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Every posting balances                          | The existing deferred trigger. Checks reconcile Fees receivable to unpaid bills after each step |
+| One late fee per bill                           | Partial unique index on `fee_bills.late_for`                                                    |
+| A receipt settles each bill once                | Partial unique index on `fee_payments(receipt_id,bill_id)`                                      |
+| A payment is recorded once                      | Unique gateway payment ID per gateway, order row lock, and the per-school ledger lock           |
+| A webhook is handled once                       | Primary key on `gateway_events(school,gateway,event_id)`                                        |
+| A parent pays only their children's bills       | Insert policy on `payment_orders` and the domain check                                          |
+| A refund happens once                           | Request ID on the refund entry and a unique full refund per order                               |
+| The gateway is never called on a failed posting | The refund call is the last step of the transaction                                             |
 
 Code: `packages/domain/src/onlineFees.ts`, changes in `billing.ts`, `packages/integrations/src/razorpay.ts`, `packages/contracts/src/finance.ts` and `portal.ts`, `apps/api/src/payments.controller.ts`, `apps/erp/src/features/billing/{CollectDialog,CollectionsPanel,PlanDialogs}.tsx` and `apps/portal/src/features/FeesView.tsx`. Checks are in [online-fee-checks.mjs](../tests/online-fee-checks.mjs), with browser steps in [finance-browser.mjs](../tests/finance-browser.mjs) and [portal-browser.mjs](../tests/portal-browser.mjs).
 
-| API | Purpose |
-| --- | --- |
-| GET `erp/open-bills?q=` | Open bills for a student search |
-| POST `erp/receipts` | One receipt across several bills |
-| POST `erp/late-fees` | Bill due late fees |
-| GET `erp/fee-reports?from=&to=` | Daily collection, receipts, refunds, defaulters and online orders |
-| POST `erp/payment-orders/:id/refund` | Full or advance refund |
-| GET, POST `portal/payments` | A family's orders, or start paying chosen bills |
-| POST `portal/payments/:id/sandbox` | The sandbox checkout |
-| POST `portal/payments/:id/confirm` | Verify checkout's signature and record the payment |
-| POST `hooks/:school/Razorpay` | Signed gateway webhook |
+| API                                  | Purpose                                                           |
+| ------------------------------------ | ----------------------------------------------------------------- |
+| GET `erp/open-bills?q=`              | Open bills for a student search                                   |
+| POST `erp/receipts`                  | One receipt across several bills                                  |
+| POST `erp/late-fees`                 | Bill due late fees                                                |
+| GET `erp/fee-reports?from=&to=`      | Daily collection, receipts, refunds, defaulters and online orders |
+| POST `erp/payment-orders/:id/refund` | Full or advance refund                                            |
+| GET, POST `portal/payments`          | A family's orders, or start paying chosen bills                   |
+| POST `portal/payments/:id/sandbox`   | The sandbox checkout                                              |
+| POST `portal/payments/:id/confirm`   | Verify checkout's signature and record the payment                |
+| POST `hooks/:school/Razorpay`        | Signed gateway webhook                                            |
 
 ## Reference and differences
 
 Compared with the record definitions of ERPNext Payment Request, Payment Entry (references table) and Dunning, Education Fee Schedule and Fees, and Frappe Payments' Razorpay Settings, and with Razorpay's documented order, checkout signature, webhook and refund flows. No upstream code is used. Their controllers were not run.
 
-| Here | Frappe apps |
-| --- | --- |
-| Instalments are shares of one plan | Payment terms templates on the fee structure |
+| Here                                         | Frappe apps                                       |
+| -------------------------------------------- | ------------------------------------------------- |
+| Instalments are shares of one plan           | Payment terms templates on the fee structure      |
 | One flat late fee per plan, billed on demand | Dunning types with interest and fees, and letters |
-| Advance held when a bill was paid meanwhile | Unallocated amount on Payment Entry |
-| One set of Razorpay test keys per server | Gateway settings per company |
+| Advance held when a bill was paid meanwhile  | Unallocated amount on Payment Entry               |
+| One set of Razorpay test keys per server     | Gateway settings per company                      |
 
 ## Not built yet
 

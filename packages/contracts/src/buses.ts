@@ -10,7 +10,11 @@ export const mapPlace = z.strictObject({
 })
 export type MapPlace = z.infer<typeof mapPlace>
 
-export const schoolPlaceCommand = mapPlace.extend({ version: z.number().int().nonnegative() })
+export const schoolPlaceCommand = mapPlace.extend({
+  // The main branch when left out.
+  branchId: id.optional(),
+  version: z.number().int().nonnegative(),
+})
 export const startTripCommand = z.strictObject({
   id,
   routeId: id,
@@ -78,9 +82,17 @@ export type Bus = {
 }
 // `map` is the address of the map's style.
 export type FamilyBus = { map: string; bus: Bus | null }
+// Every bus that takes a child of the family, with the children who ride it to the same stop.
+export type FamilyBuses = { map: string; buses: (Bus & { children: string[] })[] }
 export type Buses = { map: string; buses: Bus[] }
 export type TransportSetup = {
   map: string
-  school: (MapPlace & { version: number }) | null
+  // Where each open branch is, the main branch first.
+  schools: {
+    branchId: string
+    name: string
+    main: boolean
+    place: (MapPlace & { version: number }) | null
+  }[]
   drivers: { login: string; name: string }[]
 }

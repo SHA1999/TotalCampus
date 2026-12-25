@@ -6,6 +6,7 @@ import { Select, Tabs } from '@campus/ui'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { useReport } from '@campus/workspace/features/forms/shared'
+import { useChild } from '@campus/workspace/lib/useChild'
 import './lms.css'
 import './look.css'
 
@@ -80,10 +81,9 @@ function FamilyFrame({
   both,
 }: Pick<FrameProps, 'at' | 'title' | 'learner'> & { tabs: ReactNode; both: boolean }) {
   const router = useRouter()
-  const chosen = useSearchParams().get('student')
   const { data, error, reload } = useReport<Learners>('learning/students')
+  const { child, remember } = useChild(data?.children)
   if (!data) return <Pending error={error} reload={reload} label={title} />
-  const child = data.children.find((x) => x.id === chosen) ?? data.children[0]
   const view: Params = both ? { view: 'family' } : {}
   const several = data.children.length > 1
   return (
@@ -96,6 +96,7 @@ function FamilyFrame({
               ? [
                   child.name,
                   `${classTitle(child.grade)}${child.section ? ' ' + child.section : ''}`,
+                  child.branch,
                   !child.active && 'Left the school',
                 ]
                   .filter(Boolean)
@@ -105,11 +106,14 @@ function FamilyFrame({
         </div>
         <div className="finance-actions">
           {tabs}
-          {several && (
+          {several && child && (
             <Select
               label="Student"
               value={child.id}
-              onChange={(student) => router.push(link(at, { ...view, student }))}
+              onChange={(student) => {
+                remember(student)
+                router.push(link(at, { ...view, student }))
+              }}
               options={data.children.map((x) => ({ value: x.id, label: x.name }))}
             />
           )}

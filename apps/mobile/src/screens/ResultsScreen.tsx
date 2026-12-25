@@ -13,7 +13,11 @@ export function ResultsScreen() {
   const report = record.reports.find((x) => x.examId === chosen) ?? record.reports[0]
   const card = report?.card
   return (
-    <Screen title="Results" sub={joined([parent && firstName(child.name), classOf(child)])}>
+    <Screen
+      title="Results"
+      perChild
+      sub={joined([parent && firstName(child.name), classOf(child)])}
+    >
       {record.reports.length > 1 && (
         <Card label="Choose an exam" style={{ padding: 8 }}>
           <Chips

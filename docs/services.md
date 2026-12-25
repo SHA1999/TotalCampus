@@ -21,6 +21,8 @@ Families, teachers and the office follow a bus in the [phone app](mobile-app.md#
 2. Choose **School location** on the Transport page and click the school on the map.
 3. Edit the route, choose the **Driver's sign-in**, and place each stop with a click. Two numbers copied from a map website, such as `17.4401, 78.3489`, can be pasted too.
 
+A school with [branches](schools.md#branches) has a place for each branch, and a route can go to one branch. Its map, its stops ahead and its suggested way then end at that branch. A route for all branches goes to the first one.
+
 A stop without a place still shows its planned time, but no minutes. A route without a driver's sign-in only shows its times.
 
 ## Bill the fees
@@ -31,19 +33,19 @@ Transport uses the Transport fees account (4020) by default. There is no hostel 
 
 ## Notices
 
-Write a notice for everyone, for staff, or for families. A notice for families can be limited to one class. It shows from its first day to its last. **Withdraw** hides it at once.
+Write a notice for everyone, for staff, or for families. A notice for families can be limited to one class. In a school with branches, a notice can be for one branch: only families with a child there and staff who see that branch get it. It shows from its first day to its last. **Withdraw** hides it at once.
 
 Staff see notices on the home page of each app they use. Families see theirs in the [portal](portal.md). Nothing is sent by email, SMS or WhatsApp.
 
 ## Roles
 
-| Role | Access |
-| --- | --- |
-| Admin, ERP Admin | Manage routes, rooms, places and notices, and issue bills |
-| Accounts Manager | Read routes, rooms and places, and issue bills |
-| Education User, Accounts User | Read routes, rooms and places |
-| Driver | See their own routes in the phone app, and start and finish trips |
-| Other staff roles | Read current notices for staff and for everyone |
+| Role                          | Access                                                            |
+| ----------------------------- | ----------------------------------------------------------------- |
+| Admin, ERP Admin              | Manage routes, rooms, places and notices, and issue bills         |
+| Accounts Manager              | Read routes, rooms and places, and issue bills                    |
+| Education User, Accounts User | Read routes, rooms and places                                     |
+| Driver                        | See their own routes in the phone app, and start and finish trips |
+| Other staff roles             | Read current notices for staff and for everyone                   |
 
 The database enforces the same rules.
 
@@ -52,6 +54,8 @@ The database enforces the same rules.
 Migration `015_services.sql` adds the tables. It lets a fee bill come from a service as well as a fee plan or admission. Code is in `packages/domain/src/{services,notices}.ts`, `packages/contracts/src/services.ts`, `apps/api/src/services.controller.ts` and `apps/erp/src/features/{services,notices}`. Staff notices are drawn by `packages/workspace/src/features/notices`. Checks are in [service-checks.mjs](../tests/service-checks.mjs) and [service-browser.mjs](../tests/service-browser.mjs).
 
 Migration `060_live_buses.sql` adds the driver, the places and `bus_trips`. A trip keeps a copy of its stops and the newest place of the bus, which is erased when the trip ends. A trip that nobody finishes stops counting after four hours. Migration `061_bus_roads.sql` keeps the way along the roads of each route, which the worker fetches (`packages/domain/src/roads.ts`). Migration `063_driven_roads.sql` keeps the path of a running trip in `bus_tracks`. After the trip the worker turns it into the way of the route and deletes it. Rules and estimates are in `packages/domain/src/buses.ts`, the API in `apps/api/src/buses.controller.ts`, and checks in [bus.test.mjs](../tests/bus.test.mjs) and [bus-checks.mjs](../tests/bus-checks.mjs).
+
+Migration `074_branch_places.sql` gives each branch its own place, and routes and notices a branch.
 
 The list shows up to 1,000 places and 200 notices. There is no paging yet.
 

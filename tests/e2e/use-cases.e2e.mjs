@@ -20,6 +20,7 @@ import family from './family.spec.mjs'
 import security from './security.spec.mjs'
 import learning from './learning.spec.mjs'
 import phone from './phone.spec.mjs'
+import children from './children.spec.mjs'
 import admissions from './admissions.spec.mjs'
 import onboarding from './onboarding.spec.mjs'
 import access from './access.spec.mjs'
@@ -78,6 +79,7 @@ for (const area of [
   security,
   learning,
   phone,
+  children,
   admissions,
   onboarding,
   access,

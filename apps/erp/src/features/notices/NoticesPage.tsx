@@ -18,6 +18,7 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { pretty } from '@campus/workspace/lib/format'
 import { ActionDialog, useNotice, useReport } from '@campus/workspace/features/forms/shared'
+import { OneOrAllBranches, useBranches } from '@campus/workspace/features/branches/Branches'
 import '@campus/workspace/features/notices/notices.css'
 
 const past = (notice: Notice, today: string) =>
@@ -28,6 +29,7 @@ export function NoticesPage() {
   const [view, setView] = useState('Current')
   const [editing, setEditing] = useState<Notice | 'new'>()
   const { setNotice, toast } = useNotice()
+  const { name: branchName } = useBranches()
   if (!data)
     return error ? (
       <div role="alert">
@@ -85,6 +87,7 @@ export function NoticesPage() {
                     <td data-label="For">
                       {notice.audience}
                       {notice.grade && `, ${classTitle(notice.grade)}`}
+                      {notice.branchId && <small>{branchName(notice.branchId)}</small>}
                     </td>
                     <td data-label="Dates">
                       <span>
@@ -167,6 +170,7 @@ function NoticeDialog({
           active: text('status') !== 'Withdrawn',
           kind: kind as NoticeKind,
           pinned,
+          branchId: text('branch') || null,
           eventOn: kind === 'Event' ? text('eventOn') || null : null,
           version: notice?.version ?? 0,
         } satisfies NoticeCommand
@@ -216,6 +220,7 @@ function NoticeDialog({
           />
         </label>
       )}
+      <OneOrAllBranches current={notice?.branchId} />
       <DatePicker
         label="Show from"
         name="starts"

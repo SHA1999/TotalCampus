@@ -11,8 +11,8 @@ import { ThreadList, ThreadView } from '@campus/workspace/features/messages/Conv
 
 const office = 'office'
 
-// Conversations about one child with their teachers or the school office.
-export function MessagesView({ child, changed }: { child: FamilyChild; changed: () => void }) {
+// Conversations with teachers or the school office, about one child or all of them.
+export function MessagesView({ kids, changed }: { kids: FamilyChild[]; changed: () => void }) {
   const { data, error, reload } = useReport<Messages>('messages')
   const [chosen, setChosen] = useState<string>()
   const [writing, setWriting] = useState(false)
@@ -25,9 +25,9 @@ export function MessagesView({ child, changed }: { child: FamilyChild; changed: 
     ) : (
       <LoadingPanel label="messages" />
     )
-  const threads = data.threads.filter((t) => t.studentId === child.id)
+  const threads = data.threads.filter((t) => kids.some((x) => x.id === t.studentId))
   const thread = threads.find((t) => t.id === chosen)
-  const parent = !!child.relationship
+  const parent = kids.some((x) => x.relationship)
   return (
     <>
       <section className="panel" aria-label="Messages">
@@ -36,7 +36,9 @@ export function MessagesView({ child, changed }: { child: FamilyChild; changed: 
             <h2>Messages</h2>
             <p>
               {parent
-                ? 'Write to a teacher or the school office about ' + child.name + '.'
+                ? 'Write to a teacher or the school office about ' +
+                  (kids.length > 1 ? 'your children' : kids[0].name) +
+                  '.'
                 : 'Messages are between the school and parents.'}
             </p>
           </div>
@@ -74,7 +76,7 @@ export function MessagesView({ child, changed }: { child: FamilyChild; changed: 
       </section>
       {writing && (
         <NewMessageDialog
-          child={child}
+          kids={kids}
           close={() => setWriting(false)}
           done={(id) => {
             setWriting(false)
@@ -90,21 +92,23 @@ export function MessagesView({ child, changed }: { child: FamilyChild; changed: 
 }
 
 function NewMessageDialog({
-  child,
+  kids,
   close,
   done,
 }: {
-  child: FamilyChild
+  kids: FamilyChild[]
   close: () => void
   done: (id: string) => void
 }) {
   const { token } = useWorkspace()
+  const [about, setAbout] = useState(kids[0].id)
+  const child = kids.find((x) => x.id === about) ?? kids[0]
   const { data: contacts } = useReport<MessageContact[]>(`portal/students/${child.id}/contacts`)
   const [to, setTo] = useState(office)
   const [messageId] = useState(() => crypto.randomUUID())
   return (
     <ActionDialog
-      title={'New message about ' + child.name}
+      title={kids.length > 1 ? 'New message' : 'New message about ' + child.name}
       action="Send message"
       close={close}
       submit={async (form, id) => {
@@ -121,6 +125,21 @@ function NewMessageDialog({
         done(id)
       }}
     >
+      {kids.length > 1 && (
+        <label className="full">
+          About
+          <Select
+            label="About"
+            value={child.id}
+            onChange={(id) => {
+              setAbout(id)
+              // Another child has other teachers.
+              setTo(office)
+            }}
+            options={kids.map((x) => ({ value: x.id, label: x.name }))}
+          />
+        </label>
+      )}
       <label className="full">
         To
         <Select

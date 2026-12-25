@@ -1,5 +1,6 @@
-import { getItemAsync, setItemAsync } from 'expo-secure-store'
+import { getItem, getItemAsync, setItem, setItemAsync } from 'expo-secure-store'
 import type { SchoolEntry } from '@campus/contracts'
+import { parseChoice, readChoice, saveChoice, type ChildChoice } from '@campus/workspace/lib/child'
 import { installed } from '../theme'
 
 // What stays on the phone between visits. School records are never stored.
@@ -37,4 +38,23 @@ export async function keep(kept: Kept) {
     sessionStorage.setItem('tc-staff', '1')
     sessionStorage.setItem('tc-session', kept.token)
   } else sessionStorage.removeItem('tc-session')
+}
+
+// The child that was last shown, also after the app was closed.
+const childKey = 'campus-child'
+export function keptChild(): ChildChoice {
+  if (!installed) return readChoice()
+  try {
+    return parseChoice(getItem(childKey))
+  } catch {
+    return { all: true }
+  }
+}
+export function keepChild(choice: ChildChoice) {
+  if (!installed) return saveChoice(choice)
+  try {
+    setItem(childKey, JSON.stringify(choice))
+  } catch {
+    // The app then opens with the whole family.
+  }
 }

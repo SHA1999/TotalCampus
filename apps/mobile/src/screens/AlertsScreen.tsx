@@ -31,6 +31,8 @@ import {
   type IconName,
 } from './ui'
 
+// Pages that show the whole family need no other child.
+const shared: View[] = ['fees', 'notices', 'messages', 'bus']
 const kinds: Record<NotificationEvent, { icon: IconName; view: View }> = {
   Absence: { icon: 'attendance', view: 'attendance' },
   'Leave decision': { icon: 'leave', view: 'attendance' },
@@ -63,9 +65,14 @@ export function useOpenAlert() {
     if (x.event === 'Notice') return setNotice(x)
     // Messages are between the school and parents.
     if (x.event === 'Message' && !parent) return
-    if (x.studentId !== child.id && family.children.some((y) => y.id === x.studentId))
-      choose(x.studentId, kinds[x.event].view)
-    else go(kinds[x.event].view)
+    const { view } = kinds[x.event]
+    if (
+      !shared.includes(view) &&
+      x.studentId !== child.id &&
+      family.children.some((y) => y.id === x.studentId)
+    )
+      choose(x.studentId, view)
+    else go(view)
   }
   const shown = notice && (
     <Sheet label={notice.subject} close={() => setNotice(undefined)}>

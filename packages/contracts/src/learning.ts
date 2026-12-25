@@ -517,6 +517,10 @@ export type LearnerWork = {
   late: boolean
   marks: number | null
 }
+// A quiz can no longer be answered after its due date. An assignment can still be handed in late.
+type Due = Pick<LearnerWork, 'kind' | 'due' | 'submitted'>
+export const missed = (x: Due, today: string) => !x.submitted && x.kind === 'Quiz' && x.due < today
+export const waiting = (x: Due, today: string) => !x.submitted && !missed(x, today)
 export type LearnerSubject = {
   subjectId: string
   subject: string

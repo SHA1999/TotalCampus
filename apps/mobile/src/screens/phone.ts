@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import { classTitle, type Family, type FamilyChild, type FamilyRecord } from '@campus/contracts'
+import { firstName } from '@campus/workspace/lib/child'
 import type { View } from './route'
 
 // What every screen of the phone app needs to know.
@@ -10,6 +11,8 @@ export type Phone = {
   // Loads the student's record again after a change.
   refresh: () => Promise<void>
   parent: boolean
+  // Whether Home shows all children of this parent together.
+  all: boolean
   today: string
   school: string
   // The person who signed in.
@@ -22,8 +25,8 @@ export type Phone = {
   tab: boolean
   go: (view: View, id?: string) => void
   back: () => void
-  // Shows another child, starting at the given screen.
-  choose: (childId: string, view: View) => void
+  // Shows another child, or all of them on Home, starting at the given screen.
+  choose: (childId: string | null, view: View) => void
   toast: (text: string) => void
 }
 export const PhoneContext = createContext<Phone | null>(null)
@@ -33,9 +36,12 @@ export function usePhone() {
   return phone
 }
 
-export const firstName = (name: string) => name.trim().split(/\s+/)[0]
+export { firstName }
 export const classOf = (child: FamilyChild) =>
   `${child.grade < 0 ? classTitle(child.grade) : 'Grade ' + child.grade}${child.section ? '-' + child.section : ''}`
+// The class, and the branch when the children of a family go to different ones.
+export const placeOf = (child: FamilyChild) =>
+  child.active ? joined([classOf(child), child.branch]) : 'Left the school'
 const long = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
   weekday: 'long',

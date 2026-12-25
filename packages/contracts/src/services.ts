@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { gstRate } from './finance'
 import { mapPlace } from './buses'
 import { gradeNumber } from './classes'
+import { branchId } from './branches'
 
 export const serviceKinds = ['Transport', 'Hostel'] as const
 export type ServiceKind = (typeof serviceKinds)[number]
@@ -36,6 +37,8 @@ export const serviceCommand = z.strictObject({
   phone: z.string().trim().max(20),
   // The sign-in that starts the trips of a route on a phone.
   driver: z.string().min(1).max(80).nullable().default(null),
+  // The branch it belongs to, or every branch when empty.
+  branchId: branchId.nullable().default(null),
   capacity: z.number().int().min(1).max(500),
   fee: z.number().int().min(0).max(100_000_000),
   gst: gstRate,
@@ -65,6 +68,7 @@ export const noticeCommand = z.strictObject({
   kind: z.enum(noticeKinds).default('Announcement'),
   pinned: z.boolean().default(false),
   eventOn: date.nullable().default(null),
+  branchId: branchId.nullable().default(null),
   version,
 })
 export type ServiceCommand = z.input<typeof serviceCommand>
@@ -109,6 +113,8 @@ export type Notice = {
   // Shown as the banner on the My apps home page.
   pinned: boolean
   eventOn: string | null
+  // Null is for every branch. Families do not see which.
+  branchId?: string | null
   version: number
 }
 export type Notices = { today: string; notices: Notice[] }

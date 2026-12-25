@@ -16,17 +16,30 @@ import { Button, Field, Fill, Heading, Press, Small, Txt } from './basics'
 import { firstName, joined, usePhone } from './phone'
 import { Sheet } from './Sheet'
 import { useData, useToken } from './store'
-import { Card, Empty, Initial, List, Pending, Pill, Problem, Row, Screen, useAction } from './ui'
+import {
+  Card,
+  Chips,
+  Empty,
+  Initial,
+  List,
+  Pending,
+  Pill,
+  Problem,
+  Row,
+  Screen,
+  useAction,
+} from './ui'
 
 const office = 'office'
 
 export function MessagesScreen() {
-  const { child, parent, go } = usePhone()
+  const { family, child, parent, go } = usePhone()
+  const several = parent && family.children.length > 1
   const { data, error, reload } = useData<Messages>('messages')
   const [writing, setWriting] = useState(false)
-  const threads = data?.threads.filter((x) => x.studentId === child.id) ?? []
+  const threads = data?.threads ?? []
   return (
-    <Screen title="Messages" sub={'About ' + firstName(child.name)}>
+    <Screen title="Messages" sub={'About ' + (several ? 'your children' : firstName(child.name))}>
       {!data ? (
         <Pending error={error} reload={reload} />
       ) : (
@@ -39,7 +52,10 @@ export function MessagesScreen() {
                     key={x.id}
                     start={<Initial name={x.staffName} />}
                     title={x.subject}
-                    sub={joined([x.staffName, x.last], ': ')}
+                    sub={joined(
+                      [joined([x.staffName, several && 'about ' + firstName(x.student)]), x.last],
+                      ': ',
+                    )}
                     end={
                       x.unread ? (
                         <Pill tone="solid">New</Pill>
@@ -68,7 +84,10 @@ export function MessagesScreen() {
 }
 
 function NewMessage({ close }: { close: () => void }) {
-  const { child, go, toast } = usePhone()
+  const { family, child: shown, go, toast } = usePhone()
+  const children = family.children.filter((x) => x.active || x.id === shown.id)
+  const [about, setAbout] = useState(shown.id)
+  const child = children.find((x) => x.id === about) ?? shown
   const token = useToken()
   const { data: contacts } = useData<MessageContact[]>(`portal/students/${child.id}/contacts`)
   const threads = useData<Messages>('messages')
@@ -112,6 +131,22 @@ function NewMessage({ close }: { close: () => void }) {
           <Heading size={22} weight={800}>
             New message
           </Heading>
+          {children.length > 1 && (
+            <View role="group" aria-label="About" style={{ gap: 6 }}>
+              <Txt size={13.5} weight={600} tone={color.muted}>
+                About
+              </Txt>
+              <Chips
+                value={child.id}
+                choose={(id) => {
+                  setAbout(id)
+                  // Another child has other teachers.
+                  setTo(office)
+                }}
+                options={children.map((x) => ({ value: x.id, label: firstName(x.name) }))}
+              />
+            </View>
+          )}
           <View role="radiogroup" aria-label="To" style={{ gap: 6 }}>
             <Txt size={13.5} weight={600} tone={color.muted}>
               To
@@ -151,7 +186,7 @@ function NewMessage({ close }: { close: () => void }) {
 
 const refresh = 20000
 export function ChatScreen() {
-  const { id: threadId, child, parent } = usePhone()
+  const { id: threadId, parent } = usePhone()
   const token = useToken()
   const path = 'messages/' + encodeURIComponent(threadId ?? '')
   const threads = useData<Messages>('messages')
@@ -193,7 +228,7 @@ export function ChatScreen() {
   return (
     <Screen
       title={thread?.subject ?? 'Conversation'}
-      sub={thread && `${thread.staffName}, about ${firstName(child.name)}`}
+      sub={thread && `${thread.staffName}, about ${firstName(thread.student)}`}
       scroller={scroller}
       onGrow={grown}
       foot={

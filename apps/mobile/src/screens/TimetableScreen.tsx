@@ -35,6 +35,7 @@ export function TimetableScreen() {
   return (
     <Screen
       title="Timetable"
+      perChild
       sub={(parent ? firstName(child.name) + ', ' : '') + longDay(shown ?? now.day)}
     >
       {!monday ? (

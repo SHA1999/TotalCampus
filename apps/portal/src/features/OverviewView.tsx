@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { CalendarDays, ClipboardCheck, Wallet } from 'lucide-react'
 import type { FamilyChild, FamilyRecord, Notice } from '@campus/contracts'
 import { NoticeBoardList } from '@campus/workspace/features/notices/NoticeBoard'
@@ -97,7 +98,7 @@ export function OverviewView({
   )
 }
 
-function Facts({ rows }: { rows: [string, string | undefined][] }) {
+export function Facts({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="portal-facts">
       {rows

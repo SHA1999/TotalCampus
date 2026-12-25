@@ -9,6 +9,15 @@ One app serves every school. A family enters the code of their school once, sign
 
 Only a student's own sign-in hands in work. Only a parent pays, asks for leave or writes messages. Staff who can see students or fees get one list, **School buses**. A driver gets their own route and one button to start it.
 
+## Several children
+
+The names of the children are in the green header. **All** shows every child, and Home, Fees, Messages, Notices, Alerts and School bus then cover the whole family. Attendance, Results, Homework, Lessons and Timetable are about one child, and a tap on a name switches the page to the other. The phone keeps the last choice. A parent of one child sees no names and no **All**.
+
+- Fees ticks the open bills of all children and pays them at once. Each bill keeps its own receipt.
+- A leave request can name several children. It is saved for all of them or for none.
+- Children at one stop of one bus share a page. Otherwise School bus lists the buses first.
+- An alert about one child opens that child's page. A family page stays as it was.
+
 ## Where it runs
 
 `apps/mobile` is an [Expo](https://docs.expo.dev) project in React Native. One set of screens makes three things:
