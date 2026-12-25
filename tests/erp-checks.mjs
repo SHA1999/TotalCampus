@@ -124,7 +124,7 @@ export async function erpTests({ t, call, url, read, a, b, db, scoped, sql }) {
 
   await t.test('Only an administrator changes what the school prints', async () => {
     const empty = await ok(call('school/profile', teacher))
-    assert.equal(empty.version, 0)
+    const { version } = empty
     const profile = {
       address: '12 Lake Road, Hyderabad 500034',
       phone: '040 2345 6789, 98111 00000',
@@ -135,22 +135,30 @@ export async function erpTests({ t, call, url, read, a, b, db, scoped, sql }) {
       gstin: '',
       ownAdmissionNumbers: true,
       sharedClassTeachers: false,
-      version: 0,
+      parentsHelpTo: 5,
+      version,
     }
     await fails(403, call('school/profile', manager, profile))
     await fails(400, call('school/profile', a, { ...profile, email: 'office' }))
     await fails(400, call('school/profile', a, { ...profile, phone: 'call us' }))
     await fails(400, call('school/profile', a, { ...profile, school: 'cedar' }))
     await ok(call('school/profile', a, profile))
-    assert.equal((await ok(call('school/profile', a, profile))).version, 1)
+    assert.equal((await ok(call('school/profile', a, profile))).version, version + 1)
     await fails(409, call('school/profile', a, { ...profile, address: 'Elsewhere' }))
-    await ok(call('school/profile', a, { ...profile, board: '', version: 1 }))
-    const { version: _, ownAdmissionNumbers, sharedClassTeachers, ...lines } = profile
+    await ok(call('school/profile', a, { ...profile, board: '', version: version + 1 }))
+    const {
+      version: _,
+      ownAdmissionNumbers,
+      sharedClassTeachers,
+      parentsHelpTo,
+      ...lines
+    } = profile
     const printed = { ...lines, board: '', logo: null }
     assert.deepEqual((await ok(call('workspace', accounts))).letterhead, printed)
     assert.deepEqual((await ok(call('workspace', accounts))).rules, {
       ownAdmissionNumbers,
       sharedClassTeachers,
+      parentsHelpTo,
     })
     assert.equal((await ok(call('workspace', b))).letterhead.address, '')
     const audit = await ok(call('auth/audit?category=Record', a))

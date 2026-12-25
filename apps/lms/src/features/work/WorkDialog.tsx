@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import {
+  handInPlaces,
   workKinds,
   type ClassCard,
   type ClassDetail,
+  type HandInPlace,
   type WorkCommand,
   type WorkDetail,
   type WorkKind,
@@ -14,6 +16,7 @@ import { ActionDialog, useReport } from '@campus/workspace/features/forms/shared
 import type { QuizStart } from '../ai/QuizWriter'
 import { FilePicker, useUploads } from '../shared/FilePicker'
 import { addDays, className } from '../shared/time'
+import { handInLabels } from './status'
 import { QuizBuilder, useQuestions } from './QuizBuilder'
 
 // What a new quiz opens with, such as the lesson it was added from.
@@ -41,6 +44,8 @@ export function WorkDialog({
   const [shuffle, setShuffle] = useState(work?.shuffle ?? false)
   // A quiz that finishes a lesson is for learning, so its answers show at once unless the teacher says no.
   const [reveal, setReveal] = useState(work?.reveal ?? !!begin?.lesson)
+  // Most homework is written in a book and goes to school.
+  const [handIn, setHandIn] = useState<HandInPlace>(work?.handIn ?? 'School')
   const [lesson, setLesson] = useState(work?.lesson ?? begin?.lesson)
   const questions = useQuestions(work?.questions ?? [])
   const uploads = useUploads(work?.files)
@@ -140,6 +145,7 @@ export function WorkDialog({
           questions: quiz ? questions.values() : [],
           minutes: quiz ? minutes : null,
           shuffle: quiz && shuffle,
+          handIn: quiz ? 'App' : handIn,
           lessonId: quiz ? (lesson?.id ?? null) : null,
           reveal: quiz && reveal,
           files: uploads.ids,
@@ -186,6 +192,23 @@ export function WorkDialog({
             onChange={(x) => setKind(x as WorkKind)}
             options={workKinds}
           />
+        </label>
+      )}
+      {!quiz && (
+        <label>
+          Hand in
+          <Select
+            label="Hand in"
+            value={handIn}
+            disabled={locked}
+            onChange={(x) => setHandIn(x as HandInPlace)}
+            options={handInPlaces.map((x) => ({ value: x, label: handInLabels[x] }))}
+          />
+          <small>
+            {handIn === 'School'
+              ? 'Students bring it on the due date. You tick who brought it.'
+              : 'Students write or upload their answer here.'}
+          </small>
         </label>
       )}
       {quiz && (

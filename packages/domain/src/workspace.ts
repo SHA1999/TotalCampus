@@ -38,12 +38,13 @@ export async function workspace(tx: Tx): Promise<Workspace> {
     version: _,
     ownAdmissionNumbers,
     sharedClassTeachers,
+    parentsHelpTo,
     ...letterhead
   } = await schoolProfile(tx)
   return {
     ...meta,
     letterhead: { ...letterhead, logo: await logoId(tx) },
-    rules: { ownAdmissionNumbers, sharedClassTeachers },
+    rules: { ownAdmissionNumbers, sharedClassTeachers, parentsHelpTo },
     permissions: p,
     assignments,
     sections,

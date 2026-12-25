@@ -63,6 +63,9 @@ The library holds what students can open at any time, outside a subject's lesson
 
 ## Rules
 
+- The teacher chooses where an assignment is handed in. **At school** is the usual choice: the child takes it to school, and the teacher ticks who brought it. **Tick everyone** ticks the rest of the class. Marks and feedback are optional, and a tick with marks cannot be taken away. **In the app** asks for a written answer, a link or files. A quiz is always answered in the app. The choice cannot change after the first answer or tick.
+- Homework for school is on the to-do list until its day. After that a family reads "Not ticked yet" until the teacher ticks it. A tick is never late.
+- A parent can hand in an assignment, and open the link of an online class, for a child up to Class 5. The teacher sees that a parent did. **School profile** sets another class, or never. Quizzes, lessons, courses and the discussion stay with the student.
 - A student can change an assignment until the teacher marks it. Late work is accepted and flagged.
 - A quiz can be answered once, up to the end of its due date. It is marked at once. The correct answers and the reasons show after the due date, or at once if the teacher chose that, and only to students who answered.
 - A lesson with an open quiz is finished by handing in the quiz, so the pages do not offer Mark as done for it.
@@ -72,7 +75,7 @@ The library holds what students can open at any time, outside a subject's lesson
 - A timed quiz starts when the student presses Start. The server keeps the clock and the saved answers. When the time ends, the saved answers are handed in, even if the page is closed. It never runs past the end of the due date.
 - Staff can upload files up to 200 MB and students up to 25 MB, with ten in one place. PDF, EPUB, PNG, JPEG, MP4, WebM, MP3, WAV, text and current Office files are accepted. The server checks the first bytes as well as the name.
 - An upload that is never attached is deleted after a day.
-- The Join button shows from 15 minutes before a lecture until it ends. A student receives the link only on that day. A parent sees that the lecture is online, without the link.
+- The Join button shows from 15 minutes before a lecture until it ends. A student receives the link only on that day, and so does a parent who may help the child. Other parents see that the lecture is online, without the link.
 - Everyone in the class and its teachers can read the discussion. Parents see announcements only. A removed post is hidden and stays in the database. A student can write 30 posts an hour.
 - When a subject has no lessons this year, a teacher can copy last year's units, lessons and files. The old ones stay as they were.
 - A course needs a published lesson before it can be published. Only a mandatory course has a last day. Work after the last day still counts, and is marked late.
@@ -84,20 +87,20 @@ The library holds what students can open at any time, outside a subject's lesson
 
 ## Who can do what
 
-| Role                        | Access                                                                                               |
-| --------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Admin, ERP Admin, Moderator | Every class and library item                                                                         |
-| Education User              | Classes the timetable gives them, and the courses and library items they create                      |
-| Course Creator              | Lessons and question banks for every class, every course and every library item. No answers or marks |
-| Batch Evaluator             | Marks for every class. Cannot edit lessons or library items, or set work                             |
-| Student                     | Their own lessons, progress and answers                                                              |
-| Parent                      | Reads the same pages for a child with a verified link. Cannot hand in work, post or join a lecture   |
+| Role                        | Access                                                                                                                                                           |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Admin, ERP Admin, Moderator | Every class and library item                                                                                                                                     |
+| Education User              | Classes the timetable gives them, and the courses and library items they create                                                                                  |
+| Course Creator              | Lessons and question banks for every class, every course and every library item. No answers or marks                                                             |
+| Batch Evaluator             | Marks for every class. Cannot edit lessons or library items, or set work                                                                                         |
+| Student                     | Their own lessons, progress and answers                                                                                                                          |
+| Parent                      | Reads the same pages for a child with a verified link. Hands in assignments and joins lectures only up to the class the school set. Cannot answer a quiz or post |
 
 Student and parent sign-ins are linked in the ERP. See the [portal guide](portal.md). When the timetable gives a class to another teacher, the earlier teacher loses access on the next request.
 
 ## How access is enforced
 
-Migration 017 adds the tables with forced row security by school and class. Students and parents have no direct access to these tables. They use database functions that work out the caller's own students from the session. Migration 018 adds files, online classes, discussion, the question bank, timed quizzes and courses under the same rules. Migration 052 adds the library. Migration 057 adds mandatory courses, sections, lesson kinds, questions inside lessons and each student's place. Students and parents can read published library items for their own classes directly, under a row policy.
+Migration 017 adds the tables with forced row security by school and class. Students and parents have no direct access to these tables. They use database functions that work out the caller's own students from the session. Migration 018 adds files, online classes, discussion, the question bank, timed quizzes and courses under the same rules. Migration 052 adds the library. Migration 075 adds where homework is handed in, the ticks and the parent limit. Migration 057 adds mandatory courses, sections, lesson kinds, questions inside lessons and each student's place. Students and parents can read published library items for their own classes directly, under a row policy.
 
 A video player cannot send the session header. The API therefore gives a signed address that opens one file for four hours. It checks the person's access again on every request, so the address stops working when access ends. Anyone who receives the address can use it until then.
 

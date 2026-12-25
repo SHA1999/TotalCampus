@@ -7,7 +7,7 @@ One app serves every school. A family enters the code of their school once, sign
 | Student | Home, Timetable, Lessons and Classwork | Quizzes, attendance, results, school bus, notices, alerts and profile                         |
 | Parent  | Home, Attendance, Fees and Results     | Homework, lessons, timetable, school bus, messages, notices, alerts, leave and child switcher |
 
-Only a student's own sign-in hands in work. Only a parent pays, asks for leave or writes messages. Staff who can see students or fees get one list, **School buses**. A driver gets their own route and one button to start it.
+A student hands in work. A parent can do it for a child up to the class the school set, except for a quiz. Only a parent pays, asks for leave or writes messages. Staff who can see students or fees get one list, **School buses**. A driver gets their own route and one button to start it.
 
 ## Several children
 

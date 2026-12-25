@@ -3,8 +3,8 @@ import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import NextLink from 'next/link'
 import { useRouter } from 'next/navigation'
-import type { MarkCommand, QuizResults, WorkDetail } from '@campus/contracts'
-import { Button, useConfirmation } from '@campus/ui'
+import type { BroughtCommand, MarkCommand, QuizResults, WorkDetail } from '@campus/contracts'
+import { Button, Checkbox, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { day, pretty } from '@campus/workspace/lib/format'
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
@@ -31,6 +31,7 @@ export function WorkView({ id }: { id: string }) {
   const [practising, setPractising] = useState(false)
   const [marking, setMarking] = useState<Pupil>()
   const [problem, setProblem] = useState('')
+  const [saving, setSaving] = useState(false)
   const { setNotice, toast } = useNotice()
   const { ask, confirmation } = useConfirmation()
   const back = (
@@ -60,6 +61,24 @@ export function WorkView({ id }: { id: string }) {
     } catch (err) {
       setProblem((err as Error).message)
     }
+  }
+  const school = data.handIn === 'School'
+  const ticking = school && data.published
+  const absent = data.roster.filter((x) => !x.submission)
+  async function tick(pupils: Pupil[], brought: boolean) {
+    setSaving(true)
+    setProblem('')
+    try {
+      const enrolmentIds = pupils.map((x) => x.enrolmentId)
+      await request(`learning/work/${id}/brought`, token, {
+        enrolmentIds,
+        brought,
+      } satisfies BroughtCommand)
+    } catch (err) {
+      setProblem((err as Error).message)
+    }
+    await reload()
+    setSaving(false)
   }
   const finish = (message: string) => {
     setEditing(false)
@@ -92,6 +111,7 @@ export function WorkView({ id }: { id: string }) {
             {className(data)}, {data.subject}
           </NextLink>{' '}
           · Due {pretty(data.due, true)} · {count(data.maximum, 'mark')}
+          {school && ' · Hand in at school'}
           {data.minutes && ` · ${count(data.minutes, 'minute')}`}
           {data.lesson && ` · For the lesson “${data.lesson.title}”`}
           {!data.published && ' · Draft, hidden from students'}
@@ -118,18 +138,24 @@ export function WorkView({ id }: { id: string }) {
           )}
         </section>
       )}
-      <section className="panel" aria-label="Answers">
+      <section className="panel" aria-label={school ? 'Who brought it' : 'Answers'}>
         <div className="finance-heading">
           <div>
-            <h2>Answers</h2>
+            <h2>{school ? 'Who brought it' : 'Answers'}</h2>
             <p>
-              {data.submitted} of {data.students} handed in, {data.toMark} to mark.
+              {data.submitted} of {data.students}{' '}
+              {school ? 'brought it. Marks are optional.' : `handed in, ${data.toMark} to mark.`}
             </p>
           </div>
+          {ticking && absent.length > 0 && (
+            <Button variant="secondary" disabled={saving} onClick={() => void tick(absent, true)}>
+              Tick everyone
+            </Button>
+          )}
         </div>
         <Rows
           empty="No students are placed in this section."
-          columns={['Student', 'Roll', 'Handed in', 'Marks', '']}
+          columns={['Student', 'Roll', school ? 'Brought it' : 'Handed in', 'Marks', '']}
           rows={data.roster.map((x) => {
             const s = x.submission
             return {
@@ -139,22 +165,40 @@ export function WorkView({ id }: { id: string }) {
                   {x.student}
                 </Person>,
                 x.roll,
-                s ? (
+                school ? (
+                  <label key="tick" className="check">
+                    <Checkbox
+                      aria-label={x.student + ' brought it'}
+                      checked={!!s}
+                      // Marks stay with the tick, so it cannot be taken away under them.
+                      disabled={saving || !ticking || (!!s && s.marks !== null)}
+                      onCheckedChange={(on) => void tick([x], on === true)}
+                    />
+                  </label>
+                ) : s ? (
                   <span key="when">
-                    {pretty(s.submitted, true)} {s.late && <span className="badge s3">Late</span>}
+                    {pretty(s.submitted, true)}
+                    {s.by === 'Parent' && ' by a parent'}{' '}
+                    {s.late && <span className="badge s3">Late</span>}
                   </span>
                 ) : (
                   'Not yet'
                 ),
-                !s ? '–' : s.marks === null ? 'To mark' : `${s.marks} of ${data.maximum}`,
+                !s
+                  ? '–'
+                  : s.marks !== null
+                    ? `${s.marks} of ${data.maximum}`
+                    : school
+                      ? 'None'
+                      : 'To mark',
                 s && (
                   <button
                     className="text-action"
                     key="open"
-                    aria-label={`${s.marks === null ? 'Mark' : 'Review'} ${x.student}`}
+                    aria-label={`${s.marks !== null ? 'Review' : school ? 'Add marks for' : 'Mark'} ${x.student}`}
                     onClick={() => setMarking(x)}
                   >
-                    {s.marks === null ? 'Mark' : 'Review'}
+                    {s.marks !== null ? 'Review' : school ? 'Add marks' : 'Mark'}
                   </button>
                 ),
               ],
@@ -262,6 +306,8 @@ function MarkDialog({
       }}
     >
       <div className="full lms-answer">
+        {s.by === 'School' && <p>Handed in at school on {pretty(s.submitted, true)}.</p>}
+        {s.by === 'Parent' && <p>Handed in by a parent.</p>}
         {s.late && <span className="badge s3">Handed in late</span>}
         {s.body && <p className="lms-plain">{s.body}</p>}
         {s.link && <OutsideLink href={s.link} />}

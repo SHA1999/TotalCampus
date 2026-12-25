@@ -39,8 +39,9 @@ export function LearnerWorkView({ id, child, today, link }: Learner & { id: stri
   const s = data.submission
   const own = !child.relationship && child.active
   const quiz = data.kind === 'Quiz'
-  const canChange = own && !quiz && s?.marks === null
-  const answering = own && (s ? canChange && changing : !!data.attempt || !data.closed)
+  const school = data.handIn === 'School'
+  const canChange = data.answers && !quiz && s?.marks === null
+  const answering = data.answers && (s ? canChange && changing : !!data.attempt || !data.closed)
   const waiting = answering && data.minutes !== null && !s && !data.attempt
   return (
     <>
@@ -53,6 +54,7 @@ export function LearnerWorkView({ id, child, today, link }: Learner & { id: stri
         <p>
           {data.kind} · {data.subject} · Due {pretty(data.due, true)} ·{' '}
           {count(data.maximum, 'mark')}
+          {school && ' · Hand in at school'}
           {data.minutes && ` · ${count(data.minutes, 'minute')}`}
           {data.lesson && ` · For the lesson “${data.lesson.title}”`}
         </p>
@@ -91,6 +93,7 @@ export function LearnerWorkView({ id, child, today, link }: Learner & { id: stri
         <section className="panel lms-body" aria-label="Answer">
           <h2>{!s ? 'Questions' : quiz ? 'Your answers' : 'Answer'}</h2>
           {!s && data.closed && <p>This quiz closed after its due date.</p>}
+          {s?.by === 'School' && <p>The teacher ticked that {child.name} brought it.</p>}
           {s?.body && <p className="lms-plain">{s.body}</p>}
           {!s && !data.closed && !data.questions.length && (
             <p>
@@ -103,7 +106,8 @@ export function LearnerWorkView({ id, child, today, link }: Learner & { id: stri
           {quiz && <Questions questions={data.questions} answers={s?.answers} />}
           {s && (
             <small>
-              Handed in on {pretty(s.submitted, true)}
+              Handed in {s.by === 'School' ? 'at school ' : s.by === 'Parent' ? 'by a parent ' : ''}
+              on {pretty(s.submitted, true)}
               {s.late && ', after the due date'}
             </small>
           )}
@@ -117,7 +121,13 @@ export function LearnerWorkView({ id, child, today, link }: Learner & { id: stri
         </section>
       ) : (
         <section className="panel">
-          <p className="finance-empty">{child.name} has not handed this in yet.</p>
+          <p className="finance-empty">
+            {!school
+              ? `${child.name} has not handed this in yet.`
+              : data.due >= today
+                ? `This goes to school on ${pretty(data.due, true)}. There is nothing to hand in here.`
+                : `The teacher has not ticked that ${child.name} brought it.`}
+          </p>
         </section>
       )}
       {toast}

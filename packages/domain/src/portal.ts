@@ -91,6 +91,7 @@ export async function familyToday(tx: Tx): Promise<FamilyToday> {
               title: work[0].title,
               subject: work[0].subject,
               kind: work[0].kind,
+              handIn: work[0].handIn,
               due: work[0].due,
             }
           : null,

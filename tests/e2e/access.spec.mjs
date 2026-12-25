@@ -355,7 +355,8 @@ export default function accessUseCases(useCase) {
     await page.keyboard.press('Escape')
     await closed()
     await press('Collections')
-    await page.getByRole('region', { name: 'GST on bills' }).getByText('₹1,000').waitFor()
+    // Class 5 has two students by now.
+    await page.getByRole('region', { name: 'GST on bills' }).getByText('₹2,000').waitFor()
   })
 
   useCase('ACC-11', 'Add a second branch and admit a student to it', async ({ openTab, call }) => {

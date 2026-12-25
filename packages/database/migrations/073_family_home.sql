@@ -13,7 +13,7 @@ $$;
 REVOKE ALL ON FUNCTION campus.family_branches() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION campus.family_branches() TO campus_api;
 
--- One payment can cover the open bills of all children.
+-- One payment can cover the open bills of all children. An admission payment has no bill yet.
 DO $$
 DECLARE c text;
 BEGIN
@@ -22,5 +22,6 @@ BEGIN
   EXECUTE format('ALTER TABLE campus.payment_orders DROP CONSTRAINT %I',c);
  END LOOP;
 END $$;
-ALTER TABLE campus.payment_orders ADD CONSTRAINT payment_orders_allocations_check
- CHECK(jsonb_typeof(allocations)='array' AND jsonb_array_length(allocations) BETWEEN 1 AND 60);
+ALTER TABLE campus.payment_orders ADD CONSTRAINT order_allocations
+ CHECK(jsonb_typeof(allocations)='array' AND jsonb_array_length(allocations)<=60
+   AND (jsonb_array_length(allocations)>0 OR onboarding_id IS NOT NULL));

@@ -1,4 +1,5 @@
 import NextLink from 'next/link'
+import { toTick } from '../work/status'
 import type { Lecture, Teaching } from '@campus/contracts'
 import { useReport } from '@campus/workspace/features/forms/shared'
 import { ClassGrid } from '../classes/ClassGrid'
@@ -13,7 +14,7 @@ export function TeachingHome() {
   const now = useNow()
   useNewDay(now.day, reload)
   if (!data) return <Pending error={error} reload={reload} label="your lectures" />
-  const toMark = data.work.filter((x) => x.toMark)
+  const toMark = data.work.filter((x) => x.toMark || toTick(x, data.today))
   // The work comes newest first.
   const quizzes = data.work.filter((x) => x.kind === 'Quiz' && x.submitted > 0).slice(0, 6)
   const href = (x: Lecture) => classLink(x)
@@ -64,12 +65,14 @@ export function TeachingHome() {
                       {className(x)}, {x.subject}
                     </small>
                   </NextLink>
-                  <span className="badge s2">{count(x.toMark, 'answer')}</span>
+                  <span className="badge s2">
+                    {x.toMark ? count(x.toMark, 'answer') : 'To tick'}
+                  </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="finance-empty">Nothing is waiting for marks.</p>
+            <p className="finance-empty">Nothing is waiting for you.</p>
           )}
         </section>
       </div>

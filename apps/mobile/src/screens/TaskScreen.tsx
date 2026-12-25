@@ -53,10 +53,10 @@ export function TaskScreen() {
       </Screen>
     )
   const s = data.submission
-  const own = !parent && child.active
+  const school = data.handIn === 'School'
   const quiz = data.kind === 'Quiz'
-  const canChange = own && !quiz && s?.marks === null
-  const answering = own && (s ? canChange && changing : !!data.attempt || !data.closed)
+  const canChange = data.answers && !quiz && s?.marks === null
+  const answering = data.answers && (s ? canChange && changing : !!data.attempt || !data.closed)
   const start = answering && data.minutes !== null && !s && !data.attempt
   const finished = async (how: 'done' | 'time') => {
     store.drafts.delete(path)
@@ -112,6 +112,16 @@ export function TaskScreen() {
         <Answer work={data} path={path} done={() => finished('done')} />
       ) : quiz ? (
         <Answers work={data} />
+      ) : school ? (
+        <Card title={s ? 'Handed in at school' : 'Hand in at school'}>
+          <Note>
+            {s
+              ? `The teacher ticked it on ${shortDay(s.submitted.slice(0, 10))}.`
+              : data.due >= today
+                ? `${parent ? firstName(child.name) + ' takes' : 'Take'} it to school ${data.due === today ? 'today' : 'on ' + shortDay(data.due)}. There is nothing to hand in here.`
+                : 'The teacher has not ticked it yet.'}
+          </Note>
+        </Card>
       ) : (
         <Card title={parent ? firstName(child.name) + '’s answer' : 'Your answer'}>
           {!s && <Note>Not handed in yet.</Note>}
@@ -120,6 +130,7 @@ export function TaskScreen() {
             <OutsideLink href={s.link}>{s.link.replace(/^https:\/\//i, '')}</OutsideLink>
           )}
           {s && <FileList files={s.files} />}
+          {s?.by === 'Parent' && <Note>Handed in by a parent.</Note>}
           {s?.late && <Note>Handed in after the due date.</Note>}
           {canChange && (
             <Button soft onPress={() => setChanging(true)}>
@@ -405,6 +416,7 @@ function Answer({
   path: string
   done: () => Promise<void>
 }) {
+  const { child, parent } = usePhone()
   const token = useToken()
   const { drafts } = useStore()
   const draft = drafts.get(path)
@@ -443,7 +455,7 @@ function Answer({
     })
   }
   return (
-    <Card title="Your answer">
+    <Card title={parent ? 'Answer for ' + firstName(child.name) : 'Your answer'}>
       <Field label="Answer" multiline maxLength={10000} value={body} onChangeText={setBody} />
       <Field
         label="Link to your work (optional)"

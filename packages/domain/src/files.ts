@@ -37,8 +37,11 @@ function kindOf(name: string, bytes: Buffer) {
 
 export async function createFile(tx: Tx, input: unknown) {
   const { login, permissions: p } = await member(tx)
-  const student = p.profiles.includes('Student')
-  if (!p.teach && !student) throw denied()
+  // Students, and parents who may hand in homework for a small child.
+  const family =
+    p.profiles.includes('Student') ||
+    (await tx.execute(sql`SELECT campus.helps_child() AS ok`)).rows[0].ok
+  if (!p.teach && !family) throw denied()
   const c = fileCommand.parse(input)
   const limit = p.teach ? fileLimits.staff : fileLimits.student
   if (c.bytes > limit) throw invalid(`A file can be up to ${megabytes(limit)}.`)

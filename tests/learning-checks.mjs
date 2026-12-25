@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { onlineLearningTests } from './online-learning-checks.mjs'
 import { courseTests } from './course-checks.mjs'
+import { homeworkTests } from './homework-checks.mjs'
 import { aiTests } from './ai-checks.mjs'
 import { libraryTests } from './library-checks.mjs'
 
@@ -360,7 +361,7 @@ export async function learningTests({ t, call, read, a, b, db, scoped, sql, url,
       VALUES('maple',gen_random_uuid(),'${maple.section.id}','${maple.subject}','Assignment','Direct','${today}',5,'lmsoutsider')`
     await assert.rejects(as('lmsoutsider', insert), (e) => (e.cause ?? e).code === '42501')
     const direct = `SELECT campus.submit_work('${maple.child.studentId}','${maple.quiz}','','','[1,0]','{}',0) AS r`
-    assert.equal((await as('lmsparent', direct)).rows[0].r, 'Missing')
+    assert.equal((await as('lmsparent', direct)).rows[0].r, 'Denied')
     const hidden = `SELECT campus.learner_record('${maple.other.studentId}','${today}') AS r`
     assert.equal((await as('lmspupil', hidden)).rows[0]?.r ?? null, null)
   })
@@ -385,6 +386,7 @@ export async function learningTests({ t, call, read, a, b, db, scoped, sql, url,
   Object.assign(maple, { teacher: outsider, outsider: teacher, login: 'lmsoutsider' })
   cedar.login = 'lmsteacher'
   const shared = { t, call, ok, fails, db, scoped, sql, url, clean }
+  await homeworkTests({ ...shared, schools, today })
   await onlineLearningTests({ ...shared, schools, year, today, shift })
   await courseTests({ ...shared, schools, today, shift })
   await libraryTests({ ...shared, schools })

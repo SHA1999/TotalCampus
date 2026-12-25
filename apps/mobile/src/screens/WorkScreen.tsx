@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import type { Learning, LearnerWork } from '@campus/contracts'
-import { addDays, count, missed, waiting } from '@campus/workspace/lib/lectures'
+import { addDays, count, missed, unchecked, waiting } from '@campus/workspace/lib/lectures'
 import { pretty } from '@campus/workspace/lib/format'
 import { firstName, usePhone } from './phone'
 import { useData } from './store'
 import { Card, Empty, Icon, List, Pending, Pill, Row, Screen, Segments, type Tone } from './ui'
 
-type Due = Pick<LearnerWork, 'kind' | 'due' | 'submitted'> & Partial<LearnerWork>
+type Due = Pick<LearnerWork, 'kind' | 'handIn' | 'due' | 'submitted'> & Partial<LearnerWork>
 export function DuePill({ work: x, today }: { work: Due; today: string }) {
   const [tone, text]: [Tone, string] =
     x.marks != null
@@ -17,13 +17,15 @@ export function DuePill({ work: x, today }: { work: Due; today: string }) {
           : ['good', 'Handed in']
         : missed(x, today)
           ? ['bad', 'Missed']
-          : x.due < today
-            ? ['bad', 'Was due ' + pretty(x.due)]
-            : x.due === today
-              ? ['bad', 'Due today']
-              : x.due === addDays(today, 1)
-                ? ['warn', 'Tomorrow']
-                : ['good', pretty(x.due)]
+          : unchecked(x, today)
+            ? ['quiet', 'Not ticked yet']
+            : x.due < today
+              ? ['bad', 'Was due ' + pretty(x.due)]
+              : x.due === today
+                ? ['bad', 'Due today']
+                : x.due === addDays(today, 1)
+                  ? ['warn', 'Tomorrow']
+                  : ['good', pretty(x.due)]
   return <Pill tone={tone}>{text}</Pill>
 }
 

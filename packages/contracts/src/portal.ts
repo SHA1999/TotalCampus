@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { Notice } from './services'
 import type { ReportCard } from './exams'
-import type { WorkKind } from './learning'
+import type { LearnerWork } from './learning'
 import { registerDay } from './schoolDay'
 
 export const familyLeaveCommand = z.strictObject({
@@ -88,7 +88,7 @@ export type ChildToday = {
   percent: number | null
   // Homework and quizzes that are not handed in yet, and the one that is due first.
   waiting: number
-  work: { id: string; title: string; subject: string; kind: WorkKind; due: string } | null
+  work: Pick<LearnerWork, 'id' | 'title' | 'subject' | 'kind' | 'handIn' | 'due'> | null
   paper: { exam: string; subject: string; held: string; starts: string } | null
 }
 export type FamilyToday = { today: string; children: ChildToday[] }

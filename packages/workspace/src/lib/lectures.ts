@@ -68,4 +68,4 @@ export const joinable = (x: Lecture, now: Now) =>
   now.time < x.ends &&
   minutesBetween(now.time, x.starts) <= early
 
-export { missed, waiting } from '@campus/contracts'
+export { missed, unchecked, waiting } from '@campus/contracts'

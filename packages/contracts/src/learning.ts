@@ -160,10 +160,14 @@ export const stepAnswerCommand = z.strictObject({
   stepId: id,
   choice: z.number().int().min(0).max(5),
 })
+export const handInPlaces = ['School', 'App'] as const
+export type HandInPlace = (typeof handInPlaces)[number]
 export const workCommand = z.strictObject({
   id,
   ...inClass,
   kind: z.enum(workKinds),
+  // Homework goes to school the next day, or is handed in here. A quiz is always answered here.
+  handIn: z.enum(handInPlaces).default('App'),
   title: z.string().trim().min(2).max(120),
   instructions: z.string().trim().max(5000),
   due: day,
@@ -243,6 +247,11 @@ export const markCommand = z.strictObject({
   feedback: z.string().trim().max(2000),
   version: z.number().int().positive(),
 })
+// Who brought their homework to school, or did not after all.
+export const broughtCommand = z.strictObject({
+  enrolmentIds: z.array(id).min(1).max(200),
+  brought: z.boolean(),
+})
 export const progressCommand = z.strictObject({ done: z.boolean() })
 const choices = z.array(z.number().int().min(0).max(5).nullable()).max(50)
 export const submitCommand = z.strictObject({
@@ -262,6 +271,7 @@ export type LectureCommand = z.input<typeof lectureCommand>
 export type QuizQuestion = z.infer<typeof quizQuestion>
 export type WorkCommand = z.input<typeof workCommand>
 export type MarkCommand = z.input<typeof markCommand>
+export type BroughtCommand = z.input<typeof broughtCommand>
 export type SubmitCommand = z.input<typeof submitCommand>
 export type FileCommand = z.input<typeof fileCommand>
 export type OnlineRoomCommand = z.input<typeof onlineRoomCommand>
@@ -329,6 +339,7 @@ export type WorkRow = {
   subjectId: string
   subject: string
   kind: WorkKind
+  handIn: HandInPlace
   title: string
   due: string
   maximum: number
@@ -337,6 +348,7 @@ export type WorkRow = {
   version: number
   students: number
   submitted: number
+  // Answers in the app without marks. Homework that is only ticked needs none.
   toMark: number
   // The lesson a quiz finishes, and the average percentage of the marked answers.
   lessonId: string | null
@@ -399,6 +411,8 @@ export type Submission = {
   answers: (number | null)[]
   files: FileRef[]
   submitted: string
+  // School means that the teacher ticked it.
+  by: 'Student' | 'Parent' | 'School'
   late: boolean
   marks: number | null
   feedback: string
@@ -509,6 +523,7 @@ export type LearnerWork = {
   subjectId: string
   subject: string
   kind: WorkKind
+  handIn: HandInPlace
   title: string
   due: string
   maximum: number
@@ -517,10 +532,14 @@ export type LearnerWork = {
   late: boolean
   marks: number | null
 }
-// A quiz can no longer be answered after its due date. An assignment can still be handed in late.
-type Due = Pick<LearnerWork, 'kind' | 'due' | 'submitted'>
+// A quiz can no longer be answered after its due date. Homework in the app can still be handed in late.
+// Homework for school is over after its day: only the teacher knows whether it was there.
+type Due = Pick<LearnerWork, 'kind' | 'handIn' | 'due' | 'submitted'>
 export const missed = (x: Due, today: string) => !x.submitted && x.kind === 'Quiz' && x.due < today
-export const waiting = (x: Due, today: string) => !x.submitted && !missed(x, today)
+export const unchecked = (x: Due, today: string) =>
+  !x.submitted && x.handIn === 'School' && x.due < today
+export const waiting = (x: Due, today: string) =>
+  !x.submitted && !missed(x, today) && !unchecked(x, today)
 export type LearnerSubject = {
   subjectId: string
   subject: string
@@ -567,6 +586,8 @@ export type AskedQuestion = Omit<QuizQuestion, 'answer' | 'why'> & {
   why?: string | null
 }
 export type LearnerWorkDetail = LearnerWork & {
+  // Whether this sign-in can hand it in.
+  answers: boolean
   instructions: string
   files: FileRef[]
   // Whether the right answers show before the due date, and the lesson this quiz finishes.

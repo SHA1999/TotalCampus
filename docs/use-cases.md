@@ -907,6 +907,16 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 **Who:** Parent of two children. **Where:** `/m` → **Fees**.
 **Example:** Both term fees are ticked. Unticking Rohan's bill changes the button to ₹3,000. Lakshmi ticks it again, pays ₹5,200 once, and each child's bill gets its own receipt.
 
+### FAM-06 Tick who brought homework to school
+
+**Who:** Teacher. **Where:** LMS → **Classwork** → the homework.
+**Example:** The homework "Label the parts of a cell" goes to school. Isha brings it, so the teacher ticks Isha's name and adds 9 marks. Marks are optional, and **Tick everyone** ticks the whole class. Lakshmi sees 9 of 10 on the phone.
+
+### FAM-07 Hand in homework for a small child as a parent
+
+**Who:** Parent of a child up to the class the school set. **Where:** `/m` → **Homework**.
+**Example:** Rohan is in Class 5, so Lakshmi may write the answer and hand it in. The teacher reads that a parent did. For Isha in Class 8 only Isha can.
+
 ## Online admissions and certificates
 
 ### ADM-01 Open online applications with a fee and interview slots

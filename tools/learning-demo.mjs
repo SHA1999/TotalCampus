@@ -15,6 +15,8 @@ export const logins = {
   driver: 'demodriver',
   // The mother of two children in different classes.
   mother: 'demomother',
+  // Teaches science to both of them.
+  teacher2: 'demoteacher2',
 }
 const section = 'LMS'
 const grade = 7
@@ -712,7 +714,7 @@ export async function addFamilyDemo(call, school = 'maple') {
   const year = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 4 ? 1 : 0)
   const person = { action: 'staff', login: logins.mother, name: 'Lakshmi Iyer', active: true }
   await send('crm', admin, { ...person, password, role: 'Parent', additional: [] })
-  const login = 'demoteacher2'
+  const login = logins.teacher2
   const teacher = (await send('login', null, { school, login, password })).token
   const { subjects, days, periods } = await send('erp/school-day', admin)
   const science = subjects.find((x) => x.name === 'Science').id
@@ -772,6 +774,8 @@ export async function addFamilyDemo(call, school = 'maple') {
       sectionId: room.id,
       subjectId: science,
       kind: 'Assignment',
+      // The older child takes it to school. For the younger one a parent can hand it in.
+      handIn: at ? 'App' : 'School',
       title,
       instructions: 'Use a pencil and write the names neatly.',
       due: due.toISOString().slice(0, 10),

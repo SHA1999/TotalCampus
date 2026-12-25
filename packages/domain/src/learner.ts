@@ -99,15 +99,19 @@ export async function learnerWork(tx: Tx, key: string, workKey: string) {
   return row.work as LearnerWorkDetail
 }
 
-// A parent reads the same pages, but only the student's own sign-in can change anything.
+// For everything that shows what the student did or knows. A parent reads the same pages.
 export async function ownRecord(tx: Tx, key: string) {
+  const child = await openRecord(tx, key)
+  if (child.relationship) throw denied()
+  return child.id
+}
+async function openRecord(tx: Tx, key: string) {
   await requireAccess(tx, 'family')
   const id = validId.parse(key).toLowerCase()
   const child = (await familyChildren(tx)).find((x) => x.id === id)
   if (!child) throw missing()
-  if (child.relationship) throw denied()
   if (!child.active) throw new Problem(409, 'This school record is closed.')
-  return id
+  return child
 }
 
 export async function finishLesson(tx: Tx, key: string, lessonKey: string, input: unknown) {
@@ -135,8 +139,11 @@ const unfinished: Record<string, string> = {
   Watch: 'Go through the whole lesson first.',
 }
 
+// The database decides whether a parent may hand in for this child.
 const refusals: Record<string, () => Problem> = {
   Missing: missing,
+  Denied: denied,
+  School: () => new Problem(409, 'This homework goes to school. The teacher ticks it there.'),
   Invalid: () => invalid('Write an answer, or add a file or link, before submitting.'),
   Answered: () => new Problem(409, 'You have already answered this quiz.'),
   Closed: () => new Problem(409, 'This quiz closed after its due date.'),
@@ -146,7 +153,7 @@ const refusals: Record<string, () => Problem> = {
   Changed: () => new Problem(409, 'This work changed. Open it again and retry.'),
 }
 export async function submitWork(tx: Tx, key: string, workKey: string, input: unknown) {
-  const id = await ownRecord(tx, key)
+  const { id } = await openRecord(tx, key)
   const work = validId.parse(workKey)
   const c = submitCommand.parse(input)
   const [row] = (

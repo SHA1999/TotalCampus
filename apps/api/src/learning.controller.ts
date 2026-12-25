@@ -7,6 +7,7 @@ import {
   learnerWork,
   learning,
   markWork,
+  tickWork,
   moveContent,
   removeContent,
   saveCourseLesson,
@@ -59,6 +60,13 @@ export class LearningController {
     @Body() body: unknown,
   ) {
     return run(auth, (tx) => markWork(tx, id, body))
+  }
+  @Post('work/:id/brought') brought(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => tickWork(tx, id, body))
   }
   @Get('students') mine(@Headers('authorization') auth: string) {
     return run(auth, learners)

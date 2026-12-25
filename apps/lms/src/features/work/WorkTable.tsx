@@ -4,7 +4,7 @@ import { Rows } from '@campus/workspace/features/forms/Rows'
 import { pretty } from '@campus/workspace/lib/format'
 import { link, type Link } from '../shared/Frame'
 import { className } from '../shared/time'
-import { LearnerStatus } from './status'
+import { LearnerStatus, toTick } from './status'
 
 export function WorkTable({ work, today }: { work: WorkRow[]; today: string }) {
   return (
@@ -16,11 +16,13 @@ export function WorkTable({ work, today }: { work: WorkRow[]; today: string }) {
           ? ['s1', 'Draft']
           : x.toMark
             ? ['s2', x.toMark + ' to mark']
-            : x.submitted && x.submitted === x.students
-              ? ['s4', 'All marked']
-              : x.due < today
-                ? ['s1', 'Past due']
-                : ['s0', 'Open']
+            : toTick(x, today)
+              ? ['s2', 'To tick']
+              : x.submitted && x.submitted === x.students
+                ? ['s4', x.handIn === 'School' ? 'All brought it' : 'All marked']
+                : x.due < today
+                  ? ['s1', 'Past due']
+                  : ['s0', 'Open']
         return {
           key: x.id,
           cells: [

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { gradeNumber } from './classes'
 import { contactEmail } from './crm'
 
 const line = (max: number) => z.string().trim().max(max)
@@ -22,11 +23,16 @@ export const schoolProfileCommand = z.strictObject({
   ownAdmissionNumbers: z.boolean(),
   // One teacher may be the class teacher of several sections in a year.
   sharedClassTeachers: z.boolean(),
+  // Up to this class a parent may hand in homework and join online classes for a child. Null means never.
+  parentsHelpTo: gradeNumber.nullable().default(5),
   version: z.number().int().nonnegative(),
 })
 export type SchoolProfileCommand = z.input<typeof schoolProfileCommand>
 export type SchoolProfile = z.infer<typeof schoolProfileCommand>
-export type SchoolRules = Pick<SchoolProfile, 'ownAdmissionNumbers' | 'sharedClassTeachers'>
+export type SchoolRules = Pick<
+  SchoolProfile,
+  'ownAdmissionNumbers' | 'sharedClassTeachers' | 'parentsHelpTo'
+>
 export type Letterhead = Omit<SchoolProfile, 'version' | keyof SchoolRules> & {
   // The saved logo, or nothing.
   logo: string | null

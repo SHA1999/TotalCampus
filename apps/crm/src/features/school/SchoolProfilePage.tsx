@@ -1,7 +1,12 @@
 'use client'
 import { useState } from 'react'
-import type { SchoolProfile, SchoolProfileCommand } from '@campus/contracts'
-import { Button, Checkbox, Form } from '@campus/ui'
+import {
+  classNumbers,
+  classTitle,
+  type SchoolProfile,
+  type SchoolProfileCommand,
+} from '@campus/contracts'
+import { Button, Checkbox, Form, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
@@ -47,11 +52,13 @@ const fields = [
   },
 ] as const
 
+const never = 'never'
 export function SchoolProfilePage() {
   const { data: workspace, token, refresh } = useWorkspace()
   const { data, error, reload } = useReport<SchoolProfile>('school/profile')
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState('')
+  const [chosen, setChosen] = useState<string>()
   const { setNotice, toast } = useNotice()
   if (!data)
     return error ? (
@@ -61,6 +68,7 @@ export function SchoolProfilePage() {
     ) : (
       <LoadingPanel label="the school profile" />
     )
+  const helpTo = chosen ?? String(data.parentsHelpTo ?? never)
   return (
     <div className="finance-page">
       <header className="heading">
@@ -99,6 +107,7 @@ export function SchoolProfilePage() {
                 gstin: text('gstin'),
                 ownAdmissionNumbers: form.has('ownAdmissionNumbers'),
                 sharedClassTeachers: form.has('sharedClassTeachers'),
+                parentsHelpTo: helpTo === never ? null : Number(helpTo),
                 version: data.version,
               } satisfies SchoolProfileCommand)
               setNotice('School profile saved')
@@ -144,6 +153,22 @@ export function SchoolProfilePage() {
               <label className="check full">
                 <Checkbox name="sharedClassTeachers" defaultChecked={data.sharedClassTeachers} />
                 One teacher can be the class teacher of more than one section
+              </label>
+              <label>
+                Parents may hand in homework up to
+                <Select
+                  label="Parents may hand in homework up to"
+                  value={helpTo}
+                  onChange={setChosen}
+                  options={[
+                    { value: never, label: 'Never' },
+                    ...classNumbers.map((x) => ({ value: String(x), label: classTitle(x) })),
+                  ]}
+                />
+                <small>
+                  They can also open the link of an online class. In higher classes the student does
+                  both. Quizzes are always for the student.
+                </small>
               </label>
             </div>
           </fieldset>
