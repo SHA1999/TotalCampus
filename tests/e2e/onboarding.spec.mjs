@@ -156,6 +156,17 @@ export default function onboardingUseCases(useCase) {
       await form.getByLabel('Relationship').first().fill('Mother')
       await page.getByRole('button', { name: 'Save and finish later' }).click()
       await page.getByText('Saved. You can come back to this link later.').waitFor()
+      // The parts at the top show what is done. A second guardian appears only when it is wanted.
+      const parts = page.getByRole('navigation', { name: 'Parts of the form' })
+      await parts.getByRole('button', { name: 'Guardian, done' }).waitFor()
+      await parts.getByRole('button', { name: 'Documents', exact: true }).waitFor()
+      await page.getByRole('button', { name: 'Add a second guardian' }).click()
+      assert.equal(await form.getByLabel('Relationship').count(), 2)
+      // Typing means the form is no longer as it was saved.
+      await form.getByLabel('Relationship').last().fill('Father')
+      await page.getByText('Saved. You can come back').waitFor({ state: 'detached' })
+      await page.getByRole('button', { name: 'Remove the second guardian' }).click()
+      assert.equal(await form.getByLabel('Relationship').count(), 1)
       assert.ok(await page.getByRole('button', { name: 'Send to the school' }).isDisabled())
       await form
         .locator('input[type=file]')
@@ -175,7 +186,11 @@ export default function onboardingUseCases(useCase) {
           buffer: Buffer.from('%PDF-1.4\nBirth certificate of Kiara Menon\n%%EOF\n'),
         })
       await page.getByText('Uploaded', { exact: true }).waitFor()
+      await parts.getByRole('button', { name: 'Documents, done' }).waitFor()
+      await page.getByRole('button', { name: 'Send to the school' }).click()
+      await page.getByRole('alert').filter({ hasText: 'Tick the box to continue.' }).waitFor()
       await form.getByRole('checkbox').check()
+      await parts.getByRole('button', { name: 'Confirm, done' }).waitFor()
       await fits('Onboarding form')
       await page.getByRole('button', { name: 'Send to the school' }).click()
       await page

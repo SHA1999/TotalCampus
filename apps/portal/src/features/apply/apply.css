@@ -151,32 +151,271 @@
 .apply .panel h2 + .grid {
   padding-top: 12px;
 }
-.onboard-documents {
-  display: grid;
-  gap: 12px;
-  padding: 12px 24px;
+.apply-main.wide {
+  width: min(1040px, 100%);
 }
-.onboard-document {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 10px;
+.apply-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.onboard-status {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px 32px;
+  padding: 16px 24px;
+  font-size: 13.5px;
+}
+.onboard-status p {
+  flex: 1 1 300px;
+  color: var(--secondary-ink);
+}
+.onboard-status strong {
+  display: block;
+  color: var(--ink);
+  font-size: 14.5px;
+}
+.onboard-status dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0;
+}
+.onboard-status dt {
+  color: var(--sub);
+  font-size: 12px;
+}
+.onboard-status dd {
+  margin: 0;
+  font-weight: 620;
+}
+/* The family's admission form: the parts and what is done on the left, one card for each part. */
+.onboard-layout {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.onboard-steps {
+  position: sticky;
+  top: 20px;
+}
+.onboard-steps p {
+  padding: 0 10px 8px;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+.onboard-steps ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.onboard-steps button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  color: var(--secondary-ink);
+  font-size: 13.5px;
+  font-weight: 520;
+}
+.onboard-steps button:hover {
+  background: var(--shade);
+}
+.onboard-steps [aria-current] {
+  background: var(--shade);
+  color: var(--ink);
+  font-weight: 640;
+}
+.onboard-number {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--faint);
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 640;
+}
+.onboard-steps [aria-current] .onboard-number {
+  border-color: var(--brand);
+}
+.onboard-steps [data-done='true'] .onboard-number {
+  border-color: transparent;
+  background: var(--success-bg);
+  color: var(--success);
+}
+.onboard-form,
+.onboard-form fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.onboard-form section {
+  scroll-margin-top: 20px;
+}
+.onboard-form section > header {
+  display: flex;
+  gap: 12px;
+  padding: 20px 24px 0;
+}
+.apply .onboard-form header h2 {
+  padding: 0;
+  font-size: 16px;
+  outline: none;
+}
+.onboard-form header p {
+  margin-top: 1px;
+  color: var(--sub);
   font-size: 13px;
 }
-.onboard-document small {
-  display: block;
+.onboard-form .grid {
+  gap: 18px 16px;
+  padding: 18px 24px 24px;
+}
+.onboard-form .grid label {
+  font-size: 13px;
+}
+.onboard-form .grid :is(input, textarea, .select-trigger) {
+  font-size: 14px;
+}
+.onboard-form ::placeholder {
+  color: var(--sub);
+  opacity: 0.8;
+}
+.onboard-form .onboard-thirds {
+  grid-template-columns: 2fr 1fr 1fr;
+}
+.onboard-subheading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 0 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--edge);
+}
+.onboard-subheading h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 640;
+}
+.onboard-subheading small {
   color: var(--sub);
 }
-.onboard-document .error-text {
-  color: var(--danger, #b42318);
+.onboard-subheading button {
+  margin-left: auto;
+}
+.onboard-more {
+  padding: 0 24px 24px;
+}
+.onboard-documents {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 18px 24px 24px;
+  list-style: none;
+}
+.onboard-documents li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px dashed var(--faint);
+  border-radius: 11px;
+  font-size: 13.5px;
+}
+.onboard-documents [data-look='done'] {
+  border: 1px solid var(--edge);
+}
+.onboard-documents [data-look='wrong'] {
+  border: 1px solid var(--danger);
+}
+.onboard-document-icon {
+  display: grid;
+  flex-shrink: 0;
+  align-self: flex-start;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: var(--shade);
+  color: var(--sub);
+}
+[data-look='done'] .onboard-document-icon {
+  background: var(--success-bg);
+  color: var(--success);
+}
+[data-look='wrong'] .onboard-document-icon {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.onboard-document-text {
+  flex: 1;
+  min-width: 0;
+}
+.onboard-document-text p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+}
+.onboard-document-text small {
+  display: block;
+  margin-top: 2px;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.onboard-document-text .onboard-file-name {
+  color: var(--ink);
+}
+.onboard-document-text .error-text {
+  color: var(--danger);
+}
+.onboard-document-text [role='alert'] {
+  margin: 8px 0 0;
+}
+.onboard-expiry {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.onboard-expiry input {
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--surface);
 }
 .onboard-file {
   position: relative;
-  padding: 8px 12px;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+  overflow: hidden;
   border: 1px solid var(--edge);
   border-radius: 8px;
+  background: var(--surface);
+  font-weight: 580;
   cursor: pointer;
-  font-weight: 560;
+}
+.onboard-file:hover {
+  background: var(--shade);
 }
 .onboard-file input {
   position: absolute;
@@ -186,12 +425,61 @@
 }
 .onboard-file:focus-within {
   outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+fieldset:disabled .onboard-file {
+  opacity: 0.6;
 }
 .onboard-consent {
-  display: flex !important;
-  gap: 10px;
+  display: flex;
+  gap: 12px;
   align-items: flex-start;
-  font-weight: 400;
+  margin: 18px 24px 24px;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  color: var(--secondary-ink);
+  font-size: 13.5px;
+}
+.onboard-consent[data-checked='true'] {
+  background: var(--muted);
+  color: var(--ink);
+}
+/* What is left and the two buttons stay in view while the family fills in the form. */
+.apply .onboard-form > footer {
+  position: sticky;
+  bottom: 12px;
+  z-index: 3;
+  gap: 10px;
+  padding: 14px 18px;
+  box-shadow: 0 6px 24px #0002;
+}
+.onboard-form > footer [role='alert'] {
+  flex: 1 0 100%;
+  margin: 0;
+}
+.onboard-footer-note {
+  flex: 1 1 200px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.onboard-footer-note button {
+  text-decoration: underline;
+  text-decoration-color: var(--faint);
+  text-underline-offset: 3px;
+}
+.onboard-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--success);
+}
+.apply .onboard-form > .form-error {
+  margin: 0;
+  z-index: 4;
+}
+.apply .onboard-form :is(input, textarea, .select-trigger) {
+  scroll-margin-block: 110px 130px;
 }
 .onboard-id {
   display: grid;
@@ -210,8 +498,107 @@
 .onboard-id small {
   opacity: 0.8;
 }
-@media (max-width: 600px) {
-  .onboard-document {
+@media (max-width: 800px) {
+  .onboard-layout {
     grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  /* A strip across the top, as wide as the screen. */
+  .onboard-steps {
+    top: 0;
+    z-index: 4;
+    margin-inline: calc(-1 * clamp(12px, 4vw, 24px));
+    padding: 10px 6px 8px;
+    border-block: 1px solid var(--edge);
+    background: var(--surface);
+  }
+  .onboard-steps p {
+    display: none;
+  }
+  .onboard-steps ol {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0;
+  }
+  .onboard-steps button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 2px 0;
+    font-size: 11.5px;
+  }
+  .onboard-steps button:hover,
+  .onboard-steps [aria-current] {
+    background: none;
+  }
+  .onboard-steps [aria-current]:not([data-done='true']) .onboard-number {
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+  .onboard-form section {
+    scroll-margin-top: 88px;
+  }
+  .apply .onboard-form > .form-error {
+    top: 84px;
+    z-index: 3;
+  }
+}
+@media (max-width: 600px) {
+  .onboard-status {
+    padding: 14px 16px;
+  }
+  .onboard-form section > header {
+    padding: 18px 16px 0;
+  }
+  .apply .onboard-form .grid {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px 16px 20px;
+  }
+  /* Phones zoom into fields with smaller letters. */
+  .onboard-form .grid :is(input, textarea, .select-trigger),
+  .onboard-expiry input {
+    font-size: 16px;
+  }
+  .onboard-subheading {
+    margin-inline: 16px;
+  }
+  .onboard-more {
+    padding: 0 16px 20px;
+  }
+  .onboard-documents {
+    padding: 16px 16px 20px;
+  }
+  .onboard-documents li {
+    flex-wrap: wrap;
+  }
+  .onboard-document-text {
+    flex-basis: calc(100% - 52px);
+  }
+  .onboard-file,
+  .onboard-expiry {
+    flex: 1 1 100%;
+  }
+  .onboard-file {
+    min-height: 44px;
+  }
+  .onboard-consent {
+    margin: 16px 16px 20px;
+    padding: 14px;
+  }
+  .apply .onboard-form > footer {
+    bottom: 8px;
+    padding: 12px;
+    gap: 8px;
+  }
+  .onboard-footer-note {
+    flex-basis: 100%;
+  }
+  .onboard-footer-note:empty {
+    display: none;
+  }
+  .onboard-form > footer > button {
+    flex: 1 1 0;
+    padding-inline: 8px;
+    white-space: nowrap;
   }
 }

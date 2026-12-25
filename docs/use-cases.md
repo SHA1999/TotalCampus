@@ -994,7 +994,7 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 ### ONB-03 Fill in the admission form and upload documents as a family
 
 **Who:** The family, on a phone. **Where:** the link from the invitation, `/apply/maple/onboard`.
-**Example:** Leela Menon confirms the code sent to the mobile ending 0021; a wrong code is refused. The form is already filled from the lead. She saves and comes back, a text file renamed to .pdf is refused, the real birth certificate is accepted, and she gives consent and sends the form. The page fits a phone.
+**Example:** Leela Menon confirms the code sent to the mobile ending 0021; a wrong code is refused. The form is already filled from the lead and is split into numbered parts, which show a tick when they are done. She saves, adds a second guardian and removes it again, a text file renamed to .pdf is refused, the real birth certificate is accepted, and she gives consent and sends the form. The page fits a phone.
 
 ### ONB-04 Review the checks and approve an admission
 

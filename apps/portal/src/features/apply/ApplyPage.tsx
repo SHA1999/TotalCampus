@@ -19,10 +19,12 @@ import './apply.css'
 export function PublicFrame({
   title,
   school,
+  wide,
   children,
 }: {
   title: string
   school?: string
+  wide?: boolean
   children: React.ReactNode
 }) {
   return (
@@ -31,7 +33,7 @@ export function PublicFrame({
         <Logo />
         <ThemeSelector />
       </header>
-      <main className="apply-main">
+      <main className={'apply-main' + (wide ? ' wide' : '')}>
         <div className="apply-title">
           {school && <p>{school}</p>}
           <h1>{title}</h1>

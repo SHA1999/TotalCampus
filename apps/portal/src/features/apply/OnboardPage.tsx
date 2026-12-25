@@ -1,18 +1,17 @@
 'use client'
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import {
   classTitle,
-  admissionTypes,
   onboardingStateLabels,
-  type FamilyApplication,
   type FamilyCase,
   type LinkOpened,
 } from '@campus/contracts'
-import { Button, Form, Select } from '@campus/ui'
+import { Button, Form } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { DocumentBadge } from '@campus/workspace/features/documents/DocumentBadge'
 import { academicLabel, money, pretty } from '@campus/workspace/lib/format'
 import { PublicFrame } from './ApplyPage'
+import { OnboardForm } from './OnboardForm'
 import './apply.css'
 
 type RazorpayWindow = Window & {
@@ -31,28 +30,6 @@ function loadRazorpay() {
 // While the school works on the case the page checks again every few seconds.
 const working = ['Verifying', 'Review', 'CreatingStudent', 'Activating']
 
-type Draft = Partial<FamilyApplication> & Record<string, unknown>
-const merge = (c: FamilyCase): FamilyApplication => {
-  const d = { ...c.prefill, ...c.draft } as Draft
-  const g = (d.guardians ?? []) as FamilyApplication['guardians']
-  return {
-    student: {
-      name: '',
-      birthDate: '',
-      gender: 'Prefer not to say',
-      identityNumber: '',
-      ...(d.student ?? {}),
-    },
-    guardians: g.length
-      ? g
-      : [{ name: '', relationship: '', phone: '', email: '', occupation: '' }],
-    address: d.address ?? '',
-    previousSchool: { name: '', lastGrade: '', board: '', ...(d.previousSchool ?? {}) },
-    admissionType: d.admissionType ?? 'New',
-    medical: d.medical ?? '',
-  }
-}
-
 export function OnboardPage({ school }: { school: string }) {
   const base = 'public/onboarding/' + encodeURIComponent(school)
   const [token, setToken] = useState('')
@@ -62,7 +39,6 @@ export function OnboardPage({ school }: { school: string }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
-  const formRef = useRef<HTMLFormElement>(null)
 
   const call = useCallback(
     async <T,>(path: string, body?: unknown, raw?: Blob) => {
@@ -84,6 +60,8 @@ export function OnboardPage({ school }: { school: string }) {
         sessionStorage.removeItem('onboarding:' + school)
         setSession('')
         setCase(undefined)
+        // The form is gone by now, so the page says why.
+        setError(info?.message || 'Open the link the school sent you again.')
       }
       if (!response.ok) throw Error(info?.message || 'Something went wrong. Try again.')
       return info as T
@@ -151,41 +129,6 @@ export function OnboardPage({ school }: { school: string }) {
       setBusy(false)
     }
   }
-  // Reads the form as the family filled it so far.
-  const read = (): FamilyApplication => {
-    const f = new FormData(formRef.current!)
-    const t = (name: string) => String(f.get(name) ?? '').trim()
-    const guardian = (i: number) => ({
-      name: t(`g${i}-name`),
-      relationship: t(`g${i}-relationship`),
-      phone: t(`g${i}-phone`),
-      email: t(`g${i}-email`),
-      occupation: t(`g${i}-occupation`),
-    })
-    const second = guardian(1)
-    return {
-      student: {
-        name: t('name'),
-        birthDate: t('birthDate'),
-        gender: t('gender') as FamilyApplication['student']['gender'],
-        identityNumber: t('identityNumber').toUpperCase(),
-      },
-      guardians: Object.values(second).some(Boolean) ? [guardian(0), second] : [guardian(0)],
-      address: t('address'),
-      previousSchool: { name: t('ps-name'), lastGrade: t('ps-grade'), board: t('ps-board') },
-      admissionType: t('admissionType') as FamilyApplication['admissionType'],
-      medical: t('medical'),
-    }
-  }
-  // The school's automation can move the case while the family types, so take the latest version first.
-  const save = async () => {
-    const draft = read()
-    const fresh = await call<FamilyCase>('case')
-    if (!fresh.editable) throw Error('The form has already been sent.')
-    const { version } = await call<{ version: number }>('draft', { draft, version: fresh.version })
-    setCase({ ...fresh, draft: draft as unknown as Record<string, unknown>, version })
-  }
-
   if (!session)
     return (
       <PublicFrame title="Complete the admission" school={opened?.school}>
@@ -253,14 +196,10 @@ export function OnboardPage({ school }: { school: string }) {
       </PublicFrame>
     )
 
-  const v = merge(c)
-  const missing = c.requirements.filter(
-    (r) => r.mandatory && (!r.document || !['Submitted', 'Verified'].includes(r.document.status)),
-  )
   return (
-    <PublicFrame title={`Admission of ${c.student}`} school={c.school}>
-      <section className="panel apply-done" aria-live="polite">
-        <p className="apply-status">
+    <PublicFrame title={`Admission of ${c.student}`} school={c.school} wide={c.editable}>
+      <section className="panel onboard-status" aria-live="polite">
+        <p>
           <strong>
             {c.state === 'Invited'
               ? 'To fill in'
@@ -268,289 +207,34 @@ export function OnboardPage({ school }: { school: string }) {
                 ? 'With the school'
                 : onboardingStateLabels[c.state]}
           </strong>{' '}
-          · {c.message}
+          {c.message}
         </p>
         <dl>
-          <dt>Reference</dt>
-          <dd>{c.reference}</dd>
-          <dt>Class</dt>
-          <dd>
-            {classTitle(c.grade)}, {academicLabel(c.year)}
-          </dd>
+          <div>
+            <dt>Class</dt>
+            <dd>
+              {classTitle(c.grade)}, {academicLabel(c.year)}
+            </dd>
+          </div>
+          <div>
+            <dt>Reference</dt>
+            <dd>{c.reference}</dd>
+          </div>
         </dl>
       </section>
 
       {c.editable && (
-        <Form
-          ref={formRef}
-          className="panel"
-          aria-label="Admission form"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void run(async () => {
-              // A second guardian is optional, but half of one is a mistake to point out.
-              const second = read().guardians[1]
-              if (second && !(second.name && second.relationship && second.phone))
-                throw Error(
-                  'Add the name, relationship and mobile number of the second guardian, or clear that section.',
-                )
-              await save()
-              const fresh = await call<FamilyCase>('case')
-              await call('submit', { consent: true, version: fresh.version })
-              await load()
-            })
-          }}
-        >
-          <fieldset disabled={busy}>
-            <h2>Student</h2>
-            <div className="grid">
-              <label>
-                Full name
-                <input
-                  name="name"
-                  required
-                  minLength={2}
-                  maxLength={80}
-                  defaultValue={v.student.name}
-                />
-              </label>
-              <label>
-                Date of birth
-                <input name="birthDate" type="date" required defaultValue={v.student.birthDate} />
-              </label>
-              <label>
-                Gender
-                <Select
-                  name="gender"
-                  label="Gender"
-                  defaultValue={v.student.gender}
-                  options={['Female', 'Male', 'Other', 'Prefer not to say']}
-                />
-              </label>
-              <label>
-                Identity number (optional)
-                <input
-                  name="identityNumber"
-                  maxLength={16}
-                  pattern="[0-9A-Za-z]{8,16}"
-                  data-pattern-message="Use 8 to 16 letters or digits."
-                  autoComplete="off"
-                  defaultValue={v.student.identityNumber}
-                />
-                <small>Stored encrypted. Staff see only the last 4 characters.</small>
-              </label>
-              <label>
-                Admission type
-                <Select
-                  name="admissionType"
-                  label="Admission type"
-                  defaultValue={v.admissionType}
-                  options={[...admissionTypes]}
-                />
-              </label>
-              <label className="full">
-                Medical notes or allergies (optional)
-                <input name="medical" maxLength={300} defaultValue={v.medical} />
-              </label>
-            </div>
-            {[0, 1].map((i) => {
-              const g = v.guardians[i] ?? {
-                name: '',
-                relationship: '',
-                phone: '',
-                email: '',
-                occupation: '',
-              }
-              return (
-                <div key={i}>
-                  <h2>{i ? 'Second guardian (optional)' : 'Guardian'}</h2>
-                  <div className="grid">
-                    <label>
-                      Name
-                      <input
-                        name={`g${i}-name`}
-                        required={!i}
-                        minLength={2}
-                        maxLength={80}
-                        defaultValue={g.name}
-                      />
-                    </label>
-                    <label>
-                      Relationship
-                      <input
-                        name={`g${i}-relationship`}
-                        required={!i}
-                        maxLength={40}
-                        defaultValue={g.relationship}
-                      />
-                    </label>
-                    <label>
-                      Mobile
-                      <input
-                        name={`g${i}-phone`}
-                        required={!i}
-                        inputMode="tel"
-                        pattern="[6-9]\d{9}"
-                        data-pattern-message="Enter a 10 digit mobile number."
-                        defaultValue={g.phone}
-                      />
-                    </label>
-                    <label>
-                      Email (optional)
-                      <input
-                        name={`g${i}-email`}
-                        type="email"
-                        maxLength={120}
-                        defaultValue={g.email}
-                      />
-                    </label>
-                    <label>
-                      Occupation (optional)
-                      <input name={`g${i}-occupation`} maxLength={80} defaultValue={g.occupation} />
-                    </label>
-                  </div>
-                </div>
-              )
-            })}
-            <h2>Address and previous school</h2>
-            <div className="grid">
-              <label className="full">
-                Home address
-                <input
-                  name="address"
-                  required
-                  minLength={5}
-                  maxLength={300}
-                  defaultValue={v.address}
-                />
-              </label>
-              <label>
-                Previous school (optional)
-                <input name="ps-name" maxLength={120} defaultValue={v.previousSchool.name} />
-              </label>
-              <label>
-                Last class there
-                <input name="ps-grade" maxLength={20} defaultValue={v.previousSchool.lastGrade} />
-              </label>
-              <label>
-                Board
-                <input name="ps-board" maxLength={40} defaultValue={v.previousSchool.board} />
-              </label>
-            </div>
-            {c.requirements.length > 0 && <h2>Documents</h2>}
-            <div className="onboard-documents">
-              {c.requirements.map((r) => (
-                <div key={r.id} className="onboard-document">
-                  <span>
-                    <b>
-                      {r.name}
-                      {!r.mandatory && ' (optional)'}
-                    </b>{' '}
-                    <DocumentBadge
-                      status={r.document?.status}
-                      mandatory={r.mandatory}
-                      reader="family"
-                      sent={false}
-                    />
-                    <small>
-                      {r.description && r.description + ' · '}
-                      {r.formats.join(', ').toUpperCase()}, up to{' '}
-                      {Math.round(r.maxBytes / 100_000) / 10} MB
-                    </small>
-                    {r.document && (
-                      <small
-                        className={
-                          r.document.status === 'Correction requested' ||
-                          r.document.status === 'Rejected'
-                            ? 'error-text'
-                            : ''
-                        }
-                      >
-                        {r.document.name}
-                        {r.document.reason && ': ' + r.document.reason}
-                      </small>
-                    )}
-                  </span>
-                  {r.needsExpiry && (
-                    <label>
-                      Expires on
-                      <input
-                        type="date"
-                        name={'expires-' + r.id}
-                        defaultValue={r.document?.expiresOn ?? ''}
-                      />
-                    </label>
-                  )}
-                  <label className="onboard-file">
-                    {r.document ? 'Replace file' : 'Upload file'}
-                    <input
-                      type="file"
-                      accept={r.formats
-                        .map((f) =>
-                          f === 'pdf' ? 'application/pdf' : 'image/' + (f === 'jpg' ? 'jpeg' : f),
-                        )
-                        .join(',')}
-                      onChange={(event) => {
-                        const file = event.currentTarget.files?.[0]
-                        const input = event.currentTarget
-                        if (!file) return
-                        const expires = r.needsExpiry
-                          ? String(new FormData(formRef.current!).get('expires-' + r.id) ?? '')
-                          : ''
-                        void run(async () => {
-                          const q = new URLSearchParams({
-                            requirement: r.id,
-                            name: file.name.slice(-160),
-                          })
-                          if (expires) q.set('expires', expires)
-                          await call('documents?' + q.toString(), undefined, file)
-                          setNotice(`${r.name} uploaded`)
-                          await load()
-                        }).finally(() => {
-                          input.value = ''
-                        })
-                      }}
-                    />
-                  </label>
-                </div>
-              ))}
-            </div>
-            <div className="grid">
-              <label className="full onboard-consent">
-                <input type="checkbox" name="consent" required /> <span>{c.consentText}</span>
-              </label>
-            </div>
-          </fieldset>
-          {notice && (
-            <p role="status" className="apply-note onboard-copy">
-              {notice}
-            </p>
-          )}
-          {error && <div role="alert">{error}</div>}
-          <footer>
-            {missing.length > 0 && (
-              <span className="apply-fee">
-                Still needed: {missing.map((r) => r.name).join(', ')}
-              </span>
-            )}
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  await save()
-                  setNotice('Saved. You can come back to this link later.')
-                })
-              }
-            >
-              Save and finish later
-            </Button>
-            <Button disabled={busy || missing.length > 0}>
-              {busy ? 'Sending…' : 'Send to the school'}
-            </Button>
-          </footer>
-        </Form>
+        <OnboardForm
+          c={c}
+          call={call}
+          load={load}
+          setCase={setCase}
+          run={run}
+          busy={busy}
+          error={error}
+          notice={notice}
+          setNotice={setNotice}
+        />
       )}
 
       {['Verifying', 'Review', 'AwaitingPayment'].includes(c.state) &&
