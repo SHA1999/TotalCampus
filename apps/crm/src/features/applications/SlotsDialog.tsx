@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { slotKinds, type AdmissionSlot, type SlotCommand } from '@campus/contracts'
-import { Button, DatePicker, Dialog, Form, Select } from '@campus/ui'
+import { Button, DatePicker, Dialog, Form, Select, TimePicker } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 
@@ -111,10 +111,7 @@ export function SlotsDialog({
               />
             </label>
             <DatePicker label="Date" name="day" required today={today} />
-            <label>
-              Time
-              <input name="time" type="time" required defaultValue="10:00" />
-            </label>
+            <TimePicker label="Time" name="time" required defaultValue="10:00" />
             <label>
               Families per slot
               <input name="capacity" type="number" required min={1} max={200} defaultValue={4} />

@@ -12,7 +12,7 @@ import {
   type TimetableLesson,
   type WeekCommand,
 } from '@campus/contracts'
-import { Button, Checkbox, DatePicker, Select } from '@campus/ui'
+import { Button, Checkbox, DatePicker, Select, TimePicker } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
@@ -241,19 +241,19 @@ export function WeekDialog({
             aria-label={`Period ${i + 1}`}
           >
             <span>Period {i + 1}</span>
-            <input
-              type="time"
+            <TimePicker
+              label="Start time"
+              hideLabel
               required
-              aria-label="Start time"
-              value={row.starts}
-              onChange={(event) => change(row.key, { starts: event.target.value })}
+              defaultValue={row.starts}
+              onChange={(starts) => change(row.key, { starts })}
             />
-            <input
-              type="time"
+            <TimePicker
+              label="End time"
+              hideLabel
               required
-              aria-label="End time"
-              value={row.ends}
-              onChange={(event) => change(row.key, { ends: event.target.value })}
+              defaultValue={row.ends}
+              onChange={(ends) => change(row.key, { ends })}
             />
             <button
               type="button"

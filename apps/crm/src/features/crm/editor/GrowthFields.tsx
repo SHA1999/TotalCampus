@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Select, Checkbox, DatePicker } from '@campus/ui'
+import { Select, Checkbox, DatePicker, TimePicker } from '@campus/ui'
 import { leadOwners, sources, sequenceChannels, visitKinds, visitStatuses } from '@campus/contracts'
 import { day } from '@campus/workspace/lib/format'
 import type { EditorModel } from './useEditor'
@@ -195,10 +195,7 @@ export function GrowthFields({ model }: { model: EditorModel }) {
             required
             defaultValue={when.date}
           />
-          <label>
-            Time
-            <input type="time" name="time" required defaultValue={when.time} />
-          </label>
+          <TimePicker label="Time" name="time" required defaultValue={when.time} />
           {visit && (
             <label>
               Status

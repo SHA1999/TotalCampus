@@ -10,7 +10,7 @@ import {
   type PaperCommand,
   type Subject,
 } from '@campus/contracts'
-import { Button, DatePicker, Select } from '@campus/ui'
+import { Button, DatePicker, Select, TimePicker } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
@@ -126,14 +126,8 @@ export function PaperDialog({
         defaultValue={paper?.held ?? today}
       />
       <span />
-      <label>
-        Starts
-        <input name="starts" type="time" required defaultValue={paper?.starts ?? '09:00'} />
-      </label>
-      <label>
-        Ends
-        <input name="ends" type="time" required defaultValue={paper?.ends ?? '11:00'} />
-      </label>
+      <TimePicker label="Starts" name="starts" required defaultValue={paper?.starts ?? '09:00'} />
+      <TimePicker label="Ends" name="ends" required defaultValue={paper?.ends ?? '11:00'} />
       <label>
         Maximum marks
         <input

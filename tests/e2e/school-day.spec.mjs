@@ -52,10 +52,10 @@ export default function schoolDayUseCases(useCase) {
     // The suite runs on any weekday, so every day becomes a working day.
     await dialog.getByRole('checkbox', { name: 'Sunday' }).check()
     const second = dialog.getByRole('group', { name: 'Period 2' })
-    await second.getByLabel('Start time').fill('09:30')
+    await second.getByLabel('Start time', { exact: true }).fill('09:30')
     await press('Save school day')
     await alert('Period 2 must start')
-    await second.getByLabel('Start time').fill('09:45')
+    await second.getByLabel('Start time', { exact: true }).fill('09:45')
     await press('Save school day')
     await closed()
     await page.getByText('09:45–10:20').waitFor()

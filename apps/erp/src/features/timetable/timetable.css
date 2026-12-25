@@ -103,6 +103,18 @@
   font-size: 13px;
 }
 @media (max-width: 650px) {
+  /* Two times and their clock buttons fit beside the period on a phone. */
+  .timetable-period {
+    grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) 28px;
+    gap: 6px;
+  }
+  .timetable-period .date-control input {
+    padding-inline: 8px 30px;
+  }
+  .timetable-period .date-control button {
+    right: 1px;
+    width: 28px;
+  }
   .timetable-times {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

@@ -8,7 +8,7 @@ import type {
   ServiceStop,
   TransportSetup,
 } from '@campus/contracts'
-import { Button, Select } from '@campus/ui'
+import { Button, Select, TimePicker } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import {
@@ -213,24 +213,18 @@ function Fields({ kind, group, close, done, setup }: Props & { setup?: Transport
                   onChange={(event) => change(stop.key, { name: event.target.value })}
                 />
               </label>
-              <label>
-                Pickup
-                <input
-                  type="time"
-                  required
-                  value={stop.pickup}
-                  onChange={(event) => change(stop.key, { pickup: event.target.value })}
-                />
-              </label>
-              <label>
-                Drop
-                <input
-                  type="time"
-                  required
-                  value={stop.drop}
-                  onChange={(event) => change(stop.key, { drop: event.target.value })}
-                />
-              </label>
+              <TimePicker
+                label="Pickup"
+                required
+                defaultValue={stop.pickup}
+                onChange={(pickup) => change(stop.key, { pickup })}
+              />
+              <TimePicker
+                label="Drop"
+                required
+                defaultValue={stop.drop}
+                onChange={(drop) => change(stop.key, { drop })}
+              />
               <label>
                 Map location
                 <input

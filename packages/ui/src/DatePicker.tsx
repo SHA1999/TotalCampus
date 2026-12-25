@@ -1,9 +1,10 @@
 'use client'
-import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useRef, useState } from 'react'
 import * as Popover from '@radix-ui/react-popover'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { DayPicker } from 'react-day-picker'
 import { addMonths, format, isValid, parse, parseISO, startOfMonth } from 'date-fns'
+import { Choices } from './Choices'
 
 const display = 'dd/MM/yyyy'
 function readDate(text: string) {
@@ -45,52 +46,6 @@ type DateProps = {
   onEdit?: (day: string) => void
 }
 const months = Array.from({ length: 12 }, (_, i) => format(new Date(2000, i, 1), 'MMM'))
-
-// Years or months as a grid. The arrow keys move through it, as they do through the days.
-function Choices({
-  label,
-  options,
-  start,
-  chosen,
-  onChoose,
-}: {
-  label: string
-  options: { value: number; text: string; disabled?: boolean }[]
-  // Where the grid opens, and what the field already holds.
-  start: number
-  chosen?: number
-  onChoose: (value: number) => void
-}) {
-  function move(event: KeyboardEvent<HTMLDivElement>) {
-    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -4, ArrowDown: 4 }[event.key]
-    if (!step) return
-    event.preventDefault()
-    const all = [...event.currentTarget.querySelectorAll<HTMLElement>('button:enabled')]
-    all[all.indexOf(document.activeElement as HTMLElement) + step]?.focus()
-  }
-  return (
-    <div className="calendar-choices" role="group" aria-label={label} onKeyDown={move}>
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          disabled={o.disabled}
-          aria-pressed={o.value === chosen}
-          ref={(el) => {
-            // Opens at the year or month in use.
-            if (el && o.value === start && !el.parentElement?.contains(document.activeElement)) {
-              el.scrollIntoView({ block: 'center' })
-              el.focus()
-            }
-          }}
-          onClick={() => onChoose(o.value)}
-        >
-          {o.text}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 export function DatePicker({
   label,
