@@ -191,7 +191,7 @@ export function OnboardPage({ school }: { school: string }) {
         {opened?.needsCode ? (
           <Form
             className="panel"
-            aria-label="Enter your code"
+            aria-label="Confirm your mobile number"
             onSubmit={(event) => {
               event.preventDefault()
               const code = String(new FormData(event.currentTarget).get('code') ?? '').trim()
