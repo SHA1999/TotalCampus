@@ -2,7 +2,7 @@ import { sql, type Tx } from '@campus/database'
 import { event, missing, invalid, Problem } from './base'
 import { type Command } from '@campus/contracts'
 import { conflict } from './conflict'
-import { refuseOpenCase } from './leadCase'
+import { leadWon, refuseOpenCase } from './leadCase'
 import { reopenCase } from './onboarding/reopen'
 
 // Closes the deal of a lead that was lost. A lead with a running admission case cannot be lost.
@@ -62,6 +62,7 @@ export async function managePipeline(
           version=version+1,updated=now() WHERE id=${c.lead}`)
         await event(tx, c.lead, 'Stage changed to Contacted · deal reopened')
       }
+      if (c.stage === 'Won') await leadWon(tx, c.lead)
       // Won again after its admission case was closed: the same case continues.
       if (c.stage === 'Won' && before?.stage !== 'Won') await reopenCase(tx, c.lead)
       return result.rows[0]

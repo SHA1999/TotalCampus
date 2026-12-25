@@ -11,7 +11,7 @@ import { byAutomation } from './history'
 import { changeLeadBranch, chosenBranch } from './branches'
 import { invalid, Problem, event, requireAccess, writable, missing } from './base'
 import { loseDeal } from './managePipeline'
-import { correctCase, refuseOpenCase } from './leadCase'
+import { correctCase, goesBack, refuseOpenCase } from './leadCase'
 
 // An open lead for the same child, whoever owns it.
 export async function findTwin(
@@ -98,7 +98,8 @@ export async function edit(tx: Tx, key: string, input: Edit, direct = false) {
       409,
       'Use Win to open the admission case. The student is created there once the documents and fee are done.',
     )
-  if (lost && old.stage !== 'Lost') await refuseOpenCase(tx, id)
+  if ((lost && old.stage !== 'Lost') || goesBack(String(old.stage), e.stage))
+    await refuseOpenCase(tx, id)
   if (admitting) {
     // A family that applied online is admitted from Applications, after accepting the offer.
     const [application] = (

@@ -50,6 +50,8 @@ const formStages: readonly OnboardingState[] = [
   'Completed',
 ]
 export const needsForm = (state: OnboardingState) => formStages.includes(state)
+export const needsStudent = (state: OnboardingState) =>
+  state === 'Activating' || state === 'Completed'
 export const admissionTypes = ['New', 'Transfer', 'Returning'] as const
 export type AdmissionType = (typeof admissionTypes)[number]
 export const documentFormats = ['pdf', 'jpg', 'png'] as const
@@ -299,6 +301,8 @@ export type OnboardingRow = {
   toVerify: number
   // Admitted, but no class section has a place for the student yet.
   unplaced: boolean
+  // Moved to Admitted by hand, so no student was created.
+  studentMissing: boolean
   // The branch the student joins. Null when nobody has chosen among several.
   branch: string | null
   created: string

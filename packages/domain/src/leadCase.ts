@@ -17,6 +17,17 @@ export async function refuseOpenCase(tx: Tx, lead: string) {
   if (reference !== null) throw new Problem(409, caseOpen(reference))
 }
 
+// A won lead has applied. It leaves New at once, and becomes Admitted when the case makes the student.
+export async function leadWon(tx: Tx, lead: string) {
+  const moved =
+    await tx.execute(sql`UPDATE campus.enquiries SET stage='Applied',version=version+1,updated=now()
+      WHERE id=${lead} AND stage IN ('New','Contacted','Visit scheduled') AND grade IS NOT NULL`)
+  if (moved.rowCount) await event(tx, lead, 'Stage changed to Applied · deal won')
+}
+// While its case is open, the stage of a lead follows the case.
+const early = ['New', 'Contacted', 'Visit scheduled']
+export const goesBack = (from: string, to: string) => from === 'Applied' && early.includes(to)
+
 // The case ended without an admission, so its lead and deal close with the same reason.
 export async function closeLead(tx: Tx, lead: string, reason: string) {
   const why = reason.slice(0, 200)

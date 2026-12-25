@@ -278,7 +278,7 @@ Gateway: the existing `POST /hooks/:school/Razorpay` webhook settles onboarding 
 
 Every student now comes through one admission case, whose id is the family's lead id (and their online application's id, when they applied online). There are four ways in, and all of them open the same case:
 
-- **Win** on the lead page. It moves the lead's deal to Won, or makes a deal called "Admission" if there is none, so **Deals** always agrees with **Admissions**.
+- **Win** on the lead page. It moves the lead's deal to Won, or makes a deal called "Admission" if there is none, so **Deals** always agrees with **Admissions**. The lead moves to **Applied** and shows a **Won** badge, and becomes **Admitted** when the case creates the student.
 - A deal set to **Won** in **Deals**. The won deal shows **Open admission case →**.
 - **Start the admission case** on an online application the family accepted (**Admissions → Online applications**). Interviews, the application fee and the offer stay on the application; the case then carries its details. The application becomes Admitted when the case creates the student.
 
@@ -308,7 +308,7 @@ Open a case from the dashboard. For each document choose **View**, then **Verify
 
 ## 2.5 Fix a failed step
 
-Cases with a failed automated step are under **Needs action** with the error. Fix the cause and choose **Retry the failed step**. If the very first step failed (for example the lead had no mobile number), the lead is listed under **Won deals without onboarding** with the error; fix the lead and choose **Retry onboarding**. **Move to another stage** is for managers and needs a reason. A case can't be moved past the family's form before the form is sent: **Checking**, **Needs review** and every later stage are offered only after that. A case that was moved too early before this rule existed says so when you open it; choose **Fill in with the family**, and it goes back to **Filling in** and continues once the form is sent.
+Cases with a failed automated step are under **Needs action** with the error. Fix the cause and choose **Retry the failed step**. If the very first step failed (for example the lead had no mobile number), the lead is listed under **Won deals without onboarding** with the error; fix the lead and choose **Retry onboarding**. **Move to another stage** is for managers and needs a reason. A case can't be moved past the family's form before the form is sent: **Checking**, **Needs review** and every later stage are offered only after that. A case that was moved too early before this rule existed says so when you open it; choose **Fill in with the family**, and it goes back to **Filling in** and continues once the form is sent. In the same way, **Activating** and **Admitted** are offered only once the student exists. An older case moved to Admitted by hand shows **No student** under **Needs action**; choose **Open this admission again** and approve it.
 
 # Part 3. Not done yet
 

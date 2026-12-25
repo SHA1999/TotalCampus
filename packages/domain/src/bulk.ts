@@ -5,7 +5,7 @@ import { event, invalid, Problem } from './base'
 import { communicate } from './communicate'
 import { mailProvider } from './accounts'
 import { loseDeal } from './managePipeline'
-import { caseOpen, openCase } from './leadCase'
+import { caseOpen, goesBack, openCase } from './leadCase'
 
 const leadList = (ids: string[]) =>
   sql`${sql.param([...new Set(ids.map((i) => i.toLowerCase()))])}::uuid[]`
@@ -21,7 +21,10 @@ export async function bulkStage(tx: Tx, c: Extract<Command, { action: 'bulkStage
   const skipped: { lead: string; reason: string }[] = []
   for (const r of rows) {
     const id = String(r.id)
-    const running = lost && r.stage !== 'Lost' ? await openCase(tx, id) : null
+    const running =
+      (lost && r.stage !== 'Lost') || goesBack(String(r.stage), c.stage)
+        ? await openCase(tx, id)
+        : null
     if (r.stage === 'Admitted') skipped.push({ lead: id, reason: 'Admitted leads are locked.' })
     else if (r.stage === c.stage) skipped.push({ lead: id, reason: 'Already at this stage.' })
     else if (c.stage === 'Applied' && !r.grade)

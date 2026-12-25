@@ -636,6 +636,9 @@ kbd {
   padding: 13px;
   font-size: 13px;
 }
+.lane button > .badge {
+  justify-self: start;
+}
 .lane button:hover {
   border-color: var(--brand);
 }

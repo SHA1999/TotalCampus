@@ -52,7 +52,8 @@ const views: Record<string, (r: OnboardingRow) => boolean> = {
     r.escalated ||
     r.state === 'Review' ||
     r.linkPending ||
-    r.unplaced,
+    r.unplaced ||
+    r.studentMissing,
   'Pending documents': (r) =>
     (['Invited', 'Collecting', 'Corrections'] as OnboardingState[]).includes(r.state),
   'Payment due': (r) => r.state === 'AwaitingPayment',

@@ -35,6 +35,7 @@ export function nextStep(r: OnboardingRow): string {
     case 'Activating':
       return 'Creating the student record'
     case 'Completed':
+      if (r.studentMissing) return 'No student was created. Open the admission again.'
       return r.unplaced ? 'Give the student a section in ERP' : 'Nothing left to do'
     default:
       return 'Closed'

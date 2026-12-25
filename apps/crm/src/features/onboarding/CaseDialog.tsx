@@ -8,6 +8,7 @@ import {
   paymentMethods,
   onboardingStates,
   needsForm,
+  needsStudent,
   type CaseDocument,
   type DocumentDecision,
   type OnboardingAction,
@@ -286,6 +287,14 @@ export function CaseDialog({
                   This case stopped at “{onboardingStateLabels[c.state]}”: {c.error}
                 </div>
               )
+            )}
+            {c.studentMissing && (
+              <div role="alert" className="onboarding-error">
+                This case was moved to “Admitted” by hand, so no student was created.
+                {c.actions.includes('reopen')
+                  ? ' Choose Open this admission again, then approve it, and the student is created.'
+                  : ' Ask a CRM Manager or an administrator to open this admission again.'}
+              </div>
             )}
             <dl className="application-facts">
               <dt>Guardian</dt>
@@ -674,7 +683,12 @@ export function CaseDialog({
                           name="to"
                           label="Stage"
                           options={onboardingStates
-                            .filter((s) => s !== c.state && (c.submitted || !needsForm(s)))
+                            .filter(
+                              (s) =>
+                                s !== c.state &&
+                                (c.submitted || !needsForm(s)) &&
+                                (c.studentNumber || !needsStudent(s)),
+                            )
                             .map((s) => ({ value: s, label: onboardingStateLabels[s] }))}
                         />
                       </label>
@@ -733,8 +747,14 @@ export function CaseDialog({
                     )}
                     {step === 'reopen' && (
                       <p className="full finance-copy">
-                        The lead and its deal open again. The form and the documents are still here,
-                        and the family needs a new link.
+                        {c.studentMissing ? (
+                          'The case goes back to where it can continue. The form and the documents are still here.'
+                        ) : (
+                          <>
+                            The lead and its deal open again. The form and the documents are still
+                            here, and the family needs a new link.
+                          </>
+                        )}
                       </p>
                     )}
                     {step === 'resend' && (

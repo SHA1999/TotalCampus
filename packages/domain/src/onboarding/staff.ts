@@ -8,6 +8,7 @@ import {
   walkInAdmission,
   classTitle,
   needsForm,
+  needsStudent,
   id as validId,
   type CaseCheck,
   type CaseDocument,
@@ -38,12 +39,21 @@ import {
   type Instance,
 } from '../workflow'
 import { create as createLead, findTwin } from '../admissions'
-import { closeLead } from '../leadCase'
+import { closeLead, leadWon } from '../leadCase'
 import { reopenCase } from './reopen'
 import { connectedChannels, createCase, queueMessage } from './actions'
 import { changeLeadBranch, chosenBranch, joiningBranch, listBranches } from '../branches'
 import { recordOfficePayment } from './office'
-import { admissionNumber, caseOf, ended, pad, requirementsFor, rupees, settingsOf } from './common'
+import {
+  admissionNumber,
+  caseOf,
+  ended,
+  pad,
+  requirementsFor,
+  rupees,
+  settingsOf,
+  type CaseRow,
+} from './common'
 import { onboardingWorkflow } from './definition'
 import { activationUrl, linkUrl, newCode } from './family'
 import { activationToken, familySession } from './links'
@@ -86,6 +96,8 @@ const rowColumns = sql`o.origin,o.id,o.reference,o.student,o.guardian,o.grade,o.
   (o.state='Completed' AND EXISTS(SELECT FROM campus.annual_enrolments a
     WHERE (a.school_id,a.student_id,a.year)=(o.school_id,o.student_id,o.year) AND a.active
       AND NOT EXISTS(SELECT FROM campus.placements p WHERE (p.school_id,p.enrolment_id)=(a.school_id,a.id)))) AS unplaced,
+  (o.state='Completed' AND o.student_id IS NULL AND EXISTS(SELECT FROM campus.enquiries e
+    WHERE (e.school_id,e.id)=(o.school_id,o.lead_id) AND e.stage<>'Admitted')) AS "studentMissing",
   (SELECT e.branch_id FROM campus.enquiries e WHERE (e.school_id,e.id)=(o.school_id,o.lead_id)) AS branch,
   o.created::text,o.updated::text`
 const joined = sql`campus.onboardings o LEFT JOIN campus.workflow_instances i
@@ -239,7 +251,8 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     if (instance.status === 'Failed' && !formMissing) actions.push('retry')
     if (['Cancelled', 'Rejected'].includes(c.state) && (c.state === 'Cancelled' || manager))
       actions.push('reopen')
-    if (c.state === 'Completed') actions.push('activation')
+    if (c.state === 'Completed' && c.student_number) actions.push('activation')
+    if (row.studentMissing && manager) actions.push('reopen')
   }
   const codeUnavailable = (await settingsOf(tx)).identityCode && !(await canSendCode(tx, r.school))
   if (codeUnavailable && actions.includes('share')) actions.push('give_code')
@@ -442,6 +455,7 @@ export async function winLead(tx: Tx, lead: string) {
       SELECT campus.school_ctx(),${lead},'Admission',0,'Won',100,(now() AT TIME ZONE 'Asia/Kolkata')::date,''
       WHERE NOT EXISTS(SELECT FROM campus.deals WHERE lead=${lead})`)
   await event(tx, lead, 'Deal · Won')
+  await leadWon(tx, lead)
 }
 export async function startOnboardingFor(tx: Tx, input: unknown) {
   await need(tx, 'staff')
@@ -463,6 +477,7 @@ export async function startOnboardingFor(tx: Tx, input: unknown) {
       `Add ${lacks.join(' and ')} to the lead first. The admission case needs it.`,
     )
   if (!won) await winLead(tx, lead)
+  else await leadWon(tx, lead)
   // The family had a case before. It continues instead of starting a second one.
   if (await reopenCase(tx, lead)) return { id: lead }
   if (!won) return { id: lead }
@@ -492,6 +507,13 @@ async function raise(
       ${instance.subjectId}::uuid,${JSON.stringify(payload)}::jsonb,${dedupe}) AS added`)
   ).rows
   return !!r.added
+}
+// The case made the student, or the lead was admitted by hand before cases existed.
+async function studentMade(tx: Tx, c: CaseRow) {
+  if (c.student_id) return true
+  const [lead] = (await tx.execute(sql`SELECT stage FROM campus.enquiries WHERE id=${c.lead_id}`))
+    .rows
+  return lead?.stage === 'Admitted'
 }
 const noForm = () =>
   new Problem(
@@ -606,6 +628,19 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
       return { ok: true }
     }
     case 'reopen': {
+      // Moved to Admitted by hand, which made no student. The case goes on from where it can.
+      if (c.state === 'Completed' && !(await studentMade(tx, c))) {
+        if (!manager) throw denied()
+        const to = !c.submitted ? 'Collecting' : c.receipt_id ? 'CreatingStudent' : 'Review'
+        await moveTo(tx, instance, definition, to, {
+          summary: 'Opened again, because no student was created',
+          kind: 'Manual',
+        })
+        await tx.execute(
+          sql`UPDATE campus.onboardings SET completed=NULL,version=version+1 WHERE id=${id}`,
+        )
+        return { ok: true }
+      }
       if (!['Cancelled', 'Rejected'].includes(c.state))
         throw new Problem(409, 'This admission case is open already.')
       if (c.state === 'Rejected' && !manager) throw denied()
@@ -801,6 +836,11 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
     case 'move':
       if (!manager) throw denied()
       if (needsForm(a.to) && !c.submitted) throw noForm()
+      if (needsStudent(a.to) && !(await studentMade(tx, c)))
+        throw new Problem(
+          409,
+          'No student has been created yet. Approve the case, and the student is created by itself.',
+        )
       await moveManually(tx, instance, a.to, a.reason)
       return { ok: true }
   }

@@ -343,6 +343,38 @@ export async function twoPeopleTests({ t, call, a, b, worker, api, processEvents
     }
   })
 
+  await t.test('A won lead is Applied, and only a student makes it Admitted', async () => {
+    const l = await win()
+    const now = await open(l.id)
+    assert.deepEqual([now.entry.stage, now.entry.won], ['Applied', true])
+    // The stage follows the case while it is open.
+    await fails(edit(l, now, { stage: 'New' }), /is open for this lead/)
+    // A deal set to Won does the same.
+    const d = await lead()
+    const deal = { action: 'deal', lead: d.id, title: 'Seat', amount: 0, due: today }
+    await ok(call('crm', one, { ...deal, stage: 'Won', probability: 100, reason: '' }))
+    assert.equal((await open(d.id)).entry.stage, 'Applied')
+
+    const asSchool = (query) =>
+      scoped(api, { school: 'maple', user: 'automation' }, (tx) => tx.execute(query))
+    await settle()
+    await asSchool(sql`UPDATE campus.onboardings SET submitted='{}' WHERE id=${l.id}`)
+    for (const to of ['Activating', 'Completed'])
+      await fails(act(l.id, { action: 'move', to, reason: 'Finished' }, a), /No student has been/)
+    // A case moved to Admitted by hand before this rule says so, and goes on.
+    await asSchool(sql`UPDATE campus.workflow_instances SET state='Completed',status='Completed',
+      completed=now() WHERE subject_id=${l.id}`)
+    await asSchool(
+      sql`UPDATE campus.onboardings SET state='Completed',completed=now() WHERE id=${l.id}`,
+    )
+    const stuck = await kase(l.id)
+    assert.deepEqual([stuck.studentMissing, stuck.actions], [true, ['reopen']])
+    await ok(act(l.id, { action: 'reopen' }))
+    await settle()
+    const again = await kase(l.id)
+    assert.deepEqual([again.state, again.studentMissing], ['Review', false])
+  })
+
   await t.test('Win needs a mobile number and a class', async () => {
     const l = await lead({ phone: '', email: 'only@example.org' })
     await fails(call('onboarding/start', one, { lead: l.id }), /Add a mobile number to the lead/)

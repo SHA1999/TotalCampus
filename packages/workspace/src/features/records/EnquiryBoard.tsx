@@ -27,7 +27,11 @@ export function EnquiryBoard({ model }: { model: RecordsModel }) {
                     <small>
                       {classLabel(e.grade)} · {e.source}
                     </small>
-                    <DateText entry={e} />
+                    {e.won && s !== 'Admitted' && s !== 'Lost' ? (
+                      <StageBadge stage={s} won />
+                    ) : (
+                      <DateText entry={e} />
+                    )}
                   </button>
                 ))}
               </div>
