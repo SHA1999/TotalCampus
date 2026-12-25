@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Switch, View as Box } from 'react-native'
 import {
   notificationChannels,
@@ -7,15 +7,18 @@ import {
   type FamilyNotification,
   type NotificationChannel,
   type NotificationEvent,
+  type PhoneTap,
 } from '@campus/contracts'
 import { request } from '@campus/api-client'
 import { pretty } from '@campus/workspace/lib/format'
+import { TurnOnAlerts } from '../alerts/TurnOn'
+import { onTap } from '../alerts/push'
 import { color } from '../theme'
 import { Button, Heading, Small, Txt } from './basics'
 import { usePhone } from './phone'
 import type { View } from './route'
 import { Sheet } from './Sheet'
-import { useData, useToken } from './store'
+import { useData, useStore, useToken } from './store'
 import {
   Card,
   Empty,
@@ -41,6 +44,8 @@ const kinds: Record<NotificationEvent, { icon: IconName; view: View }> = {
   'Result published': { icon: 'results', view: 'results' },
   Notice: { icon: 'notices', view: 'notices' },
   Message: { icon: 'messages', view: 'messages' },
+  'Bus near': { icon: 'bus', view: 'bus' },
+  'Bus arrived': { icon: 'bus', view: 'bus' },
 }
 
 export const alertIcon = (x: FamilyNotification) => kinds[x.event].icon
@@ -53,7 +58,7 @@ export function useOpenAlert() {
   const { child, parent, family, go, choose } = usePhone()
   const token = useToken()
   const { reload } = useData<FamilyInbox>('portal/notifications')
-  const [notice, setNotice] = useState<FamilyNotification>()
+  const [notice, setNotice] = useState<{ title: string; body: string; date: string }>()
   const { busy, problem, run } = useAction()
   const read = (body: { ids?: string[] }) =>
     run(async () => {
@@ -62,10 +67,21 @@ export function useOpenAlert() {
     })
   const open = (x: FamilyNotification) => {
     if (!x.read) void read({ ids: [x.id] })
-    if (x.event === 'Notice') return setNotice(x)
+    if (x.event === 'Notice') return setNotice({ title: x.subject, body: x.body, date: x.created })
+    openPage(x)
+  }
+  // An alert on the phone brings the notice or the conversation it is about.
+  const openTap = (x: PhoneTap) => {
+    const found = family.notices.find((y) => y.id === x.notice)
+    if (found) return setNotice({ title: found.title, body: found.body, date: found.starts })
+    if (x.thread && parent) return go('chat', x.thread)
+    openPage(x)
+  }
+  const openPage = (x: { event: NotificationEvent; studentId: string }) => {
     // Messages are between the school and parents.
     if (x.event === 'Message' && !parent) return
     const { view } = kinds[x.event]
+    if (view === 'bus') return go(view, x.studentId)
     if (
       !shared.includes(view) &&
       x.studentId !== child.id &&
@@ -75,13 +91,13 @@ export function useOpenAlert() {
     else go(view)
   }
   const shown = notice && (
-    <Sheet label={notice.subject} close={() => setNotice(undefined)}>
+    <Sheet label={notice.title} close={() => setNotice(undefined)}>
       {(dismiss) => (
         <>
           <Heading size={22} weight={800}>
-            {notice.subject}
+            {notice.title}
           </Heading>
-          <Small>{pretty(notice.created)}</Small>
+          <Small>{pretty(notice.date)}</Small>
           <Txt size={16}>{notice.body}</Txt>
           <Button onPress={() => dismiss()}>Done</Button>
           <Button soft onPress={() => dismiss(() => go('notices'))}>
@@ -91,7 +107,28 @@ export function useOpenAlert() {
       )}
     </Sheet>
   )
-  return { open, read, busy, problem, shown }
+  return { open, openTap, read, busy, problem, shown }
+}
+
+// Opens what a tapped phone alert is about, once the screens are there.
+export function PhoneTaps({ school }: { school: string }) {
+  const { openTap, shown } = useOpenAlert()
+  const store = useStore()
+  const latest = useRef(openTap)
+  useEffect(() => {
+    latest.current = openTap
+  })
+  useEffect(
+    () =>
+      onTap((tap) => {
+        // The alert may be from a school that this phone has left.
+        if (tap.school !== school) return
+        latest.current(tap)
+        void store.refresh()
+      }),
+    [school, store],
+  )
+  return shown
 }
 
 export function AlertsScreen() {
@@ -107,6 +144,9 @@ export function AlertsScreen() {
         <Pending error={error} reload={reload} />
       ) : (
         <>
+          <TurnOnAlerts title="Alerts on this phone">
+            Hear about the bus, absences, results and notices while the app is closed.
+          </TurnOnAlerts>
           {data.notifications.length ? (
             <Card label="Alerts">
               <Problem>{problem}</Problem>

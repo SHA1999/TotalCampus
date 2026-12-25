@@ -68,12 +68,17 @@ export async function notificationTests({ t, call, read, a, b, worker, processEv
 
   await t.test('Each school keeps its own templates', async () => {
     const { templates, connected } = await ok(call('erp/notifications', a))
-    assert.equal(templates.length, 28)
+    assert.equal(templates.length, 45)
     assert.deepEqual(connected, [])
     const absence = templates.find((x) => x.event === 'Absence' && x.channel === 'In-app')
     assert.equal(absence.enabled, true)
     assert.equal(absence.custom, false)
-    assert.ok(templates.filter((x) => x.channel !== 'In-app').every((x) => !x.enabled))
+    const outside = templates.filter((x) => !['In-app', 'Phone'].includes(x.channel))
+    assert.ok(outside.every((x) => !x.enabled))
+    // The bus is news for a phone, not for the list in the app.
+    const starts = (channel) =>
+      templates.filter((x) => x.channel === channel && !x.enabled).map((x) => x.event)
+    assert.deepEqual([starts('Phone'), starts('In-app')], [[], ['Bus near', 'Bus arrived']])
     await fails(403, call('erp/notifications', maple.parent))
     await fails(403, call('erp/notifications/templates', maple.parent, {}))
     const email = {
@@ -160,7 +165,7 @@ export async function notificationTests({ t, call, read, a, b, worker, processEv
 
   await t.test('Families can turn off an alert and mark alerts read', async () => {
     const { preferences } = await inbox(maple)
-    assert.equal(preferences.length, 28)
+    assert.equal(preferences.length, 45)
     const notice = (title) => ({
       id: randomUUID(),
       title,

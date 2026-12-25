@@ -32,7 +32,12 @@ export async function schoolTests({ t, call, url, a, b }) {
     for (const wrong of ['OAKS', 'MAP', 'MAPLE%25', "'OR1=1", 'MAPLEMAPLE1'])
       assert.equal((await find(wrong)).status, 404, wrong)
     assert.equal((await call('public/schools')).status, 404)
-    assert.deepEqual((await call('public/app')).data, { signIn: 'local', minimumVersion: '0.0.0' })
+    assert.deepEqual((await call('public/app')).data, {
+      signIn: 'local',
+      minimumVersion: '0.0.0',
+      // Without the keys of Google and Apple the app does not offer alerts.
+      alerts: [],
+    })
   })
 
   await t.test('A new school works like the first two and stays separate', async () => {

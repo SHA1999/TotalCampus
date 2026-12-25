@@ -104,12 +104,36 @@ cd apps/mobile/android && ./gradlew assembleRelease
 
 With a phone or emulator connected, `pnpm test:android` installs the file and uses it like a family does.
 
-| Setting at build time | Meaning                                                                             |
-| --------------------- | ----------------------------------------------------------------------------------- |
-| `TC_APP_SERVER`       | The address that holds the school directory. A store build must name the public one |
-| `TC_APP_RELEASE=1`    | Leaves out the server field and allows only https                                   |
+| Setting at build time   | Meaning                                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| `TC_APP_SERVER`         | The address that holds the school directory. A store build must name the public one       |
+| `TC_APP_RELEASE=1`      | Leaves out the server field and allows only https                                         |
+| `TC_APP_GOOGLE_FILE`    | The full path of `google-services.json` from Firebase. Turns on alerts in the Android app |
+| `TC_APP_APPLE_ALERTS=1` | Turns on alerts in the iPhone app. Needs a paid Apple Developer account                   |
 
 `TC_APP_MINIMUM_VERSION` on the API asks older apps to update. The version comes from `apps/mobile/package.json`.
+
+## Alerts on the phone
+
+A parent gets school news while the app is closed: the bus is near, the bus reached school, absences, leave, fees, payments, results, notices and messages. [Notifications](notifications.md#alerts-on-phones) has the rules and the words.
+
+- The app never asks for permission when it opens. A card on **Alerts** and on the bus page offers **Turn on alerts**. After a refusal the card opens the phone's settings.
+- Android has two kinds of alert, **School bus** and **News from school**, so a person can silence one of them.
+- A tap opens the child, notice, conversation or bus the alert is about. "Reached school" takes the place of "10 minutes away".
+- Signing out stops the alerts on that phone. So do a changed password and an administrator who ends the sign-in.
+- Expo Go and the website do not get them, and the card does not show there.
+
+To turn them on for real phones:
+
+1. Make a Firebase project with an Android app named `app.campusweave.family`. Download `google-services.json` for the build, and a private key of a service account for the server.
+2. For iPhones, make an APNs key (`.p8`) in a paid Apple Developer account. Note its key ID and the team ID.
+3. Set these on the API and the worker, and keep the files out of Git. They work only with `TC_STAFF_ONLY=1` and `TC_LIVE=1`.
+
+| Setting                                       | Meaning                                                                                         |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `TC_FCM_FILE`                                 | The path of the private key from Firebase                                                       |
+| `TC_APNS_FILE`, `TC_APNS_KEY`, `TC_APNS_TEAM` | The path of the `.p8` file, its key ID and the team ID                                          |
+| `TC_APNS_TEST=1`                              | Uses Apple's test server, for an iPhone app that was not installed from the store or TestFlight |
 
 ## Behaviour
 
@@ -134,6 +158,7 @@ An alert opens the screen it is about, such as Fees or Attendance. An alert abou
 | `src/start`                      | School code, sign-in, what the phone keeps, and the server in use                                                                                                          |
 | `src/screens`                    | The screens. `basics.tsx` has text, buttons and fields, `ui.tsx` cards and lists, `Sheet.tsx` the sheet, `route.ts` the way between screens and `store.ts` the loaded data |
 | `src/screens/bus`                | The map, the live bus and its words. The map itself is one page, `public/map`, which the app shows in a web view and the website in a frame                                |
+| `src/alerts`                     | Alerts on the phone: permission, the phone's address and what a tap opens. The website has a version that does nothing                                                     |
 | `src/work`                       | The driver's trip, sharing the location, and the list of buses for staff                                                                                                   |
 | `src/theme.ts`                   | Colours, fonts and shadows                                                                                                                                                 |
 | `app.config.ts`                  | Name, icon, permissions and build settings                                                                                                                                 |
@@ -141,9 +166,10 @@ An alert opens the screen it is about, such as Fees or Attendance. An alert abou
 
 ## Not done yet
 
-- Push notifications, UPI apps inside the payment page and a message while the phone is offline.
+- UPI apps inside the payment page and a message while the phone is offline.
 - The iPhone app and both store listings. A store build also needs a permanent web address and a signing key.
-- The bus on the lock screen, and an alert when it is near. Both need push notifications.
+- Alerts on a real phone. The server's part is tested against stand-ins for Google and Apple, and the Android project is made with the alerts in it, but no alert has reached a phone yet.
+- The moving bus on the lock screen.
 - Google Play asks for a declaration about location in the foreground service before the app is listed.
 - Teacher and employee screens, apart from the school buses.
 - The library. Phones can open it in the LMS pages.

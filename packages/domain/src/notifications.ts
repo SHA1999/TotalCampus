@@ -1,6 +1,7 @@
 import {
   id as validId,
   messageCommand,
+  phoneCommand,
   notificationChannels,
   preferenceCommand,
   readCommand,
@@ -27,6 +28,7 @@ import { accounts, connectorReady } from './accounts'
 import { messageRoute, messageSender, smsText, templateValues } from './messaging'
 import { denied, member, missing, Problem, requireAccess } from './base'
 import { conflict } from './conflict'
+import { phonesReached } from './phoneAlerts'
 
 // Staff: templates, delivery log and which outside channels can send.
 export async function notificationCentre(tx: Tx): Promise<NotificationCentre> {
@@ -51,10 +53,11 @@ export async function notificationCentre(tx: Tx): Promise<NotificationCentre> {
     Email: !!(saved.Gmail || saved.Outlook),
     SMS: smsProvider !== 'None' && !!saved[smsProvider],
     WhatsApp: !!saved.WhatsApp,
+    Phone: phonesReached().length > 0,
   }
   const connected = notificationChannels.filter(
     (c): c is Exclude<NotificationChannel, 'In-app'> =>
-      c !== 'In-app' && channels.includes(c) && carried[c],
+      c !== 'In-app' && (c === 'Phone' || channels.includes(c)) && carried[c],
   )
   return { templates, log, connected, smsProvider }
 }
@@ -67,6 +70,8 @@ export async function saveTemplate(tx: Tx, input: unknown) {
       FROM campus.notification_settings() s LEFT JOIN campus.notification_templates t USING(event,channel)
       WHERE event=${c.event} AND channel=${c.channel}`)
   ).rows as { enabled: boolean; subject: string; body: string; version: number; template: string }[]
+  // The words on a phone are the same in every school. A school only turns them on or off.
+  if (c.channel === 'Phone') Object.assign(c, { subject: current.subject, body: current.body })
   // A retry of the save that just succeeded.
   if (
     current.enabled === c.enabled &&
@@ -188,6 +193,17 @@ export async function setPreference(tx: Tx, input: unknown) {
   ).rows
   if (!row.ok) throw new Problem(403, 'Only a parent linked to a student can change alerts.')
   return c
+}
+
+// A parent's phone that shows alerts while the app is closed. It belongs to the sign-in that the app uses.
+export async function savePhone(tx: Tx, session: string, input: unknown) {
+  await requireAccess(tx, 'family')
+  const c = phoneCommand.parse(input)
+  const [row] = (
+    await tx.execute(sql`SELECT campus.save_phone(${session},${c.platform},${c.address}) AS ok`)
+  ).rows
+  if (!row.ok) throw new Problem(403, 'Only a parent linked to a student gets alerts.')
+  return { saved: true }
 }
 
 // Messages between families and staff. The database decides who can see and write in each thread.

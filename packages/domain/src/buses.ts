@@ -32,6 +32,8 @@ export const averageSpeed = 20
 const away = 50
 // How long after the last planned stop a trip that never started is still expected, in minutes.
 const patience = 60
+// Families hear that the bus is near when it is this many minutes from their stop.
+const nearMinutes = 10
 
 type TripStop = { name: string; time: string | null; place: MapPlace | null; school: boolean }
 // What campus.bus_state returns.
@@ -265,18 +267,46 @@ async function openTrip(tx: Tx, key: string) {
   await requireAccess(tx, 'driver')
   const id = validId.parse(key).toLowerCase()
   const [trip] = (
-    await tx.execute(sql`SELECT stops,passed,ended IS NOT NULL OR started<=now()-interval '4 hours' AS over
+    await tx.execute(sql`SELECT route_id,direction,alerted,stops,passed,ended IS NOT NULL OR started<=now()-interval '4 hours' AS over
       FROM campus.bus_trips WHERE id=${id} AND driver=campus.user_ctx()`)
   ).rows
   if (!trip) throw missing()
   return {
     id,
+    route: String(trip.route_id),
+    direction: trip.direction as TripDirection,
+    alerted: Number(trip.alerted),
     stops: trip.stops as TripStop[],
     passed: Number(trip.passed),
     over: Boolean(trip.over),
   }
 }
 const over = () => new Problem(409, 'This trip has ended. Start a new one.')
+
+// Families at a stop hear once that the bus is near, and families of the morning bus that it is at the school.
+const schoolAlert = (tx: Tx, trip: string) =>
+  tx.execute(sql`SELECT campus.raise_bus_alert(${trip},NULL,NULL)`)
+async function busAlerts(tx: Tx, trip: Awaited<ReturnType<typeof openTrip>>, passed: number) {
+  const { id, stops, alerted } = trip
+  const last = stops.filter((x) => !x.school).length
+  if (alerted < last) {
+    const [row] = (await tx.execute(sql`SELECT campus.work_bus(${trip.route}) AS state`)).rows
+    const live = row?.state ? busView(row.state as BusState).trip : null
+    let told = alerted
+    for (let i = alerted; i < last; i++) {
+      const minutes = i < passed ? 0 : (live?.stops[i].minutes ?? Infinity)
+      if (minutes > nearMinutes) break
+      told = i + 1
+      // A stop that the driver ticked by hand may be far behind.
+      if (i < trip.passed) continue
+      await tx.execute(sql`SELECT campus.raise_bus_alert(${id},${stops[i].name},${minutes})`)
+    }
+    if (told > alerted)
+      await tx.execute(sql`UPDATE campus.bus_trips SET alerted=${told} WHERE id=${id}`)
+  }
+  if (trip.direction === 'Pickup' && passed === stops.length && trip.passed < passed)
+    await schoolAlert(tx, id)
+}
 
 export async function moveBus(tx: Tx, key: string, input: unknown) {
   const trip = await openTrip(tx, key)
@@ -288,6 +318,7 @@ export async function moveBus(tx: Tx, key: string, input: unknown) {
     heading=${c.heading},located=now(),passed=CASE WHEN passed=${trip.passed} THEN ${passed} ELSE passed END
     WHERE id=${trip.id} AND ended IS NULL`)
   if (!saved.rowCount) throw over()
+  await busAlerts(tx, trip, passed)
   // The path teaches the route. A bus that stands still or is far away adds nothing to it.
   if (farOff(c, trip.stops, 0)) return { passed }
   await tx.execute(sql`INSERT INTO campus.bus_tracks(school_id,trip_id,lat,lng)
@@ -306,6 +337,7 @@ export async function passStops(tx: Tx, key: string, input: unknown) {
     sql`UPDATE campus.bus_trips SET passed=${passed} WHERE id=${trip.id} AND ended IS NULL`,
   )
   if (!saved.rowCount) throw over()
+  if (trip.direction === 'Pickup' && passed === trip.stops.length) await schoolAlert(tx, trip.id)
   return { passed }
 }
 

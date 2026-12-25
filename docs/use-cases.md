@@ -917,6 +917,11 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 **Who:** Parent of a child up to the class the school set. **Where:** `/m` → **Homework**.
 **Example:** Rohan is in Class 5, so Lakshmi may write the answer and hand it in. The teacher reads that a parent did. For Isha in Class 8 only Isha can.
 
+### FAM-08 Choose which news reaches the phone
+
+**Who:** Administrator, then parent. **Where:** ERP → **Notifications**, then `/m` → **Alerts** → **Choose how you hear from school**.
+**Example:** The office turns off the absence alert on phones, because it calls those families itself. It cannot change the words, since anyone can read a locked screen. Lakshmi sees that absences are not sent to phones, and turns off **Bus near** because she walks with the children.
+
 ## Online admissions and certificates
 
 ### ADM-01 Open online applications with a fee and interview slots

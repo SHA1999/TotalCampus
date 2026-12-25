@@ -8,12 +8,13 @@ import {
   notificationCentre,
   postMessage,
   readNotifications,
+  savePhone,
   saveTemplate,
   setPreference,
   startThread,
   threadMessages,
 } from '@campus/domain'
-import { run } from './session'
+import { actor, run } from './session'
 
 @Controller()
 export class NotificationsController {
@@ -40,6 +41,9 @@ export class NotificationsController {
     @Body() body: unknown,
   ) {
     return run(auth, (tx) => setPreference(tx, body))
+  }
+  @Post('portal/phone') phone(@Headers('authorization') auth: string, @Body() body: unknown) {
+    return run(auth, (tx) => savePhone(tx, actor(auth).session, body))
   }
   @Get('portal/students/:id/contacts') contacts(
     @Headers('authorization') auth: string,

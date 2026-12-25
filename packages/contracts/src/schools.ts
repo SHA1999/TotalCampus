@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { PhonePlatform } from './notifications'
 
 // The permanent ID of a school. It is part of usernames, web addresses and every record.
 export const schoolId = z.string().regex(/^[a-z][a-z0-9-]{1,29}$/)
@@ -22,6 +23,8 @@ export type AppSettings = {
   signIn: 'keycloak' | 'local'
   // An older app asks the person to update first.
   minimumVersion: string
+  // The kinds of phones this server can send alerts to.
+  alerts: PhonePlatform[]
 }
 const random = (shortest: number) =>
   z.string().regex(new RegExp(`^[A-Za-z0-9_-]{${shortest},128}$`))

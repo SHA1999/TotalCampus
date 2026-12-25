@@ -32,6 +32,7 @@ import {
   NotAdmitted,
   openKeycloakSession,
   openText,
+  phonesReached,
   refreshTokenOf,
   sealText,
   tokenState,
@@ -90,6 +91,7 @@ export class AppController {
     return {
       signIn: identityMode() === 'keycloak' ? 'keycloak' : 'local',
       minimumVersion: process.env.TC_APP_MINIMUM_VERSION || '0.0.0',
+      alerts: phonesReached(),
     }
   }
 

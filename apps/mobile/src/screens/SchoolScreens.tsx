@@ -3,6 +3,7 @@ import { Phone as Call } from './glyphs'
 import { useIsFocused } from '@react-navigation/native'
 import type { Bus, FamilyBuses, FamilyChild, FamilyRecord } from '@campus/contracts'
 import { listed } from '@campus/workspace/lib/child'
+import { TurnOnAlerts } from '../alerts/TurnOn'
 import { color } from '../theme'
 import { Button, Heading, Note, Small, Txt } from './basics'
 import { LiveBus } from './bus/LiveBus'
@@ -149,6 +150,9 @@ function ChildBus({
               </View>
             </Card>
           )}
+          <TurnOnAlerts title="Know when the bus is near">
+            Your phone tells you when the bus is about 10 minutes from the stop.
+          </TurnOnAlerts>
           <Contact place={bus} role="Driver" />
         </>
       )}

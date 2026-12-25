@@ -26,7 +26,8 @@ import { hasSeveral } from '@campus/workspace/lib/child'
 import { keepChild, keptChild } from '../start/kept'
 import { useOpening } from '../start/Opening'
 import { color, installed, menuEdge, lifted } from '../theme'
-import { AlertsScreen } from './AlertsScreen'
+import { startAlerts } from '../alerts/push'
+import { AlertsScreen, PhoneTaps } from './AlertsScreen'
 import { AttendanceScreen } from './AttendanceScreen'
 import { Button, Fill, Heading, Note, Press, TextButton, Txt, easeOut } from './basics'
 import { FeesScreen } from './FeesScreen'
@@ -162,7 +163,8 @@ function ChildApp({
   start?: View
   choose: Phone['choose']
 }) {
-  const { data: session } = useWorkspace()
+  const { data: session, token } = useWorkspace()
+  const [ready, setReady] = useState(false)
   const record = useData<FamilyRecord>('portal/students/' + child.id)
   const inbox = useData<FamilyInbox>('portal/notifications')
   const messages = useData<Messages>('messages')
@@ -181,6 +183,7 @@ function ChildApp({
   useEffect(() => {
     if (settled) loaded()
   }, [settled, loaded])
+  useEffect(() => (parent ? startAlerts(token) : undefined), [parent, token])
   useFresh()
   if (!record.data)
     return (
@@ -214,7 +217,10 @@ function ChildApp({
         linking={linking}
         initialState={start && stack(start)}
         documentTitle={{ enabled: false }}
-        onReady={look}
+        onReady={() => {
+          look()
+          setReady(true)
+        }}
         onStateChange={look}
       >
         <Stack.Navigator
@@ -239,6 +245,7 @@ function ChildApp({
           go={phone.go}
         />
       )}
+      {ready && parent && <PhoneTaps school={session.school} />}
       {shown}
     </PhoneContext.Provider>
   )

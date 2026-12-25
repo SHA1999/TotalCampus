@@ -162,4 +162,33 @@ export default function childrenUseCases(useCase) {
     await page.goto(origin + '/m')
     await page.getByRole('button', { name: /Nothing to pay/ }).waitFor()
   })
+
+  useCase('FAM-08', 'Choose which news reaches the phone', async ({ openTab }) => {
+    const office = await openTab()
+    await office.signIn('staff-maple')
+    await office.app('ERP')
+    await office.open('Notifications')
+    await office.press('Edit Absence by Phone')
+    // Every school shows the same words on a locked screen.
+    await office.dialog.getByText('“{first} was absent today”').waitFor()
+    assert.equal(await office.dialog.getByLabel('Message').count(), 0)
+    await office.dialog.getByRole('checkbox', { name: 'Send this alert to families' }).click()
+    await office.press('Save template')
+    await office.closed()
+    await office.button('Edit Absence by Phone').getByText('Off', { exact: true }).waitFor()
+
+    const { page, title, press, sheet, fits } = await phone(openTab, 'alerts')
+    await title('Alerts')
+    await press('Choose how you hear from school')
+    await sheet.getByRole('button', { name: 'Phone', exact: true }).click()
+    const near = sheet.getByRole('switch', { name: 'Bus near by Phone' })
+    assert.equal(await near.isChecked(), true)
+    assert.ok(await sheet.getByRole('switch', { name: 'Absence by Phone' }).isDisabled())
+    await fits('How a parent hears from school')
+    await near.click()
+    await page.reload()
+    await press('Choose how you hear from school')
+    await sheet.getByRole('button', { name: 'Phone', exact: true }).click()
+    assert.equal(await near.isChecked(), false)
+  })
 }

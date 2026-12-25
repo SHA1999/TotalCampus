@@ -48,6 +48,8 @@ export function NotificationsPage() {
   const missing = notificationChannels.filter(
     (c) =>
       c !== 'In-app' &&
+      // Phone alerts are set up once for the app, not by a school.
+      c !== 'Phone' &&
       !data.connected.includes(c) &&
       data.templates.some((t) => t.channel === c && t.enabled),
   )
@@ -57,8 +59,9 @@ export function NotificationsPage() {
         <div>
           <h1>Notifications</h1>
           <p>
-            Families hear about absences, leave, fees, results, notices and replies in the portal,
-            and by email, SMS or WhatsApp where you turn those on.
+            Families hear about absences, leave, fees, results, notices, replies and the school bus
+            in the portal and on their phones, and by email, SMS or WhatsApp where you turn those
+            on.
           </p>
         </div>
       </header>
@@ -200,6 +203,7 @@ function TemplateDialog({
 }) {
   const { token } = useWorkspace()
   const sms = template.channel === 'SMS'
+  const phone = template.channel === 'Phone'
   return (
     <ActionDialog
       title={`${template.event} by ${template.channel}`}
@@ -210,8 +214,8 @@ function TemplateDialog({
           event: template.event,
           channel: template.channel,
           enabled: form.get('enabled') === 'on',
-          subject: String(form.get('subject') ?? ''),
-          body: String(form.get('body') ?? ''),
+          subject: String(form.get('subject') ?? template.subject),
+          body: String(form.get('body') ?? template.body),
           providerTemplate: String(form.get('providerTemplate') ?? '').trim(),
           version: template.version,
         } satisfies TemplateCommand
@@ -223,33 +227,42 @@ function TemplateDialog({
         <Checkbox name="enabled" defaultChecked={template.enabled} />
         Send this alert to families
       </label>
-      <label className="full">
-        {template.channel === 'Email' ? 'Subject' : 'Title'}
-        <input
-          name="subject"
-          required
-          minLength={3}
-          maxLength={120}
-          defaultValue={template.subject}
-        />
-      </label>
-      <label className="full">
-        Message
-        <textarea
-          name="body"
-          required
-          minLength={3}
-          maxLength={sms ? 320 : 1000}
-          rows={5}
-          defaultValue={template.body}
-        />
-      </label>
-      <p className="full muted">
-        Placeholders: {notificationFacts[template.event].map((f) => `{${f}}`).join(', ')}.
-        {sms && ' Keep an SMS to 320 characters.'}
-        {template.channel === 'WhatsApp' &&
-          ' Without an approved template, WhatsApp delivers only within 24 hours of the family’s last message.'}
-      </p>
+      {phone ? (
+        <p className="full muted">
+          Phones show “{template.subject}” and the name of the school. Anyone can read a locked
+          screen, so these words are the same in every school.
+        </p>
+      ) : (
+        <>
+          <label className="full">
+            {template.channel === 'Email' ? 'Subject' : 'Title'}
+            <input
+              name="subject"
+              required
+              minLength={3}
+              maxLength={120}
+              defaultValue={template.subject}
+            />
+          </label>
+          <label className="full">
+            Message
+            <textarea
+              name="body"
+              required
+              minLength={3}
+              maxLength={sms ? 320 : 1000}
+              rows={5}
+              defaultValue={template.body}
+            />
+          </label>
+          <p className="full muted">
+            Placeholders: {notificationFacts[template.event].map((f) => `{${f}}`).join(', ')}.
+            {sms && ' Keep an SMS to 320 characters.'}
+            {template.channel === 'WhatsApp' &&
+              ' Without an approved template, WhatsApp delivers only within 24 hours of the family’s last message.'}
+          </p>
+        </>
+      )}
       {(sms || template.channel === 'WhatsApp') && (
         <label className="full">
           {sms ? 'MSG91 template ID' : 'WhatsApp template name'}

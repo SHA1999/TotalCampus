@@ -1,5 +1,11 @@
 import { connection } from '@campus/database'
-import { connectStorage, drawRoads, learnRoads, processEvents } from '@campus/domain'
+import {
+  connectStorage,
+  drawRoads,
+  learnRoads,
+  processEvents,
+  sendPhoneAlerts,
+} from '@campus/domain'
 const db = connection('worker')
 // Workflow jobs act as each school's automation member through the API role, so row security applies.
 const api = connection('api')
@@ -10,22 +16,28 @@ process.once('SIGINT', () => {
 process.once('SIGTERM', () => {
   stopping = true
 })
-async function main() {
-  await connectStorage()
-  console.log('Processing local activity events')
+async function repeat(work: () => Promise<unknown>, problem: string) {
   while (!stopping) {
     try {
-      await processEvents(db, api)
-      await learnRoads(db)
-      await drawRoads(db)
+      await work()
     } catch (e) {
-      console.error(
-        'Activity processing failed. Retrying.',
-        e instanceof Error ? e.name : 'worker error',
-      )
+      console.error(problem, e instanceof Error ? e.name : 'worker error')
     }
     await new Promise((resolve) => setTimeout(resolve, 1000))
   }
+}
+async function main() {
+  await connectStorage()
+  console.log('Processing local activity events')
+  await Promise.all([
+    repeat(async () => {
+      await processEvents(db, api)
+      await learnRoads(db)
+      await drawRoads(db)
+    }, 'Activity processing failed. Retrying.'),
+    // A bus does not wait for slow emails.
+    repeat(() => sendPhoneAlerts(db), 'Phone alerts failed. Retrying.'),
+  ])
   await db.$client.end()
   await api.$client.end()
 }

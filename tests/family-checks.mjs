@@ -313,4 +313,5 @@ export async function familyTests({ t, call, a, b }) {
     assert.deepEqual(await titles(cedar.parent), [])
     await fails(400, call('erp/notices', cedar.admin, notice('Kin wrong', main.id)), /branch/)
   })
+  return families
 }

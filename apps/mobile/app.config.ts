@@ -2,6 +2,10 @@ import type { ExpoConfig } from 'expo/config'
 import app from './package.json'
 
 const release = process.env.TC_APP_RELEASE === '1'
+// Alerts on phones need the file that Firebase makes for the Android app, and a paid Apple account for the
+// iPhone app. A build without them works, but does not offer phone alerts.
+const googleFile = process.env.TC_APP_GOOGLE_FILE || undefined
+const apple = process.env.TC_APP_APPLE_ALERTS === '1'
 
 const config: ExpoConfig = {
   name: 'CampusWeave',
@@ -15,6 +19,7 @@ const config: ExpoConfig = {
   ios: { bundleIdentifier: 'app.campusweave.family', supportsTablet: true },
   android: {
     package: 'app.campusweave.family',
+    googleServicesFile: googleFile,
     adaptiveIcon: { foregroundImage: './assets/icon-front.png', backgroundColor: '#ffffff' },
     // The sign-in must not leave the phone in a backup.
     allowBackup: false,
@@ -45,6 +50,16 @@ const config: ExpoConfig = {
     ],
     // Dark buttons on the phone's own bar, which lies over a light page.
     ['expo-navigation-bar', { style: 'dark' }],
+    [
+      'expo-notifications',
+      {
+        icon: './assets/icon-alert.png',
+        color: '#0f6b4d',
+        defaultChannel: 'school',
+        enableRemoteNotifications: apple,
+        mode: release ? 'production' : 'development',
+      },
+    ],
     'expo-secure-store',
     'expo-video',
     'expo-web-browser',
@@ -70,6 +85,7 @@ const config: ExpoConfig = {
     wifi: process.env.TC_APP_WIFI === '1',
     // Test builds can be pointed at another server from the school code screen.
     testBuild: !release,
+    alerts: [...(googleFile ? ['android'] : []), ...(apple ? ['ios'] : [])],
   },
 }
 export default config

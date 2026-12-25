@@ -33,6 +33,7 @@ import { schoolTests } from './school-checks.mjs'
 import { busTests } from './bus-checks.mjs'
 import { branchTests } from './branch-checks.mjs'
 import { familyTests } from './family-checks.mjs'
+import { phoneTests } from './phone-checks.mjs'
 import { matchingTests } from './matching-checks.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -431,5 +432,6 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await matchingTests({ t, call, a, b, db: api.db, scoped, sql, url, worker, processEvents })
   // One school has several branches from here on.
   await branchTests({ t, call, read, a, b, db: api.db, scoped, sql, url, worker, processEvents })
-  await familyTests({ t, call, a, b })
+  const families = await familyTests({ t, call, a, b })
+  await phoneTests({ t, call, families, db: api.db, worker, processEvents, scoped, sql })
 })

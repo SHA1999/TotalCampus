@@ -6,6 +6,7 @@ import { Button, Heading, Note, TextButton } from '../screens/basics'
 import { MobileApp } from '../screens/MobileApp'
 import { WorkApp } from '../work/WorkApp'
 import { Alone, Card, Pending, styles } from '../screens/ui'
+import { allowAlerts } from '../alerts/push'
 import { installed } from '../theme'
 import { beginSignIn, finishSignIn, onReturn } from './device'
 import { keep, readKept, type Kept } from './kept'
@@ -78,6 +79,7 @@ function Gate() {
     try {
       const found = await readSettings()
       setSettings(found)
+      allowAlerts(found.alerts ?? [])
       if (!installed && found.signIn === 'keycloak') await enter('')
       else if (token && !tooOld(found.minimumVersion)) await enter(token)
     } catch (err) {
@@ -148,6 +150,7 @@ function Gate() {
     const found = await readSettings()
     await save({ school: entry })
     setSettings(found)
+    allowAlerts(found.alerts ?? [])
     setNotice('')
     setSchool(entry)
   }
