@@ -16,7 +16,7 @@ import {
   type OnboardingAction,
   type OnboardingCase,
 } from '@campus/contracts'
-import { Button, Dialog, Form, Select } from '@campus/ui'
+import { Button, DatePicker, Dialog, Form, Select } from '@campus/ui'
 import { Refused, request, sendCaseDocument } from '@campus/api-client'
 import { branchOptions, useBranches } from '@campus/workspace/features/branches/Branches'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -870,16 +870,14 @@ export function CaseDialog({
                             }
                           />
                         </label>
-                        <label>
-                          Received on
-                          <input
-                            name="posted"
-                            type="date"
-                            required
-                            max={today()}
-                            defaultValue={today()}
-                          />
-                        </label>
+                        <DatePicker
+                          label="Received on"
+                          name="posted"
+                          required
+                          today={today()}
+                          max={today()}
+                          defaultValue={today()}
+                        />
                         <label>
                           Amount in rupees
                           <input

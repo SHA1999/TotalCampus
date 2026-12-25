@@ -2,7 +2,8 @@
 import { useRef, useState } from 'react'
 import { Upload } from 'lucide-react'
 import type { DocumentRequirement } from '@campus/contracts'
-import { Button } from '@campus/ui'
+import { Button, DatePicker } from '@campus/ui'
+import { day } from '@campus/workspace/lib/format'
 
 const kinds = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' }
 
@@ -35,15 +36,13 @@ export function AddDocument({
   return (
     <span className="onboarding-add">
       {r.needsExpiry && (
-        <label>
-          Expires on
-          <input
-            type="date"
-            aria-label={`${r.name} expires on`}
-            value={expires}
-            onChange={(event) => setExpires(event.target.value)}
-          />
-        </label>
+        <DatePicker
+          label="Expires on"
+          spoken={`${r.name} expires on`}
+          name={'expires-' + r.id}
+          today={day()}
+          onEdit={setExpires}
+        />
       )}
       <input
         ref={input}

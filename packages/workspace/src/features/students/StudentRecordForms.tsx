@@ -136,6 +136,7 @@ export function EditStudentDetails({
       <DatePicker
         label="Date of birth"
         name="birthDate"
+        birth
         defaultValue={student.birthDate}
         today={day()}
         disabled={busy}

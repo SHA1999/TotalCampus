@@ -387,12 +387,13 @@
   margin: 8px 0 0;
 }
 .onboard-expiry {
-  display: grid;
-  gap: 4px;
+  flex: 0 0 150px;
   font-size: 12px;
   font-weight: 600;
 }
 .onboard-expiry input {
+  width: 100%;
+  font-weight: 420;
   padding: 8px 10px;
   border: 1px solid var(--edge);
   border-radius: 7px;

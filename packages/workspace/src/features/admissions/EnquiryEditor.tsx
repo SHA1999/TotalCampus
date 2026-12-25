@@ -305,15 +305,13 @@ export function Editor({
                 />
               </label>
             )}
-            <label>
-              Date of birth
-              <input
-                name="birthDate"
-                type="date"
-                max={day()}
-                defaultValue={entry?.profile?.birthDate}
-              />
-            </label>
+            <DatePicker
+              label="Date of birth"
+              name="birthDate"
+              birth
+              today={day()}
+              defaultValue={entry?.profile?.birthDate}
+            />
             <label>
               Academic year
               <input

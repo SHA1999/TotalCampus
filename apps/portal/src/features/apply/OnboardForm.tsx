@@ -2,8 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, CircleAlert, FileText, Plus, Upload } from 'lucide-react'
 import { admissionTypes, type FamilyApplication, type FamilyCase } from '@campus/contracts'
-import { Button, Checkbox, Form, Select } from '@campus/ui'
+import { Button, Checkbox, DatePicker, Form, Select } from '@campus/ui'
 import { DocumentBadge } from '@campus/workspace/features/documents/DocumentBadge'
+import { day } from '@campus/workspace/lib/format'
 
 type Draft = Partial<FamilyApplication> & Record<string, unknown>
 const merge = (c: FamilyCase): FamilyApplication => {
@@ -276,7 +277,8 @@ export function OnboardForm({
         className="onboard-form"
         aria-label="Admission form"
         onInput={() => {
-          review()
+          // A chosen date reaches its field just after this.
+          requestAnimationFrame(review)
           // What was just typed is not saved yet.
           if (notice) setNotice('')
         }}
@@ -311,10 +313,14 @@ export function OnboardForm({
                   defaultValue={v.student.name}
                 />
               </label>
-              <label>
-                Date of birth
-                <input name="birthDate" type="date" required defaultValue={v.student.birthDate} />
-              </label>
+              <DatePicker
+                label="Date of birth"
+                name="birthDate"
+                birth
+                required
+                today={day()}
+                defaultValue={v.student.birthDate}
+              />
               <label>
                 Gender
                 <Select
@@ -471,14 +477,15 @@ export function OnboardForm({
                         {refusal.id === r.id && <div role="alert">{refusal.message}</div>}
                       </div>
                       {r.needsExpiry && (
-                        <label className="onboard-expiry">
-                          Expires on
-                          <input
-                            type="date"
+                        <div className="onboard-expiry">
+                          <DatePicker
+                            label="Expires on"
+                            spoken={`${r.name} expires on`}
                             name={'expires-' + r.id}
-                            defaultValue={r.document?.expiresOn ?? ''}
+                            today={day()}
+                            defaultValue={r.document?.expiresOn}
                           />
-                        </label>
+                        </div>
                       )}
                       <label className="onboard-file">
                         <Upload size={15} />

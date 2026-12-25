@@ -156,7 +156,7 @@ export function ApplyPage({ school }: { school: string }) {
               Full name
               <input name="student" required minLength={2} maxLength={80} autoComplete="off" />
             </label>
-            <DatePicker label="Date of birth" name="birthDate" required today={day()} />
+            <DatePicker label="Date of birth" name="birthDate" birth required today={day()} />
             <label>
               Class applying for
               <Select

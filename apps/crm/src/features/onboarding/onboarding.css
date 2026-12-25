@@ -139,6 +139,18 @@
   align-items: end;
   gap: 6px;
 }
+.onboarding-add .date-field {
+  width: 150px;
+  font-size: 12px;
+}
+.onboarding-add .date-control input {
+  width: 100%;
+  padding: 7px 39px 7px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--surface);
+  font-size: 13px;
+}
 .onboarding-add small {
   flex-basis: 100%;
 }

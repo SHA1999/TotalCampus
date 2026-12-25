@@ -153,6 +153,19 @@ export default function onboardingUseCases(useCase) {
       // Prefilled from the lead.
       assert.equal(await form.getByLabel('Full name').first().inputValue(), student)
       assert.equal(await form.getByLabel('Home address').inputValue(), '12 Lake Road, Kochi')
+      // A date of birth is typed with digits alone, or chosen by year, month and day.
+      const born = form.getByLabel('Date of birth', { exact: true })
+      await born.fill('')
+      await born.pressSequentially('14092018')
+      assert.equal(await born.inputValue(), '14/09/2018')
+      await born.fill('')
+      await page.getByRole('button', { name: 'Choose date of birth' }).click()
+      const calendar = page.getByRole('dialog', { name: 'Date of birth calendar' })
+      await calendar.getByRole('button', { name: '2018', exact: true }).click()
+      await calendar.getByRole('button', { name: 'Sep', exact: true }).click()
+      await fits('Date of birth calendar')
+      await calendar.locator('[data-day="2018-09-14"] button').click()
+      assert.equal(await born.inputValue(), '14/09/2018')
       await form.getByLabel('Relationship').first().fill('Mother')
       await page.getByRole('button', { name: 'Save and finish later' }).click()
       await page.getByText('Saved. You can come back to this link later.').waitFor()
@@ -584,7 +597,7 @@ export default function onboardingUseCases(useCase) {
     await fields.waitFor({ timeout: 20_000 })
     // The family sees the file the school added.
     await form.getByText('Uploaded', { exact: true }).waitFor()
-    await fields.getByLabel('Date of birth').fill(`${year - 17}-02-11`)
+    await fields.getByLabel('Date of birth', { exact: true }).fill(`${year - 17}-02-11`)
 
     await fields.getByLabel('Relationship').first().fill('Mother')
     await fields
