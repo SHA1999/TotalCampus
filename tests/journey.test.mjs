@@ -391,7 +391,7 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     scoped,
     sql,
   })
-  await twoPeopleTests({ t, call, a, b, worker, api: api.db, processEvents })
+  await twoPeopleTests({ t, call, a, b, worker, api: api.db, processEvents, scoped, sql })
   await leadImportTests({ t, call, read, a, b })
   await photoTests({
     t,

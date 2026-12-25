@@ -304,7 +304,7 @@ Open a case from the dashboard. For each document choose **View**, then **Verify
 
 ## 2.5 Fix a failed step
 
-Cases with a failed automated step are under **Needs action** with the error. Fix the cause and choose **Retry the failed step**. If the very first step failed (for example the lead had no mobile number), the lead is listed under **Won deals without onboarding** with the error; fix the lead and choose **Retry onboarding**. **Move to stage** is for managers and needs a reason.
+Cases with a failed automated step are under **Needs action** with the error. Fix the cause and choose **Retry the failed step**. If the very first step failed (for example the lead had no mobile number), the lead is listed under **Won deals without onboarding** with the error; fix the lead and choose **Retry onboarding**. **Move to another stage** is for managers and needs a reason. A case can't be moved past the family's form before the form is sent: **Checking**, **Needs review** and every later stage are offered only after that. A case that was moved too early before this rule existed says so when you open it; choose **Fill in with the family**, and it goes back to **Filling in** and continues once the form is sent.
 
 # Part 3. Not done yet
 

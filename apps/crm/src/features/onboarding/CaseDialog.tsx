@@ -7,6 +7,7 @@ import {
   onboardingStateLabels,
   paymentMethods,
   onboardingStates,
+  needsForm,
   type CaseDocument,
   type DocumentDecision,
   type OnboardingAction,
@@ -199,6 +200,7 @@ export function CaseDialog({
     } catch (err) {
       tab?.close()
       setError((err as Error).message)
+      if (err instanceof Refused && err.status === 409) await load()
     } finally {
       setSaving(false)
     }
@@ -213,6 +215,8 @@ export function CaseDialog({
   const verified = required.length - unverified.length
   const shown = current.find((d) => d.id === viewing)
   const steps = order.filter((s) => c?.actions.includes(s))
+  // Moved past the form before it was sent: the way on is to fill it in.
+  const formMissing = !!c && c.actions.includes('fill_in') && needsForm(c.state)
   const at = c ? stageOf(c.state) : 0
   const canDecide =
     !!c && ['Verifying', 'Review', 'Corrections'].includes(c.state) && c.actions.length > 0
@@ -248,15 +252,30 @@ export function CaseDialog({
                 admission · started {pretty(c.created, true)}
               </span>
             </div>
-            {!c.ended && c.state !== 'Completed' && !c.error && (
+            {!c.ended && c.state !== 'Completed' && !c.error && !formMissing && (
               <p className="case-next">
                 <b>What’s next:</b> {nextStep(c)}
               </p>
             )}
-            {c.error && (
-              <div role="alert" className="onboarding-error">
-                The automation stopped: {c.error}
-              </div>
+            {formMissing ? (
+              <section aria-label="Form missing" className="onboarding-section">
+                <p role="alert" className="onboarding-warning">
+                  This case was moved to “{onboardingStateLabels[c.state]}” before the admission
+                  form was filled in, so it cannot go on. Fill in the form now, and the case
+                  continues by itself.
+                </p>
+                <div className="onboarding-doc-actions">
+                  <Button type="button" disabled={saving} onClick={() => void fillIn()}>
+                    <PenLine size={15} /> Fill in with the family
+                  </Button>
+                </div>
+              </section>
+            ) : (
+              c.error && (
+                <div role="alert" className="onboarding-error">
+                  This case stopped at “{onboardingStateLabels[c.state]}”: {c.error}
+                </div>
+              )
             )}
             <dl className="application-facts">
               <dt>Guardian</dt>
@@ -622,7 +641,7 @@ export function CaseDialog({
                           name="to"
                           label="Stage"
                           options={onboardingStates
-                            .filter((s) => s !== c.state)
+                            .filter((s) => s !== c.state && (c.submitted || !needsForm(s)))
                             .map((s) => ({ value: s, label: onboardingStateLabels[s] }))}
                         />
                       </label>

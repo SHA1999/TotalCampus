@@ -40,6 +40,16 @@ export const onboardingStateLabels: Record<OnboardingState, string> = {
   Cancelled: 'Cancelled',
   Rejected: 'Rejected',
 }
+// These stages work on the family's form, so a case reaches them only after it was sent.
+const formStages: readonly OnboardingState[] = [
+  'Verifying',
+  'Review',
+  'AwaitingPayment',
+  'CreatingStudent',
+  'Activating',
+  'Completed',
+]
+export const needsForm = (state: OnboardingState) => formStages.includes(state)
 export const admissionTypes = ['New', 'Transfer', 'Returning'] as const
 export type AdmissionType = (typeof admissionTypes)[number]
 export const documentFormats = ['pdf', 'jpg', 'png'] as const

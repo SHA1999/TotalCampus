@@ -5,7 +5,7 @@ const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).for
 const tomorrow = new Date(Date.now() + 86_400_000).toISOString()
 
 // Two people working on the same lead, and a lead and its admission case staying in step.
-export async function twoPeopleTests({ t, call, a, b, worker, api, processEvents }) {
+export async function twoPeopleTests({ t, call, a, b, worker, api, processEvents, scoped, sql }) {
   const ok = async (promise) => {
     const result = await promise
     assert.ok([200, 201].includes(result.status), JSON.stringify(result.data))
@@ -409,6 +409,30 @@ export async function twoPeopleTests({ t, call, a, b, worker, api, processEvents
 
   await t.test('Two people decide one case in the same moment', async () => {
     const l = await win()
+    // Without the family's form, the case can't be moved past it.
+    for (const to of ['Verifying', 'Review', 'AwaitingPayment', 'CreatingStudent', 'Completed'])
+      await fails(
+        act(l.id, { action: 'move', to, reason: 'Papers seen at the desk' }, a),
+        /form has not been sent yet/,
+      )
+    const asSchool = (query) =>
+      scoped(api, { school: 'maple', user: 'automation' }, (tx) => tx.execute(query))
+    // A case that was moved too early before this rule, stopped by the checks.
+    await asSchool(sql`UPDATE campus.workflow_instances SET state='Verifying',status='Failed',
+      error='The family has not submitted the form.' WHERE subject_id=${l.id}`)
+    await asSchool(sql`UPDATE campus.onboardings SET state='Verifying',
+      link_expires=now()-interval '1 day' WHERE id=${l.id}`)
+    const stuck = await kase(l.id)
+    assert.deepEqual([stuck.state, stuck.status], ['Verifying', 'Failed'])
+    assert.ok(stuck.actions.includes('fill_in'))
+    assert.ok(!stuck.actions.includes('retry'))
+    // Filling in the form gets it going again.
+    const { link } = await ok(act(l.id, { action: 'fill_in' }))
+    assert.match(link, /#s=/)
+    await settle()
+    const going = await kase(l.id)
+    assert.deepEqual([going.state, going.status, going.error], ['Collecting', 'Waiting', ''])
+    await asSchool(sql`UPDATE campus.onboardings SET submitted='{}' WHERE id=${l.id}`)
     const review = async () => {
       await ok(act(l.id, { action: 'move', to: 'Review', reason: 'Papers seen at the desk' }, a))
       const { version } = await kase(l.id)

@@ -301,7 +301,7 @@ async function requote(ctx: JobContext) {
 async function verify(ctx: JobContext) {
   const { school } = ctx
   const c = await caseOf(ctx.tx, ctx.instance.subjectId, true)
-  if (!c.submitted) throw new Problem(409, 'The family has not submitted the form.')
+  if (!c.submitted) throw new Problem(409, 'The admission form has not been sent yet.')
   const run = await runChecks(ctx.tx, c, school)
   const { exceptions, manual } = await recordChecks(ctx.tx, c, run)
   for (const r of exceptions)
@@ -415,7 +415,7 @@ async function createStudent(ctx: JobContext) {
     await ctx.raise('student.created', { student: c.student_id }, 'student:' + c.id)
     return 'Student already created'
   }
-  if (!c.submitted) throw new Problem(409, 'The family has not submitted the form.')
+  if (!c.submitted) throw new Problem(409, 'The admission form has not been sent yet.')
   const data = c.submitted as unknown as FamilyApplication
   const s = await settingsOf(tx)
   const [lead] = (

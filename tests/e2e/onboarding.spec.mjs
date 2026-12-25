@@ -513,6 +513,14 @@ export default function onboardingUseCases(useCase) {
       // The family comes back: the same case goes on.
       await step(one, 'Open this admission again')
       await one.dialog.getByText('Opened again').waitFor({ timeout: 20_000 })
+      // The form was never sent, so stages after it are not offered.
+      await one.choose(one.dialog, 'Next step', 'Move to another stage')
+      await one.dialog.getByRole('combobox', { name: 'Stage', exact: true }).click()
+      const stages = await one.page.getByRole('listbox').getByRole('option').allInnerTexts()
+      assert.ok(stages.includes('Filling in'))
+      for (const later of ['Checking', 'Needs review', 'Awaiting payment', 'Admitted'])
+        assert.ok(!stages.includes(later), later)
+      await one.page.keyboard.press('Escape')
       await two.press('Refresh data')
       await two.page.locator('.lead-title').getByText('Won', { exact: true }).waitFor()
       // The number was typed wrong. Correcting the lead corrects the case.

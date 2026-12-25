@@ -8,7 +8,7 @@ const list = (names: string[]) =>
 
 // What has to happen next on a case, in words staff can act on.
 export function nextStep(r: OnboardingRow): string {
-  if (r.status === 'Failed') return 'A step failed. Open the case to retry it.'
+  if (r.status === 'Failed') return 'A step failed. Open the case to see what to do.'
   if (r.status === 'Paused') return 'Paused. Resume it to continue.'
   switch (r.state) {
     case 'Invited':

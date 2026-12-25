@@ -7,6 +7,7 @@ import {
   startOnboarding,
   walkInAdmission,
   classTitle,
+  needsForm,
   id as validId,
   type CaseCheck,
   type CaseDocument,
@@ -213,6 +214,8 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
   const manager = await isManager(tx, instance)
   const actions: string[] = []
   const open = !ended(c.state)
+  // Moved past the form before it was sent. Only the form gets such a case going again.
+  const formMissing = !c.submitted && c.state !== 'Completed' && needsForm(c.state)
   const beforeStudent = [
     'Invited',
     'Collecting',
@@ -222,18 +225,22 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     'AwaitingPayment',
   ].includes(c.state)
   if (r.staff) {
-    if (c.state === 'Review') actions.push('approve', 'corrections', 'resolve')
+    if (c.state === 'Review' && !formMissing) actions.push('approve', 'corrections', 'resolve')
     if (beforeStudent) actions.push('cancel', 'concession')
-    if (['Invited', 'Collecting', 'Corrections', 'AwaitingPayment'].includes(c.state))
+    if (
+      ['Invited', 'Collecting', 'Corrections', 'AwaitingPayment'].includes(c.state) &&
+      !formMissing
+    )
       actions.push('resend', 'share')
-    if (['Invited', 'Collecting', 'Corrections'].includes(c.state)) actions.push('fill_in')
+    if (['Invited', 'Collecting', 'Corrections'].includes(c.state) || formMissing)
+      actions.push('fill_in')
     if (beforeStudent) actions.push('place', 'branch')
-    if (instance.status === 'Failed') actions.push('retry')
+    if (instance.status === 'Failed' && !formMissing) actions.push('retry')
     if (['Cancelled', 'Rejected'].includes(c.state) && (c.state === 'Cancelled' || manager))
       actions.push('reopen')
     if (c.state === 'Completed') actions.push('activation')
   }
-  if (finance.write && c.state === 'AwaitingPayment' && !c.receipt_id)
+  if (finance.write && c.state === 'AwaitingPayment' && !c.receipt_id && !formMissing)
     actions.push('record_payment')
   if (manager && open) {
     if (beforeStudent) actions.push('reject')
@@ -482,6 +489,11 @@ async function raise(
   ).rows
   return !!r.added
 }
+const noForm = () =>
+  new Problem(
+    409,
+    'The admission form has not been sent yet. Choose Fill in with the family, or send them the link.',
+  )
 // The case moves on a moment after the decision. Until then a second decision is refused, not lost.
 async function decided(tx: Tx, instance: Instance, kind: string) {
   if (!(await raise(tx, instance, kind, `review:${instance.id}:${instance.entry}`)))
@@ -505,7 +517,7 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
   if (['cancel', 'reject', 'reopen'].includes(a.action))
     await tx.execute(sql`SELECT FROM campus.enquiries WHERE id=${id} FOR UPDATE`)
   const instance = await instanceOf(tx, id)
-  const c = await caseOf(tx, id, true)
+  let c = await caseOf(tx, id, true)
   // A payment sent again after a lost answer is recognised by its request ID, before the version check.
   if (a.action === 'record_payment') return recordOfficePayment(tx, c, instance, a)
   if (a.version !== c.version) throw conflict()
@@ -525,6 +537,7 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
   switch (a.action) {
     case 'approve': {
       inReview()
+      if (!c.submitted) throw noForm()
       await joiningBranch(tx, c.lead_id)
       const requirements = (await requirementsFor(tx, c)).filter((q) => q.mandatory)
       const { rows: docs } =
@@ -664,8 +677,19 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
       return { ok: true }
     }
     case 'fill_in': {
-      if (!['Invited', 'Collecting', 'Corrections'].includes(c.state))
+      const formMissing = !c.submitted && c.state !== 'Completed' && needsForm(c.state)
+      if (!['Invited', 'Collecting', 'Corrections'].includes(c.state) && !formMissing)
         throw new Problem(409, 'The form cannot be changed now.')
+      if (formMissing) {
+        await moveManually(tx, instance, 'Collecting', 'the form was not filled in yet')
+        // Such a case may have waited for long, and Send a new link was not offered on it.
+        if (new Date(c.link_expires) <= new Date()) {
+          const { linkDays } = await settingsOf(tx)
+          await tx.execute(sql`UPDATE campus.onboardings SET link_version=link_version+1,
+            link_expires=now()+make_interval(days=>${linkDays}) WHERE id=${id}`)
+        }
+        c = await caseOf(tx, id, true)
+      }
       if (new Date(c.link_expires) <= new Date())
         throw new Problem(409, 'The link has expired. Send a new link first.')
       // The guardian is at the office, so staff check who they are instead of a code by SMS.
@@ -759,8 +783,7 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
       return { ok: true }
     case 'move':
       if (!manager) throw denied()
-      if (['CreatingStudent', 'Activating', 'Completed'].includes(a.to) && !c.submitted)
-        throw new Problem(409, 'The family has not submitted the form.')
+      if (needsForm(a.to) && !c.submitted) throw noForm()
       await moveManually(tx, instance, a.to, a.reason)
       return { ok: true }
   }

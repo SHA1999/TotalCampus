@@ -967,7 +967,7 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 
 **Who:** Admissions counsellor. **Where:** CRM → **Admissions** → the case → **Next step**.
 **Example:** Reema Nanda's family chooses a school nearer home. The counsellor chooses **Cancel this admission** and gives the reason. The lead and its deal close as Lost with that reason. A month later the family returns, and **Open this admission again** continues the same case with the form and documents they already sent. **Win** on the lead and **Admit a walk-in** do the same.
-**Checks:** a mobile number, name, class or email corrected on the lead reaches the open case, and a link sent to a wrong number stops working. A lead cannot be set to Lost while its case is open. When two people decide a case in the same moment, the second is told.
+**Checks:** a mobile number, name, class or email corrected on the lead reaches the open case, and a link sent to a wrong number stops working. A lead cannot be set to Lost while its case is open. When two people decide a case in the same moment, the second is told. Stages after the family's form are not offered under **Move to another stage** until the form is sent.
 
 ## Team access and sign-in
 
