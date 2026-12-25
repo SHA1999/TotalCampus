@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { seedStudent } from './seed-student.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -321,6 +322,41 @@ export async function onboardingTests({
     assert.equal((await caseOf(anaya.id)).state, 'Collecting')
     // The background step does not make the form on the family's screen out of date.
     assert.equal((await ok(as('case'))).version, view.version)
+    // With SMS, or in the demo, only the page of the family shows or gets the code.
+    const giveCode = async (staff) =>
+      act(
+        anaya.id,
+        { action: 'give_code', version: (await caseOf(anaya.id, staff)).version },
+        staff,
+      )
+    await fails(409, giveCode(a), /by SMS/)
+    // A real school without an SMS service: nothing is sent, and staff give the code.
+    process.env.TC_STAFF_ONLY = '1'
+    try {
+      const account = JSON.parse(readFileSync(process.env.TC_HOME + '/accounts.json', 'utf8')).maple
+      const { token: staff } = await ok(call('login', null, { school: 'maple', ...account }))
+      const blocked = await ok(family()('open', { token }))
+      assert.deepEqual(
+        [blocked.needsCode, blocked.codeUnavailable, blocked.preview, blocked.session],
+        [true, true, undefined, undefined],
+      )
+      assert.ok((await caseOf(anaya.id, staff)).actions.includes('give_code'))
+      const given = (await ok(giveCode(staff))).code
+      assert.match(given, /^\d{6}$/)
+      // Opening the page again does not replace the code staff have just read out.
+      await ok(family()('open', { token }))
+      const bad = given === '000000' ? '111111' : '000000'
+      await fails(400, family()('verify', { token, code: bad }), /not right/)
+      const mine = await ok(family()('verify', { token, code: given }))
+      assert.equal((await ok(family(mine.session)('case'))).student, 'Anaya Kulkarni')
+      await fails(400, family()('verify', { token, code: given }), /expired/)
+      const { timeline } = await caseOf(anaya.id, staff)
+      const entry = timeline.find((x) => x.summary === 'One-time code given to the family by staff')
+      assert.ok(entry.actorName)
+      assert.ok(!JSON.stringify(timeline).includes(given))
+    } finally {
+      delete process.env.TC_STAFF_ONLY
+    }
   })
 
   await t.test(

@@ -22,6 +22,7 @@ import {
 import { sql, type Tx } from '@campus/database'
 import { denied, event, invalid, missing, Problem } from '../base'
 import { readObject } from '../objects'
+import { canSendCode } from '../messaging'
 import { conflict } from '../conflict'
 import {
   recordHistory,
@@ -44,7 +45,7 @@ import { changeLeadBranch, chosenBranch, joiningBranch, listBranches } from '../
 import { recordOfficePayment } from './office'
 import { admissionNumber, caseOf, ended, pad, requirementsFor, rupees, settingsOf } from './common'
 import { onboardingWorkflow } from './definition'
-import { activationUrl, linkUrl } from './family'
+import { activationUrl, linkUrl, newCode } from './family'
 import { activationToken, familySession } from './links'
 
 async function role(tx: Tx) {
@@ -240,6 +241,8 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
       actions.push('reopen')
     if (c.state === 'Completed') actions.push('activation')
   }
+  const codeUnavailable = (await settingsOf(tx)).identityCode && !(await canSendCode(tx, r.school))
+  if (codeUnavailable && actions.includes('share')) actions.push('give_code')
   if (finance.write && c.state === 'AwaitingPayment' && !c.receipt_id && !formMissing)
     actions.push('record_payment')
   if (manager && open) {
@@ -260,6 +263,7 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     consented: c.consented,
     consentBy: c.consent_by,
     linkExpires: c.link_expires,
+    codeUnavailable,
     opened: c.opened,
     feeQuote: c.fee_quote
       ? { ...c.fee_quote, lines: c.fee_quote.lines.map(({ name, amount }) => ({ name, amount })) }
@@ -755,6 +759,19 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
         WHERE onboarding_id=${id} AND purpose='Invitation' AND status='Needs sending'`)
       await recordHistory(tx, instance, 'Manual', 'Link copied by staff to send by hand')
       return { link: linkUrl(r.school, c) }
+    }
+    case 'give_code': {
+      if (!['Invited', 'Collecting', 'Corrections', 'AwaitingPayment'].includes(c.state))
+        throw new Problem(409, 'The family has nothing to do on this case now.')
+      if (new Date(c.link_expires) <= new Date())
+        throw new Problem(409, 'The link has expired. Send a new link first.')
+      // With SMS connected, only the family's own phone gets the code.
+      if (!(await settingsOf(tx)).identityCode || (await canSendCode(tx, r.school)))
+        throw new Problem(409, 'The family gets the code by SMS when they open the link.')
+      const code = await newCode(tx, r.school, c)
+      await tx.execute(sql`UPDATE campus.onboardings SET code_attempts=0 WHERE id=${id}`)
+      await recordHistory(tx, instance, 'Manual', 'One-time code given to the family by staff')
+      return { code }
     }
     case 'activation': {
       if (c.state !== 'Completed' || !c.student_number)

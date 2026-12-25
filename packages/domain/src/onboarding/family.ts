@@ -16,7 +16,7 @@ import { sql, type Tx } from '@campus/database'
 import { sendCode } from '@campus/integrations'
 import { staffOnly } from '../accounts'
 import { invalid, Problem } from '../base'
-import { codeRoute } from '../messaging'
+import { canSendCode, codeRoute } from '../messaging'
 import { seal } from '../cipher'
 import { conflict } from '../conflict'
 import { formatOf } from '../media'
@@ -60,6 +60,14 @@ async function familyNote(tx: Tx, id: string, summary: string) {
   await recordHistory(tx, instance, 'Action', summary, {}, { actor: null })
 }
 
+// Works once, for ten minutes. Only its hash is kept.
+export async function newCode(tx: Tx, school: string, c: CaseRow) {
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
+  await tx.execute(sql`UPDATE campus.onboardings SET code_hash=${codeHash(school, c.id, c.link_version, code)},
+    code_expires=now()+interval '10 minutes' WHERE id=${c.id}`)
+  return code
+}
+
 // Opening a link sends a code to the mobile number on the lead, unless the school turned that off.
 export async function openLink(tx: Tx, school: string, input: unknown): Promise<LinkOpened> {
   const { token } = linkOpen.parse(input)
@@ -82,6 +90,8 @@ export async function openLink(tx: Tx, school: string, input: unknown): Promise<
     await opened(tx, c)
     return { ...base, needsCode: false, session: familySession(school, c.id, c.link_version) }
   }
+  // Staff give the family a code from the case instead.
+  if (!(await canSendCode(tx, school))) return { ...base, needsCode: true, codeUnavailable: true }
   if (c.code_attempts >= 5)
     throw new Problem(429, 'Too many wrong codes. Ask the school office for a new link.')
   // A fresh code at most once a minute and five times per link. A used code does not hold back the next.
@@ -89,9 +99,8 @@ export async function openLink(tx: Tx, school: string, input: unknown): Promise<
     return { ...base, needsCode: true }
   if (c.codes_sent >= 5)
     throw new Problem(429, 'Too many codes were sent. Ask the school office for a new link.')
-  const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
-  await tx.execute(sql`UPDATE campus.onboardings SET code_hash=${codeHash(school, c.id, c.link_version, code)},
-    code_expires=now()+interval '10 minutes',codes_sent=codes_sent+1 WHERE id=${c.id}`)
+  const code = await newCode(tx, school, c)
+  await tx.execute(sql`UPDATE campus.onboardings SET codes_sent=codes_sent+1 WHERE id=${c.id}`)
   const sent = await sendCode(
     {
       to: c.phone,
@@ -135,7 +144,13 @@ export async function verifyLink(tx: Tx, school: string, input: unknown) {
     return { wrong: true as const }
   }
   await opened(tx, c)
-  await familyNote(tx, c.id, 'Family confirmed the mobile number and opened the form')
+  await familyNote(
+    tx,
+    c.id,
+    (await canSendCode(tx, school))
+      ? 'Family confirmed the mobile number and opened the form'
+      : 'Family opened the form with the code from the school',
+  )
   return { session: familySession(school, c.id, c.link_version) }
 }
 

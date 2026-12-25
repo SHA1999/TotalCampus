@@ -27,6 +27,7 @@ import {
   type SmsReport,
 } from '@campus/integrations'
 import { account, mailProvider } from './accounts'
+import { staffOnly } from './accounts'
 import { event, invalid, missing, Problem } from './base'
 import { conflict } from './conflict'
 
@@ -83,6 +84,9 @@ export function messageSender(
   return provider && saved ? { provider, account: saved } : undefined
 }
 
+// The demo shows codes on the page. A real school needs an SMS service to send them.
+export const canSendCode = async (tx: Tx, school: string) =>
+  !staffOnly() || !!(await codeRoute(tx, school))
 // Sign-in codes use the school's SMS service too, but no rule, sending hours or monthly limit.
 export async function codeRoute(tx: Tx, school: string): Promise<CodeRoute | undefined> {
   const { smsProvider, codeTemplate } = await messageRoute(tx)

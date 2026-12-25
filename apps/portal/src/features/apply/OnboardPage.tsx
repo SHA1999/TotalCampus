@@ -191,7 +191,7 @@ export function OnboardPage({ school }: { school: string }) {
         {opened?.needsCode ? (
           <Form
             className="panel"
-            aria-label="Confirm your mobile number"
+            aria-label="Enter your code"
             onSubmit={(event) => {
               event.preventDefault()
               const code = String(new FormData(event.currentTarget).get('code') ?? '').trim()
@@ -206,11 +206,18 @@ export function OnboardPage({ school }: { school: string }) {
               })
             }}
           >
-            <p className="apply-note onboard-copy">
-              We sent a 6 digit code to the mobile number ending {opened.maskedPhone.slice(-4)}.
-              Enter it to open the form.
-              {opened.preview && ` Demo code: ${opened.preview}.`}
-            </p>
+            {opened.codeUnavailable ? (
+              <p className="apply-note onboard-copy">
+                Call the school office for your 6 digit code. It works for 10 minutes. If you can’t
+                fill in the form yourself, the office can do it for you.
+              </p>
+            ) : (
+              <p className="apply-note onboard-copy">
+                We sent a 6 digit code to the mobile number ending {opened.maskedPhone.slice(-4)}.
+                Enter it to open the form.
+                {opened.preview && ` Demo code: ${opened.preview}.`}
+              </p>
+            )}
             <fieldset disabled={busy}>
               <div className="grid">
                 <label>

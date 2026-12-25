@@ -1,6 +1,6 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
-import { Check, Copy, Eye, PenLine, Send } from 'lucide-react'
+import { Check, Copy, Eye, KeyRound, PenLine, Send } from 'lucide-react'
 import {
   automationLogin,
   classTitle,
@@ -34,6 +34,7 @@ const labels: Record<Step, string> = {
   share: 'Copy the family’s link',
   fill_in: 'Fill in with the family',
   resend: 'Send a new link',
+  give_code: 'Give a code',
   activation: 'Copy the student’s activation link',
   retry: 'Retry the failed step',
   reopen: 'Open this admission again',
@@ -48,7 +49,7 @@ const labels: Record<Step, string> = {
 }
 // Copy link and Send link have their own buttons.
 // So do the class section and the branch.
-const linkSteps = ['share', 'resend', 'fill_in', 'place', 'branch']
+const linkSteps = ['share', 'resend', 'fill_in', 'give_code', 'place', 'branch']
 // The steps that move an admission forward open by themselves, in this order.
 // Everything else, above all ending the case, is only ever a deliberate choice.
 const forward: Step[] = ['retry', 'record_payment', 'approve', 'activation', 'resume']
@@ -92,6 +93,7 @@ export function CaseDialog({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [link, setLink] = useState('')
+  const [code, setCode] = useState('')
   const [viewing, setViewing] = useState<string>()
   const [method, setMethod] = useState<(typeof paymentMethods)[number]>('Cash')
   // One request ID per payment form, so a retry after a lost answer is not recorded twice.
@@ -150,8 +152,14 @@ export function CaseDialog({
     setSaving(true)
     setError('')
     setLink('')
+    setCode('')
     try {
-      const result = await request<{ link?: string }>('onboarding/' + id, token, body)
+      const result = await request<{ link?: string; code?: string }>(
+        'onboarding/' + id,
+        token,
+        body,
+      )
+      if (result.code) setCode(result.code)
       if (result.link) {
         setLink(result.link)
         await navigator.clipboard?.writeText(result.link).catch(() => undefined)
@@ -162,11 +170,13 @@ export function CaseDialog({
           ? 'Link copied. Send it to the family on WhatsApp, SMS or email.'
           : body.action === 'record_payment'
             ? 'Payment recorded'
-            : body.action === 'resend'
-              ? 'New link sent'
-              : body.action === 'place'
-                ? 'Section saved'
-                : 'Case updated',
+            : body.action === 'give_code'
+              ? 'Code ready'
+              : body.action === 'resend'
+                ? 'New link sent'
+                : body.action === 'place'
+                  ? 'Section saved'
+                  : 'Case updated',
       )
       await load()
     } catch (err) {
@@ -513,8 +523,15 @@ export function CaseDialog({
                   </p>
                 ) : (
                   <p className="finance-copy">
-                    The family fills in the form and uploads the documents from this link. For a
-                    family at the office, choose Fill in with the family.
+                    The family fills in the form and uploads the documents from this link. If they
+                    are at the office, or sent you the documents, choose Fill in with the family and
+                    add the files yourself.
+                  </p>
+                )}
+                {c.codeUnavailable && (
+                  <p className="finance-copy">
+                    The link asks for a code, and no SMS service is connected to send it. When the
+                    family has the link open, call them on {c.phone} and use Give a code.
                   </p>
                 )}
                 <div className="onboarding-doc-actions">
@@ -536,6 +553,16 @@ export function CaseDialog({
                       <PenLine size={15} /> Fill in with the family
                     </Button>
                   )}
+                  {c.actions.includes('give_code') && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={saving}
+                      onClick={() => void run({ action: 'give_code', version: c.version })}
+                    >
+                      <KeyRound size={15} /> Give a code
+                    </Button>
+                  )}
                   {c.actions.includes('resend') && (
                     <Button
                       type="button"
@@ -547,6 +574,12 @@ export function CaseDialog({
                     </Button>
                   )}
                 </div>
+                {code && (
+                  <p role="status" className="onboarding-warning">
+                    Code: <b>{code}</b>. It works once, for 10 minutes. Tell it only to {c.guardian}
+                    , on the number above, and never send it together with the link.
+                  </p>
+                )}
                 {link && (
                   <p className="onboarding-link">
                     <Copy size={14} aria-hidden /> <span>{link}</span>

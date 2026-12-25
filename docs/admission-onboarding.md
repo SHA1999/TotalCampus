@@ -290,6 +290,10 @@ On any open case, **Class section** sets the section the student joins when the 
 
 For a family at the counter, open the case and choose **Fill in with the family**. The form opens in a new tab without a code by SMS (staff check who the guardian is in person), already filled from the lead; the history records who opened it.
 
+Use the same button when the family can't fill in the form online, or sent its documents by email or a message: save the files, open the form with **Fill in with the family**, add the details and the files, and send it. Ask the parent for their consent before you tick it, because it is recorded in their name.
+
+The family's link asks for a code by SMS. While no SMS service is connected, choose **Give a code** on the case and tell the code to the guardian by phone, on the number on the case. It works once, for 10 minutes, and the timeline shows who gave it. Never send it together with the link: anyone who has both can open the child's form. Once SMS is connected the button goes away and the code goes to the family's phone.
+
 ## 2.3 What happens after a deal is won
 
 1. A counsellor moves a lead's deal to **Won**. Within seconds the case appears with a reference such as `ADM-2027-000014`, and the family receives the link by the first working channel in the school's [messaging rules](messaging.md). Without a connector (or with **Send the form link** turned off) the case shows **Link not sent yet** under **Needs action**. Open it and press **Copy link**, then paste the link into WhatsApp or an SMS from the office phone. **Send link** sends a fresh link through the connected channels; the old link stops working.

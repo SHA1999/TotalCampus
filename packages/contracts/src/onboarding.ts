@@ -214,6 +214,7 @@ export const onboardingAction = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('share'), version }),
   // Staff fill in the form with a family at the office, after checking who they are in person.
   z.strictObject({ action: z.literal('fill_in'), version }),
+  z.strictObject({ action: z.literal('give_code'), version }),
   // The class section the student joins. Null lets the system pick one with room.
   z.strictObject({ action: z.literal('place'), version, section: id.nullable() }),
   // A family that comes back continues the case that was cancelled or rejected.
@@ -400,6 +401,8 @@ export type OnboardingCase = OnboardingRow & {
   consented: string | null
   consentBy: string | null
   linkExpires: string
+  // The form asks for a code, but no SMS service is connected to send it.
+  codeUnavailable: boolean
   opened: string | null
   feeQuote: FeeQuote | null
   concession: number
@@ -474,6 +477,8 @@ export type LinkOpened = {
   school: string
   maskedPhone: string
   needsCode: boolean
+  // The school asks for a code but has no SMS service to send it, so none was made.
+  codeUnavailable?: boolean
   session?: string
   preview?: string
 }
