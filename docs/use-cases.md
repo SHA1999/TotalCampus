@@ -1053,8 +1053,8 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 ### ONB-14 Add a document the family handed to the school
 
 **Who:** Admissions counsellor. **Where:** CRM → **Admissions** → the case → **Documents** → **Add file**.
-**Example:** Ira Bose's form is already sent when the school starts asking for an Aadhaar card in Class 11. Her case says **Add Aadhaar card, or ask the family**, and the completeness check names it as missing. Her mother emails the card. The counsellor chooses **Add file** beside it, opens it with **Check** and verifies it, and the case can be approved.
-**Checks:** a file that is not what its name says is refused. A file added by the school is checked like one from the family. **send the form back to them** opens **Send back for corrections** instead.
+**Example:** Until Ira Bose's form is sent, her case says that documents are added in the form, with **Fill in with the family**. The form is sent, and then the school starts asking for an Aadhaar card in Class 11. Her case says **Add Aadhaar card, or ask the family**, and the completeness check names it as missing. Her mother emails the card. The counsellor chooses **Add file** beside it, opens it with **Check**, verifies it and approves. The case shows at once that the approval is being worked on. Class 11 has no admission fee, so before approving she chooses **Set up the admission fee** or ticks **Admit without an admission fee**.
+**Checks:** a file that is not what its name says is refused. A file added by the school is checked like one from the family. **send the form back to them** opens **Send back for corrections** instead. An admission without a fee reads **Not charged** at the fee step and **No fee asked at admission** under Deals. The address names the open case, so a reload and Back lead to the right child.
 
 ## Team access and sign-in
 

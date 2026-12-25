@@ -38,7 +38,26 @@ export function BillingPage() {
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('All')
   const [page, setPage] = useState(0)
-  const [creating, setCreating] = useState(false)
+  // An admission case without a fee links here with the class it needs a plan for.
+  const [wanted, setWanted] = useState(() => {
+    const asked = new URLSearchParams(window.location.search)
+    const name = asked.get('plan')
+    return name && canPost
+      ? {
+          name,
+          grade: asked.get('class') ?? undefined,
+          year: asked.get('year') ?? undefined,
+          branch: asked.get('branch') ?? undefined,
+        }
+      : undefined
+  })
+  const [creating, setCreating] = useState(!!wanted)
+  const closePlan = () => {
+    setCreating(false)
+    if (!wanted) return
+    setWanted(undefined)
+    window.history.replaceState(null, '', window.location.pathname)
+  }
   const [issuing, setIssuing] = useState<FeePlan>()
   const [billId, setBillId] = useState<string>()
   const { working, run } = useWork()
@@ -363,9 +382,10 @@ export function BillingPage() {
               accounts={data.accounts}
               products={data.products}
               today={data.today}
-              close={() => setCreating(false)}
+              start={wanted}
+              close={closePlan}
               done={() => {
-                setCreating(false)
+                closePlan()
                 void changed('Fee plan created')
               }}
             />

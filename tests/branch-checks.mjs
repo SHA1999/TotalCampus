@@ -347,7 +347,7 @@ export async function branchTests({
         )
       for (const x of c.checks.filter((x) => x.result !== 'Pass' && !x.resolvedBy))
         await ok(act({ action: 'resolve', check: x.id, note: 'Seen at the desk' }))
-      await ok(act({ action: 'approve' }))
+      await ok(act({ action: 'approve', withoutFee: true }))
       c = await settle()
       if (c.state === 'AwaitingPayment') {
         const paid = { method: 'Cash', reference: '', posted: indiaToday(), amount: c.feeNet }

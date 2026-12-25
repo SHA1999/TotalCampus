@@ -1164,6 +1164,8 @@ export async function onboardingTests({
       const desk = family(new URLSearchParams(new URL(office.link).hash.slice(1)).get('s'))
       const view = await ok(desk('case'))
       assert.equal(view.student, 'Kabir Desai')
+      // Documents go in the form until it is sent.
+      assert.ok(!(await caseOf(walkIn.id)).actions.includes('add_document'))
       await ok(
         desk('draft', {
           draft: {
@@ -1283,9 +1285,43 @@ export async function onboardingTests({
       c = await caseOf(walkIn.id)
       assert.ok(c.checks.every((x) => x.settled))
       assert.ok(!c.actions.includes('resolve') && c.actions.includes('approve'))
-      await ok(act(walkIn.id, { action: 'approve', version: c.version }))
+      // The class has no admission fee, so that is said before anybody approves by accident.
+      await fails(
+        409,
+        act(walkIn.id, { action: 'approve', version: c.version }),
+        /No admission fee is set for/,
+      )
+      assert.equal(c.feeQuote.plan, null)
+      // A plan the school adds now reaches the case by itself, and leaves it again when archived.
+      // The person who keeps the plans may see no admissions at all.
+      const fee = {
+        id: randomUUID(),
+        year: c.year,
+        grade: c.grade,
+        name: 'Admission fee',
+        items: [{ name: 'Admission fee', account: '4000', amount: 70_000 }],
+      }
+      await ok(call('erp/fee-plans', a, fee))
       await settle()
-      await fails(409, add(pdf('too late')), /can’t be added/)
+      c = await caseOf(walkIn.id)
+      assert.deepEqual([c.state, c.feeQuote.plan, c.feeNet], ['Review', 'Admission fee', 70_000])
+      await ok(call('erp/fee-plans/' + fee.id, a, { active: false, version: 1 }))
+      await settle()
+      c = await caseOf(walkIn.id)
+      assert.deepEqual([c.feeQuote.plan, c.feeNet], [null, 0])
+      await ok(act(walkIn.id, { action: 'approve', version: c.version, withoutFee: true }))
+      // Until the automation picks it up, the case says so and nothing can be decided twice.
+      c = await caseOf(walkIn.id)
+      assert.deepEqual([c.working.step, c.actions], ['approval', []])
+      await fails(
+        409,
+        act(walkIn.id, { action: 'approve', version: c.version, withoutFee: true }),
+        /just decided/,
+      )
+      await fails(409, add(pdf('too late')), /moving to its next step/)
+      await settle()
+      assert.equal((await caseOf(walkIn.id)).working, null)
+      await fails(409, add(pdf('too late')), /can’t be changed at this stage/)
       await ok(
         call('onboarding-settings/requirements', a, { ...letter, active: false, version: 1 }),
       )

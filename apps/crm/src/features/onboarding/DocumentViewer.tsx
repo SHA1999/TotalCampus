@@ -110,10 +110,19 @@ export function DocumentViewer({
             }}
           >
             {asking && (
-              <label className="full document-reason">
-                What should the family fix? They will see this.
-                <textarea name="reason" required minLength={3} maxLength={300} rows={2} autoFocus />
-              </label>
+              <div className="grid">
+                <label className="full">
+                  What should the family fix? They will see this.
+                  <textarea
+                    name="reason"
+                    required
+                    minLength={3}
+                    maxLength={300}
+                    rows={2}
+                    autoFocus
+                  />
+                </label>
+              </div>
             )}
             <footer>
               {asking ? (

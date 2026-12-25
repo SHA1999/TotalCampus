@@ -86,9 +86,24 @@
   color: var(--ink);
   font-weight: 600;
 }
+.case-stages .skipped {
+  font-style: italic;
+}
+.case-stages small {
+  color: var(--warning);
+}
 .case-next {
   margin: 12px 24px 0;
   font-size: 13px;
+}
+/* Only the document scrolls. Its details and the decision about it stay in view. */
+.document-viewer {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.document-viewer > :not(.document-page) {
+  flex: none;
 }
 .document-facts {
   display: flex;
@@ -100,27 +115,38 @@
   color: var(--sub);
   font-size: 12.5px;
 }
+@media (max-width: 650px) {
+  .document-facts {
+    padding-inline: 15px;
+  }
+}
+.document-facts .text-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 .document-page {
   display: grid;
-  place-items: center;
-  height: min(58dvh, 640px);
+  grid-template-columns: minmax(0, 1fr);
+  place-items: safe center;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
   background: var(--shade);
+}
+/* The picture keeps its width when the bar appears. A PDF has a bar of its own. */
+.document-page:has(> img) {
+  scrollbar-gutter: stable;
 }
 .document-page img {
   max-width: 100%;
   height: auto;
 }
 .document-page iframe {
+  display: block;
   width: 100%;
   height: 100%;
   border: 0;
-}
-.document-reason {
-  display: grid;
-  gap: 6px;
-  padding: 14px 24px 0;
-  font-size: 13px;
 }
 .onboarding-doc-actions {
   display: flex;
@@ -267,6 +293,14 @@
   background: var(--warning-bg);
   border-radius: 7px;
   padding: 8px 11px;
+}
+.no-fee p {
+  margin: 0 0 8px;
+}
+.no-fee a {
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
 }
 .onboarding-banner {
   margin: 0 0 14px;

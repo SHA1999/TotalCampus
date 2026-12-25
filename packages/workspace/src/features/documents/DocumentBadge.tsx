@@ -21,17 +21,26 @@ export function DocumentBadge({
   mandatory,
   reader = 'staff',
   sent = true,
+  stage = 'review',
 }: {
   status?: DocumentStatus
   mandatory: boolean
   reader?: 'staff' | 'family'
   sent?: boolean
+  // For staff: before the form is sent and after the decision there is nothing to verify.
+  stage?: 'form' | 'review' | 'decided'
 }) {
   const [text, tone]: Look = !status
-    ? ['Not added', mandatory ? 's3' : 's0']
+    ? stage === 'form'
+      ? ['Not added yet', 's0']
+      : ['Not added', mandatory ? 's3' : 's0']
     : status === 'Submitted' && !sent
       ? ['Uploaded', 's1']
-      : (reader === 'family' ? family : staff)[status]
+      : status === 'Submitted' && stage !== 'review'
+        ? stage === 'form'
+          ? ['Added', 's1']
+          : ['Not checked', 's0']
+        : (reader === 'family' ? family : staff)[status]
   return (
     <span className={'badge ' + tone}>
       <i />

@@ -7,8 +7,9 @@ const list = (names: string[]) =>
     : names.join(', ')
 
 // What has to happen next on a case, in words staff can act on.
-// `checks` is how many automatic checks still need a look, where the case itself is open.
-export function nextStep(r: OnboardingRow, checks?: number): string {
+// `checks` is how many automatic checks still need a look, and `noFee` that the class has no admission fee,
+// where the case itself is open.
+export function nextStep(r: OnboardingRow, checks?: number, noFee = false): string {
   if (r.status === 'Failed') return 'A step failed. Open the case to see what to do.'
   if (r.status === 'Paused') return 'Paused. Resume it to continue.'
   switch (r.state) {
@@ -17,7 +18,7 @@ export function nextStep(r: OnboardingRow, checks?: number): string {
     case 'Corrections': {
       if (r.linkPending)
         return r.origin === 'Desk'
-          ? 'Fill in the form with the family'
+          ? 'Fill in the form with the family and add the documents there'
           : 'Send the form link to the family'
       const wait = r.state === 'Corrections' ? 'Waiting for corrections' : 'Waiting for the form'
       return r.missingDocuments.length ? `${wait} and ${list(r.missingDocuments)}` : wait
@@ -32,7 +33,9 @@ export function nextStep(r: OnboardingRow, checks?: number): string {
       if (checks === undefined) return 'Look over the details and approve'
       return checks
         ? `Look at the ${checks === 1 ? 'check' : checks + ' checks'} marked in yellow or red below and mark ${checks === 1 ? 'it' : 'them'} as reviewed. Then approve.`
-        : 'Look over the details below, then choose Approve this admission. Nothing more is needed from the family.'
+        : noFee
+          ? 'No admission fee is set for this class. Set one up, or say that this child is admitted without one. Then approve.'
+          : 'Look over the details below, then choose Approve this admission. Nothing more is needed from the family.'
     case 'AwaitingPayment':
       return r.feeNet ? `Collect ${money(r.feeNet)}` : 'Collect the admission fee'
     case 'CreatingStudent':

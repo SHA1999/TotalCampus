@@ -40,12 +40,14 @@ export function PlanDialog({
   accounts,
   products,
   today,
+  start,
   close,
   done,
 }: {
   accounts: { code: string; name: string }[]
   products: { id: string; name: string }[]
   today: string
+  start?: { name: string; grade?: string; year?: string; branch?: string }
   close: () => void
   done: () => void
 }) {
@@ -55,7 +57,7 @@ export function PlanDialog({
   const next = useRef(1)
   const first = accounts[0]?.code ?? ''
   const [rows, setRows] = useState<Row[]>([
-    { key: 0, name: '', account: first, amount: '', gst: 0, goods: [] },
+    { key: 0, name: start?.name ?? '', account: first, amount: '', gst: 0, goods: [] },
   ])
   const [parts, setParts] = useState<Part[]>([])
   const changePart = (key: number, fields: Partial<Part>) =>
@@ -106,11 +108,29 @@ export function PlanDialog({
     >
       <label className="full">
         Plan name
-        <input name="name" required minLength={2} maxLength={80} placeholder="Day scholar" />
+        <input
+          name="name"
+          required
+          minLength={2}
+          maxLength={80}
+          placeholder="Day scholar"
+          defaultValue={start?.name}
+        />
+        <small>
+          For the fee asked for at admission, use a name with the word Admission, e.g. Admission
+          fee.
+        </small>
       </label>
       <label>
         Academic year
-        <input name="year" type="number" required min={2000} max={2100} defaultValue={year} />
+        <input
+          name="year"
+          type="number"
+          required
+          min={2000}
+          max={2100}
+          defaultValue={start?.year ?? year}
+        />
         <small>Starting year, e.g. 2026 for 2026–27.</small>
       </label>
       <label>
@@ -119,6 +139,7 @@ export function PlanDialog({
           name="grade"
           label="Class"
           required
+          defaultValue={start?.grade}
           placeholder="Select class"
           options={classOptions}
         />
@@ -130,7 +151,10 @@ export function PlanDialog({
             name="branch"
             label="Branch"
             required={limited}
-            defaultValue={limited && open.length === 1 ? open[0].id : undefined}
+            defaultValue={
+              open.find((b) => b.id === start?.branch)?.id ??
+              (limited && open.length === 1 ? open[0].id : undefined)
+            }
             placeholder={limited ? 'Select branch' : 'All branches'}
             options={[
               ...(limited ? [] : [{ value: '', label: 'All branches' }]),

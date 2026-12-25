@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Copy, Eye, KeyRound, PenLine, Send } from 'lucide-react'
 import {
   automationLogin,
@@ -16,15 +16,17 @@ import {
   type OnboardingAction,
   type OnboardingCase,
 } from '@campus/contracts'
-import { Button, DatePicker, Dialog, Form, Select } from '@campus/ui'
+import { Button, Checkbox, DatePicker, Dialog, Form, Select, Working } from '@campus/ui'
 import { Refused, request, sendCaseDocument } from '@campus/api-client'
 import { branchOptions, useBranches } from '@campus/workspace/features/branches/Branches'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { DocumentBadge } from '@campus/workspace/features/documents/DocumentBadge'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
+import { useFollow } from '@campus/workspace/lib/useFollow'
 import { academicLabel, money, pretty } from '@campus/workspace/lib/format'
 import { toPaise, rupeeInput } from '@campus/workspace/features/forms/shared'
 import { AddDocument } from './AddDocument'
+import { CaseProgress } from './CaseProgress'
 import { DocumentViewer } from './DocumentViewer'
 import { nextStep, readable, stageOf, stages } from './nextStep'
 import { StateBadge } from './StateBadge'
@@ -96,7 +98,7 @@ export function CaseDialog({
   close: () => void
   changed: (message: string) => void
 }) {
-  const { token } = useWorkspace()
+  const { data: workspace, token } = useWorkspace()
   const [c, setCase] = useState<OnboardingCase>()
   const { branches, several, name: branchName } = useBranches()
   // The class sections at the branch the student joins.
@@ -107,10 +109,13 @@ export function CaseDialog({
   const [link, setLink] = useState('')
   const [code, setCode] = useState('')
   const [viewing, setViewing] = useState<string>()
+  const [withoutFee, setWithoutFee] = useState(false)
   const [method, setMethod] = useState<(typeof paymentMethods)[number]>('Cash')
   // One request ID per payment form, so a retry after a lost answer is not recorded twice.
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
+  const asks = useRef(0)
   const load = useCallback(async () => {
+    const asked = ++asks.current
     try {
       // Right after Win the automation may still be opening the case, so wait for it briefly.
       let detail: OnboardingCase | undefined
@@ -125,6 +130,8 @@ export function CaseDialog({
             )
           await new Promise((done) => setTimeout(done, 1500))
         }
+      // An answer that a newer question has overtaken shows an earlier moment.
+      if (asked !== asks.current) return
       setCase(detail)
       const steps = detail.actions.filter((a) => !linkSteps.includes(a))
       setStep((s) => (s && steps.includes(s) ? s : forward.find((f) => steps.includes(f))))
@@ -137,13 +144,8 @@ export function CaseDialog({
   }, [load])
   // The automation moves the case a moment after staff act, and families act on their own.
   const open = !!c && !c.ended && c.state !== 'Completed'
-  useEffect(() => {
-    if (!open || saving) return
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') void load()
-    }, 5000)
-    return () => clearInterval(timer)
-  }, [open, saving, load])
+  const working = !!c?.working
+  useFollow(working && !saving, load, open && !saving ? 5000 : undefined)
 
   const decide = async (
     doc: CaseDocument,
@@ -188,15 +190,19 @@ export function CaseDialog({
           ? 'Link copied. Send it to the family on WhatsApp, SMS or email.'
           : body.action === 'record_payment'
             ? 'Payment recorded'
-            : body.action === 'give_code'
-              ? 'Code ready'
-              : body.action === 'resend'
-                ? 'New link sent'
-                : body.action === 'place'
-                  ? 'Section saved'
-                  : body.action === 'answer_match'
-                    ? 'Answer saved'
-                    : 'Case updated',
+            : body.action === 'approve'
+              ? 'Approved'
+              : body.action === 'corrections'
+                ? 'Sent back to the family'
+                : body.action === 'give_code'
+                  ? 'Code ready'
+                  : body.action === 'resend'
+                    ? 'New link sent'
+                    : body.action === 'place'
+                      ? 'Section saved'
+                      : body.action === 'answer_match'
+                        ? 'Answer saved'
+                        : 'Case updated',
       )
       await load()
       return true
@@ -266,10 +272,26 @@ export function CaseDialog({
   const steps = order.filter((s) => c?.actions.includes(s))
   // Moved past the form before it was sent: the way on is to fill it in.
   const formMissing = !!c && c.actions.includes('fill_in') && needsForm(c.state)
+  // Documents are added in the form until it is sent.
+  const inForm = !!c && ['Invited', 'Collecting'].includes(c.state)
   const canAdd = !!c?.actions.includes('add_document')
   const at = c ? stageOf(c.state) : 0
-  const canDecide =
-    !!c && ['Verifying', 'Review', 'Corrections'].includes(c.state) && c.actions.length > 0
+  const paid = !!c?.payments.some((p) => p.status === 'Paid')
+  // The school has set no admission fee for the class, so the payment step would be skipped.
+  const noFee = !!c?.feeQuote && !c.feeQuote.plan && !paid
+  // Past the payment step without a payment, because there was nothing to pay.
+  const notCharged = at > 2 && c?.feeNet === 0 && !paid
+  // Opens the new fee plan already filled in for this class.
+  const feePlanPath =
+    c &&
+    '/erp/billing?' +
+      new URLSearchParams({
+        plan: 'Admission fee',
+        class: String(c.grade),
+        year: String(c.year),
+        ...(several && c.branch && { branch: c.branch }),
+      })
+  const canDecide = !!c?.actions.includes('decide_document')
   return (
     <Dialog size="large" title={c ? c.student : 'Onboarding'} close={() => !saving && close()}>
       {!c ? (
@@ -286,11 +308,14 @@ export function CaseDialog({
                 {stages.map((name, i) => (
                   <li
                     key={name}
-                    className={i < at ? 'done' : undefined}
+                    className={i === 2 && notCharged ? 'skipped' : i < at ? 'done' : undefined}
                     aria-current={i === at ? 'step' : undefined}
                   >
-                    <i aria-hidden>{i < at ? <Check size={12} /> : i + 1}</i>
+                    <i aria-hidden>
+                      {i === 2 && notCharged ? '–' : i < at ? <Check size={12} /> : i + 1}
+                    </i>
                     {name}
+                    {i === 2 && notCharged && <small>Not charged</small>}
                   </li>
                 ))}
               </ol>
@@ -304,7 +329,7 @@ export function CaseDialog({
             </div>
             {!c.ended && c.state !== 'Completed' && !c.error && !formMissing && (
               <p className="case-next">
-                <b>What’s next:</b> {nextStep(c, openChecks.length)}
+                <b>What’s next:</b> {nextStep(c, openChecks.length, noFee)}
               </p>
             )}
             {formMissing ? (
@@ -397,14 +422,14 @@ export function CaseDialog({
                 {c.feeQuote
                   ? c.feeQuote.plan
                     ? `${money(c.feeQuote.total)} (${c.feeQuote.plan}${c.feeQuote.instalment ? ', ' + c.feeQuote.instalment : ''})`
-                    : 'No admission fee plan for this class'
+                    : at > 2
+                      ? 'Not charged. No admission fee was set for this class.'
+                      : 'No admission fee is set for this class'
                   : 'Worked out after the checks'}
                 {c.concession > 0 && ` · concession ${money(c.concession)}: ${c.concessionReason}`}
                 {c.feeNet !== null &&
                   c.feeQuote?.plan &&
-                  (c.payments.some((p) => p.status === 'Paid')
-                    ? ` · paid ${money(c.feeNet)}`
-                    : ` · to pay ${money(c.feeNet)}`)}
+                  (paid ? ` · paid ${money(c.feeNet)}` : ` · to pay ${money(c.feeNet)}`)}
               </dd>
               {c.ended && (
                 <>
@@ -430,7 +455,11 @@ export function CaseDialog({
                         <span className="onboarding-doc-name">
                           {r.name}
                           {r.mandatory ? '' : ' (optional)'}
-                          <DocumentBadge status={doc?.status} mandatory={r.mandatory} />
+                          <DocumentBadge
+                            status={doc?.status}
+                            mandatory={r.mandatory}
+                            stage={inForm ? 'form' : at > 1 ? 'decided' : 'review'}
+                          />
                         </span>
                         <small>
                           {doc
@@ -473,6 +502,13 @@ export function CaseDialog({
                     </div>
                   )
                 })}
+                {inForm && (
+                  <p className="finance-copy">
+                    {c.origin === 'Desk'
+                      ? 'Documents are added in the form. Choose Fill in with the family, add the files there and send the form. You check them here after that.'
+                      : 'The family adds these in their form. If they gave you the papers, choose Fill in with the family and add the files there. You check them here after the form is sent.'}
+                  </p>
+                )}
                 {canAdd && c.missingDocuments.length > 0 && (
                   <p className="finance-copy">
                     {c.actions.includes('corrections') ? (
@@ -494,7 +530,7 @@ export function CaseDialog({
                         .
                       </>
                     ) : (
-                      'The family adds these on their form. If they gave them to you, add the files here.'
+                      'The family adds these on their form. If they gave them to you, add the files here. The form still has to be sent again.'
                     )}
                   </p>
                 )}
@@ -670,6 +706,7 @@ export function CaseDialog({
               </section>
             )}
 
+            {c.working && <CaseProgress work={c.working} />}
             {steps.length > 0 && (
               <Form
                 className="application-step"
@@ -701,7 +738,12 @@ export function CaseDialog({
                                   reason: text('reason'),
                                 }
                               : step === 'approve'
-                                ? { action: step, version, note: text('note') || undefined }
+                                ? {
+                                    action: step,
+                                    version,
+                                    note: text('note') || undefined,
+                                    ...(noFee && { withoutFee }),
+                                  }
                                 : step === 'record_payment'
                                   ? {
                                       action: step,
@@ -815,8 +857,41 @@ export function CaseDialog({
                             ? `Verify first: ${unverified.map((r) => r.name).join(', ')}.`
                             : openChecks.length
                               ? 'Mark the open checks as reviewed first. Choose that step above.'
-                              : 'If this class has an admission fee, the family is asked for it next. With no fee the student is created at once.'}
+                              : noFee
+                                ? 'With no fee to pay, the student is created at once.'
+                                : c.feeNet && !paid
+                                  ? `The family is asked for ${money(c.feeNet)} next. The student is created when it is paid.`
+                                  : 'There is nothing left to pay, so the student is created at once.'}
                       </p>
+                    )}
+                    {step === 'approve' && noFee && (
+                      <div
+                        className="full onboarding-warning no-fee"
+                        role="group"
+                        aria-label="No admission fee"
+                      >
+                        <p>
+                          <b>No admission fee is set</b> for {classTitle(c.grade)},{' '}
+                          {academicLabel(c.year)}
+                          {several && c.branch && ` at ${branchName(c.branch)}`}, so the family will
+                          not be asked to pay.{' '}
+                          {workspace.permissions.payment ? (
+                            <a href={feePlanPath} target="_blank" rel="noreferrer">
+                              Set up the admission fee
+                            </a>
+                          ) : (
+                            'Ask an accounts manager to add a fee plan under Fee billing.'
+                          )}{' '}
+                          The fee then shows here by itself.
+                        </p>
+                        <label className="check">
+                          <Checkbox
+                            checked={withoutFee}
+                            onCheckedChange={(on) => setWithoutFee(on === true)}
+                          />
+                          Admit without an admission fee
+                        </label>
+                      </div>
                     )}
                     {(step === 'cancel' || step === 'reject') && (
                       <p className="full finance-copy">
@@ -915,10 +990,18 @@ export function CaseDialog({
                       disabled={
                         saving ||
                         (step === 'resolve' && !openChecks.length) ||
-                        (step === 'approve' && (unverified.length > 0 || unanswered(c) > 0))
+                        (step === 'approve' &&
+                          (unverified.length > 0 ||
+                            unanswered(c) > 0 ||
+                            openChecks.length > 0 ||
+                            (noFee && !withoutFee)))
                       }
                     >
-                      {saving ? 'Saving…' : labels[step]}
+                      {saving ? (
+                        <Working>{step === 'approve' ? 'Approving…' : 'Saving…'}</Working>
+                      ) : (
+                        labels[step]
+                      )}
                     </Button>
                   )}
                 </footer>

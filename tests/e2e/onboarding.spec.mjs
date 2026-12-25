@@ -225,8 +225,21 @@ export default function onboardingUseCases(useCase) {
     // Staff read the file beside the decision, without leaving the case.
     await tab.press('View Birth certificate')
     await dialog.getByTitle('Birth certificate of ' + student).waitFor()
+    // Only the document scrolls, and the dialog keeps its place while staff decide.
+    const viewer = page.locator('.modal:has(> .document-viewer)')
+    const box = async () => {
+      assert.ok(await viewer.evaluate((x) => x.scrollHeight <= x.clientHeight))
+      return viewer.boundingBox()
+    }
+    const before = await box()
+    assert.deepEqual(
+      before,
+      await page.locator('.modal:has(> .record-split)').boundingBox(),
+      'the document covers the case',
+    )
     await tab.press('Ask to fix')
     await dialog.getByLabel(/What should the family fix/).waitFor()
+    assert.deepEqual(await box(), before)
     await tab.press('Back')
     await tab.press('Verify')
     await dialog.getByText('birth-certificate.pdf · verified by Ananya Rao').waitFor()
@@ -236,7 +249,7 @@ export default function onboardingUseCases(useCase) {
       .waitFor()
     await tab.choose(dialog, 'Next step', 'Approve this admission')
     await tab.press('Approve this admission')
-    await dialog.getByText(/^Approved/).waitFor()
+    await dialog.getByText(/^Approved ·/).waitFor()
   })
 
   useCase('ONB-05', 'Pay the admission fee and receive the Student ID', async ({ openTab }) => {
@@ -358,7 +371,7 @@ export default function onboardingUseCases(useCase) {
     await dialog.getByText('birth-certificate.pdf · verified').waitFor({ timeout: 30_000 })
     await choose(dialog, 'Next step', 'Approve this admission')
     await press('Approve this admission')
-    await dialog.getByText(/^Approved/).waitFor()
+    await dialog.getByText(/^Approved ·/).waitFor()
     await press('Done')
     await closed()
     // The family pays by UPI at the office; the accountant records it.
@@ -583,19 +596,18 @@ export default function onboardingUseCases(useCase) {
       mimeType: 'application/pdf',
       buffer: Buffer.from(`%PDF-1.4\n${text} of ${name}\n%%EOF\n`),
     })
-    // Before the form is sent, staff can add a paper on the case as well.
+    // Until the form is sent there is one place for documents, and the case says where.
     const documents = dialog.getByRole('region', { name: 'Documents' })
-    await documents
-      .getByLabel('File for Birth certificate', { exact: true })
-      .setInputFiles(pdf('Birth certificate'))
-    await documents.getByText('Waiting for verification').waitFor()
+    await documents.getByText('Not added yet').waitFor()
+    await documents.getByText(/Choose Fill in with the family, add the files there/).waitFor()
+    assert.equal(await documents.getByRole('button').count(), 0)
     const [form] = await Promise.all([
       page.context().waitForEvent('page'),
       press('Fill in with the family'),
     ])
     const fields = form.getByRole('form', { name: 'Admission form' })
     await fields.waitFor({ timeout: 20_000 })
-    // The family sees the file the school added.
+    await fields.locator('input[type=file]').first().setInputFiles(pdf('Birth certificate'))
     await form.getByText('Uploaded', { exact: true }).waitFor()
     await fields.getByLabel('Date of birth', { exact: true }).fill(`${year - 17}-02-11`)
 
@@ -639,6 +651,51 @@ export default function onboardingUseCases(useCase) {
     await press('Verify')
     await documents.getByText(/aadhaar\.pdf · verified by/).waitFor()
     await documents.getByText('2 of 2 required documents verified').waitFor()
-    await dialog.getByText(/Nothing more is needed from the family/).waitFor()
+    await dialog.getByText(/No admission fee is set for this class\. Set one up/).waitFor()
+    // The address names this child, so a reload opens the same case and closing it clears the address.
+    const here = new URL(page.url()).searchParams.get('case')
+    assert.ok(here)
+    await page.reload()
+    await dialog.getByRole('heading', { name, exact: true }).waitFor()
+    await dialog.getByRole('button', { name: 'Done' }).click()
+    await tab.closed()
+    assert.equal(new URL(page.url()).search, '')
+    await page.getByRole('button', { name: 'All', exact: true }).click()
+    await page.getByRole('button', { name: 'Open onboarding of Dev Malhotra' }).click()
+    await dialog.getByRole('heading', { name: 'Dev Malhotra' }).waitFor()
+    assert.notEqual(new URL(page.url()).searchParams.get('case'), here)
+    await page.goBack()
+    await tab.closed()
+    await page.getByRole('button', { name: 'Open onboarding of ' + name }).click()
+    await dialog.getByRole('heading', { name, exact: true }).waitFor()
+    assert.equal(new URL(page.url()).searchParams.get('case'), here)
+    // Approving takes the buttons away at once, and the case goes on by itself.
+    await choose(dialog, 'Next step', 'Approve this admission')
+    const approve = dialog.getByRole('button', { name: 'Approve this admission' })
+    // The class has no admission fee. Staff set one up or say that none is asked for.
+    const noFee = dialog.getByRole('group', { name: 'No admission fee' })
+    assert.ok(await approve.isDisabled())
+    const link = noFee.getByRole('link', { name: 'Set up the admission fee' })
+    const erp = await openTab()
+    await erp.page.goto(new URL(await link.getAttribute('href'), page.url()).href)
+    await erp.dialog.getByRole('heading', { name: 'New fee plan' }).waitFor()
+    assert.equal(await erp.dialog.getByLabel('Plan name').inputValue(), 'Admission fee')
+    await erp.dialog
+      .getByRole('combobox', { name: 'Class', exact: true })
+      .getByText('Class 11')
+      .waitFor()
+    await erp.dialog.getByRole('button', { name: 'Cancel' }).click()
+    await erp.closed()
+    assert.equal(new URL(erp.page.url()).search, '')
+    await noFee.getByLabel('Admit without an admission fee').check()
+    await approve.click()
+    await approve.waitFor({ state: 'detached' })
+    await dialog.getByText('Admitted', { exact: true }).first().waitFor({ timeout: 30_000 })
+    await dialog.getByRole('list', { name: 'Progress' }).getByText('Not charged').waitFor()
+    await dialog.getByText(/^Approved without an admission fee/).waitFor()
+    // Its deal says so too, instead of an amount of zero.
+    await page.goto(new URL('/crm/deals', page.url()).href)
+    const deal = page.getByRole('article').filter({ hasText: name })
+    await deal.getByText('No fee asked at admission').waitFor()
   })
 }

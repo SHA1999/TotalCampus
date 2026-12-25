@@ -9,6 +9,8 @@ export function DealsView({ model }: { model: CRMModel }) {
   const { crm, name, go, edit, rows, counts, amounts, more, loaded, loadError } = model
   if (!loaded) return loadError ? null : <LoadingPanel />
   const deals = rows(crm.deals)
+  const admitted = (lead: string) =>
+    model.data.enquiries.find((e) => e.id === lead)?.stage === 'Admitted'
   return (
     <div className="pipeline">
       {dealStages.map((stage, i) => {
@@ -27,14 +29,24 @@ export function DealsView({ model }: { model: CRMModel }) {
                   {name(d.lead)}
                 </a>
                 {stage === 'Won' &&
-                  (model.data.enquiries.find((e) => e.id === d.lead)?.stage === 'Admitted' ? (
+                  (admitted(d.lead) ? (
                     <small>Admitted</small>
                   ) : (
                     <a className="text-action" href={'/admissions/onboarding?case=' + d.lead}>
                       Open admission case →
                     </a>
                   ))}
-                <strong>{price(d.amount)}</strong>
+                {d.amount ? (
+                  <strong>{price(d.amount)}</strong>
+                ) : (
+                  <small>
+                    {stage !== 'Won'
+                      ? 'No value set'
+                      : admitted(d.lead)
+                        ? 'No fee asked at admission'
+                        : 'Fee not worked out yet'}
+                  </small>
+                )}
                 <small>
                   {pretty(d.due)} · {d.probability}%
                 </small>

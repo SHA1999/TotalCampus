@@ -105,6 +105,7 @@ async function approve(tab) {
   // The form was sent outside this page, so the case is read again until it can be approved.
   await tab.dialog.getByRole('combobox', { name: 'Next step', exact: true }).waitFor(slow)
   await tab.choose(tab.dialog, 'Next step', 'Approve this admission')
+  await tab.dialog.getByLabel('Admit without an admission fee').check()
   await tab.press('Approve this admission')
 }
 const family = (tab) => tab.dialog.getByRole('region', { name: 'Family', exact: true })

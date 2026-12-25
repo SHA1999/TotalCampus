@@ -187,6 +187,8 @@ export const onboardingAction = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('approve'),
     version,
+    // Said on purpose when the school has set no admission fee for the class.
+    withoutFee: z.boolean().optional(),
     note: z.string().trim().max(300).optional(),
   }),
   z.strictObject({ action: z.literal('corrections'), version, note: z.string().trim().max(300) }),
@@ -490,7 +492,16 @@ export type OnboardingCase = OnboardingRow & {
   payments: CasePayment[]
   tasks: WorkflowTask[]
   timeline: HistoryEntry[]
+  // Empty while the automation works on the case, so nobody decides on what is about to change.
   actions: string[]
+  working: CaseWork | null
+}
+// What the automation is doing right now, for how long, and what went wrong if it tries again.
+export type CaseWork = {
+  step: 'checks' | 'approval' | 'corrections' | 'student'
+  seconds: number
+  problem: string
+  retryAt: string | null
 }
 export type IdCard = {
   school: string

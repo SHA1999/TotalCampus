@@ -98,7 +98,7 @@ export async function matchingTests({
     return act(id, { action: 'answer_match', match: m.id, answer: reply }, token)
   }
   const admit = async (id) => {
-    await ok(act(id, { action: 'approve' }))
+    await ok(act(id, { action: 'approve', withoutFee: true }))
     await settle()
     const c = await caseOf(id)
     assert.equal(c.state, 'Completed', JSON.stringify([c.state, c.error, open(c)]))
@@ -163,7 +163,11 @@ export async function matchingTests({
         ['Ravi Verma'],
       ],
     )
-    await fails(409, act(id, { action: 'approve' }), /a question about this family/)
+    await fails(
+      409,
+      act(id, { action: 'approve', withoutFee: true }),
+      /a question about this family/,
+    )
     await fails(400, answer(id, 'Parent', 'Different child'), /one of the answers/)
     await ok(answer(id, 'Parent', 'Same parent', desk))
     asha = await admit(id)
@@ -304,7 +308,7 @@ export async function matchingTests({
     assert.deepEqual(m.facts, ['Different name', 'Same mobile number'])
     // Somebody else's number stops the case until it is corrected.
     await ok(answer(id, 'Parent', 'Not related'))
-    await fails(409, act(id, { action: 'approve' }))
+    await fails(409, act(id, { action: 'approve', withoutFee: true }))
     await ok(answer(id, 'Parent', 'Same family'))
     const leela = await admit(id)
     const parents = await parentsOf(leela.student)
@@ -322,8 +326,8 @@ export async function matchingTests({
     const two = await family('Uma Das', '2021-02-02', [mother])
     assert.deepEqual((await caseOf(two)).matches, [])
     // Both are approved before either student exists.
-    await ok(act(one, { action: 'approve' }))
-    await ok(act(two, { action: 'approve' }))
+    await ok(act(one, { action: 'approve', withoutFee: true }))
+    await ok(act(two, { action: 'approve', withoutFee: true }))
     await settle()
     const states = [await caseOf(one), await caseOf(two)]
     const back = states.find((c) => c.state !== 'Completed')

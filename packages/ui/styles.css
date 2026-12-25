@@ -287,6 +287,11 @@ svg {
   background: light-dark(#0006, #000a);
   backdrop-filter: blur(2px);
 }
+/* A dialog over a dialog. The page behind is dimmed already, so it only sets the first one back. */
+.modal ~ .modal-overlay {
+  background: light-dark(#0003, #0006);
+  backdrop-filter: none;
+}
 .modal {
   position: fixed;
   z-index: 51;
@@ -320,6 +325,23 @@ svg {
 }
 .modal.large {
   width: min(1120px, calc(100% - 24px));
+}
+/* A record or a document keeps one height while it loads and while its steps change, so nothing jumps
+   and a document opened from a record covers it exactly. */
+.modal.large:has(> :is(.record-split, .document-viewer, .course-preview, .workspace-loading)) {
+  display: flex;
+  flex-direction: column;
+  height: min(92dvh, 940px);
+}
+.modal.large > :is(.record-split, .document-viewer, .course-preview) {
+  flex: 1 0 auto;
+  align-content: start;
+}
+.modal.large:has(> .document-viewer) {
+  overflow: clip;
+}
+.modal.large > .document-viewer {
+  flex: 1 1 0;
 }
 /* The title and the close button stay in view. */
 .modal > header {
@@ -445,10 +467,13 @@ svg {
   /* A large dialog is a page of work, so a phone gives it the whole screen. */
   .modal.large {
     width: 100%;
-    height: auto;
     max-height: none;
     border: 0;
     border-radius: 0;
+  }
+  .modal.large,
+  .modal.large:has(> :is(.record-split, .document-viewer, .course-preview, .workspace-loading)) {
+    height: auto;
   }
 }
 
@@ -547,6 +572,34 @@ label.check:has(.checkbox:disabled) {
 :root {
   accent-color: var(--brand);
   scrollbar-color: var(--faint) transparent;
+}
+/* The shared look of a field, for every place that sets none of its own. `:where` lets any rule win. */
+:where(
+  input:not(
+    [type='checkbox'],
+    [type='radio'],
+    [type='file'],
+    [type='range'],
+    [type='color'],
+    [type='hidden']
+  ),
+  textarea
+) {
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--surface);
+  font-size: 13px;
+}
+:where(textarea) {
+  resize: vertical;
+}
+/* Below 16px an iPhone zooms in on the field. */
+@media (max-width: 650px) {
+  :where(input, textarea) {
+    font-size: 16px;
+  }
 }
 input,
 textarea {

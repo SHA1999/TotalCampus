@@ -88,6 +88,8 @@ The web layout imports the shared stylesheet once before app styles. Avatar, Sel
 
 Pass a large `ActionDialog` its settings in `side`. The content and the settings then scroll separately while the title and buttons stay in place. Below 900px the settings follow the content in one column, and on a phone a large dialog fills the screen. Without `size`, `side` also follows the content, so a dialog such as New classwork can grow when its type becomes a quiz and keep what was typed.
 
+A large dialog that shows a record (`record-split`), a document (`document-viewer`) or a lesson keeps one height while it loads and while its steps change, so a document opened from a record covers it exactly. Give a dialog one scroll area. When a part inside scrolls, such as the document, keep the dialog itself from scrolling. Text fields take their look from `packages/ui/styles.css` wherever they stand, so a field never shows the browser's own box.
+
 ## Example change
 
 To add a deal field, update the schema and response type in contracts, the form in `editor/PipelineFields.tsx`, the request mapping in `editor/toCommand.ts` and the display in `DealsView.tsx`. The CRM controller passes the command to the domain. The command entry point validates authority and school scope before `managePipeline.ts` runs. Update `leadLists.ts` for the read path and add a numbered migration for persisted data. Cover invalid input, stale edits and access from a second school.

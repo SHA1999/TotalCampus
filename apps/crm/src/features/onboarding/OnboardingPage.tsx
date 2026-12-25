@@ -1,7 +1,8 @@
 'use client'
 import dynamic from 'next/dynamic'
 import { Person } from '@campus/workspace/features/photos/Photos'
-import { useEffect, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { useState } from 'react'
 import { Play, Search, Settings2, UserPlus, X } from 'lucide-react'
 import {
   classTitle,
@@ -73,17 +74,14 @@ export function OnboardingPage() {
   const [q, setQ] = useState('')
   const { several, name: branchName } = useBranches()
   const [branch, setBranch] = useState(allBranches)
-  const [open, setOpen] = useState<string>()
+  // The address names the open case, so a reload, Back and a copied link lead to the same child.
+  const open = useSearchParams().get('case')
+  const setOpen = (id: string) => window.history.pushState(null, '', '?case=' + id)
   const [settings, setSettings] = useState(false)
   const [walkIn, setWalkIn] = useState(false)
   const [starting, setStarting] = useState('')
   const [problem, setProblem] = useState('')
   const { setNotice, toast } = useNotice()
-  // Opened from a lead with ?case=<id>.
-  useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('case')
-    if (id) setOpen(id)
-  }, [])
   // Cases that were asked for and that the automation has not opened yet.
   const [opening, setOpening] = useState<string[]>([])
   const waiting = opening.filter(
@@ -325,8 +323,9 @@ export function OnboardingPage() {
       </section>
       {open && (
         <CaseDialog
+          key={open}
           id={open}
-          close={() => setOpen(undefined)}
+          close={() => window.history.replaceState(null, '', window.location.pathname)}
           changed={(message) => {
             setNotice(message)
             void reload()

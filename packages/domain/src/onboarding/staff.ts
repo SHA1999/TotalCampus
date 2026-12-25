@@ -11,6 +11,7 @@ import {
   needsStudent,
   id as validId,
   type CaseCheck,
+  type CaseWork,
   type CaseDocument,
   type CaseMessage,
   type CasePayment,
@@ -286,7 +287,7 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     if (['Invited', 'Collecting', 'Corrections'].includes(c.state) || formMissing)
       actions.push('fill_in')
     if (beforeStudent) actions.push('place', 'branch')
-    if (takesDocuments(c)) actions.push('add_document')
+    if (takesDocuments(c)) actions.push('add_document', 'decide_document')
     if (instance.status === 'Failed' && !formMissing) actions.push('retry')
     if (['Cancelled', 'Rejected'].includes(c.state) && (c.state === 'Cancelled' || manager))
       actions.push('reopen')
@@ -301,6 +302,7 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     if (beforeStudent) actions.push('reject')
     actions.push(instance.status === 'Paused' ? 'resume' : 'pause', 'move')
   }
+  const working = await workOn(tx, c, instance)
   return {
     ...(row as unknown as OnboardingRow),
     leadId: c.lead_id,
@@ -347,7 +349,11 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     payments,
     tasks: await workflowTasks(tx, instance),
     timeline: await workflowTimeline(tx, instance),
-    actions,
+    // A manager can still step in when a step takes far too long.
+    actions: working
+      ? actions.filter((a) => working.seconds > 60 && ['pause', 'move'].includes(a))
+      : actions,
+    working,
   }
 }
 
@@ -577,9 +583,60 @@ async function studentMade(tx: Tx, c: CaseRow) {
     .rows
   return lead?.stage === 'Admitted'
 }
-// Until the case is approved. Not while the automatic checks read the documents.
-const takesDocuments = (c: CaseRow) =>
-  familyEditable(c.state) || (c.state === 'Review' && !!c.submitted)
+// From the family's form until the case is approved. Before that, documents belong in the form, so
+// there is one place to add them. Not while the automatic checks read them.
+const takesDocuments = (c: CaseRow) => !!c.submitted && ['Review', 'Corrections'].includes(c.state)
+// A decision or a payment the automation has not picked up yet, or a step it does by itself.
+async function workOn(tx: Tx, c: CaseRow, instance: Instance): Promise<CaseWork | null> {
+  if (!['Running', 'Waiting'].includes(instance.status)) return null
+  const [event] = (
+    await tx.execute(sql`SELECT kind,extract(epoch FROM now()-created)::int AS seconds FROM campus.workflow_events
+      WHERE workflow=${onboardingWorkflow} AND subject_id=${c.id} AND processed IS NULL
+        AND kind IN ('application.submitted','review.approved','review.corrections','payment.captured')
+      ORDER BY created LIMIT 1`)
+  ).rows
+  const step = event
+    ? (
+        {
+          'application.submitted': 'checks',
+          'review.approved': 'approval',
+          'review.corrections': 'corrections',
+          'payment.captured': 'student',
+        } as const
+      )[String(event.kind)]
+    : c.state === 'Verifying'
+      ? 'checks'
+      : c.state === 'CreatingStudent' || c.state === 'Activating'
+        ? 'student'
+        : undefined
+  if (!step) return null
+  const [at] = (
+    await tx.execute(sql`SELECT extract(epoch FROM now()-i.state_since)::int AS seconds,j.last_error AS problem,
+        j.run_at::text AS retry
+      FROM campus.workflow_instances i LEFT JOIN LATERAL (SELECT last_error,run_at FROM campus.workflow_jobs
+        WHERE (school_id,instance_id,entry)=(i.school_id,i.id,i.entry) AND status='Queued' AND attempts>0
+        ORDER BY run_at LIMIT 1) j ON true
+      WHERE i.id=${instance.id}`)
+  ).rows
+  return {
+    step,
+    seconds: Math.max(0, Number(event ? event.seconds : at.seconds)),
+    problem: String(at.problem ?? ''),
+    retryAt: (at.retry as string | null) ?? null,
+  }
+}
+// Documents are settled with the decision, also in the moment before the case moves on.
+async function openToDocuments(tx: Tx, c: CaseRow, instance: Instance) {
+  if (!takesDocuments(c))
+    throw new Problem(
+      409,
+      familyEditable(c.state)
+        ? 'Add the documents in the form. Choose Fill in with the family.'
+        : 'The documents can’t be changed at this stage of the admission.',
+    )
+  if (await workOn(tx, c, instance))
+    throw new Problem(409, 'This case is moving to its next step. Look at it again in a moment.')
+}
 const noForm = () =>
   new Problem(
     409,
@@ -676,8 +733,21 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
           sql`SELECT FROM campus.payment_orders WHERE onboarding_id=${id} AND status='Paid'`,
         )
       ).rows
-      if (paid || c.receipt_id) await setFacts(tx, instance, { feeNet: 0 })
-      await recordHistory(tx, instance, 'Decision', 'Approved' + (a.note ? ': ' + a.note : ''))
+      const settled = !!paid || !!c.receipt_id
+      // Nobody should find out afterwards that the fee was never asked for.
+      const noFee = !settled && !c.fee_quote?.plan
+      if (noFee && !a.withoutFee)
+        throw new Problem(
+          409,
+          `No admission fee is set for ${classTitle(c.grade)}. Set one up under Fee billing, or say that this child is admitted without an admission fee.`,
+        )
+      if (settled) await setFacts(tx, instance, { feeNet: 0 })
+      await recordHistory(
+        tx,
+        instance,
+        'Decision',
+        (noFee ? 'Approved without an admission fee' : 'Approved') + (a.note ? ': ' + a.note : ''),
+      )
       await decided(tx, instance, 'review.approved')
       return { ok: true }
     }
@@ -938,8 +1008,8 @@ export async function decideDocument(tx: Tx, key: string, documentKey: string, i
   const doc = validId.parse(documentKey).toLowerCase()
   const d = documentDecision.parse(input)
   const c = await caseOf(tx, id, true)
-  if (!['Collecting', 'Corrections', 'Review', 'Verifying'].includes(c.state))
-    throw new Problem(409, 'Documents can only be decided while the case is open for review.')
+  const instance = await instanceOf(tx, id)
+  await openToDocuments(tx, c, instance)
   if (d.decision !== 'Verified' && !d.reason) throw invalid('Give the family a reason.')
   const [found] = (
     await tx.execute(sql`SELECT d.version,d.status,q.name FROM campus.onboarding_documents d
@@ -951,7 +1021,6 @@ export async function decideDocument(tx: Tx, key: string, documentKey: string, i
   if (Number(found.version) !== d.version) throw conflict()
   await tx.execute(sql`UPDATE campus.onboarding_documents SET status=${d.decision},reason=${d.decision === 'Verified' ? '' : d.reason},
     reviewer=campus.user_ctx(),reviewed=now(),version=version+1 WHERE id=${doc}`)
-  const instance = await instanceOf(tx, id)
   await recordHistory(
     tx,
     instance,
@@ -965,16 +1034,11 @@ export async function decideDocument(tx: Tx, key: string, documentKey: string, i
 export async function addCaseDocument(tx: Tx, key: string, query: unknown, bytes: unknown) {
   const r = await need(tx, 'staff')
   const c = await caseOf(tx, validId.parse(key).toLowerCase(), true)
-  if (!takesDocuments(c))
-    throw new Problem(409, 'Documents can’t be added at this stage of the admission.')
+  const instance = await instanceOf(tx, c.id)
+  await openToDocuments(tx, c, instance)
   const saved = await saveDocument(tx, r.school, c, query, bytes)
   if (saved.added)
-    await recordHistory(
-      tx,
-      await instanceOf(tx, c.id),
-      'Action',
-      `${saved.requirement} added by the school`,
-    )
+    await recordHistory(tx, instance, 'Action', `${saved.requirement} added by the school`)
   return { id: saved.id }
 }
 
