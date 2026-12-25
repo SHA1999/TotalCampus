@@ -1,0 +1,64 @@
+.known-family {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: var(--shade);
+  font-size: 13px;
+}
+.known-family p {
+  margin: 0;
+}
+.known-family ul,
+.family-children {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--sub);
+}
+.known-family-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.known-family-warning {
+  padding: 8px 11px;
+  border-radius: 7px;
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.repeated-parents {
+  display: grid;
+  gap: 10px;
+  padding: 16px 24px;
+}
+.repeated-parents article {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  font-size: 13px;
+}
+.repeated-parents p,
+.repeated-parents ul {
+  margin: 0;
+}
+.repeated-parents ul {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+}
+.repeated-parents small {
+  color: var(--sub);
+}
+.repeated-parents article > button {
+  justify-self: start;
+}
+.family-children + .known-family-actions {
+  margin-top: 8px;
+}

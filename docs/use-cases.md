@@ -319,6 +319,11 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Example:** The school moves from another system. Its file has admission number 2021/145, section Iris, roll 7, gender, blood group, address, category and a medical note for Meera Pillai, and leaves Kabir's roll number empty. Kabir's section Rose does not exist, so nothing is saved until the file is corrected. Meera keeps 2021/145 and roll 7, and Kabir gets the next free roll. Later the office changes Meera's blood group and number in the student record.
 **Checks:** two students cannot have the same admission number.
 
+### STU-13 Join the repeated records of one parent
+
+**Who:** ERP Admin. **Where:** ERP → **Students** → **Repeated parents**.
+**Example:** Tara Dutta was added once with Ira and once with Neel. **Repeated parents (1)** shows both records with their children. The office chooses **Join 2 records**. Ira and Neel now share one guardian and are listed as brother and sister.
+
 ## ERP: fees and accounting
 
 ### FIN-01 Set up a fee plan for a class
@@ -968,6 +973,23 @@ Families open the [phone app](mobile-app.md), or `/m` in a browser, and enter th
 **Who:** Admissions counsellor. **Where:** CRM → **Admissions** → the case → **Next step**.
 **Example:** Reema Nanda's family chooses a school nearer home. The counsellor chooses **Cancel this admission** and gives the reason. The lead and its deal close as Lost with that reason. A month later the family returns, and **Open this admission again** continues the same case with the form and documents they already sent. **Win** on the lead and **Admit a walk-in** do the same.
 **Checks:** a mobile number, name, class or email corrected on the lead reaches the open case, and a link sent to a wrong number stops working. A lead cannot be set to Lost while its case is open. When two people decide a case in the same moment, the second is told. Stages after the family's form are not offered under **Move to another stage** until the form is sent.
+
+### ONB-11 See the parent the school already knows while admitting a second child
+
+**Who:** Admissions counsellor. **Where:** CRM → **Admissions** → **Admit a walk-in**, or **Leads** → **New lead**.
+**Example:** Rohit Kapoor's daughter Meher is in Class 5. He comes back for his son Kabir. When the counsellor types his mobile number, the form says that it belongs to Rohit Kapoor, parent of Meher. The counsellor chooses **Use this parent**. After the admission, Meher and Kabir are listed as brother and sister on the case and on both student records, under one parent.
+**Checks:** another number clears what was shown. **Different person** goes on with the new name, and the question comes back on the case. The public forms never show who a number belongs to.
+
+### ONB-12 Say whether a child on the form is a student already
+
+**Who:** CRM Manager or administrator for the child, admissions counsellor for the parent. **Where:** the case → **Family at this school**.
+**Example:** Sara Sheikh's form has the birth date and mobile number of Sana Sheikh, who is a student. The case asks **Is this the same child?** The manager answers **Different child** with the note "Twins", then **Same parent** for their father, and approves.
+**Checks:** the admission can't be approved before the questions are answered. The effect of an answer is shown before it is saved. Children who only share a first name, or only a parent's number, raise no question about the child.
+
+### ONB-13 Bring back a child who left the school
+
+**Who:** CRM Manager or administrator. **Where:** CRM → **Admissions** → **Admit a walk-in**.
+**Example:** Nikhil Pillai left Class 5 and his mother brings him back. The form says that he was a student here. On the case the manager answers **Same child** and approves. Nikhil is a student again with the same record and history, and no second student is made.
 
 ## Team access and sign-in
 

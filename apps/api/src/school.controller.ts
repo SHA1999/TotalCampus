@@ -24,6 +24,8 @@ import {
   progressStudent,
   promoteStudents,
   findGuardians,
+  repeatedGuardians,
+  joinRepeated,
   erpToday,
   readLogo,
   saveLogo,
@@ -48,6 +50,12 @@ export class SchoolController {
   }
   @Get('erp/guardians') guardians(@Headers('authorization') auth: string, @Query() query: unknown) {
     return run(auth, (tx) => findGuardians(tx, query))
+  }
+  @Get('erp/guardians/repeated') repeated(@Headers('authorization') auth: string) {
+    return run(auth, repeatedGuardians)
+  }
+  @Post('erp/guardians/join') join(@Headers('authorization') auth: string, @Body() body: unknown) {
+    return run(auth, (tx) => joinRepeated(tx, body))
   }
   @Get('school/profile') profile(@Headers('authorization') auth: string) {
     return run(auth, schoolProfile)

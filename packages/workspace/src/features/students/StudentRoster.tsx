@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   Upload,
+  UsersRound,
   X,
 } from 'lucide-react'
 import {
@@ -17,6 +18,7 @@ import {
   classTitle,
   toQuery,
   type Enrollment,
+  type RepeatedGuardian,
   type SectionSeats,
   type StudentPage,
   type StudentSummary,
@@ -32,6 +34,7 @@ import { CreateSection, EditPlacement } from './StudentDialogs'
 import { AcademicSections, academicYear, availableSeats, sectionLabel } from './AcademicSections'
 import { SectionManager } from './SectionManager'
 import { StudentRecordDialog } from './StudentRecordDialog'
+import { RepeatedParents } from '../families/RepeatedParents'
 import { ImportDialog } from '../forms/ImportDialog'
 import './students.css'
 
@@ -53,6 +56,7 @@ export function StudentRoster() {
   const [branch, setBranch] = useState(allBranches)
   const [creating, setCreating] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [joining, setJoining] = useState(false)
   const [placing, setPlacing] = useState<Enrollment | null>(null)
   const [managingId, setManagingId] = useState<string>()
   const [recordId, setRecordId] = useState<string>()
@@ -85,6 +89,10 @@ export function StudentRoster() {
     version,
   )
   const { data: totals } = useQuery<StudentSummary>('students/summary', version)
+  const { data: repeated, reload: reloadRepeated } = useQuery<RepeatedGuardian[]>(
+    permissions.manageAcademics ? 'erp/guardians/repeated' : undefined,
+    version,
+  )
   const people = found?.rows ?? []
   const total = found?.total ?? 0
   const last = Math.max(0, Math.ceil(total / count) - 1)
@@ -157,6 +165,11 @@ export function StudentRoster() {
             {permissions.crmWrite && (
               <Button variant="secondary" disabled={busy} onClick={() => setImporting(true)}>
                 <Upload size={17} /> Import students
+              </Button>
+            )}
+            {!!repeated?.length && (
+              <Button variant="secondary" disabled={busy} onClick={() => setJoining(true)}>
+                <UsersRound size={17} /> Repeated parents ({repeated.length})
               </Button>
             )}
             <Button disabled={busy} onClick={() => setCreating(true)}>
@@ -454,6 +467,17 @@ export function StudentRoster() {
             setImporting(false)
             setNotice(saved === 1 ? '1 student imported' : `${saved} students imported`)
             void refresh()
+          }}
+        />
+      )}
+      {joining && (
+        <RepeatedParents
+          groups={repeated ?? []}
+          token={token}
+          close={() => setJoining(false)}
+          joined={async (name) => {
+            await reloadRepeated()
+            setNotice(`The records of ${name} are joined`)
           }}
         />
       )}

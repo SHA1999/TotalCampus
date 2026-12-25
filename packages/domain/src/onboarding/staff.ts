@@ -55,6 +55,15 @@ import {
   type CaseRow,
 } from './common'
 import { onboardingWorkflow } from './definition'
+import {
+  answerMatch,
+  caseMatches,
+  chooseParent,
+  parentsByPhone,
+  questions,
+  refreshMatches,
+  siblingsOf,
+} from './matches'
 import { activationUrl, linkUrl, newCode } from './family'
 import { activationToken, familySession } from './links'
 
@@ -93,6 +102,8 @@ const rowColumns = sql`o.origin,o.id,o.reference,o.student,o.guardian,o.grade,o.
         AND d.status IN ('Submitted','Verified'))) AS "missingDocuments",
   (SELECT count(*)::int FROM campus.onboarding_documents d WHERE (d.school_id,d.onboarding_id)=(o.school_id,o.id)
     AND d.status='Submitted') AS "toVerify",
+  (SELECT count(*)::int FROM campus.onboarding_matches m WHERE (m.school_id,m.onboarding_id)=(o.school_id,o.id)
+    AND (m.answer IS NULL OR m.answer='Not related')) AS questions,
   (o.state='Completed' AND EXISTS(SELECT FROM campus.annual_enrolments a
     WHERE (a.school_id,a.student_id,a.year)=(o.school_id,o.student_id,o.year) AND a.active
       AND NOT EXISTS(SELECT FROM campus.placements p WHERE (p.school_id,p.enrolment_id)=(a.school_id,a.id)))) AS unplaced,
@@ -201,7 +212,8 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     await tx.execute(sql`SELECT c.id,c.round,c.kind,c.document_id AS "documentId",c.result,c.detail,
       m.display_name AS "resolvedBy",c.resolution,c.created::text FROM campus.onboarding_checks c
       LEFT JOIN campus.memberships m ON (m.school_id,m.user_id)=(c.school_id,c.resolved_by)
-      WHERE c.onboarding_id=${id} ORDER BY c.round DESC,c.created,c.kind`)
+      WHERE c.onboarding_id=${id} AND (c.kind<>'Duplicate student' OR c.resolved_by IS NOT NULL)
+      ORDER BY c.round DESC,c.created,c.kind`)
   ).rows as unknown as CaseCheck[]
   const messages = (
     await tx.execute(sql`SELECT id,purpose,channel,
@@ -238,7 +250,8 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     'AwaitingPayment',
   ].includes(c.state)
   if (r.staff) {
-    if (c.state === 'Review' && !formMissing) actions.push('approve', 'corrections', 'resolve')
+    if (c.state === 'Review' && !formMissing)
+      actions.push('approve', 'corrections', 'resolve', 'answer')
     if (beforeStudent) actions.push('cancel', 'concession')
     if (
       ['Invited', 'Collecting', 'Corrections', 'AwaitingPayment'].includes(c.state) &&
@@ -292,6 +305,18 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     requirements: await requirementsFor(tx, c),
     documents,
     checks,
+    matches: r.staff ? await caseMatches(tx, id) : [],
+    // The parents are asked about above once the form is in.
+    parents:
+      r.staff && open && !c.submitted
+        ? (await parentsByPhone(tx, c.phone)).map(({ id, name, children }) => ({
+            id,
+            name,
+            children,
+          }))
+        : [],
+    siblings: r.staff && c.student_id ? await siblingsOf(tx, c.student_id) : [],
+    returning: !!c.returning_student,
     messages,
     payments,
     tasks: await workflowTasks(tx, instance),
@@ -332,7 +357,7 @@ export async function admitWalkIn(tx: Tx, input: unknown) {
   // Two people can enter the same family at once, here or as a new lead. One of them waits.
   await tx.execute(sql`SELECT pg_advisory_xact_lock(26,hashtext(campus.school_ctx()))`)
   // A family that already enquired keeps its lead, and its case if it has one.
-  const [twin] = (
+  let [twin] = (
     await tx.execute(sql`SELECT e.id,e.stage,e.grade,e.branch_id,
         EXISTS(SELECT FROM campus.contacts c WHERE c.lead=e.id) AS mine,
         coalesce(o.state NOT IN ('Cancelled','Rejected'),false) AS has_case,
@@ -341,6 +366,8 @@ export async function admitWalkIn(tx: Tx, input: unknown) {
       WHERE e.phone=${w.phone} AND lower(btrim(e.student))=lower(${w.student}) AND (e.stage<>'Lost' OR o.id IS NOT NULL)
       ORDER BY e.stage='Admitted',o.id IS NULL,o.state IN ('Cancelled','Rejected'),e.created DESC LIMIT 1`)
   ).rows
+  // A child who left can come back. That is a new admission, which continues the old student record.
+  if (twin?.stage === 'Admitted' && (await hasLeft(tx, w.student, w.phone))) twin = undefined!
   if (twin?.stage === 'Admitted')
     throw new Problem(409, `${w.student} is already admitted. Find the student under Students.`)
   if (twin) {
@@ -371,6 +398,7 @@ export async function admitWalkIn(tx: Tx, input: unknown) {
       }
       if (w.section) await chooseSection(tx, lead, w.section)
     }
+    if (w.knownParent) await chooseParent(tx, lead, w.knownParent)
     return { id: lead, existing: true }
   }
   // Somebody who works at one branch does not see the family's lead at another.
@@ -394,10 +422,18 @@ export async function admitWalkIn(tx: Tx, input: unknown) {
     ...(w.email ? { email: w.email } : {}),
     ...(w.year ? { profile: { ...noDetails, academicYear: String(w.year) } } : {}),
   })
+  if (w.knownParent) await chooseParent(tx, w.id, w.knownParent)
   await createCase(tx, w.id, 'Desk')
   if (w.section) await chooseSection(tx, w.id, w.section)
   await winLead(tx, w.id)
   return { id: w.id, existing: false }
+}
+
+async function hasLeft(tx: Tx, student: string, phone: string) {
+  const { rows } =
+    await tx.execute(sql`SELECT t."left" FROM campus.same_child(NULL,${student},NULL,ARRAY[${phone}]::text[]) c
+    CROSS JOIN LATERAL campus.match_target(c.student_id,NULL) t WHERE 'Same name'=ANY(c.facts)`)
+  return rows.length > 0 && rows.every((r) => r.left)
 }
 
 // The lead of a closed case is open and won again, and the case continues.
@@ -540,7 +576,7 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
   const id = validId.parse(key).toLowerCase()
   const a = onboardingAction.parse(input)
   // These steps change the lead as well. It is locked first, as it is when someone edits it.
-  if (['cancel', 'reject', 'reopen'].includes(a.action))
+  if (['cancel', 'reject', 'reopen', 'answer_match'].includes(a.action))
     await tx.execute(sql`SELECT FROM campus.enquiries WHERE id=${id} FOR UPDATE`)
   const instance = await instanceOf(tx, id)
   let c = await caseOf(tx, id, true)
@@ -560,6 +596,13 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
     if (c.state !== 'Review') throw new Problem(409, 'This case is not waiting for a review.')
   }
   const { definition } = await activeDefinition(tx, onboardingWorkflow)
+  const end = async (to: 'Rejected' | 'Cancelled', reason: string) => {
+    await setFacts(tx, instance, { endReason: reason })
+    await moveTo(tx, instance, definition, to, { summary: `${to}: ${reason}`, kind: 'Decision' })
+    await tx.execute(sql`UPDATE campus.onboardings SET ended=${reason} WHERE id=${id}`)
+    await closeLead(tx, id, reason)
+    return { ok: true }
+  }
   switch (a.action) {
     case 'approve': {
       inReview()
@@ -580,7 +623,7 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
       const { rows: open } = await tx.execute(sql`SELECT c.kind FROM campus.onboarding_checks c
         LEFT JOIN campus.onboarding_documents d ON (d.school_id,d.id)=(c.school_id,c.document_id)
         WHERE c.onboarding_id=${id} AND c.round=${c.round} AND c.result<>'Pass' AND c.resolved_by IS NULL
-          AND c.kind<>'Completeness' AND (d.id IS NULL OR d.status<>'Verified')`)
+          AND c.kind NOT IN ('Completeness','Duplicate student') AND (d.id IS NULL OR d.status<>'Verified')`)
       if (open.length)
         throw new Problem(
           409,
@@ -588,6 +631,20 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
             [...new Set(open.map((x) => x.kind))].join(', ') +
             '.',
         )
+      // Compared once more: a brother, sister or the same child may have come in since the first check.
+      const { open: left, asked } = await refreshMatches(tx, c)
+      if (asked) {
+        await recordHistory(tx, instance, 'Check', questions(left))
+        return { questions: left }
+      }
+      if (left) throw new Problem(409, questions(left) + ' See Same child or family on this case.')
+      // Sent back for a question after the family had paid. The fee is not asked for again.
+      const [paid] = (
+        await tx.execute(
+          sql`SELECT FROM campus.payment_orders WHERE onboarding_id=${id} AND status='Paid'`,
+        )
+      ).rows
+      if (paid || c.receipt_id) await setFacts(tx, instance, { feeNet: 0 })
       await recordHistory(tx, instance, 'Decision', 'Approved' + (a.note ? ': ' + a.note : ''))
       await decided(tx, instance, 'review.approved')
       return { ok: true }
@@ -618,14 +675,13 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
           409,
           'This case can no longer be stopped. The student exists or the case ended.',
         )
-      await setFacts(tx, instance, { endReason: a.reason })
-      await moveTo(tx, instance, definition, a.action === 'reject' ? 'Rejected' : 'Cancelled', {
-        summary: (a.action === 'reject' ? 'Rejected: ' : 'Cancelled: ') + a.reason,
-        kind: 'Decision',
-      })
-      await tx.execute(sql`UPDATE campus.onboardings SET ended=${a.reason} WHERE id=${id}`)
-      await closeLead(tx, id, a.reason)
-      return { ok: true }
+      return end(a.action === 'reject' ? 'Rejected' : 'Cancelled', a.reason)
+    }
+    case 'answer_match': {
+      inReview()
+      const done = await answerMatch(tx, c, a, manager)
+      await recordHistory(tx, instance, 'Decision', done.summary)
+      return done.end ? end('Cancelled', done.end.slice(0, 200)) : { ok: true }
     }
     case 'reopen': {
       // Moved to Admitted by hand, which made no student. The case goes on from where it can.
@@ -684,8 +740,6 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
       if (!check) throw missing()
       if (check.result === 'Pass' || check.resolved_by)
         throw new Problem(409, 'This check needs nothing more.')
-      if (check.kind === 'Duplicate student' && !manager)
-        throw new Problem(403, 'A CRM Manager or Admin decides possible duplicate students.')
       await tx.execute(
         sql`UPDATE campus.onboarding_checks SET resolved_by=campus.user_ctx(),resolution=${a.note} WHERE id=${a.check}`,
       )

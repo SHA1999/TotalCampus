@@ -74,6 +74,8 @@ export const createEnquiry = enquiry.extend({
     .optional(),
   // Refuse the lead when the same child is already one.
   checkTwin: z.boolean().optional(),
+  // The parent staff recognised by the mobile number, so the child joins their other children.
+  knownParent: z.uuid().nullable().optional(),
 })
 export const changeEnquiry = enquiry.extend({
   contactRevision: z.number().int().positive().optional(),
@@ -194,7 +196,7 @@ export type AnnualRecord = {
   id: string
   year: number | null
   grade: number
-  kind: 'Admission' | 'Promotion' | 'Repeat'
+  kind: 'Admission' | 'Promotion' | 'Repeat' | 'Readmission'
   active: boolean
   sectionId: string | null
   roll: number | null

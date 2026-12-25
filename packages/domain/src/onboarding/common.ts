@@ -88,6 +88,10 @@ export type CaseRow = {
   code_attempts: number
   codes_sent: number
   verified_link: number | null
+  // The mobile number the family proved with a code sent to it.
+  phone_proved: string | null
+  // A child who left and continues under the same student record.
+  returning_student: string | null
   opened: string | null
   state: OnboardingState
   fee_quote:

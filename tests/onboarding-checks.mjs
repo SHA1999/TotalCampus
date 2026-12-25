@@ -686,7 +686,7 @@ export async function onboardingTests({
     },
   )
 
-  await t.test('Failed steps wait for a person, then resume; duplicates are flagged', async () => {
+  await t.test('Failed steps wait for a person, then resume; twins are asked about', async () => {
     // A lead without a mobile number cannot get a secure link.
     const noPhone = lead({
       student: 'Kabir Shah',
@@ -761,15 +761,30 @@ export async function onboardingTests({
     await settle()
     const flagged = await caseOf(twin.id)
     assert.equal(flagged.state, 'Review')
-    const dup = flagged.checks.find((x) => x.kind === 'Duplicate student')
-    assert.equal(dup.result, 'Review')
-    assert.match(dup.detail, /MGS-/)
+    const dup = flagged.matches.find((x) => x.kind === 'Student')
+    assert.match(dup.number, /MGS-/)
+    assert.deepEqual(dup.facts, ['Same name', 'Same birth date', 'Same mobile number'])
     assert.equal(flagged.checks.find((x) => x.kind === 'Provider').result, 'Fail')
+    // The mother proved her number with a code and gave the same name, so only the father is asked about.
+    const parents = flagged.matches.filter((x) => x.kind === 'Parent')
+    assert.deepEqual(
+      parents.map((x) => [x.name, x.answer]),
+      [
+        ['Meera Kulkarni', 'Same parent'],
+        ['Rohan Kulkarni', null],
+      ],
+    )
     await fails(
       403,
       act(
         twin.id,
-        { action: 'resolve', version: flagged.version, check: dup.id, note: 'Twin sister' },
+        {
+          action: 'answer_match',
+          version: flagged.version,
+          match: dup.id,
+          answer: 'Different child',
+          note: 'Twin sister',
+        },
         counsellor,
       ),
       /Manager/,

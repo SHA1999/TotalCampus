@@ -212,6 +212,14 @@ export const onboardingAction = z.discriminatedUnion('action', [
     check: id,
     note: z.string().trim().min(3).max(300),
   }),
+  // A question about this family: is it the same child, is it the same parent.
+  z.strictObject({
+    action: z.literal('answer_match'),
+    version,
+    match: id,
+    answer: z.enum(['Different child', 'Same child', 'Same parent', 'Same family', 'Not related']),
+    note: z.string().trim().max(300).default(''),
+  }),
   z.strictObject({ action: z.literal('resend'), version }),
   z.strictObject({ action: z.literal('share'), version }),
   // Staff fill in the form with a family at the office, after checking who they are in person.
@@ -271,8 +279,55 @@ export const walkInAdmission = z.strictObject({
   // Needed when the school has several branches, unless a section already says which one.
   branch: id.nullable().default(null),
   section: id.nullable().default(null),
+  // The parent staff recognised by the mobile number, so the child joins their other children.
+  knownParent: id.nullable().optional(),
 })
 export type WalkInAdmission = z.input<typeof walkInAdmission>
+
+export const findFamily = z.strictObject({
+  phone: mobile,
+  student: z.string().trim().max(80).default(''),
+})
+// A child the school knows. "left" is the last day of a child who is no longer here.
+export type KnownChild = {
+  id: string
+  name: string
+  number: string
+  grade: number | null
+  section: string | null
+  branch: string | null
+  left: string | null
+}
+export type KnownParent = { id: string; name: string; children: KnownChild[] }
+export type FamilyLookup = {
+  parents: KnownParent[]
+  // Students with this number who may be the child being entered.
+  same: Omit<KnownChild, 'id'>[]
+  // Children of this number who are being admitted now.
+  cases: { id: string; reference: string; student: string; grade: number }[]
+}
+// A question for staff before the case is approved. Without an answer it is open.
+export type CaseMatch = {
+  id: string
+  name: string
+  facts: string[]
+  answeredBy: string | null
+  note: string
+} & (
+  | (Omit<KnownChild, 'id'> & {
+      kind: 'Student'
+      reference: string
+      answer: 'Different child' | 'Same child' | null
+    })
+  | {
+      kind: 'Parent'
+      phone: string
+      // The name the family wrote for this number.
+      given: string
+      children: KnownChild[]
+      answer: 'Same parent' | 'Same family' | 'Not related' | null
+    }
+)
 
 export type OnboardingRow = {
   id: string
@@ -299,6 +354,8 @@ export type OnboardingRow = {
   missingDocuments: string[]
   // Documents sent and not yet decided by staff or by an automatic check.
   toVerify: number
+  // Questions about the family, such as whether this is the same child, that staff have not answered.
+  questions: number
   // Admitted, but no class section has a place for the student yet.
   unplaced: boolean
   // Moved to Admitted by hand, so no student was created.
@@ -421,6 +478,12 @@ export type OnboardingCase = OnboardingRow & {
   requirements: DocumentRequirement[]
   documents: CaseDocument[]
   checks: CaseCheck[]
+  matches: CaseMatch[]
+  // Parents the school already has under this number, until the student exists. Then the brothers and sisters.
+  parents: KnownParent[]
+  siblings: KnownChild[]
+  // The student record that continues when a child comes back.
+  returning: boolean
   messages: CaseMessage[]
   payments: CasePayment[]
   tasks: WorkflowTask[]

@@ -21,6 +21,7 @@ import { placeStudent } from './academics'
 import { fiscalYear, schoolToday } from './ledger'
 import { admitFamily, type Admission } from './onlineAdmissions'
 import { listBranches } from './branches'
+import { lockMatching, parentsByPhone } from './onboarding/matches'
 import { schoolProfile } from './schoolProfile'
 import { addStudentDetails } from './studentRecords'
 import { saveEmployee } from './staff'
@@ -273,6 +274,16 @@ async function checkStudents(
       AND lower(student)=lower(${r.value.student}) AND phone=${r.value.phone} LIMIT 1`)
     if (dup.rowCount)
       out.errors.push({ row: r.row, message: 'a lead with this student and phone already exists' })
+    // Twins share a birth date and a number, so another first name is another child.
+    const [same] = (
+      await tx.execute(sql`SELECT name FROM campus.same_child(NULL,${r.value.student},${r.value.birthDate}::date,ARRAY[${r.value.phone}]::text[])
+        WHERE NOT 'Different name'=ANY(facts) LIMIT 1`)
+    ).rows
+    if (same && !dup.rowCount)
+      out.errors.push({
+        row: r.row,
+        message: `${same.name} is already a student and looks like the same child`,
+      })
   }
   out.rows = out.rows.filter((r) => !out.errors.some((e) => e.row === r.row))
   return out
@@ -319,7 +330,12 @@ async function checkStaff(tx: Tx, input: Record<string, string>[], request: stri
 }
 
 async function saveStudent(tx: Tx, { office, ...family }: StudentRow) {
-  const student = await admitFamily(tx, family)
+  // A brother or sister with the same number and the same parent's name shares that parent's record.
+  const [parent] = await parentsByPhone(tx, family.phone, family.guardian)
+  const student = await admitFamily(tx, {
+    ...family,
+    knownParent: parent?.alike ? parent.id : null,
+  })
   if (!student || !office) return
   await addStudentDetails(tx, student, office.details, office.own)
   if (!office.place) return
@@ -336,6 +352,7 @@ export async function importRecords(tx: Tx, input: unknown): Promise<ImportResul
   const { permissions: p } = await member(tx)
   if (c.kind === 'students' ? !p.crmWrite : !p.hrManage) throw denied()
   await tx.execute(sql`SELECT pg_advisory_xact_lock(23,hashtext(campus.school_ctx()))`)
+  if (c.kind === 'students') await lockMatching(tx)
   // A repeated student import finds its own leads and reports what was saved before.
   if (c.kind === 'students') {
     const ids = c.rows.map((_, i) => rowId(c.requestId, 'students', i))

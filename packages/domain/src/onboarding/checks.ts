@@ -169,34 +169,6 @@ export async function runChecks(tx: Tx, c: CaseRow, school: string) {
       : { kind: 'Consistency', result: 'Pass', detail: 'Matches what the school already has.' },
   )
 
-  // Possible duplicate students. Nothing is merged automatically.
-  const { rows: dupes } = await tx.execute(sql`SELECT s.student_number,s.name,
-      CASE WHEN lower(s.name)=lower(${data.student.name}) AND campus.student_record_birth_date(s.id)=${data.student.birthDate}::date
-        THEN 'same name and birth date' ELSE 'same first name and guardian mobile' END AS why
-    FROM campus.students s
-    WHERE (lower(s.name)=lower(${data.student.name}) AND campus.student_record_birth_date(s.id)=${data.student.birthDate}::date)
-      OR (lower(split_part(s.name,' ',1))=lower(split_part(${data.student.name},' ',1)) AND EXISTS(
-        SELECT FROM campus.student_guardians l JOIN campus.guardians g ON (g.school_id,g.id)=(l.school_id,l.guardian_id)
-        WHERE (l.school_id,l.student_id)=(s.school_id,s.id) AND g.phone=ANY(${sql.param(data.guardians.map((g) => g.phone))}::text[])))
-    LIMIT 3`)
-  const known = dupes.filter((d) => d.student_number || d.name)
-  results.push(
-    known.length
-      ? {
-          kind: 'Duplicate student',
-          result: 'Review',
-          detail:
-            'Possible existing student: ' +
-            known
-              .map(
-                (d) =>
-                  `${d.name}${d.student_number ? ' (' + d.student_number + ')' : ''}, ${d.why}`,
-              )
-              .join('; ') +
-            '.',
-        }
-      : { kind: 'Duplicate student', result: 'Pass', detail: 'No matching student found.' },
-  )
   return { results, requirements, docs }
 }
 

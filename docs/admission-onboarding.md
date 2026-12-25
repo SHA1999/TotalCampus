@@ -1,6 +1,6 @@
 # Automated admission and KYC onboarding
 
-This guide covers the onboarding of a new student from a won CRM deal to an active student with a Student ID and portal accounts. It also describes the workflow engine that runs it, which other processes can reuse. Use fictional data only. Migrations `029_workflow_engine.sql` and `030_admission_onboarding.sql` add the tables.
+This guide covers the onboarding of a new student from a won CRM deal to an active student with a Student ID and portal accounts. It also describes the workflow engine that runs it, which other processes can reuse. Use fictional data only. Migrations `029_workflow_engine.sql` and `030_admission_onboarding.sql` add the tables. `072_student_matching.sql` adds the questions about a child or parent the school already knows.
 
 Part 1 is the design: what was reused, the decisions and their reasons, the state machine, the data model, the event and API contracts, security, and failure handling. Part 2 is how staff and families use it. Part 3 lists what is not done.
 
@@ -53,7 +53,8 @@ Policy differences from upstream are listed under 1.12.
     - **Always review** (`always_review`) is now on by default: a person verifies every case before the fee is asked, even when every check passes.
     - Accounts or Admin can **Record a payment received at the office** (Cash, UPI, Cheque or Bank transfer, with a reference except for cash, the full fee, a date on or before today). It posts a normal fee receipt to Fee advances (2300) through the same code as an online payment, links it on `onboardings.receipt_id`, closes the open online order so the family cannot pay twice, and raises `payment.captured` with the receipt in the dedupe key. Student creation then applies that advance to the admission bill exactly as for an online payment, and the bill payment carries the real method and reference. A request ID makes a retried form submit safe.
 13. **Admission at the desk (066).** A family who walks in gets a case on the spot from **Admissions → Admit a walk-in**, with no lead to create by hand. Behind it the system still makes a lead (source Walk-in, the same id as the case) and a won "Admission" deal, so Deals, reports and the one-case rule hold for every route. The case row is written in the same request and marked `origin='Desk'`, so staff can go on at once; nothing is sent to the family. Entering a family that already enquired (same mobile and student name) opens their lead's case instead of a second one, and two people entering the same family at once are serialised by a lock on the mobile number. Any open case can name the class section the student joins (`onboardings.section_id`); a full section or one of another class or year is refused, and if the chosen section fills up before the student is created, the student joins the emptiest section with room and the history says so.
-14. **One student per case, enforced by the database.** `onboardings.student_id` is unique and set in the same transaction as the enrolment. The enrolment's unique `enquiry_id` already prevents a second student for the same lead, so a repeated payment event or a retried job finds the student and continues.
+14. **One student per lead, enforced by the database.** `onboardings.student_id` is set in the same transaction as the enrolment. The enrolment's unique `enquiry_id` prevents a second student for the same lead, so a repeated payment event or a retried job finds the student and continues. Two cases have the same student only when a child who left comes back (072).
+15. **Staff decide who is the same person (072).** A first name or a shared mobile number is no proof, so likely matches are questions on the case and nothing is merged automatically. A family is the children who share a parent record; there is no separate family record. See 1.7.
 
 ## 1.4 The onboarding workflow
 
@@ -126,9 +127,11 @@ To reuse it for staff onboarding, transfers or re-enrolment: add a definition, r
 | --- | --- |
 | `onboarding_settings` | One row per school: Student ID prefix and sequence length, reference prefix, link lifetime, reminder days, payment window, identity code on or off, Always review, retention days, consent text and its version, the admission fee plan rule. |
 | `document_requirements` | Name, description, `mandatory`, `formats` (pdf, jpg, png), `max_bytes`, `needs_expiry`, `verification` (Auto, Manual, Provider), applicability: `year` (null = any), `grades` (empty = all), `admission_type` (New, Transfer, Returning, or any). Versioned. |
-| `onboardings` | `reference`, `lead_id`, `application_id`, `deal_id`, `year`, `grade`, `admission_type`, `state` (mirrors the instance), the family's `draft` and the `submitted` data as JSON, `identity_number_sealed` and its last four digits, consent (`consent_version`, `consented_at`, `consent_by`), link (`link_version`, `link_expires`, identity code hash and attempts), fee (`fee_quote`, `concession`, `concession_reason`, `fee_net`, `payment_order_id`, `receipt_id`), result (`student_id`, `student_number`, `admission_no`, `completed`). `UNIQUE(school_id, lead_id)` and `UNIQUE(school_id, student_id)`. |
+| `onboardings` | `reference`, `lead_id`, `application_id`, `deal_id`, `year`, `grade`, `admission_type`, `state` (mirrors the instance), the family's `draft` and the `submitted` data as JSON, `identity_number_sealed` and its last four digits, consent (`consent_version`, `consented_at`, `consent_by`), link (`link_version`, `link_expires`, identity code hash and attempts), fee (`fee_quote`, `concession`, `concession_reason`, `fee_net`, `payment_order_id`, `receipt_id`), result (`student_id`, `student_number`, `admission_no`, `completed`). `UNIQUE(school_id, lead_id)`; `returning_student` names the student a case brings back. |
+| `onboarding_matches` | One question per possible match: kind (Student or Parent), who it is, the facts that agree, what was compared, the answer, who gave it and a note. |
+| `student_returns` | The leaving record of a student who came back: when they left, why, and the case that brought them back. |
 | `onboarding_documents` | One row per upload: requirement, file name, type, size, SHA-256, `payload` (sealed), `expires_on`, `status` (Submitted, Verified, Rejected, Correction requested, Superseded), check results, reviewer and reason. A new upload supersedes the earlier one for that requirement. |
-| `onboarding_checks` | Each automated check run: kind (completeness, format, expiry, consistency, duplicate student, provider), result (Pass, Fail, Review), detail. Exceptions on the dashboard come from here. |
+| `onboarding_checks` | Each automated check run: kind (completeness, format, expiry, consistency, provider), result (Pass, Fail, Review), detail. Exceptions on the dashboard come from here. |
 | `lead_messages` | Outbox of messages to the family, one row per channel tried. See [messaging](messaging.md). |
 | `student_id_counters` | `(school_id, prefix, year)` → `last`. |
 | `account_activations` | Hash of a one-time activation token for a new Student sign-in, expiry, used time. |
@@ -149,10 +152,37 @@ Each check is a function with the case and its documents, returning Pass, Fail o
 | Format | The file type is not one the requirement allows, or the file is larger than allowed. Types are sniffed from the bytes. |
 | Expiry | A requirement that needs an expiry date has none, or it is before today, or within 30 days (Review) |
 | Consistency | The child's name or birth date differ from the lead or the online application; the guardian mobile differs from the lead |
-| Duplicate student | An existing student has the same name and birth date, or the same first name and a guardian with the same phone |
 | Provider | A requirement marked Provider is sent to the configured verification provider. The demo provider is a deterministic sandbox in `integrations/kyc.ts`: identity numbers ending in `0000` fail. A real provider plugs in behind the same interface. |
 
 All Pass → `verification.passed`. Any Fail or Review → `verification.exceptions`, and the Review task lists each exception. Staff decide per document: **Verify**, **Reject** (with a reason, the requirement stays unmet) or **Ask for a correction** (with a reason). **Send back for corrections** moves the case to Corrections and messages the family. **Approve this admission** needs every mandatory requirement Verified and every exception resolved or overridden with a note.
+
+### The same child and the same parent
+
+When the form arrives, and again just before approval and before the student is created, the case is compared with the students and with the other open cases of the school.
+
+**Is this the same child?** is asked when two strong facts agree:
+
+| Facts | Example |
+| --- | --- |
+| Birth date and a parent's mobile number | Twins, or a child entered twice |
+| Full name and birth date | The same child under another number |
+| Similar full name and a parent's mobile number | "Ravi Verma" and "R. Verma" |
+
+One fact alone asks nothing. Ravi Verma, Ravi Reddy and Ravi Naidu are three children, and so are two children of one parent with different names and birth dates. Names are compared by all their words, in any order. A CRM Manager or Admin answers:
+
+- **Different child**: both stay separate.
+- **Same child**, who is a student or has another open case: this admission is cancelled.
+- **Same child**, who left: the child is readmitted. The student record, Student ID, admission number and history continue with a new yearly enrolment, and the earlier transfer certificate stays on record.
+
+**Is this the same parent?** is asked when a mobile number on the form belongs to a parent in the student records. Anyone who handles admissions answers:
+
+- **Same parent**: the child joins that parent's children. No second record is made, and one parent sign-in shows every child.
+- **Another parent of this family**: for example a mother who gives the father's number. He is linked to the child too, and she is added without a number.
+- **Not related**: the number has to be corrected before the admission can be approved.
+
+Nothing is asked when the name matches and the family confirmed that number with a code from an SMS, or when staff chose the parent while entering the number. An answer counts only for what was compared. If the name, birth date or number changes, the question is asked again.
+
+A family is compared under a lock for the school, so two children admitted at the same moment still get one parent.
 
 ## 1.8 Event contracts
 
@@ -182,8 +212,9 @@ Staff (session token, CRM admissions roles):
 | GET /onboarding | Admissions readers | Dashboard metrics and the case list with queue filters |
 | GET /onboarding/:id | Admissions readers | Case, documents, checks, fee, tasks and the full timeline |
 | POST /onboarding/start | Admissions staff | `{ lead }`: Win the lead and open its case |
-| POST /onboarding/walk-in | Admissions staff | `{ id, student, guardian, phone, email, grade, year, section }`: open a case at the desk; answers `{ id, existing }` |
-| POST /onboarding/:id | Admissions staff, managers for some | `{ action, version, ... }`: approve, corrections, resolve, reject, concession, resend, share, fill_in, place (`section` or null), record_payment, activation (re-issues the student's activation link), retry, pause, resume, move, cancel, reopen |
+| POST /families/find | Admissions staff | `{ phone, student }`: the parents who use a number with their children, open cases with it, and a student who may be this child |
+| POST /onboarding/walk-in | Admissions staff | `{ id, student, guardian, phone, email, grade, year, section, knownParent }`: open a case at the desk; answers `{ id, existing }` |
+| POST /onboarding/:id | Admissions staff, managers for some | `{ action, version, ... }`: approve, corrections, resolve, reject, concession, resend, share, fill_in, place (`section` or null), record_payment, activation (re-issues the student's activation link), answer_match (`match`, `answer`, `note`), retry, pause, resume, move, cancel, reopen |
 | POST /onboarding/:id/documents/:doc | Admissions staff | `{ decision, reason, version }` |
 | GET /onboarding/:id/documents/:doc/file | Admissions staff | The decrypted file, `Content-Disposition: attachment`, audited |
 | GET, POST /onboarding-settings | Readers, CRM Admin and Admin to change | Settings and document requirements with versions |
@@ -224,7 +255,7 @@ Gateway: the existing `POST /hooks/:school/Razorpay` webhook settles onboarding 
 - **Audit**: every onboarding table has the audit trigger; workflow history is append-only.
 - **Retention**: cases that ended without admission are anonymised after the retention period (default 180 days): the draft, the submitted form, the prefill and the sealed identity number are cleared and the document files removed. The row stays because payment orders and the ledger point to it. Admitted students' documents are kept with the student record and their payload is removed after the retention period for documents (default 365 days), keeping the hash and the verification outcome.
 - **Children's data**: the case shows the child's data only after the guardian's mobile code. Messages never include the birth date, identity number or document details. Logs and history do not contain personal data beyond names.
-- **Duplicates**: one case per lead, one student per case, one counted submission per round, one payment order open per case at a time, payment events deduplicated by gateway event ID and order.
+- **Duplicates**: one case per lead, one student per lead, possible matches answered by staff before approval, one counted submission per round, one payment order open per case at a time, payment events deduplicated by gateway event ID and order.
 
 ## 1.12 Failure handling and edge cases
 
@@ -251,7 +282,8 @@ Gateway: the existing `POST /hooks/:school/Razorpay` webhook settles onboarding 
 | A family opens the link again on another device | A fresh code is sent; a used code does not hold back the next one. |
 | Two workers, or a crash mid-job | `SKIP LOCKED` claims; a crash rolls the job back and it is retried. |
 | Student job retried after success | Finds `onboardings.student_id` and continues. |
-| Duplicate student suspected | Review task. Staff can override with a note, or reject. Nothing is merged automatically. |
+| The child or a parent may be here already | A question on the case. It cannot be approved before the answer. See 1.7. |
+| A brother or sister is admitted after this case was approved | The case goes back to review with the new question. A fee already paid counts, and is not asked again. |
 | No section with room | The student is created without a section and the history says "Place in a section". |
 | Message provider not set up | The message is Skipped and shown on the timeline; staff can share the link by hand. |
 
@@ -304,7 +336,15 @@ The family's link asks for a code by SMS. While no SMS service is connected, cho
 
 ## 2.4 Review a case
 
-Open a case from the dashboard. For each document choose **View**, then **Verify** or **Ask to fix** with a reason the family will see. Exceptions that need a person's look are cleared with **Mark a check as reviewed** (a possible duplicate student needs a CRM Manager or Admin). When every mandatory document is verified choose **Approve this admission**. To return the case to the family choose **Send back for corrections**. In a school with several [branches](schools.md#branches), choose the branch the student joins under **Branch and class section** before you approve. Until then the case waits for review and the student is not created. Counsellors can set a concession up to the limit in settings; larger ones need a manager.
+Open a case from the dashboard. For each document choose **View**, then **Verify** or **Ask to fix** with a reason the family will see. Exceptions that need a person's look are cleared with **Mark a check as reviewed**. When every mandatory document is verified choose **Approve this admission**. To return the case to the family choose **Send back for corrections**. In a school with several [branches](schools.md#branches), choose the branch the student joins under **Branch and class section** before you approve. Until then the case waits for review and the student is not created. Counsellors can set a concession up to the limit in settings; larger ones need a manager.
+
+### When the school knows the family
+
+While you enter a mobile number under **Admit a walk-in** or **New lead**, the parent who uses it appears with their children. Choose **Use this parent** to add this child to the family, or **Different person** to go on with the new name.
+
+**Family at this school** on the case shows the same, and the questions to answer before approval. Each one shows what is on the form, who is here already and which facts agree. The effect of an answer is shown before you save it, and it can be changed until the admission is approved. After the admission, the brothers and sisters are listed on the case and on each student record.
+
+To bring back a child who left, admit the child like any other and answer **Same child**. The class can be the one the child left in the same school year, or any class of a later year.
 
 ## 2.5 Fix a failed step
 

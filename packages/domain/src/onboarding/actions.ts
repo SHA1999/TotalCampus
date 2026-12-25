@@ -8,6 +8,7 @@ import {
   type FamilyApplication,
   type FeeQuote,
   type MessageKind,
+  type StudentDetails,
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { Problem } from '../base'
@@ -17,8 +18,9 @@ import { concessions, digest, lockLedger, post, receivable, schoolToday } from '
 import { feeAdvances, paymentGateway } from '../onlineFees'
 import { joiningBranch } from '../branches'
 import { placeStudent } from '../academics'
-import { registerActions, registerWorkflow, type JobContext } from '../workflow'
+import { moveTo, registerActions, registerWorkflow, type JobContext } from '../workflow'
 import { runChecks, recordChecks } from './checks'
+import { linkParents, mainGuardian, questions, refreshMatches } from './matches'
 import { admissionNumber, caseOf, leadEvent, pad, rupees, settingsOf, type CaseRow } from './common'
 import { onboardingDefinition } from './definition'
 import { identityMode, keycloakUsername } from '../identity'
@@ -304,6 +306,7 @@ async function verify(ctx: JobContext) {
   if (!c.submitted) throw new Problem(409, 'The admission form has not been sent yet.')
   const run = await runChecks(ctx.tx, c, school)
   const { exceptions, manual } = await recordChecks(ctx.tx, c, run)
+  const { open } = await refreshMatches(ctx.tx, c)
   for (const r of exceptions)
     await ctx.note('Check', `${r.kind}: ${r.detail}`, { result: r.result })
   const s = await settingsOf(ctx.tx)
@@ -315,10 +318,11 @@ async function verify(ctx: JobContext) {
     )
   ).rows
   if (undecided) await ctx.note('Check', 'Nobody has chosen the branch the student joins.')
-  const passed = !exceptions.length && !manual && !undecided
+  if (open) await ctx.note('Check', questions(open))
+  const passed = !exceptions.length && !manual && !undecided && !open
   await ctx.raise(
     passed ? 'verification.passed' : 'verification.exceptions',
-    { exceptions: exceptions.length, manual },
+    { exceptions: exceptions.length, manual, questions: open },
     `verified:${c.id}:${c.round}`,
   )
   return passed
@@ -327,9 +331,11 @@ async function verify(ctx: JobContext) {
         exceptions.length &&
           `${exceptions.length} check${exceptions.length === 1 ? '' : 's'} to look at`,
         manual && `${manual} document${manual === 1 ? '' : 's'} to verify`,
+        open && `${open} question${open === 1 ? '' : 's'} about the family`,
+        undecided && 'a branch to choose',
       ]
         .filter(Boolean)
-        .join(' and ')}`
+        .join(', ')}`
 }
 
 // A payment order for the whole fee, held as an advance. One open order per case.
@@ -430,7 +436,16 @@ async function createStudent(ctx: JobContext) {
   if (earlier)
     throw new Problem(409, 'This lead was admitted by hand. Link the student and move the case on.')
   const branch = await joiningBranch(tx, c.lead_id)
-  const main = data.guardians.find((g) => g.phone === c.phone) ?? data.guardians[0]
+  // Another desk may have admitted this child or a brother or sister since the case was approved.
+  const { open } = await refreshMatches(tx, c)
+  if (open) {
+    await moveTo(tx, ctx.instance, ctx.definition, 'Review', {
+      summary: questions(open) + ' The student is created after that. A fee that was paid is kept.',
+      kind: 'Check',
+    })
+    return 'Waiting for an answer from staff'
+  }
+  const main = mainGuardian(c)
   const profile = {
     ...((lead.profile ?? {}) as Record<string, unknown>),
     birthDate: data.student.birthDate,
@@ -444,59 +459,38 @@ async function createStudent(ctx: JobContext) {
     version=version+1,updated=now() WHERE id=${c.lead_id}`)
   if (main.email)
     await tx.execute(sql`UPDATE campus.contacts SET email=${main.email} WHERE lead=${c.lead_id}`)
-  const [enrolment] = (
-    await tx.execute(sql`INSERT INTO campus.enrolments(school_id,enquiry_id,grade) VALUES(campus.school_ctx(),${c.lead_id},${c.grade})
-      RETURNING id,admission_no`)
-  ).rows
-  const [student] = (
-    await tx.execute(sql`SELECT s.id,a.id AS annual FROM campus.students s
-      JOIN campus.annual_enrolments a ON (a.school_id,a.student_id)=(s.school_id,s.id)
-      WHERE s.origin_enrolment_id=${enrolment.id}`)
-  ).rows
-  const [n] = (
-    await tx.execute(sql`SELECT campus.next_number('student',${s.idPrefix},${c.year}) AS n`)
-  ).rows
-  const studentNumber = `${s.idPrefix}-${c.year}-${pad(Number(n.n), s.idDigits)}`
-  await tx.execute(
-    sql`UPDATE campus.students SET student_number=${studentNumber},version=version+1 WHERE id=${student.id}`,
-  )
-  // What the family wrote on the form goes on the student's record.
+  const student = c.returning_student
+    ? await returningStudent(tx, c)
+    : await newStudent(tx, c, main.phone)
+  let studentNumber = student.number
+  if (!studentNumber) {
+    const [n] = (
+      await tx.execute(sql`SELECT campus.next_number('student',${s.idPrefix},${c.year}) AS n`)
+    ).rows
+    studentNumber = `${s.idPrefix}-${c.year}-${pad(Number(n.n), s.idDigits)}`
+    await tx.execute(
+      sql`UPDATE campus.students SET student_number=${studentNumber},version=version+1 WHERE id=${student.id}`,
+    )
+  }
+  // What the family wrote on the form goes on the student's record. A child who comes back keeps the rest.
   await addStudentDetails(
     tx,
-    String(student.id),
+    student.id,
     {
       gender: data.student.gender === 'Prefer not to say' ? '' : data.student.gender,
-      bloodGroup: '',
+      bloodGroup: student.details.bloodGroup,
       address: data.address,
-      category: '',
-      medicalNotes: data.medical,
+      category: student.details.category,
+      medicalNotes: data.medical || student.details.medicalNotes,
     },
-    null,
+    student.details.own,
   )
-  // The guardian proved the mobile number with a code and the documents were checked.
-  await tx.execute(
-    sql`UPDATE campus.student_guardians SET status='Verified',version=version+1 WHERE student_id=${student.id}`,
-  )
-  for (const g of data.guardians.filter((x) => x !== main)) {
-    const gid = randomUUID()
-    await tx.execute(
-      sql`INSERT INTO campus.guardians(school_id,id,name,phone,email) VALUES(campus.school_ctx(),${gid},${g.name},${g.phone},${g.email})`,
+  // Staff checked the documents, and each parent joins the record the school has for them.
+  for (const name of await linkParents(tx, c, student.id))
+    await ctx.note(
+      'Action',
+      `${name} is linked, but this parent's access was revoked before. Restore it on the student record if that is right.`,
     )
-    await tx.execute(sql`INSERT INTO campus.student_guardians(school_id,student_id,guardian_id,relationship,status)
-      VALUES(campus.school_ctx(),${student.id},${gid},${g.relationship},'Verified')`)
-  }
-  // A brother or sister's parent sign-in also sees the new child.
-  const [sibling] = (
-    await tx.execute(sql`SELECT p.login,p.guardian_id,l.relationship FROM campus.portal_logins p
-      JOIN campus.guardians g ON (g.school_id,g.id)=(p.school_id,p.guardian_id)
-      JOIN campus.student_guardians l ON (l.school_id,l.guardian_id)=(p.school_id,p.guardian_id) AND l.status='Verified'
-      WHERE g.phone=${main.phone} LIMIT 1`)
-  ).rows
-  if (sibling) {
-    await tx.execute(sql`INSERT INTO campus.student_guardians(school_id,student_id,guardian_id,relationship,status)
-      VALUES(campus.school_ctx(),${student.id},${sibling.guardian_id},${main.relationship},'Verified') ON CONFLICT DO NOTHING`)
-    await ctx.setFacts({ parentLogin: String(sibling.login) })
-  }
   // The section staff chose, while it still has room; otherwise the emptiest one with room.
   const [section] = (
     await tx.execute(sql`SELECT s.id,campus.section_label(s.name,s.branch_id) AS name,coalesce(max(p.roll),0)+1 AS roll FROM campus.sections s
@@ -511,10 +505,11 @@ async function createStudent(ctx: JobContext) {
       `The chosen section is full, so the student joins section ${String(section.name)}.`,
     )
   let placed = ''
-  if (section)
+  if (student.placed) placed = ' in the section from before'
+  else if (section)
     try {
       await tx.transaction(async (sp) => {
-        await placeStudent(sp, String(student.annual), {
+        await placeStudent(sp, student.annual, {
           sectionId: String(section.id),
           roll: Number(section.roll),
           version: 0,
@@ -536,17 +531,87 @@ async function createStudent(ctx: JobContext) {
   if (c.application_id)
     await tx.execute(sql`UPDATE campus.applications SET status='Admitted',enquiry_id=${c.lead_id},version=version+1,updated=now()
       WHERE id=${c.application_id} AND status<>'Admitted'`)
-  const receipt = await billAdmission(tx, c, String(student.id), String(student.annual))
+  const receipt = await billAdmission(tx, c, student.id, student.annual)
   await tx.execute(sql`UPDATE campus.onboardings SET student_id=${student.id},student_number=${studentNumber},
-    admission_no=${enrolment.admission_no},version=version+1,updated=now() WHERE id=${c.id}`)
-  await leadEvent(tx, c.lead_id, 'Admitted through onboarding · ' + studentNumber)
-  await ctx.setFacts({ studentNumber, receipt })
-  await ctx.raise(
-    'student.created',
-    { student: String(student.id), studentNumber },
-    'student:' + c.id,
+    admission_no=${student.admissionNo},version=version+1,updated=now() WHERE id=${c.id}`)
+  await leadEvent(
+    tx,
+    c.lead_id,
+    (c.returning_student ? 'Readmitted · ' : 'Admitted through onboarding · ') + studentNumber,
   )
-  return `Student ${studentNumber} created${placed}`
+  await ctx.setFacts({ studentNumber, receipt })
+  await ctx.raise('student.created', { student: student.id, studentNumber }, 'student:' + c.id)
+  return `Student ${studentNumber} ${c.returning_student ? 'readmitted' : 'created'}${placed}`
+}
+
+type Made = {
+  id: string
+  annual: string
+  number: string | null
+  admissionNo: number
+  placed: boolean
+  details: {
+    bloodGroup: StudentDetails['bloodGroup']
+    category: StudentDetails['category']
+    medicalNotes: string
+    own: string | null
+  }
+}
+const blank: Made['details'] = { bloodGroup: '', category: '', medicalNotes: '', own: null }
+// The CRM admission step: the enrolment's triggers create the student and the annual enrolment, and use
+// the parent the school has when staff or the family confirmed them.
+async function newStudent(tx: Tx, c: CaseRow, phone: string): Promise<Made> {
+  await tx.execute(sql`UPDATE campus.enquiries SET known_parent=(SELECT m.guardian_id FROM campus.onboarding_matches m
+      WHERE m.onboarding_id=${c.id} AND m.kind='Parent' AND m.phone=${phone} LIMIT 1) WHERE id=${c.lead_id}`)
+  const [enrolment] = (
+    await tx.execute(sql`INSERT INTO campus.enrolments(school_id,enquiry_id,grade) VALUES(campus.school_ctx(),${c.lead_id},${c.grade})
+      RETURNING id,admission_no`)
+  ).rows
+  const [student] = (
+    await tx.execute(sql`SELECT s.id,a.id AS annual FROM campus.students s
+      JOIN campus.annual_enrolments a ON (a.school_id,a.student_id)=(s.school_id,s.id)
+      WHERE s.origin_enrolment_id=${enrolment.id}`)
+  ).rows
+  return {
+    id: String(student.id),
+    annual: String(student.annual),
+    number: null,
+    admissionNo: Number(enrolment.admission_no),
+    placed: false,
+    details: blank,
+  }
+}
+// A child who left continues under the student record, Student ID and admission number they had.
+async function returningStudent(tx: Tx, c: CaseRow): Promise<Made> {
+  const [left] = (
+    await tx.execute(
+      sql`SELECT FROM campus.student_withdrawals WHERE student_id=${c.returning_student}`,
+    )
+  ).rows
+  if (!left) throw new Problem(409, 'This student is already back at the school. Cancel this case.')
+  const [{ annual }] = (
+    await tx.execute(sql`SELECT campus.readmit_student(${c.id}::uuid) AS annual`)
+  ).rows
+  const [s] = (
+    await tx.execute(sql`SELECT s.id,s.student_number AS number,x.admission_no,s.own_admission_no AS own,
+        d.blood_group,d.category,d.medical_notes,
+        EXISTS(SELECT FROM campus.placements p WHERE p.enrolment_id=${annual}) AS placed
+      FROM campus.students s JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)
+      CROSS JOIN LATERAL campus.student_record_details(s.id) d WHERE s.id=${c.returning_student}`)
+  ).rows
+  return {
+    id: String(s.id),
+    annual: String(annual),
+    number: s.number ? String(s.number) : null,
+    admissionNo: Number(s.admission_no),
+    placed: !!s.placed,
+    details: {
+      bloodGroup: s.blood_group,
+      category: s.category,
+      medicalNotes: s.medical_notes,
+      own: s.own,
+    } as Made['details'],
+  }
 }
 
 // Bills the quoted admission fee and pays it from the advance taken online.
@@ -645,11 +710,11 @@ async function activate(ctx: JobContext) {
   if (!c.student_id || !c.student_number)
     throw new Problem(409, 'The student has not been created.')
   const data = c.submitted as unknown as FamilyApplication
-  const main = data.guardians.find((g) => g.phone === c.phone) ?? data.guardians[0]
+  const main = mainGuardian(c)
   const [guardian] = (
-    await tx.execute(sql`SELECT g.id FROM campus.student_guardians l JOIN campus.guardians g ON (g.school_id,g.id)=(l.school_id,l.guardian_id)
+    await tx.execute(sql`SELECT g.id,g.name FROM campus.student_guardians l JOIN campus.guardians g ON (g.school_id,g.id)=(l.school_id,l.guardian_id)
       WHERE l.student_id=${c.student_id} AND g.phone=${main.phone} AND l.status='Verified'
-      ORDER BY EXISTS(SELECT FROM campus.portal_logins p WHERE (p.school_id,p.guardian_id)=(g.school_id,g.id)) DESC LIMIT 1`)
+        AND g.merged_into IS NULL ORDER BY EXISTS(SELECT FROM campus.portal_logins p WHERE (p.school_id,p.guardian_id)=(g.school_id,g.id)) DESC LIMIT 1`)
   ).rows
   const used = async (login: string, profile: string) => {
     const [m] = (
@@ -665,10 +730,12 @@ async function activate(ctx: JobContext) {
   const invite = (login: string) =>
     tx.execute(sql`INSERT INTO campus.account_activations(school_id,login,token_hash,onboarding_id,expires,created)
     VALUES(campus.school_ctx(),${login},${activationToken(school, login, created).hash},${c.id},
-      now()+interval '14 days',to_timestamp(${created})) ON CONFLICT DO NOTHING`)
+      now()+interval '14 days',to_timestamp(${created}))
+    ON CONFLICT(school_id,login) DO UPDATE SET token_hash=excluded.token_hash,expires=excluded.expires,created=excluded.created,used=NULL
+      WHERE ${!!c.returning_student}`)
   let newParent = false
-  let parentLogin = String(ctx.instance.facts.parentLogin ?? '')
-  if (!parentLogin && guardian) {
+  let parentLogin = ''
+  if (guardian) {
     const [linked] = (
       await tx.execute(sql`SELECT login FROM campus.portal_logins WHERE guardian_id=${guardian.id}`)
     ).rows
@@ -676,7 +743,7 @@ async function activate(ctx: JobContext) {
     if (!linked) {
       if (!(await used(parentLogin, 'Parent'))) {
         await tx.execute(
-          sql`SELECT campus.save_staff(${parentLogin},${main.name},ARRAY['Parent'],true,NULL)`,
+          sql`SELECT campus.save_staff(${parentLogin},${guardian.name},ARRAY['Parent'],true,NULL)`,
         )
         newParent = true
       }

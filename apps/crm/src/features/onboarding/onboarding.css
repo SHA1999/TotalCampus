@@ -250,3 +250,35 @@
 .admissions-tabs {
   margin: 0 0 14px;
 }
+.family-question {
+  display: grid;
+  gap: 9px;
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+}
+.family-question dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+}
+.family-question dt {
+  color: var(--sub);
+}
+.family-question dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.family-question label {
+  display: grid;
+  gap: 5px;
+}
+.family-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+[aria-label='Family'] .text-action {
+  text-decoration: underline;
+}

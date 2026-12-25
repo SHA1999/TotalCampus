@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { KnownChild } from './onboarding'
 import { contactEmail, contactPhone, login } from './crm'
 
 const recordId = z.uuid().toLowerCase()
@@ -96,4 +97,16 @@ export type StudentRecord = {
   /** The lead of the student's admission case, for people who may open its documents. */
   admissionCase: string | null
   guardians: GuardianRecord[]
+  /** Children who share a parent with this student. */
+  siblings: KnownChild[]
+}
+// Two records of one parent. The other children move to the record that is kept.
+export const joinGuardians = z.strictObject({
+  keep: recordId,
+  join: z.array(recordId).min(1).max(20),
+})
+export type RepeatedGuardian = {
+  phone: string
+  // The first is the one to keep: it has a sign-in, or the most children.
+  records: { id: string; name: string; login: boolean; students: string[] }[]
 }

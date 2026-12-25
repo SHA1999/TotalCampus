@@ -9,6 +9,7 @@ import { Button, Dialog } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { EditablePhoto } from '../photos/Photos'
 import { pretty } from '../../lib/format'
+import { Children } from '../families/KnownFamily'
 import {
   EditRelationship,
   EditStudentDetails,
@@ -336,6 +337,16 @@ export function StudentRecordDialog({
                         <dd>{record.login ?? 'Not linked'}</dd>
                       </div>
                     </dl>
+                    <div>
+                      <small className="record-link-count">Brothers and sisters</small>
+                      {record.siblings.length ? (
+                        <Children list={record.siblings} />
+                      ) : (
+                        <p className="record-section-copy">
+                          None. Children who share a guardian are shown here.
+                        </p>
+                      )}
+                    </div>
                     {record.admissionCase && (
                       <a
                         className="text-action"

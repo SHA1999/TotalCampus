@@ -172,7 +172,7 @@ export async function issueCertificate(tx: Tx, input: unknown) {
         `Clear the outstanding fees of ₹${(Number(s.dues) / 100).toLocaleString('en-IN')} before issuing a transfer certificate.`,
       )
     const live = await tx.execute(
-      sql`SELECT 1 FROM campus.certificates WHERE student_id=${c.studentId} AND kind='Transfer' AND NOT cancelled`,
+      sql`SELECT 1 FROM campus.certificates WHERE student_id=${c.studentId} AND kind='Transfer' AND NOT cancelled AND NOT returned`,
     )
     if (live.rowCount)
       throw new Problem(

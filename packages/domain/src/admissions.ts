@@ -12,6 +12,7 @@ import { changeLeadBranch, chosenBranch } from './branches'
 import { invalid, Problem, event, requireAccess, writable, missing } from './base'
 import { loseDeal } from './managePipeline'
 import { correctCase, goesBack, refuseOpenCase } from './leadCase'
+import { chooseParent } from './onboarding/matches'
 
 // An open lead for the same child, whoever owns it.
 export async function findTwin(
@@ -51,6 +52,7 @@ export async function create(tx: Tx, input: Draft) {
       await tx.execute(
         sql`UPDATE campus.contacts SET email=${email},opted=${e.contact?.opted ?? false},consent=${e.contact?.consent ?? false} WHERE lead=${e.id}`,
       )
+    if (e.knownParent) await chooseParent(tx, e.id, e.knownParent)
     await event(tx, e.id, 'Lead created')
   } else {
     const existing =

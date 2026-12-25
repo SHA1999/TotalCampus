@@ -61,7 +61,7 @@ The **ID cards** tab picks a class section and previews the cards. **Print** lay
 - **HRMS → Staff → Import staff** expects `code, name, designation, department, joined`. It needs HR Manager.
 - Choosing a file checks every row and lists the line numbers and what to fix. Nothing is saved while any row has an error. Up to 500 rows per file.
 - Administrators find the student import on **ERP → Students** as well.
-- An imported student is already at the school, so the import raises no admission bill. Bill them from a fee plan like everyone else. A row whose child and phone already exist as a lead is refused.
+- An imported student is already at the school, so the import raises no admission bill. Bill them from a fee plan like everyone else. A row whose child and phone already exist as a lead is refused, and so is a row whose child is a student already. Brothers and sisters with the same parent name and mobile number share one parent record, in the file and with the students already here.
 - The import ID is fixed for the chosen file, so sending it again after a lost response saves nothing new.
 
 ## API
@@ -89,4 +89,3 @@ Frappe Education's Student Applicant (statuses Applied, Approved, Rejected, Admi
 - Online payment of the application fee and automatic receipts (online fee collection).
 - Document uploads on the public application form. ID cards show the [profile photo](profile-photos.md) when there is one.
 - Email or SMS to families when the status changes (notifications).
-- Readmitting a returning student under the same permanent student record. Today a returning student is admitted as a new student and the earlier record is shown for review.

@@ -24,6 +24,7 @@ import { toPaise, rupeeInput } from '@campus/workspace/features/forms/shared'
 import { DocumentViewer } from './DocumentViewer'
 import { nextStep, readable, stageOf, stages } from './nextStep'
 import { StateBadge } from './StateBadge'
+import { FamilyMatches, unanswered } from './FamilyMatches'
 import { IdCardView } from './IdCardView'
 
 type Step = OnboardingAction['action']
@@ -47,12 +48,15 @@ const labels: Record<Step, string> = {
   record_payment: 'Record a payment received at the office',
   place: 'Choose the class section',
   branch: 'Choose the branch',
+  answer_match: 'Answer a question about the family',
 }
 // Copy link and Send link have their own buttons.
-// So do the class section and the branch.
-const linkSteps = ['share', 'resend', 'fill_in', 'give_code', 'place', 'branch']
+// So do the class section, the branch and the questions about the family.
+const linkSteps = ['share', 'resend', 'fill_in', 'give_code', 'place', 'branch', 'answer']
 // The steps that move an admission forward open by themselves, in this order.
 // Everything else, above all ending the case, is only ever a deliberate choice.
+// The reason a step failed can be below the part of the case staff are looking at.
+const reveal = (alert: HTMLElement | null) => alert?.scrollIntoView({ block: 'center' })
 const forward: Step[] = ['retry', 'record_payment', 'approve', 'activation', 'resume']
 const order: Step[] = [
   ...forward,
@@ -155,12 +159,18 @@ export function CaseDialog({
     setLink('')
     setCode('')
     try {
-      const result = await request<{ link?: string; code?: string }>(
+      const result = await request<{ link?: string; code?: string; questions?: number }>(
         'onboarding/' + id,
         token,
         body,
       )
       if (result.code) setCode(result.code)
+      // Someone of this family was admitted since the case was checked. Nothing is approved yet.
+      if (result.questions) {
+        await load()
+        setError('Not approved yet. Answer the question under Family at this school first.')
+        return false
+      }
       if (result.link) {
         setLink(result.link)
         await navigator.clipboard?.writeText(result.link).catch(() => undefined)
@@ -177,13 +187,17 @@ export function CaseDialog({
                 ? 'New link sent'
                 : body.action === 'place'
                   ? 'Section saved'
-                  : 'Case updated',
+                  : body.action === 'answer_match'
+                    ? 'Answer saved'
+                    : 'Case updated',
       )
       await load()
+      return true
     } catch (err) {
       setError((err as Error).message)
       // A colleague may have moved the case on. Show where it is now, next to the reason.
       if (err instanceof Refused && err.status === 409) await load()
+      return false
     } finally {
       setSaving(false)
     }
@@ -465,6 +479,7 @@ export function CaseDialog({
             {c.idCard && <IdCardView card={c.idCard} />}
           </div>
           <div className="record-step">
+            <FamilyMatches c={c} saving={saving} run={run} />
             {c.actions.includes('place') && (
               <section aria-label="Class section" className="onboarding-section">
                 <strong>{several ? 'Branch and class section' : 'Class section'}</strong>
@@ -643,7 +658,9 @@ export function CaseDialog({
                                     ? { action: step, version, section: null }
                                     : step === 'branch'
                                       ? { action: step, version, branch: c.branch ?? '' }
-                                      : { action: step, version }
+                                      : step === 'answer_match'
+                                        ? { action: 'retry', version }
+                                        : { action: step, version }
                   await run(body)
                 }}
               >
@@ -734,9 +751,11 @@ export function CaseDialog({
                       ))}
                     {step === 'approve' && (
                       <p className="full finance-copy">
-                        {unverified.length
-                          ? `Verify first: ${unverified.map((r) => r.name).join(', ')}.`
-                          : 'If this class has an admission fee, the family is asked for it next. With no fee the student is created at once.'}
+                        {unanswered(c)
+                          ? 'Answer the questions under Family at this school first.'
+                          : unverified.length
+                            ? `Verify first: ${unverified.map((r) => r.name).join(', ')}.`
+                            : 'If this class has an admission fee, the family is asked for it next. With no fee the student is created at once.'}
                       </p>
                     )}
                     {(step === 'cancel' || step === 'reject') && (
@@ -823,7 +842,11 @@ export function CaseDialog({
                     <Copy size={14} aria-hidden /> <span>{link}</span>
                   </p>
                 )}
-                {error && <div role="alert">{error}</div>}
+                {error && (
+                  <div role="alert" ref={reveal}>
+                    {error}
+                  </div>
+                )}
                 <footer>
                   <Button type="button" variant="secondary" disabled={saving} onClick={close}>
                     Done
@@ -834,7 +857,7 @@ export function CaseDialog({
                       disabled={
                         saving ||
                         (step === 'resolve' && !openChecks.length) ||
-                        (step === 'approve' && unverified.length > 0)
+                        (step === 'approve' && (unverified.length > 0 || unanswered(c) > 0))
                       }
                     >
                       {saving ? 'Saving…' : labels[step]}
@@ -843,7 +866,11 @@ export function CaseDialog({
                 </footer>
               </Form>
             )}
-            {error && !steps.length && <div role="alert">{error}</div>}
+            {error && !steps.length && (
+              <div role="alert" ref={reveal}>
+                {error}
+              </div>
+            )}
           </div>
           <div>
             {(c.payments.length > 0 || c.messages.length > 0) && (

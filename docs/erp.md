@@ -7,7 +7,8 @@ Open **ERP → Students** as Admin or ERP Admin. Select a student's name. The pe
 1. Use **Edit student details** to correct the student's name or birth date. The roster, fees and learning views use the ERP name. Charges, receipts, course progress and placements remain attached to the same enrolment.
    **Admission form and documents** opens the admission case with the papers the family uploaded. It shows for students who came through online admission, to people who may open that case.
 2. Review the guardian imported at admission. Each imported relationship starts **Pending**. Use **Add guardian** for a different person.
-3. For siblings, open the other child, choose **Link existing guardian**, search for the guardian by name, mobile number or the brother or sister, and enter the relationship. Check the person's identity before verifying. Each admission gets its own initial contact even when names or numbers match. Review any redundant link and revoke it if appropriate.
+3. For siblings, open the other child, choose **Link existing guardian**, search for the guardian by name, mobile number or the brother or sister, and enter the relationship. Check the person's identity before verifying. Children admitted through an [admission case](admission-onboarding.md#the-same-child-and-the-same-parent) join the parent the school already knows. **Brothers and sisters** on the record lists the children who share a guardian.
+   Older records can hold one parent several times. **Repeated parents** on the Students page, for administrators, lists those with the same mobile number and a matching name. **Join** puts all their children under one record and keeps one sign-in. This cannot be undone.
 4. Changes to shared contact details apply to every linked child. Verification applies only to the selected child's relationship. A changed relationship needs fresh verification. A revoked relationship can return to pending review. History is retained.
 
 Verification records an administrator's decision in the demo. It grants no login, pickup authority, payment access or communication consent. The demo has no identity-proofing service. Use fictional details only.
@@ -108,7 +109,7 @@ Keep each iteration independently testable. Update this registry when a workflow
 
 ## Next migration plan
 
-1. Applications now show possible earlier records for review (migration 022). Next: readmit a returning student under the same permanent student ID with a new enrolment.
+1. Done in migration 072: a child who left is readmitted under the same student record. See [admission onboarding](admission-onboarding.md#the-same-child-and-the-same-parent).
 2. Guardian accounts, password and mobile-code sign-in are in place for the demo. Turn the demo selector off, configure a live SMS sender and serve over HTTPS before real families use it.
 3. Add academic periods and bind each annual enrolment to a period. Resolve pending records before enforcing the new constraint. Preserve existing placement events, invoice IDs and course progress. A returning student reuses the student key and receives a new enrolment.
 4. Move the existing nominal invoice behind a school billing policy. Use one billable source key per enrolment, charge and installment. Replaying a source event must return the same invoice. Reconcile the before-and-after school totals before enabling the policy.

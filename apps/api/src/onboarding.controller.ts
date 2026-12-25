@@ -20,6 +20,7 @@ import {
   familyCase,
   familyPayment,
   finishActivation,
+  lookUpFamily,
   hashPassword,
   identityMode,
   onboardingCase,
@@ -65,6 +66,13 @@ export class OnboardingController {
     @Body() body: unknown,
   ) {
     return run(auth, (tx) => admitWalkIn(tx, body))
+  }
+  // Whose mobile number this is, while staff type it. Sent in the body, so no number is in a log.
+  @Post('families/find') @HttpCode(200) family(
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => lookUpFamily(tx, body))
   }
   @Get('onboarding-settings') settings(@Headers('authorization') auth: string) {
     return run(auth, onboardingSettings)

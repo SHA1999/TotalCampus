@@ -17,6 +17,7 @@ import {
 } from '@campus/contracts'
 import { create, edit } from './admissions'
 import { winLead } from './onboarding/staff'
+import { chooseParent } from './onboarding/matches'
 import { denied, invalid, member, missing, Problem } from './base'
 import { checkPublicBranch, publicBranches } from './branches'
 import { conflict } from './conflict'
@@ -360,6 +361,8 @@ export type Admission = {
   note: string
   source?: 'Website' | 'Walk-in'
   branchId?: string
+  // The parent record the child joins, when the school already has this parent.
+  knownParent?: string | null
 }
 // The existing admission flow: an enquiry moved to Admitted creates the enrolment, the
 // student and guardian records.
@@ -393,7 +396,8 @@ export async function admitFamily(tx: Tx, f: Admission) {
     await tx.execute(sql`SELECT e.version,e.source,e.profile,e.note,c.email,c.revision
       FROM campus.enquiries e JOIN campus.contacts c ON (c.school_id,c.lead)=(e.school_id,e.id) WHERE e.id=${f.id}`)
   ).rows
-  if (existing)
+  if (existing) {
+    await chooseParent(tx, f.id, f.knownParent)
     await edit(
       tx,
       f.id,
@@ -409,8 +413,8 @@ export async function admitFamily(tx: Tx, f: Admission) {
       },
       true,
     )
-  else {
-    await create(tx, { ...lead, id: f.id })
+  } else {
+    await create(tx, { ...lead, id: f.id, knownParent: f.knownParent })
     await edit(tx, f.id, { ...lead, stage: 'Admitted', version: 1 }, true)
   }
   const [student] = (

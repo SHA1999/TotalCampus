@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Clock3, Check } from 'lucide-react'
 import {
   classOptions,
@@ -14,11 +14,13 @@ import {
   type Edit,
   type Draft,
   type LeadEvent,
+  type KnownParent,
 } from '@campus/contracts'
 import { Button, Checkbox, Dialog, Select, Form, DatePicker } from '@campus/ui'
 import { Refused, request } from '@campus/api-client'
 import { day, pretty } from '../../lib/format'
 import { mergeEdit } from './mergeEdit'
+import { KnownFamily } from '../families/KnownFamily'
 import { branchOptions, useBranches } from '../branches/Branches'
 import { useWorkspace } from '../../layouts/workspace'
 
@@ -54,6 +56,13 @@ export function Editor({
   const branches = useBranches()
   const [key] = useState(() => entry?.id || crypto.randomUUID())
   const [phone, setPhone] = useState(entry?.phone ?? '')
+  const [student, setStudent] = useState(entry?.student ?? '')
+  const [parent, setParent] = useState<KnownParent | null>(null)
+  const guardian = useRef<HTMLInputElement>(null)
+  const chooseParent = useCallback((p: KnownParent | null) => {
+    setParent(p)
+    if (p && guardian.current) guardian.current.value = p.name
+  }, [])
   const [stage, setStage] = useState<Stage>(entry?.stage || 'New')
   const [saving, setSaving] = useState(false),
     [error, setError] = useState('')
@@ -192,6 +201,7 @@ export function Editor({
                 checkTwin: !duplicate,
                 grade: Number(details.grade),
                 id: key,
+                knownParent: parent?.id ?? null,
                 contact: {
                   opted: !!field('phone') && form.has('opted'),
                   consent: !!field('phone') && form.has('consent'),
@@ -241,6 +251,15 @@ export function Editor({
                 onChange={(ev) => setPhone(ev.target.value)}
               />
             </label>
+            {!entry && (
+              <KnownFamily
+                phone={phone}
+                student={student}
+                token={token}
+                chosen={parent}
+                choose={chooseParent}
+              />
+            )}
             <strong className="full">Student</strong>
             <label>
               <Required>Student name</Required>
@@ -249,7 +268,8 @@ export function Editor({
                 required
                 minLength={2}
                 maxLength={80}
-                defaultValue={entry?.student}
+                value={student}
+                onChange={(ev) => setStudent(ev.target.value)}
                 placeholder="Full name"
               />
             </label>
@@ -319,6 +339,7 @@ export function Editor({
             <label>
               <Required>Guardian name</Required>
               <input
+                ref={guardian}
                 required
                 minLength={2}
                 maxLength={80}

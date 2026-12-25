@@ -144,10 +144,13 @@ export async function verifyLink(tx: Tx, school: string, input: unknown) {
     return { wrong: true as const }
   }
   await opened(tx, c)
+  // A code that staff read out proves the family, but not whose phone it is.
+  const sent = await canSendCode(tx, school)
+  if (sent) await tx.execute(sql`UPDATE campus.onboardings SET phone_proved=phone WHERE id=${c.id}`)
   await familyNote(
     tx,
     c.id,
-    (await canSendCode(tx, school))
+    sent
       ? 'Family confirmed the mobile number and opened the form'
       : 'Family opened the form with the code from the school',
   )

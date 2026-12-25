@@ -20,6 +20,7 @@ export {
   finishActivation,
 } from './family'
 export { useKycProvider } from './checks'
+export { lookUpFamily } from './matches'
 export { applyRetention, deliverOnboardingMessages, waitingMessages }
 
 const retained = new Map<string, number>()

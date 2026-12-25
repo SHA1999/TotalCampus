@@ -1,10 +1,11 @@
 'use client'
-import { useState } from 'react'
-import { classOptions } from '@campus/contracts'
+import { useCallback, useRef, useState } from 'react'
+import { classOptions, type KnownParent } from '@campus/contracts'
 import { Button, Dialog, Form, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { academicLabel } from '@campus/workspace/lib/format'
 import { branchOptions, useBranches } from '@campus/workspace/features/branches/Branches'
+import { KnownFamily } from '@campus/workspace/features/families/KnownFamily'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 
 // A family at the admissions desk. Staff enter who they are, and the case opens straight away;
@@ -26,6 +27,14 @@ export function WalkInDialog({
   const [error, setError] = useState('')
   // One ID per family, so a retry after a lost answer does not open a second case.
   const [id] = useState(() => crypto.randomUUID())
+  const [phone, setPhone] = useState('')
+  const [student, setStudent] = useState('')
+  const [parent, setParent] = useState<KnownParent | null>(null)
+  const guardian = useRef<HTMLInputElement>(null)
+  const choose = useCallback((p: KnownParent | null) => {
+    setParent(p)
+    if (p && guardian.current) guardian.current.value = p.name
+  }, [])
   return (
     <Dialog title="Admit a walk-in family" close={() => !saving && close()}>
       <Form
@@ -49,6 +58,7 @@ export function WalkInDialog({
                 grade: Number(field('grade')),
                 year: Number(field('year')),
                 branch: field('branch') || null,
+                knownParent: parent?.id ?? null,
               },
             )
             opened(result.id, result.existing)
@@ -67,7 +77,15 @@ export function WalkInDialog({
             </p>
             <label>
               Student name
-              <input name="student" required minLength={2} maxLength={80} autoComplete="off" />
+              <input
+                name="student"
+                required
+                minLength={2}
+                maxLength={80}
+                autoComplete="off"
+                value={student}
+                onChange={(ev) => setStudent(ev.target.value)}
+              />
             </label>
             <label>
               Class
@@ -84,7 +102,14 @@ export function WalkInDialog({
             </label>
             <label>
               Parent or guardian
-              <input name="guardian" required minLength={2} maxLength={80} autoComplete="off" />
+              <input
+                ref={guardian}
+                name="guardian"
+                required
+                minLength={2}
+                maxLength={80}
+                autoComplete="off"
+              />
             </label>
             <label>
               Mobile number
@@ -96,8 +121,17 @@ export function WalkInDialog({
                 maxLength={10}
                 data-pattern-message="Enter a 10-digit mobile number that starts with 6, 7, 8 or 9."
                 autoComplete="off"
+                value={phone}
+                onChange={(ev) => setPhone(ev.target.value)}
               />
             </label>
+            <KnownFamily
+              phone={phone}
+              student={student}
+              token={token}
+              chosen={parent}
+              choose={choose}
+            />
             {open.length > 1 && (
               <label className="full">
                 Branch

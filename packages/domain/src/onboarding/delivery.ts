@@ -253,6 +253,9 @@ export async function applyRetention(db: DB, school: string) {
       FROM campus.onboardings o WHERE (o.school_id,o.id)=(d.school_id,d.onboarding_id) AND d.purged IS NULL
         AND ((o.state IN ('Cancelled','Rejected') AND o.updated<now()-make_interval(days=>${s.retentionDays}))
           OR (o.state='Completed' AND o.completed<now()-make_interval(days=>${s.documentRetentionDays})))`)
+    await tx.execute(sql`DELETE FROM campus.onboarding_matches m USING campus.onboardings o
+      WHERE (o.school_id,o.id)=(m.school_id,m.onboarding_id) AND o.state IN ('Cancelled','Rejected') AND o.submitted IS NULL
+        AND o.ended LIKE '%personal data removed%'`)
     return cleared.rowCount ?? 0
   })
 }
