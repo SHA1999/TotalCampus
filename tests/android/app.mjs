@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { addLearningDemo, logins } from '../../tools/learning-demo.mjs'
 import { origin, password, startCampus } from '../e2e/harness.mjs'
-import { adb, back, gone, quiet, see, shot, tap, tapMenu, type } from './phone.mjs'
+import { adb, back, find, gone, quiet, see, shot, tap, tapMenu, type } from './phone.mjs'
 
 const pkg = 'app.campusweave.family'
 const apk = 'apps/mobile/android/app/build/outputs/apk/release/app-release.apk'
@@ -97,6 +97,8 @@ try {
   step('Ignores a sign-in that it did not start')
 
   await tap(/^Profile/)
+  await see('Menu')
+  await find('Sign out')
   await tap('Sign out')
   await see('Username')
   await signIn(logins.student)
@@ -132,6 +134,8 @@ try {
   await tapMenu('Home')
   await home('Tanvi')
   await tap(/^Profile/)
+  await see('Menu')
+  await find('Sign out')
   await tap('Sign out')
   await see('Username')
   for (const name of ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'POST_NOTIFICATIONS'])

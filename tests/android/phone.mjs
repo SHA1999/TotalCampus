@@ -77,15 +77,23 @@ export async function gone(wanted, seconds = 20) {
 const [, width, height] = adb('shell', 'wm', 'size')
   .match(/(\d+)x(\d+)/)
   .map(Number)
+const scroll = async () => {
+  const middle = String(width / 2)
+  adb('shell', 'input', 'swipe', middle, height * 0.6, middle, height * 0.35, '400')
+  await delay(700)
+}
+// Moves down a long page until something is on the screen.
+export async function find(wanted) {
+  for (let turn = 0; turn < 8 && !read().some((x) => fits(x, wanted)); turn++) await scroll()
+  return see(wanted, { seconds: 10 })
+}
 // Taps something. Scrolls first when it lies under the menu at the bottom.
 export async function tap(wanted, options) {
   for (let turn = 0; ; turn++) {
     const { x, y } = await see(wanted, options)
     const menu = read().find((node) => fits(node, 'Main'))
     if (!menu || y < menu.top || turn === 4) return void adb('shell', 'input', 'tap', x, y)
-    const middle = String(width / 2)
-    adb('shell', 'input', 'swipe', middle, height * 0.6, middle, height * 0.35, '400')
-    await delay(700)
+    await scroll()
   }
 }
 // Taps an item of the menu itself. The dump also lists the menu's green copy, which has no labels.
