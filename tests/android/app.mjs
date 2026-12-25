@@ -42,6 +42,8 @@ try {
   await picture('01-school-code')
   await type('School code', 'maple')
   adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
+  // A slow emulator can miss this key too. Then the button does the same.
+  await see(/cannot be reached/, { seconds: 15 }).catch(() => tap('Continue'))
   await see(/cannot be reached/)
   plug()
   await tap('Continue')
