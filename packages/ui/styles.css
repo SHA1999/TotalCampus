@@ -290,9 +290,12 @@ svg {
 .modal {
   position: fixed;
   z-index: 51;
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
+  /* Centred by its margins. Moved there by a transform, it can land between two pixels, and a line of
+     the form then shows past the title on a scaled screen. */
+  inset: 0;
+  margin: auto;
   width: min(550px, calc(100% - 24px));
+  height: fit-content;
   max-height: 92dvh;
   overflow: auto;
   overscroll-behavior: contain;
@@ -324,8 +327,6 @@ svg {
   top: 0;
   z-index: 3;
   background: var(--surface);
-  /* A dialog can sit on half a pixel, which would let a line of the form show past the bar. */
-  box-shadow: 0 -2px 0 var(--surface);
 }
 /* In a dialog every message sits just above the buttons, and both stay in view while the form scrolls. */
 .modal {
@@ -344,7 +345,6 @@ svg {
   z-index: 2;
   order: 2;
   background: var(--surface);
-  box-shadow: 0 2px 0 var(--surface);
 }
 .modal [role='alert'] {
   margin: 12px 24px;
@@ -444,9 +444,8 @@ svg {
   }
   /* A large dialog is a page of work, so a phone gives it the whole screen. */
   .modal.large {
-    inset: 0;
-    transform: none;
     width: 100%;
+    height: auto;
     max-height: none;
     border: 0;
     border-radius: 0;
