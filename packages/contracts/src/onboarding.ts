@@ -280,6 +280,8 @@ export type OnboardingRow = {
   feeNet: number | null
   // The family has not had the link yet: nothing was delivered, copied by staff or opened.
   linkPending: boolean
+  // The form is open, and the case is about to move on to Filling in.
+  opening: boolean
   // Required documents the family has not sent, or has to send again.
   missingDocuments: string[]
   // Documents sent and not yet decided by staff or by an automatic check.
@@ -314,6 +316,8 @@ export type OnboardingDashboard = {
   canConfigure: boolean
   // Connectors the school has for sending links. With none, staff copy links and send them themselves.
   channels: ('Email' | 'SMS' | 'WhatsApp')[]
+  // Whether the school asks families for any document.
+  asksDocuments: boolean
   // The academic years a walk-in family can join, and the one the school admits for.
   years: number[]
   year: number

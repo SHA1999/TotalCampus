@@ -46,7 +46,8 @@ export function Editor({
   inbox?: () => void
   entry?: Enquiry
   token: string
-  close: () => void
+  // stale: someone else saved the lead meanwhile, so what is on the page behind is old.
+  close: (stale?: boolean) => void
   done: (msg: string) => void
 }) {
   const { data } = useWorkspace()
@@ -84,7 +85,7 @@ export function Editor({
           : 'New lead'
       }
       close={() => {
-        if (!saving) close()
+        if (!saving) close(!!latest)
       }}
     >
       <Form
@@ -493,7 +494,12 @@ export function Editor({
               Open inbox
             </button>
           )}
-          <Button type="button" variant="secondary" onClick={close} disabled={saving}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => close(!!latest)}
+            disabled={saving}
+          >
             {locked ? 'Close' : 'Cancel'}
           </Button>
           {!locked && (

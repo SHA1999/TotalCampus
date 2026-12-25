@@ -91,6 +91,8 @@ export type Enquiry = Edit & {
   id: string
   created: string
   updated: string
+  // The deal is won, and the admission case is making the student.
+  won?: boolean
   // Set when an ad or a tracked link brought the lead in.
   utmSource?: string
   utmMedium?: string

@@ -254,7 +254,7 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
             edit={write && (!admitted || data.permissions.manageAcademics)}
           />
           <h1>{e.student}</h1>
-          <StageBadge stage={e.stage} />
+          <StageBadge stage={e.stage} won={pending} />
         </div>
         <div className="lead-actions">
           {write && !admitted && (
@@ -458,7 +458,10 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
         <Editor
           entry={editing}
           token={token}
-          close={() => setEditing(undefined)}
+          close={(stale) => {
+            setEditing(undefined)
+            if (stale) void refresh()
+          }}
           done={async () => {
             await refresh()
             setEditing(undefined)

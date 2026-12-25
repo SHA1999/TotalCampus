@@ -579,7 +579,7 @@ async function billAdmission(tx: Tx, c: CaseRow, studentId: string, annual: stri
   })
   const [bill] = (
     await tx.execute(sql`SELECT b.id,v.voucher FROM campus.fee_bills b
-      JOIN LATERAL (SELECT e.series||'/'||e.year||'/'||lpad(e.number::text,4,'0') AS voucher FROM campus.journal_entries e
+      JOIN LATERAL (SELECT e.voucher FROM campus.journal_entries e
         WHERE (e.school_id,e.id)=(b.school_id,b.entry_id)) v ON true
       WHERE b.enrolment_id=${annual} AND b.plan_id=${q.planId} AND b.cancel_entry IS NULL ORDER BY b.issued DESC LIMIT 1`)
   ).rows
@@ -601,7 +601,7 @@ async function billAdmission(tx: Tx, c: CaseRow, studentId: string, annual: stri
     (
       await tx.execute(sql`SELECT coalesce(o.gateway_payment,r.reference) AS gateway_payment,r.method,r.id AS receipt,
         r.advance::float8,r.advance_applied::float8,r.advance_refunded::float8,
-        e.series||'/'||e.year||'/'||lpad(e.number::text,4,'0') AS voucher
+        e.voucher
       FROM campus.fee_receipts r
       JOIN campus.journal_entries e ON (e.school_id,e.id)=(r.school_id,r.entry_id)
       LEFT JOIN campus.payment_orders o ON (o.school_id,o.receipt_id)=(r.school_id,r.id)

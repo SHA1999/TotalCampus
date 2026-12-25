@@ -388,6 +388,16 @@ export function CaseDialog({
               </section>
             )}
 
+            {!c.requirements.length && ['Invited', 'Collecting', 'Review'].includes(c.state) && (
+              <section aria-label="Documents" className="onboarding-section">
+                <strong>Documents</strong>
+                <p className="finance-copy">
+                  The school asks for no documents for this class. An administrator can add them in
+                  Onboarding settings.
+                </p>
+              </section>
+            )}
+
             {c.checks.length > 0 && (
               <section aria-label="Checks" className="onboarding-section">
                 <strong>Checks, round {c.round}</strong>

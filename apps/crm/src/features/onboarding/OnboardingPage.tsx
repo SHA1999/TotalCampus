@@ -191,6 +191,12 @@ export function OnboardingPage() {
           office from the case.
         </p>
       )}
+      {!data.asksDocuments && data.canConfigure && (
+        <p role="status" className="onboarding-warning onboarding-banner">
+          Families are not asked for any documents yet. Add the ones the school needs, such as a
+          birth certificate, in Onboarding settings.
+        </p>
+      )}
       {data.wonWithoutCase.length > 0 && (
         <section className="panel onboarding-waiting" aria-label="Won deals without onboarding">
           <strong>Won deals without onboarding</strong>

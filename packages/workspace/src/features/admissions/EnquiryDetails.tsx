@@ -13,7 +13,15 @@ import {
 } from 'lucide-react'
 import { day, pretty } from '../../lib/format'
 
-export function StageBadge({ stage }: { stage: Stage }) {
+// A won lead keeps its stage until the student is admitted, but it reads as won from the start.
+export function StageBadge({ stage, won }: { stage: Stage; won?: boolean }) {
+  if (won && stage !== 'Admitted' && stage !== 'Lost')
+    return (
+      <span className="badge s4">
+        <i />
+        Won
+      </span>
+    )
   return (
     <span className={'badge s' + stages.indexOf(stage)}>
       <i />

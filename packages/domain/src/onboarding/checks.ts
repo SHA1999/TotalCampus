@@ -69,7 +69,13 @@ export async function runChecks(tx: Tx, c: CaseRow, school: string) {
           result: 'Fail',
           detail: 'Missing: ' + missing.map((r) => r.name).join(', '),
         }
-      : { kind: 'Completeness', result: 'Pass', detail: 'Every required document is present.' },
+      : {
+          kind: 'Completeness',
+          result: 'Pass',
+          detail: requirements.some((r) => r.mandatory)
+            ? 'Every required document is present.'
+            : 'The school asks for no required documents for this class.',
+        },
   )
 
   for (const r of requirements) {
@@ -151,7 +157,7 @@ export async function runChecks(tx: Tx, c: CaseRow, school: string) {
   ).rows
   const issues: string[] = []
   if (lead && !same(lead.student, data.student.name))
-    issues.push('the child’s name differs from the CRM lead')
+    issues.push('the child’s name differs from the name the school already has')
   const birth = lead?.applied || lead?.birth
   if (birth && birth !== data.student.birthDate)
     issues.push('the birth date differs from what the family gave earlier')
@@ -160,7 +166,7 @@ export async function runChecks(tx: Tx, c: CaseRow, school: string) {
   results.push(
     issues.length
       ? { kind: 'Consistency', result: 'Review', detail: 'Check: ' + issues.join('; ') + '.' }
-      : { kind: 'Consistency', result: 'Pass', detail: 'Matches the CRM lead.' },
+      : { kind: 'Consistency', result: 'Pass', detail: 'Matches what the school already has.' },
   )
 
   // Possible duplicate students. Nothing is merged automatically.

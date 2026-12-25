@@ -42,7 +42,7 @@ export function Inbox(
               {recent.has(e.id) ? (
                 <small>{recent.get(e.id)?.body || recent.get(e.id)?.channel}</small>
               ) : (
-                <StageBadge stage={e.stage} />
+                <StageBadge stage={e.stage} won={e.won} />
               )}
             </span>
           </button>

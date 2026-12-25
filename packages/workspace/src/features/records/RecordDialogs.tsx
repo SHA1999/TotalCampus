@@ -7,7 +7,7 @@ const Editor = dynamic(() => import('../admissions/EnquiryEditor').then((m) => m
   loading: LoadingOverlay,
 })
 export function RecordDialogs({ model }: { model: RecordsModel }) {
-  const { write, setEditing, editing, openInbox, token, done, notice } = model
+  const { write, setEditing, editing, openInbox, token, done, notice, reload } = model
   return (
     <>
       {editing && (
@@ -24,7 +24,10 @@ export function RecordDialogs({ model }: { model: RecordsModel }) {
           }
           entry={editing === 'new' ? undefined : editing}
           token={token}
-          close={() => setEditing(null)}
+          close={(stale) => {
+            setEditing(null)
+            if (stale) reload()
+          }}
           done={done}
         />
       )}

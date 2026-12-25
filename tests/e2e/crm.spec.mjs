@@ -100,6 +100,8 @@ export default function crmUseCases(useCase) {
     await press('Win')
     await press('Mark as won')
     await page.getByText(/^Won\. The admission case/).waitFor()
+    // The lead reads as won while its case makes the student.
+    await page.locator('.lead-title').getByText('Won', { exact: true }).waitFor()
     await press('Open admission case')
     await dialog.getByText(lead.student).first().waitFor({ timeout: 20_000 })
     await dialog
@@ -891,8 +893,23 @@ export default function crmUseCases(useCase) {
     await two.press('Save changes')
     await two.alert('Someone else also changed')
     assert.equal(await label(two.dialog, 'City').inputValue(), 'Nashik')
+    // Cancel keeps the other person's change, and the page behind shows it.
+    await two.press('Cancel')
+    await two.closed()
+    await two.page.locator('.lead-links').getByText('Mumbai').waitFor()
+    await two.press('Edit lead')
+    assert.equal(await label(two.dialog, 'City').inputValue(), 'Mumbai')
+    // Saving again uses their own.
+    await one.press('Edit lead')
+    await label(one.dialog, 'City').fill('Thane')
+    await one.press('Save changes')
+    await one.closed()
+    await label(two.dialog, 'City').fill('Nashik')
+    await two.press('Save changes')
+    await two.alert('Someone else also changed')
     await two.press('Save changes')
     await two.closed()
+    await two.page.locator('.lead-links').getByText('Nashik').waitFor()
   })
 
   useCase('CRM-34', 'Close a lead by losing its deal, and reopen it', async ({ openTab }) => {

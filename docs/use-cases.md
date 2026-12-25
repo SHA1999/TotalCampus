@@ -230,7 +230,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### CRM-33 Edit the same lead from two desks
 
 **Who:** Two admissions counsellors. **Where:** CRM → **Leads** → the lead → **Edit lead**.
-**Example:** Both open Dev Rao's lead. One adds the city and the other the relationship, and both changes are kept. When both change the city, the second counsellor is told, keeps what they typed, and saves again to use it.
+**Example:** Both open Dev Rao's lead. One adds the city and the other the relationship, and both changes are kept. When both change the city, the second counsellor is told, keeps what they typed, and saves again to use it. **Cancel** keeps the first counsellor's change, and the page behind shows it.
 
 ### CRM-34 Close a lead by losing its deal, and reopen it
 

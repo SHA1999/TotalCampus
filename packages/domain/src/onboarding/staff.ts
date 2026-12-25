@@ -73,6 +73,7 @@ const rowColumns = sql`o.origin,o.id,o.reference,o.student,o.guardian,o.grade,o.
   (o.state IN ('Invited','Collecting','Corrections','AwaitingPayment') AND o.opened IS NULL AND o.link_shared IS NULL
     AND NOT EXISTS(SELECT FROM campus.lead_messages m WHERE (m.school_id,m.onboarding_id)=(o.school_id,o.id)
       AND m.purpose='Invitation' AND m.status IN ('Sent','Delivered','Sent by hand'))) AS "linkPending",
+  (o.state='Invited' AND o.opened IS NOT NULL) AS opening,
   (SELECT coalesce(jsonb_agg(q.name ORDER BY q.position,lower(q.name)),'[]') FROM campus.document_requirements q
     WHERE q.school_id=o.school_id AND q.active AND q.mandatory AND (q.year IS NULL OR q.year=o.year)
       AND (cardinality(q.grades)=0 OR o.grade=ANY(q.grades)) AND (q.admission_type IS NULL OR q.admission_type=o.admission_type)
@@ -107,6 +108,7 @@ export async function onboardingDashboard(tx: Tx): Promise<OnboardingDashboard> 
     await tx.execute(sql`SELECT (SELECT count(*)::int FROM campus.enquiries e WHERE EXISTS(SELECT FROM campus.deals d
           WHERE (d.school_id,d.lead)=(e.school_id,e.id) AND d.stage='Won')
         OR EXISTS(SELECT FROM campus.onboardings o WHERE (o.school_id,o.lead_id)=(e.school_id,e.id))) AS won,
+      EXISTS(SELECT FROM campus.document_requirements WHERE active) AS documents,
       (SELECT count(*)::int FROM campus.workflow_tasks t JOIN campus.workflow_instances i ON (i.school_id,i.id)=(t.school_id,t.instance_id)
         WHERE i.workflow=${onboardingWorkflow} AND t.status='Open') AS tasks`)
   ).rows
@@ -154,6 +156,7 @@ export async function onboardingDashboard(tx: Tx): Promise<OnboardingDashboard> 
     canManage: r.manager,
     canConfigure: r.admin,
     channels: await connectedChannels(tx),
+    asksDocuments: Boolean(extra.documents),
     years: [...new Set([now, now + 1, year])].sort(),
     year,
     wonWithoutCase,
@@ -347,9 +350,8 @@ export async function admitWalkIn(tx: Tx, input: unknown) {
     return { id: lead, existing: true }
   }
   // Somebody who works at one branch does not see the family's lead at another.
-  const [{ limited }] = (
-    await tx.execute(sql`SELECT campus.my_branches() IS NOT NULL AS limited`)
-  ).rows
+  const [{ limited }] = (await tx.execute(sql`SELECT campus.my_branches() IS NOT NULL AS limited`))
+    .rows
   const elsewhere = limited ? await findTwin(tx, w) : undefined
   if (elsewhere)
     throw new Problem(

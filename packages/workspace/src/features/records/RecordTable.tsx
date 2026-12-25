@@ -77,7 +77,7 @@ export function RecordTable({ model, selection }: { model: RecordsModel; selecti
                 <Source source={e.source} />
               </td>
               <td>
-                <StageBadge stage={e.stage} />
+                <StageBadge stage={e.stage} won={e.won} />
               </td>
               <td>
                 <DateText entry={e} />

@@ -17,7 +17,7 @@ const tones: Record<OnboardingRow['state'], string> = {
 export function StateBadge({
   row,
 }: {
-  row: Pick<OnboardingRow, 'state' | 'status' | 'escalated' | 'linkPending' | 'origin'>
+  row: Pick<OnboardingRow, 'state' | 'status' | 'escalated' | 'linkPending' | 'opening' | 'origin'>
 }) {
   return (
     <span className="onboarding-badges">
@@ -27,7 +27,7 @@ export function StateBadge({
           ? row.origin === 'Desk'
             ? 'Opened at the desk'
             : 'Link not sent yet'
-          : onboardingStateLabels[row.state]}
+          : onboardingStateLabels[row.opening ? 'Collecting' : row.state]}
       </span>
       {row.status === 'Failed' && <span className="badge s3">Step failed</span>}
       {row.status === 'Paused' && <span className="badge s2">Paused</span>}

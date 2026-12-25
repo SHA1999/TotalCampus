@@ -514,7 +514,7 @@ export default function onboardingUseCases(useCase) {
       await step(one, 'Open this admission again')
       await one.dialog.getByText('Opened again').waitFor({ timeout: 20_000 })
       await two.press('Refresh data')
-      await two.page.locator('.lead-title').getByText('Applied', { exact: true }).waitFor()
+      await two.page.locator('.lead-title').getByText('Won', { exact: true }).waitFor()
       // The number was typed wrong. Correcting the lead corrects the case.
       await two.press('Edit lead')
       await two.dialog.getByLabel('Phone number').fill('9833300102')

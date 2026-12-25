@@ -57,6 +57,9 @@ export function useRecords(section: LeadSection) {
   function done(message: string) {
     setEditing(null)
     setNotice(message)
+    reload()
+  }
+  const reload = () => {
     reset()
     void load()
   }
@@ -142,6 +145,7 @@ export function useRecords(section: LeadSection) {
     busy,
     setEditing,
     reset,
+    reload,
     stage,
     setStage,
     q,
