@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { addFamilyDemo, logins } from '../../tools/learning-demo.mjs'
 import { origin, password } from './harness.mjs'
 
@@ -165,7 +166,6 @@ export default function childrenUseCases(useCase) {
 
   useCase('FAM-08', 'Choose which news reaches the phone', async ({ openTab }) => {
     const office = await openTab()
-    await office.signIn('staff-maple')
     await office.app('ERP')
     await office.open('Notifications')
     await office.press('Edit Absence by Phone')
@@ -190,5 +190,146 @@ export default function childrenUseCases(useCase) {
     await press('Choose how you hear from school')
     await sheet.getByRole('button', { name: 'Phone', exact: true }).click()
     assert.equal(await near.isChecked(), false)
+  })
+
+  useCase('FAM-09', 'Invite the other parent', async ({ openTab }) => {
+    const office = await openTab()
+    await office.app('ERP')
+    await office.open('Students')
+    await office.page
+      .getByPlaceholder(/Search/)
+      .first()
+      .fill('Rohan Iyer')
+    await office.press('Open student record for Rohan Iyer')
+    const { dialog } = office
+    await office.press('Add guardian')
+    await dialog.getByLabel('Guardian name').fill('Mahesh Iyer')
+    await dialog.getByLabel('Mobile number').fill('9811100077')
+    await dialog.getByLabel('Relationship').fill('Father')
+    await office.press('Add guardian')
+    const father = dialog.getByRole('article', { name: 'Guardian Mahesh Iyer' })
+    await father.getByRole('button', { name: 'Verify guardian' }).click()
+    await father.getByRole('button', { name: 'Invite parent' }).click()
+    await dialog.getByText('Invitation ready. Send it to Mahesh Iyer.').waitFor()
+    const whatsapp = father.getByRole('link', { name: 'Open WhatsApp' })
+    const message = new URL(await whatsapp.getAttribute('href'))
+    assert.equal(message.pathname, '/919811100077')
+    const words = message.searchParams.get('text')
+    assert.match(words, /^Dear Mahesh Iyer, Maple Grove School has made a sign-in for you/)
+    const link = new URL(words.match(/https?:\S+/)[0])
+    const login = await father.getByText(/^parent-\d{6}$/).innerText()
+    await office.page.setViewportSize({ width: 390, height: 844 })
+    await office.fits('Invitation')
+
+    const { page, press } = await openTab({ width: 390, height: 844 })
+    await page.goto(origin + link.pathname + link.search)
+    await page.getByLabel('New password').fill(password)
+    await page.getByLabel('Type it again').fill(password)
+    await press('Activate')
+    await page.getByText('The sign-in is ready.').waitFor()
+    await page.goto(origin + '/m')
+    await page.getByLabel('School code').fill('maple')
+    await press('Continue')
+    await page.getByLabel('Username').fill(login)
+    await page.getByLabel('Password').fill(password)
+    await press('Sign in')
+    await page.getByRole('heading', { name: 'Hello Mahesh' }).waitFor()
+    // The link is gone from the record once he has a password.
+    await office.press('Done')
+    await office.press('Open student record for Rohan Iyer')
+    await father.getByText(login).waitFor()
+    assert.equal(await father.getByRole('button', { name: 'New link' }).count(), 0)
+  })
+
+  useCase('FAM-10', 'Switch between my children and my work', async ({ openTab, call }) => {
+    const admin = (await call('demo', null, { school: 'maple' })).data.token
+    const person = { action: 'staff', login: 'kavyarao', name: 'Kavya Rao', active: true, password }
+    const saved = await call('crm', admin, {
+      ...person,
+      role: 'Education User',
+      additional: ['Parent'],
+    })
+    assert.equal(saved.status, 201, JSON.stringify(saved.data))
+    const { rows } = (await call('students?q=Tanvi', admin)).data
+    const record = async (body) => {
+      const change = { requestId: randomUUID(), ...body }
+      const done = await call('erp/students/' + rows[0].studentId, admin, change)
+      assert.ok([200, 201].includes(done.status), JSON.stringify(done.data))
+      return done.data.guardians.find((x) => x.name === 'Kavya Rao')
+    }
+    const relationship = 'Aunt'
+    const contact = { name: 'Kavya Rao', phone: '9811100078', email: '', relationship }
+    const { id: guardianId, linkVersion } = await record({ action: 'create', ...contact })
+    const link = { guardianId, relationship, linkVersion, status: 'Verified' }
+    await record({ action: 'relationship', ...link })
+    await record({ action: 'portal', guardianId, login: 'kavyarao', current: null })
+
+    const { page, press, fits } = await openTab({ width: 390, height: 844 })
+    await page.goto(origin + '/m')
+    await page.getByLabel('School code').fill('maple')
+    await press('Continue')
+    await page.getByLabel('Username').fill('kavyarao')
+    await page.getByLabel('Password').fill(password)
+    await press('Sign in')
+    await page.getByRole('heading', { name: 'Hello Kavya' }).waitFor()
+    const sides = page.getByRole('group', { name: 'My children or my work' }).last()
+    await fits('My children')
+    await sides.getByRole('button', { name: 'My work' }).click()
+    await page.getByRole('heading', { name: 'School buses' }).waitFor()
+    await fits('My work')
+    // The phone remembers the side.
+    await page.reload()
+    await page.getByRole('heading', { name: 'School buses' }).waitFor()
+    await sides.getByRole('button', { name: 'My children' }).click()
+    await page.getByRole('heading', { name: 'Hello Kavya' }).waitFor()
+    await page.getByRole('navigation', { name: 'Main' }).waitFor()
+  })
+
+  useCase('FAM-11', 'Keep two schools in one app', async ({ openTab, call }) => {
+    const admin = (await call('demo', null, { school: 'cedar' })).data.token
+    const person = { action: 'staff', login: 'cedarmother', name: 'Lakshmi Iyer', active: true }
+    const saved = await call('crm', admin, { ...person, password, role: 'Education User' })
+    assert.equal(saved.status, 201, JSON.stringify(saved.data))
+
+    const { page, title, press, fits, card } = await phone(openTab, 'profile')
+    await title('Lakshmi Iyer')
+    await press(/^Add another school/)
+    await title('Add another school')
+    await fits('Add another school')
+    // Going back leaves everything as it was.
+    await press('Cancel')
+    await page.getByRole('navigation', { name: 'Main' }).waitFor()
+    await page.goto(origin + '/m?view=profile')
+    await press(/^Add another school/)
+    await page.getByLabel('School code').fill('cedar')
+    await press('Continue')
+    await title('Cedar Heights School')
+    await fits('Sign in at another school')
+    // Maple Grove is still signed in.
+    await card('Signed in on this phone').getByRole('button').click()
+    await page.getByRole('navigation', { name: 'Main' }).waitFor()
+    await page.goto(origin + '/m?view=profile')
+    await card('My schools')
+      .getByRole('button', { name: /Cedar Heights School/ })
+      .click()
+    await page.getByLabel('Username').fill('cedarmother')
+    await page.getByLabel('Password').fill(password)
+    await press('Sign in')
+    await title('School buses')
+    await page.getByText('Cedar Heights School').first().waitFor()
+    await fits('Two schools')
+    await page.reload()
+    await title('School buses')
+    // No second sign-in on the way back.
+    await card('My schools')
+      .getByRole('button', { name: /Maple Grove School/ })
+      .click()
+    await page.getByRole('navigation', { name: 'Main' }).waitFor()
+    await page.goto(origin + '/m?view=profile')
+    await fits('Profile with two schools')
+    // Signing out of one opens the other.
+    await press('Sign out of Maple Grove School')
+    await title('School buses')
+    assert.equal(await page.getByText('Maple Grove School').count(), 0)
   })
 }

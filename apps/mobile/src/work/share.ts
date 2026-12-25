@@ -6,7 +6,7 @@ import { deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store'
 import * as TaskManager from 'expo-task-manager'
 import { Refused, request } from '@campus/api-client'
 import type { BusPositionCommand } from '@campus/contracts'
-import { readKept } from '../start/kept'
+import { readKept, schoolAt } from '../start/kept'
 import { defaultHome, serverNow, serverOf, use } from '../start/server'
 import { installed } from '../theme'
 
@@ -53,12 +53,13 @@ let watch: { remove: () => void } | undefined
 // Android can start this code again without the app's screens, so it finds the trip by itself.
 async function current() {
   if (trip || !background) return trip
-  const id = await getItemAsync(key).catch(() => null)
+  const [id, code] = ((await getItemAsync(key).catch(() => null)) ?? '').split(' ')
   if (!id) return
-  const { token, school, home } = await readKept()
-  if (!token || !school) return
-  if (!serverNow()) use(serverOf(school, home ?? defaultHome))
-  return (trip = { id, token })
+  const kept = await readKept()
+  const school = code ? kept.schools.find((x) => x.code === code) : schoolAt(kept)
+  if (!school?.token) return
+  if (!serverNow()) use(serverOf(school, kept.home ?? defaultHome), school.token)
+  return (trip = { id, token: school.token })
 }
 
 async function send(place: Location.LocationObject) {
@@ -123,7 +124,9 @@ export async function startSharing(id: string, token: string) {
         settings: installed && !canAskAgain,
       })
     if (background) {
-      await setItemAsync(key, id)
+      // The driver may look at another school of theirs during the trip.
+      const school = (await readKept()).schools.find((x) => x.token === token)
+      await setItemAsync(key, school ? id + ' ' + school.code : id)
       await Location.startLocationUpdatesAsync(task, {
         accuracy: Location.Accuracy.High,
         activityType: Location.ActivityType.AutomotiveNavigation,
@@ -160,7 +163,9 @@ export async function startSharing(id: string, token: string) {
   }
 }
 
-export async function stopSharing() {
+// With a sign-in, only a trip that was started with it ends. It may belong to another school.
+export async function stopSharing(token?: string) {
+  if (token && ((await current())?.token ?? token) !== token) return
   trip = undefined
   waiting = undefined
   tell({ state: 'off' })

@@ -6,7 +6,8 @@ import { color, installed } from '../theme'
 import { Heading, Round, Txt } from '../screens/basics'
 import { LogOut } from '../screens/glyphs'
 import { useStore } from '../screens/store'
-import { Header, Logo, styles } from '../screens/ui'
+import { Header, Logo, SideSwitch, styles } from '../screens/ui'
+import { SchoolsCard } from '../start/SchoolsCard'
 
 // A page for drivers and staff. They have few screens, so there is no menu.
 export function Page({
@@ -66,8 +67,12 @@ export function Page({
         <Txt size={14.5} tone={color.mint} style={{ marginTop: 5, marginRight: 96 }}>
           {sub}
         </Txt>
+        <SideSwitch />
       </Header>
-      <View style={styles.cards}>{children}</View>
+      <View style={styles.cards}>
+        {children}
+        <SchoolsCard />
+      </View>
     </ScrollView>
   )
 }

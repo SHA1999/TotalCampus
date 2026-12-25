@@ -922,6 +922,21 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 **Who:** Administrator, then parent. **Where:** ERP → **Notifications**, then `/m` → **Alerts** → **Choose how you hear from school**.
 **Example:** The office turns off the absence alert on phones, because it calls those families itself. It cannot change the words, since anyone can read a locked screen. Lakshmi sees that absences are not sent to phones, and turns off **Bus near** because she walks with the children.
 
+### FAM-09 Invite the other parent
+
+**Who:** Administrator, then parent. **Where:** ERP → **Students** → the student record → **Invite parent**.
+**Example:** Rohan's father Mahesh has no sign-in. The office adds him as a guardian, verifies him and presses **Invite parent**. It sends the message with the link from its own WhatsApp. Mahesh chooses a password and signs in to the app. He sees only the children he is linked to, and marks alerts as read for himself. **New link** ends the one before.
+
+### FAM-10 Switch between my children and my work
+
+**Who:** Member of staff who is also a parent. **Where:** `/m`.
+**Example:** Kavya Rao works at the school and looks after Tanvi. Home shows **My children** and **My work** in the green header. **My work** has the school buses, and the phone opens there the next time. She can pay Tanvi's fees online like every parent.
+
+### FAM-11 Keep two schools in one app
+
+**Who:** Parent with children at two schools. **Where:** `/m` → **Profile** → **My schools**.
+**Example:** Lakshmi presses **Add another school**, enters `CEDAR` and signs in there too. She goes back to Maple Grove without signing in again. The two are never on one page. When she signs out of Maple Grove, Cedar Heights opens.
+
 ## Online admissions and certificates
 
 ### ADM-01 Open online applications with a fee and interview slots

@@ -493,6 +493,30 @@
   border-radius: 7px;
 }
 
+.record-invite {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.record-invite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+.record-invite-actions .text-action {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .record-guardian-list {
   display: grid;
   gap: 10px;

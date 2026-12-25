@@ -3,6 +3,8 @@ import { StyleSheet, View } from 'react-native'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { academicLabel } from '@campus/workspace/lib/format'
 import { color } from '../theme'
+import { useSchools } from '../start/schools'
+import { SchoolsCard } from '../start/SchoolsCard'
 import { website } from '../start/server'
 import { Button, Heading, Note, Txt } from './basics'
 import { classOf, joined, placeOf, usePhone } from './phone'
@@ -12,6 +14,7 @@ import { Card, Icon, Initial, List, Pill, Row, Screen } from './ui'
 export function ProfileScreen() {
   const { person, child, parent, family, unread, messages, school, go, choose } = usePhone()
   const { account, signOut } = useWorkspace()
+  const several = useSchools().list.length > 1
   const [details, setDetails] = useState(false)
   return (
     <Screen
@@ -82,8 +85,9 @@ export function ProfileScreen() {
           />
         </List>
       </Card>
+      <SchoolsCard />
       <Button soft onPress={() => void signOut()}>
-        Sign out
+        {several ? 'Sign out of ' + school : 'Sign out'}
       </Button>
       {details && (
         <Sheet label="Student details" close={() => setDetails(false)}>

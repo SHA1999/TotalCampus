@@ -12,7 +12,7 @@ import {
 import { request } from '@campus/api-client'
 import { pretty } from '@campus/workspace/lib/format'
 import { TurnOnAlerts } from '../alerts/TurnOn'
-import { onTap } from '../alerts/push'
+import { useSchools } from '../start/schools'
 import { color } from '../theme'
 import { Button, Heading, Small, Txt } from './basics'
 import { usePhone } from './phone'
@@ -118,16 +118,13 @@ export function PhoneTaps({ school }: { school: string }) {
   useEffect(() => {
     latest.current = openTap
   })
-  useEffect(
-    () =>
-      onTap((tap) => {
-        // The alert may be from a school that this phone has left.
-        if (tap.school !== school) return
-        latest.current(tap)
-        void store.refresh()
-      }),
-    [school, store],
-  )
+  const { tap, taken } = useSchools()
+  useEffect(() => {
+    if (tap?.school !== school) return
+    taken()
+    latest.current(tap)
+    void store.refresh()
+  }, [tap, taken, school, store])
   return shown
 }
 

@@ -25,6 +25,7 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { hasSeveral } from '@campus/workspace/lib/child'
 import { keepChild, keptChild } from '../start/kept'
 import { useOpening } from '../start/Opening'
+import { useSchools } from '../start/schools'
 import { color, installed, menuEdge, lifted } from '../theme'
 import { startAlerts } from '../alerts/push'
 import { AlertsScreen, PhoneTaps } from './AlertsScreen'
@@ -100,6 +101,7 @@ function FamilyApp() {
     view: undefined as View | undefined,
   }))
   const { signOut } = useWorkspace()
+  const { sides } = useSchools()
   const { loaded } = useOpening()
   // The opening screen covers the app until there is something to show.
   const settled = !!error || (!!data && !data.children.length)
@@ -124,6 +126,11 @@ function FamilyApp() {
           <Button soft style={shared.wide} onPress={() => void reload()}>
             Check again
           </Button>
+          {sides && (
+            <TextButton style={{ alignSelf: 'center' }} onPress={() => sides.choose(true)}>
+              My work
+            </TextButton>
+          )}
           <TextButton style={{ alignSelf: 'center' }} onPress={() => void signOut()}>
             Sign out
           </TextButton>

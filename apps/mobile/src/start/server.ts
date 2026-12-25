@@ -12,11 +12,11 @@ export const testBuild = installed && !!extra?.testBuild
 let current = ''
 const outside = (url: string) => void openBrowserAsync(url)
 
-// Sends every later request to this server. The website always uses its own.
-export function use(server: string) {
+// Sends every later request to this server, and this sign-in only ever there. The website always uses its own.
+export function use(server: string, token?: string) {
   if (!installed) return
   current = server
-  connect(server, outside)
+  connect(server, outside, token)
 }
 
 // Opens a page of the school's website: in this tab, or in the phone's browser from the app.

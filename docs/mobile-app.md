@@ -56,6 +56,15 @@ To try it on one computer, open `/m` in two browsers: `demodriver` in one, which
 
 An account of another school is refused, also with the right password. A phone stays signed in for 30 days without use and 180 days at most. An administrator, or the person in **Security**, can end it earlier. Someone who loses access in Team access is out within five minutes.
 
+### Several schools, and work at one of them
+
+- **Profile → My schools** adds another school by its code. Each school keeps a sign-in of its own in the phone's secure storage, and one school is open at a time. Nothing is mixed on one page, because each school has its own records and can have its own server. A sign-in is only ever sent to the server it came from.
+- The directory still gets the code of a school and nothing else.
+- Signing out takes one school off the phone and opens the next one that is signed in. An alert names its school, and a tap opens that school first.
+- A school's alerts come once the person has opened it in the app and allowed them.
+- Someone who works at the school and has children there sees **My children** and **My work** at the top. The phone remembers the side for each school. A driver starts with the bus, everyone else with their children. A trip goes on while the driver looks at the other side or at another school.
+- In a browser with Keycloak there is one sign-in for the whole website, so **My schools** is not shown there.
+
 ## Try it
 
 On a computer, in a browser at phone size:
@@ -155,7 +164,7 @@ An alert opens the screen it is about, such as Fees or Attendance. An alert abou
 
 | Path                             | Holds                                                                                                                                                                      |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/start`                      | School code, sign-in, what the phone keeps, and the server in use                                                                                                          |
+| `src/start`                      | School code, sign-in, the schools on the phone, and the server in use                                                                                                      |
 | `src/screens`                    | The screens. `basics.tsx` has text, buttons and fields, `ui.tsx` cards and lists, `Sheet.tsx` the sheet, `route.ts` the way between screens and `store.ts` the loaded data |
 | `src/screens/bus`                | The map, the live bus and its words. The map itself is one page, `public/map`, which the app shows in a web view and the website in a frame                                |
 | `src/alerts`                     | Alerts on the phone: permission, the phone's address and what a tap opens. The website has a version that does nothing                                                     |

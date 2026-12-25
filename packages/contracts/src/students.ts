@@ -69,6 +69,8 @@ export const studentRecordCommand = z.discriminatedUnion('action', [
     // The sign-in shown before this change.
     current: login.nullable(),
   }),
+  // Makes a sign-in for a verified parent who has none, or a new link for one who never used theirs.
+  z.strictObject({ ...command, action: z.literal('invite'), guardianId: recordId }),
 ])
 export type StudentRecordCommand = z.infer<typeof studentRecordCommand>
 
@@ -83,6 +85,8 @@ export type GuardianRecord = {
   linkVersion: number
   studentCount: number
   login: string | null
+  /** The parent chooses a password from this link. Null once they did. */
+  invite: { link: string; ends: string } | null
 }
 
 export type StudentRecord = {

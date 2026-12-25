@@ -38,7 +38,7 @@ export function DriverApp() {
   useEffect(() => {
     if (!loaded) return
     if (trip) void startSharing(trip, token)
-    else void stopSharing()
+    else void stopSharing(token)
   }, [loaded, trip, token])
   // The trip whose map the driver has left for a moment.
   const [left, setLeft] = useState('')

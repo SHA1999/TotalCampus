@@ -9,15 +9,20 @@ let server = ''
 // Set by the phone app, where a file or web page opens outside the app.
 let outside: ((url: string) => void) | undefined
 // Told when the server no longer accepts the sign-in. The website listens for `sessionEnded` instead.
-let ended: (() => void) | undefined
-export function connect(origin: string, open: (url: string) => void) {
+let ended: ((token?: string) => void) | undefined
+// A phone can be signed in at schools with different servers. A sign-in only ever goes to its own server,
+// also when a request starts just after someone switched to another school.
+const homes = new Map<string, string>()
+export function connect(origin: string, open: (url: string) => void, token?: string) {
   server = origin
+  if (token) homes.set(token, origin)
   outside = open
 }
-export function whenEnded(listener?: () => void) {
+export function whenEnded(listener?: (token?: string) => void) {
   ended = listener
 }
-export const apiUrl = (path: string) => server + '/api/' + path
+export const apiUrl = (path: string, token?: string) =>
+  ((token && homes.get(token)) ?? server) + '/api/' + path
 export const openOutside = () => outside
 
 // A refusal by the server, so a caller can tell it from a dropped connection.
@@ -54,7 +59,7 @@ export async function request<T>(
   data?: unknown,
   method?: string,
 ): Promise<T> {
-  const response = await reach(apiUrl(url), {
+  const response = await reach(apiUrl(url, token), {
     method: method ?? (data ? 'POST' : 'GET'),
     cache: 'no-store',
     headers: {
@@ -68,7 +73,7 @@ export async function request<T>(
     const info = await response.json().catch(() => null)
     const message = info?.message || unavailable
     if (response.status === 401 || /membership is inactive/.test(message)) {
-      ended?.()
+      ended?.(token)
       globalThis.dispatchEvent?.(new Event(sessionEnded))
     }
     throw new Refused(message, response.status)
@@ -99,7 +104,7 @@ export async function upload(
   for (let at = 0, part = 0; at < file.size; at += size, part++) {
     for (let attempt = 1; ; attempt++) {
       if (signal.aborted) throw Error('Stopped')
-      const response = await fetch(apiUrl(`learning/files/${id}/parts/${part}`), {
+      const response = await fetch(apiUrl(`learning/files/${id}/parts/${part}`, token), {
         method: 'POST',
         headers: {
           ...own,
@@ -124,7 +129,7 @@ export async function upload(
 
 // Pictures travel as plain bytes, with the same session as every other request.
 async function picture(path: string, token: string, body?: Blob) {
-  const response = await reach(apiUrl(path), {
+  const response = await reach(apiUrl(path, token), {
     method: body ? 'POST' : 'GET',
     cache: 'no-store',
     headers: {

@@ -33,6 +33,7 @@ import { color, fill, installed, menuEdge, shadow } from '../theme'
 import { icons, mark, school, type IconName } from './art'
 import { Button, Heading, Note, Press, Round, Small, Txt, easeOut } from './basics'
 import { feel } from './feel'
+import { useSchools } from '../start/schools'
 import { firstName, usePhone } from './phone'
 import { Player } from './Player'
 import { useToTop, type View as Page } from './route'
@@ -158,12 +159,49 @@ function ChildSwitch({ home }: { home?: boolean }) {
       : []),
     ...family.children.map((x) => ({ id: x.id, label: firstName(x.name), name: x.name })),
   ]
-  const chosen = home && all ? null : child.id
+  return (
+    <HeaderChoice
+      label="Child"
+      options={options}
+      chosen={home && all ? null : child.id}
+      choose={(id) => choose(id, view as Page)}
+    />
+  )
+}
+
+// Someone who works at the school and has children there sees one of the two at a time.
+export function SideSwitch() {
+  const { sides } = useSchools()
+  if (!sides) return null
+  return (
+    <HeaderChoice
+      label="My children or my work"
+      options={[
+        { id: 'children', label: 'My children', name: 'My children' },
+        { id: 'work', label: 'My work', name: 'My work' },
+      ]}
+      chosen={sides.work ? 'work' : 'children'}
+      choose={(id) => sides.choose(id === 'work')}
+    />
+  )
+}
+
+function HeaderChoice<T extends string | null>({
+  label,
+  options,
+  chosen,
+  choose,
+}: {
+  label: string
+  options: { id: T; label: string; name: string }[]
+  chosen: T
+  choose: (id: T) => void
+}) {
   return (
     <ScrollView
       horizontal
       role="group"
-      aria-label="Child"
+      aria-label={label}
       showsHorizontalScrollIndicator={false}
       style={styles.switch}
       contentContainerStyle={styles.names}
@@ -178,7 +216,7 @@ function ChildSwitch({ home }: { home?: boolean }) {
             onPress={() => {
               if (on) return
               feel.choice()
-              choose(x.id, view as Page)
+              choose(x.id)
             }}
             style={[styles.name, on && { backgroundColor: color.white }]}
           >
@@ -308,6 +346,7 @@ export function Screen({
             ) : (
               sub
             )}
+            {home && <SideSwitch />}
             {perChild && <ChildSwitch home={home} />}
             {lead}
           </View>

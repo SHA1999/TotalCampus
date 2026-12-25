@@ -5,6 +5,7 @@ import type { AppSettings, SchoolEntry, SignInResult } from '@campus/contracts'
 import { Button, Field, Note, Small, TextButton, Txt } from '../screens/basics'
 import { Card, Initial, Problem, styles } from '../screens/ui'
 import { installed } from '../theme'
+import { OtherSchools } from './SchoolsCard'
 import { Welcome } from './Welcome'
 
 export function SignIn({
@@ -15,6 +16,8 @@ export function SignIn({
   begin,
   enter,
   change,
+  others,
+  openSchool,
 }: {
   school: SchoolEntry
   settings: AppSettings
@@ -24,6 +27,8 @@ export function SignIn({
   begin: () => Promise<void>
   enter: (token: string) => Promise<void>
   change: () => Promise<void>
+  others: SchoolEntry[]
+  openSchool: (code: string) => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
   const [login, setLogin] = useState('')
@@ -113,6 +118,7 @@ export function SignIn({
           </>
         )}
       </Card>
+      <OtherSchools {...{ others, openSchool }} />
       <Note style={[styles.center, { paddingHorizontal: 14 }]}>
         Forgot your password or have no username? Ask the school office.
       </Note>

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomInt, randomUUID } from 'node:crypto'
 import { sql, type Tx } from '@campus/database'
 import {
   findQuery,
@@ -10,9 +10,12 @@ import {
   type StudentDetails,
   type StudentRecord,
   type StudentRecordCommand,
+  type GuardianRecord,
 } from '@campus/contracts'
 import { conflict } from './conflict'
 import { schoolProfile } from './schoolProfile'
+import { activationUrl } from './onboarding/family'
+import { activationToken } from './onboarding/links'
 import { lockMatching, siblingsOf } from './onboarding/matches'
 import { invalid, missing, Problem, requireAccess } from './base'
 
@@ -51,10 +54,20 @@ async function readRecord(tx: Tx, id: string): Promise<StudentRecord> {
     (SELECT login FROM campus.portal_logins p WHERE p.guardian_id=g.id) AS login
     FROM campus.student_guardians l JOIN campus.guardians g ON (g.school_id,g.id)=(l.school_id,l.guardian_id)
     WHERE l.student_id=${id} AND g.merged_into IS NULL ORDER BY g.name,g.id`)
+  // Links are made again from when they were issued, so none is stored.
+  const { rows: open } =
+    await tx.execute(sql`SELECT campus.school_ctx() AS school,guardian_id,login,issued::float8,ends::text
+      FROM campus.open_invites(${id})`)
+  const invites = new Map(
+    open.map((x) => {
+      const { token } = activationToken(String(x.school), String(x.login), Number(x.issued))
+      return [x.guardian_id, { link: activationUrl(String(x.school), token), ends: String(x.ends) }]
+    }),
+  )
   return {
     ...student,
     details,
-    guardians,
+    guardians: guardians.map((x) => ({ ...x, invite: invites.get(x.id) ?? null })),
     siblings: await siblingsOf(tx, id),
   } as unknown as StudentRecord
 }
@@ -90,6 +103,38 @@ async function linkPortal(
     if (!linked.rowCount) throw new Problem(409, 'This sign-in is already linked to someone else.')
   }
   return { guardianId: c.guardianId, version: guardian?.linkVersion ?? record.version }
+}
+
+// The other parent gets a sign-in of their own. Nobody at the school sees or chooses the password.
+async function inviteParent(tx: Tx, id: string, guardianId: string) {
+  const record = await readRecord(tx, id)
+  const guardian: GuardianRecord | undefined = record.guardians.find((g) => g.id === guardianId)
+  if (!guardian) throw missing()
+  if (guardian.status !== 'Verified')
+    throw new Problem(409, 'Verify this guardian before inviting them.')
+  const [{ school }] = (await tx.execute(sql`SELECT campus.school_ctx() AS school`)).rows
+  const issued = Math.floor(Date.now() / 1000)
+  const done = { guardianId, version: guardian.linkVersion }
+  const hash = (login: string) => activationToken(String(school), login, issued).hash
+  if (guardian.login) {
+    const [{ ok }] = (
+      await tx.execute(
+        sql`SELECT campus.renew_invite(${guardianId},${hash(guardian.login)},to_timestamp(${issued})) AS ok`,
+      )
+    ).rows
+    if (!ok) throw new Problem(409, 'This guardian already has a sign-in.')
+    return done
+  }
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const login = 'parent-' + randomInt(100000, 1000000)
+    const [{ ok }] = (
+      await tx.execute(
+        sql`SELECT campus.invite_parent(${guardianId},${login},${hash(login)},to_timestamp(${issued})) AS ok`,
+      )
+    ).rows
+    if (ok) return done
+  }
+  throw new Problem(503, 'The invitation could not be made. Try again.')
 }
 
 async function applyRecordCommand(tx: Tx, id: string, c: StudentRecordCommand) {
@@ -171,6 +216,8 @@ async function applyRecordCommand(tx: Tx, id: string, c: StudentRecordCommand) {
     }
     case 'portal':
       return linkPortal(tx, id, c)
+    case 'invite':
+      return inviteParent(tx, id, c.guardianId)
   }
 }
 

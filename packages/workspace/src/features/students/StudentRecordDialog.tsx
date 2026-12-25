@@ -10,6 +10,7 @@ import { request } from '@campus/api-client'
 import { EditablePhoto } from '../photos/Photos'
 import { pretty } from '../../lib/format'
 import { Children } from '../families/KnownFamily'
+import { Invitation } from './Invitation'
 import {
   EditRelationship,
   EditStudentDetails,
@@ -31,6 +32,7 @@ function GuardianCard({
   changeStatus,
   linkPortal,
   unlinkPortal,
+  invite,
 }: {
   guardian: GuardianRecord
   busy: boolean
@@ -39,6 +41,7 @@ function GuardianCard({
   changeStatus: (status: GuardianRecord['status']) => void
   linkPortal: () => void
   unlinkPortal: () => void
+  invite: () => void
 }) {
   const status = guardian.status
   return (
@@ -73,6 +76,7 @@ function GuardianCard({
       <small className="record-link-count">
         Linked to {guardian.studentCount} {guardian.studentCount === 1 ? 'student' : 'students'}
       </small>
+      {guardian.invite && <Invitation guardian={guardian} busy={busy} renew={invite} />}
       <div className="record-card-actions">
         <Button variant="secondary" disabled={busy} onClick={edit}>
           Edit guardian
@@ -108,9 +112,14 @@ function GuardianCard({
           </Button>
         ) : (
           status === 'Verified' && (
-            <Button variant="secondary" disabled={busy} onClick={linkPortal}>
-              Link sign-in
-            </Button>
+            <>
+              <Button disabled={busy} onClick={invite}>
+                Invite parent
+              </Button>
+              <Button variant="secondary" disabled={busy} onClick={linkPortal}>
+                Link sign-in
+              </Button>
+            </>
           )
         )}
       </div>
@@ -407,6 +416,12 @@ export function StudentRecordDialog({
                             changeStatus={(status) => changeStatus(g, status)}
                             linkPortal={() => open({ kind: 'guardianPortal', id: g.id })}
                             unlinkPortal={() => unlinkPortal(g.id, g.login)}
+                            invite={() =>
+                              void save(
+                                { action: 'invite', guardianId: g.id },
+                                'Invitation ready. Send it to ' + g.name + '.',
+                              )
+                            }
                           />
                         ))}
                       </div>

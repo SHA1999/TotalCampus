@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { Store, StoreContext, useData } from '../screens/store'
+import { startAlerts } from '../alerts/push'
 import { useOpening } from '../start/Opening'
 import { DriverApp } from './DriverApp'
 import { StaffApp } from './StaffApp'
@@ -9,6 +10,9 @@ import { StaffApp } from './StaffApp'
 export function WorkApp() {
   const { token, data } = useWorkspace()
   const store = useMemo(() => new Store(token), [token])
+  // Staff with a child at the school still hear about the bus while they look at their work.
+  const { family } = data.permissions
+  useEffect(() => (family ? startAlerts(token) : undefined), [family, token])
   return (
     <StoreContext.Provider value={store}>
       {data.permissions.driver ? (

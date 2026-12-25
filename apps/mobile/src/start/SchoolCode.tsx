@@ -1,20 +1,28 @@
 import { useState } from 'react'
 import { Platform, View } from 'react-native'
 import { schoolCode, type SchoolEntry } from '@campus/contracts'
-import { Button, Field, Note } from '../screens/basics'
+import { Button, Field, Note, TextButton } from '../screens/basics'
 import { Card, Disclosure, Problem, styles, useAction } from '../screens/ui'
 import { fonts } from '../theme'
 import { findSchool, testBuild } from './server'
+import { OtherSchools } from './SchoolsCard'
 import { Welcome } from './Welcome'
 
 export function SchoolCode({
   home,
   setHome,
   choose,
+  others,
+  openSchool,
+  back,
 }: {
   home: string
   setHome: (address: string) => void
   choose: (school: SchoolEntry) => Promise<void>
+  others: SchoolEntry[]
+  openSchool: (code: string) => Promise<void>
+  // Back to the school that is open, while someone adds another.
+  back?: () => void
 }) {
   const [text, setText] = useState('')
   const { busy, problem, setProblem, run } = useAction()
@@ -24,7 +32,10 @@ export function SchoolCode({
     void run(async () => choose(await findSchool(code.data, home)))
   }
   return (
-    <Welcome title="Find your school" sub="Enter the code from your school">
+    <Welcome
+      title={back ? 'Add another school' : 'Find your school'}
+      sub="Enter the code from your school"
+    >
       <Card label="Your school" style={{ gap: 16 }}>
         <Field
           start
@@ -53,7 +64,13 @@ export function SchoolCode({
         <Button disabled={busy} onPress={submit}>
           {busy ? 'Looking…' : 'Continue'}
         </Button>
+        {back && (
+          <TextButton style={{ alignSelf: 'center' }} onPress={back}>
+            Cancel
+          </TextButton>
+        )}
       </Card>
+      <OtherSchools {...{ others, openSchool }} />
       <Note style={[styles.center, { paddingHorizontal: 14 }]}>
         The school office gives you the code. You enter it once on each phone.
       </Note>
