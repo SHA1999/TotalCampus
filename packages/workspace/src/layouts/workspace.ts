@@ -10,7 +10,7 @@ type Session = {
   // Keycloak keeps the sign-in.
   sso: boolean
   refresh: () => Promise<boolean>
-  // Goes up after every refresh, so lists on the page load again too.
+  // When the last refresh began, so lists on the page load again too.
   version: number
   // The app when it is opened on its own address, without the others.
   standalone?: App

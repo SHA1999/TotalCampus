@@ -14,6 +14,15 @@ Use Next.js for the portals and one TypeScript application for the school workfl
 
 This design assumes you want to own the backend and can implement a focused set of school workflows. If a contract requires ERPNext itself, use the Frappe option below. A fee module alone does not deliver an ERP accounting system.
 
+### Showing that work is in progress
+
+A screen answers every press at once, also on a slow connection.
+
+- **The button.** Run an action through `useWork` (`packages/workspace/src/lib/useWork.ts`), or `ActionDialog` in a dialog. The button is disabled and shows `<Working>Approving…</Working>` from `packages/ui`. A second press does nothing. Start it after a confirmation, not before.
+- **Work the worker does.** Some actions are only the start, such as an approved admission, a queued message or a payment that the bank confirms. Show `<Working live>` with what is happening and pass `useFollow` (`packages/workspace/src/lib/useFollow.ts`) a condition that is true until it is done. It asks after 0.3 seconds and then less and less often. Do not write a fixed timer.
+- **Loading again.** Load what a screen needs side by side with `Promise.all`. `refresh()` loads the workspace and the lists of the page together, and `useQuery` does not ask twice for the same refresh.
+- **Everything else.** The shell shows a thin bar while something is saved and while the records are read again right after it. Pass `quiet` to `request` when nobody waits for the answer.
+
 ### Long lists
 
 `GET /workspace` carries what every screen needs: the school, the caller's permissions, sections, CRM settings, the team and two counts for the sidebar. It never carries leads, students or conversations. Those come one page at a time from their own routes, and the server filters, sorts and counts them.

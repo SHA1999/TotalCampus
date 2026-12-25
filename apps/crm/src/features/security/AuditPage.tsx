@@ -9,10 +9,11 @@ import {
   type AuditPage as Page,
   type SecurityAdmin,
 } from '@campus/contracts'
-import { Button, Select, Tabs, useConfirmation } from '@campus/ui'
+import { Button, Select, Tabs, useConfirmation, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { saveCsv } from '@campus/workspace/lib/csv'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useWork } from '@campus/workspace/lib/useWork'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { SessionTable, when } from './SessionTable'
@@ -255,6 +256,7 @@ function Activity() {
 function People({ view }: { view: string }) {
   const { token } = useWorkspace()
   const { data, error, reload } = useReport<SecurityAdmin>('auth/admin')
+  const { working, run } = useWork()
   const { ask, confirmation } = useConfirmation()
   const { setNotice, toast } = useNotice()
   if (!data)
@@ -267,13 +269,15 @@ function People({ view }: { view: string }) {
     )
   const me = data.sessions.find((s) => s.current)?.login
   async function secure(person: AccountSecurity, change: string, message: string) {
-    try {
-      await request('auth/accounts/' + person.login, token, { change })
-      setNotice(message)
-    } catch (e) {
-      setNotice((e as Error).message)
-    }
-    void reload()
+    await run(person.login, async () => {
+      try {
+        await request('auth/accounts/' + person.login, token, { change })
+        setNotice(message)
+      } catch (e) {
+        setNotice((e as Error).message)
+      }
+      await reload()
+    })
   }
   return (
     <>
@@ -343,9 +347,11 @@ function People({ view }: { view: string }) {
                   <td data-label="Last sign-in">{a.lastSignIn ? when(a.lastSignIn) : 'Never'}</td>
                   <td data-label="Open sessions">{a.openSessions}</td>
                   <td className="account-actions">
+                    {working === a.login && <Working>Saving…</Working>}
                     {a.lockedUntil && (
                       <button
                         className="text-action"
+                        disabled={!!working}
                         aria-label={'Unlock ' + a.name}
                         onClick={() => secure(a, 'unlock', a.name + ' can sign in again')}
                       >
@@ -355,6 +361,7 @@ function People({ view }: { view: string }) {
                     {a.twoStep && a.login !== me && (
                       <button
                         className="text-action"
+                        disabled={!!working}
                         aria-label={'Reset two-step sign-in for ' + a.name}
                         onClick={async () => {
                           if (
@@ -374,6 +381,7 @@ function People({ view }: { view: string }) {
                     {a.openSessions > 0 && a.login !== me && (
                       <button
                         className="text-action"
+                        disabled={!!working}
                         aria-label={'Sign out ' + a.name + ' everywhere'}
                         onClick={async () => {
                           if (

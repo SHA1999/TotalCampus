@@ -59,15 +59,21 @@ export function CoursePlayer({
     if (!own) return
     if (percent >= 90) setReached(true)
     sending.current = sending.current.then(() =>
-      request(path + '/place', token, { place: String(place), percent }).catch(() => {}),
+      request(path + '/place', token, { place: String(place), percent }, 'POST', true).catch(
+        () => {},
+      ),
     )
   }
   useEffect(() => {
     // Opening a lesson starts the course.
     if (own)
-      void (sending.current = request(path + '/place', token, { place: '', percent: 0 }).catch(
-        () => {},
-      ))
+      void (sending.current = request(
+        path + '/place',
+        token,
+        { place: '', percent: 0 },
+        'POST',
+        true,
+      ).catch(() => {}))
   }, [])
   async function finish(go: boolean) {
     if (saving) return

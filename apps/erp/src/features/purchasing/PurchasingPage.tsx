@@ -3,9 +3,10 @@ import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import { CircleAlert, HandCoins, Plus, Search, Truck, X } from 'lucide-react'
 import { billStatuses, type PurchaseOrder, type Purchasing, type Supplier } from '@campus/contracts'
-import { Button, Pagination, Select, Tabs, useConfirmation } from '@campus/ui'
+import { Button, Pagination, Select, Tabs, useConfirmation, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useWork } from '@campus/workspace/lib/useWork'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
@@ -38,6 +39,7 @@ export function PurchasingPage() {
   const [billId, setBillId] = useState<string>()
   const [problem, setProblem] = useState('')
   const { setNotice, toast } = useNotice()
+  const { working, run } = useWork()
   const { ask, confirmation } = useConfirmation()
   const query = new URLSearchParams({ q: search, status, page: String(page) })
   const { data, error, reload } = useReport<Purchasing>('erp/purchasing?' + query)
@@ -50,9 +52,9 @@ export function PurchasingPage() {
     return () => clearTimeout(timer)
   }, [q])
 
-  function changed(message: string) {
+  async function changed(message: string) {
     setNotice(message)
-    void reload()
+    await reload()
   }
   async function closeOrder(order: PurchaseOrder) {
     const started = order.state === 'Part received'
@@ -65,13 +67,15 @@ export function PurchasingPage() {
       destructive: true,
     })
     if (!sure) return
-    setProblem('')
-    try {
-      await request(`erp/orders/${order.id}/close`, token, {})
-      changed(started ? 'Order closed' : 'Order cancelled')
-    } catch (err) {
-      setProblem((err as Error).message)
-    }
+    await run(order.id, async () => {
+      setProblem('')
+      try {
+        await request(`erp/orders/${order.id}/close`, token, {})
+        await changed(started ? 'Order closed' : 'Order cancelled')
+      } catch (err) {
+        setProblem((err as Error).message)
+      }
+    })
   }
 
   const metrics = [
@@ -192,6 +196,7 @@ export function PurchasingPage() {
                 canPost={canPost}
                 receive={setBuying}
                 close={(order) => void closeOrder(order)}
+                closing={working}
               />
             )}
             {view === 'Suppliers' && (
@@ -318,11 +323,14 @@ function Orders({
   canPost,
   receive,
   close,
+  closing,
 }: {
   orders: PurchaseOrder[]
   canPost: boolean
   receive: (order: PurchaseOrder) => void
   close: (order: PurchaseOrder) => void
+  // The order that is being closed.
+  closing?: string
 }) {
   if (!orders.length) return <p className="finance-empty">No orders yet.</p>
   return (
@@ -376,9 +384,16 @@ function Orders({
                     <button
                       className="text-action"
                       aria-label={`${order.state === 'Ordered' ? 'Cancel' : 'Close'} ${order.voucher}`}
+                      disabled={!!closing}
                       onClick={() => close(order)}
                     >
-                      {order.state === 'Ordered' ? 'Cancel' : 'Close'}
+                      {closing === order.id ? (
+                        <Working>Closing…</Working>
+                      ) : order.state === 'Ordered' ? (
+                        'Cancel'
+                      ) : (
+                        'Close'
+                      )}
                     </button>
                   </>
                 )}

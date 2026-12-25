@@ -4,10 +4,11 @@ import NextLink from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Bookmark, BookmarkCheck } from 'lucide-react'
 import type { LibraryItem } from '@campus/contracts'
-import { Button, useConfirmation } from '@campus/ui'
+import { Button, useConfirmation, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useWork } from '@campus/workspace/lib/useWork'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { Pending, type Link } from '../shared/Frame'
 import { ItemContent } from './ItemContent'
@@ -25,6 +26,7 @@ export function ItemView({ id, link }: { id: string; link: Link }) {
   const [saved, setSaved] = useState<boolean>()
   const [problem, setProblem] = useState('')
   const { setNotice, toast } = useNotice()
+  const { working, run } = useWork()
   const { ask, confirmation } = useConfirmation()
   const back = (
     <NextLink className="text-action" href={link('library')}>
@@ -57,12 +59,14 @@ export function ItemView({ id, link }: { id: string; link: Link }) {
       destructive: true,
     })
     if (!sure) return
-    try {
-      await request(`library/${id}/remove`, token, { version: data!.version })
-      router.push(link('library'))
-    } catch (err) {
-      setProblem((err as Error).message)
-    }
+    await run('remove', async () => {
+      try {
+        await request(`library/${id}/remove`, token, { version: data!.version })
+        router.push(link('library'))
+      } catch (err) {
+        setProblem((err as Error).message)
+      }
+    })
   }
   return (
     <>
@@ -80,8 +84,8 @@ export function ItemView({ id, link }: { id: string; link: Link }) {
                 <Button variant="secondary" onClick={() => setEditing(true)}>
                   Edit
                 </Button>
-                <Button variant="secondary" onClick={() => void remove()}>
-                  Delete
+                <Button variant="secondary" disabled={!!working} onClick={() => void remove()}>
+                  {working ? <Working>Deleting…</Working> : 'Delete'}
                 </Button>
               </>
             )}

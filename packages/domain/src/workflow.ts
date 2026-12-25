@@ -584,14 +584,21 @@ export async function workflowTasks(tx: Tx, instance: Instance): Promise<Workflo
   return rows as unknown as WorkflowTask[]
 }
 
-// One pass of the engine for a school: route events, run due jobs, then check SLAs once a minute.
+// Runs the engine for a school: route events, run due jobs, then check SLAs once a minute.
+// A finished step often raises the next event, so it goes on until nothing is left. The limit keeps
+// one busy school from holding up the others.
 const slaChecked = new Map<string, number>()
-export async function runWorkflows(db: DB, school: string) {
-  const routed = await asStaff(db, automation(school), (tx) => routeEvents(tx))
-  const ran = await runJobs(db, school)
+export async function runWorkflows(db: DB, school: string, rounds = 8) {
+  let done = 0
+  for (let i = 0; i < rounds; i++) {
+    const routed = await asStaff(db, automation(school), (tx) => routeEvents(tx))
+    const ran = await runJobs(db, school)
+    if (!routed && !ran) break
+    done += routed + ran
+  }
   if (Date.now() - (slaChecked.get(school) ?? 0) > 60000) {
     await asStaff(db, automation(school), (tx) => checkSla(tx))
     slaChecked.set(school, Date.now())
   }
-  return routed + ran
+  return done
 }

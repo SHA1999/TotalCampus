@@ -10,7 +10,7 @@ import {
   type OnboardingRow,
   type OnboardingState,
 } from '@campus/contracts'
-import { Button, Tabs } from '@campus/ui'
+import { Button, Tabs, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import {
   allBranches,
@@ -18,6 +18,7 @@ import {
   useBranches,
 } from '@campus/workspace/features/branches/Branches'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useFollow } from '@campus/workspace/lib/useFollow'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { money, pretty } from '@campus/workspace/lib/format'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
@@ -62,6 +63,9 @@ const views: Record<string, (r: OnboardingRow) => boolean> = {
   All: () => true,
 }
 
+// The states that pass by themselves, without staff or the family.
+const automatic: OnboardingState[] = ['Verifying', 'CreatingStudent', 'Activating']
+
 export function OnboardingPage() {
   const { token } = useWorkspace()
   const { data, error, reload } = useReport<OnboardingDashboard>('onboarding')
@@ -80,13 +84,18 @@ export function OnboardingPage() {
     const id = new URLSearchParams(window.location.search).get('case')
     if (id) setOpen(id)
   }, [])
-  // The automation moves cases in the background, so the desk refreshes while it is open.
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible' && !settings) void reload()
-    }, 10_000)
-    return () => clearInterval(timer)
-  }, [reload, settings])
+  // Cases that were asked for and that the automation has not opened yet.
+  const [opening, setOpening] = useState<string[]>([])
+  const waiting = opening.filter(
+    (id) =>
+      !data?.rows.some((r) => r.id === id) &&
+      !data?.wonWithoutCase.some((w) => w.lead === id && w.error),
+  )
+  // The automation moves cases in the background, so the desk looks often while one is moving.
+  const moving =
+    waiting.length > 0 ||
+    !!data?.rows.some((r) => automatic.includes(r.state) && r.status === 'Running')
+  useFollow(moving && !settings, reload, settings ? undefined : 10_000)
   if (!data)
     return error ? (
       <div role="alert">
@@ -96,6 +105,7 @@ export function OnboardingPage() {
       <LoadingPanel label="onboarding" />
     )
   const m = data.metrics
+  const won = data.wonWithoutCase.filter((w) => !waiting.includes(w.lead))
   const atBranch = (r: OnboardingRow) => branch === allBranches || (r.branch ?? 'none') === branch
   const counts = Object.fromEntries(
     ['Needs action', 'Pending documents', 'Payment due'].map((name) => [
@@ -143,7 +153,9 @@ export function OnboardingPage() {
     setProblem('')
     try {
       await request('onboarding/start', token, { lead })
-      setNotice('Admission case opened.')
+      setOpening((ids) => [...ids, lead])
+      // By then it is open, or listed here with the reason.
+      setTimeout(() => setOpening((ids) => ids.filter((id) => id !== lead)), 30_000)
       await reload()
     } catch (err) {
       setProblem((err as Error).message)
@@ -198,10 +210,10 @@ export function OnboardingPage() {
           birth certificate, in Onboarding settings.
         </p>
       )}
-      {data.wonWithoutCase.length > 0 && (
+      {won.length > 0 && (
         <section className="panel onboarding-waiting" aria-label="Won deals without onboarding">
           <strong>Won deals without onboarding</strong>
-          {data.wonWithoutCase.map((w) => (
+          {won.map((w) => (
             <p key={w.lead}>
               <span>
                 {w.student} · {classLabel(w.grade)}
@@ -213,13 +225,24 @@ export function OnboardingPage() {
                   disabled={!!starting}
                   onClick={() => void start(w.lead)}
                 >
-                  <Play size={15} /> {w.error ? 'Retry onboarding' : 'Start onboarding'}
+                  {starting === w.lead ? (
+                    <Working>Starting…</Working>
+                  ) : (
+                    <>
+                      <Play size={15} /> {w.error ? 'Retry onboarding' : 'Start onboarding'}
+                    </>
+                  )}
                 </Button>
               )}
             </p>
           ))}
           {problem && <div role="alert">{problem}</div>}
         </section>
+      )}
+      {waiting.length > 0 && (
+        <p className="onboarding-banner">
+          <Working live>Opening the admission case…</Working>
+        </p>
       )}
       {error && <div role="alert">{error}</div>}
       <section className="panel" aria-label={view}>

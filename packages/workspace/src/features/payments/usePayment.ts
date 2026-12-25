@@ -42,6 +42,8 @@ export function usePayment(
   const [paid, setPaid] = useState<number>()
   const [error, setError] = useState('')
   const [starting, setStarting] = useState(false)
+  // Razorpay took the money and the school's server is checking it.
+  const [confirming, setConfirming] = useState(false)
 
   async function finish(order: CheckoutOrder, result: { payment: string; signature: string }) {
     await request(`portal/payments/${order.id}/confirm`, token, result)
@@ -52,7 +54,7 @@ export function usePayment(
   }
 
   async function start() {
-    if (starting) return
+    if (starting || confirming) return
     setStarting(true)
     setError('')
     setPaid(undefined)
@@ -75,11 +77,16 @@ export function usePayment(
           currency: 'INR',
           name: order.school,
           description: chosen.map((bill) => bill.label).join(', '),
-          handler: (r: { razorpay_payment_id: string; razorpay_signature: string }) =>
+          // The money is on its way, so the bills cannot be paid again while the school's server checks it.
+          handler: (r: { razorpay_payment_id: string; razorpay_signature: string }) => {
+            setConfirming(true)
             void finish(order, {
               payment: r.razorpay_payment_id,
               signature: r.razorpay_signature,
-            }).catch((err) => setError((err as Error).message)),
+            })
+              .catch((err) => setError((err as Error).message))
+              .finally(() => setConfirming(false))
+          },
         }).open()
       }
     } catch (err) {
@@ -122,7 +129,8 @@ export function usePayment(
     due,
     choose,
     start,
-    starting,
+    starting: starting || confirming,
+    confirming,
     checkout,
     setCheckout,
     simulate,

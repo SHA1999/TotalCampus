@@ -29,6 +29,8 @@
     "./lib/csv": "./src/lib/csv.ts",
     "./lib/format": "./src/lib/format.ts",
     "./features/forms/SearchSelect": "./src/features/forms/SearchSelect.tsx",
+    "./lib/useFollow": "./src/lib/useFollow.ts",
+    "./lib/useWork": "./src/lib/useWork.ts",
     "./lib/useQuery": "./src/lib/useQuery.ts",
     "./lib/child": "./src/lib/child.ts",
     "./lib/useChild": "./src/lib/useChild.ts",

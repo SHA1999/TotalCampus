@@ -3,10 +3,11 @@ import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import { CircleAlert, Clock, HandCoins, Plus, ReceiptText, Search, Wallet, X } from 'lucide-react'
 import { classTitle, billStatuses, type Billing, type FeePlan } from '@campus/contracts'
-import { Button, DatePicker, Pagination, Select, Tabs } from '@campus/ui'
+import { Button, DatePicker, Pagination, Select, Tabs, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useBranches } from '@campus/workspace/features/branches/Branches'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useWork } from '@campus/workspace/lib/useWork'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import {
@@ -40,6 +41,7 @@ export function BillingPage() {
   const [creating, setCreating] = useState(false)
   const [issuing, setIssuing] = useState<FeePlan>()
   const [billId, setBillId] = useState<string>()
+  const { working, run } = useWork()
   const [planError, setPlanError] = useState('')
   const { several, name: branchName } = useBranches()
   const [view, setView] = useState<string>('Bills')
@@ -62,14 +64,16 @@ export function BillingPage() {
     await Promise.all([reload(), refresh()])
   }
   async function archive(plan: FeePlan) {
-    setPlanError('')
-    try {
-      const body = { active: !plan.active, version: plan.version }
-      await request('erp/fee-plans/' + plan.id, token, body)
-      await changed(plan.active ? 'Fee plan archived' : 'Fee plan restored')
-    } catch (err) {
-      setPlanError((err as Error).message)
-    }
+    await run(plan.id, async () => {
+      setPlanError('')
+      try {
+        const body = { active: !plan.active, version: plan.version }
+        await request('erp/fee-plans/' + plan.id, token, body)
+        await changed(plan.active ? 'Fee plan archived' : 'Fee plan restored')
+      } catch (err) {
+        setPlanError((err as Error).message)
+      }
+    })
   }
 
   const summary = data?.summary
@@ -207,9 +211,16 @@ export function BillingPage() {
                                   <button
                                     className="text-action"
                                     aria-label={`${plan.active ? 'Archive' : 'Restore'} ${plan.name}`}
+                                    disabled={!!working}
                                     onClick={() => void archive(plan)}
                                   >
-                                    {plan.active ? 'Archive' : 'Restore'}
+                                    {working === plan.id ? (
+                                      <Working>Saving…</Working>
+                                    ) : plan.active ? (
+                                      'Archive'
+                                    ) : (
+                                      'Restore'
+                                    )}
                                   </button>
                                 </>
                               )}

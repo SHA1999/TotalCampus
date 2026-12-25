@@ -5,7 +5,7 @@ import { Thread } from './inbox/Thread'
 import { CallPopup } from './inbox/CallPopup'
 import { academicLabel, pretty } from '@campus/workspace/lib/format'
 import { useSearchParams } from 'next/navigation'
-import { Button, useConfirmation } from '@campus/ui'
+import { Button, useConfirmation, Working } from '@campus/ui'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { RecordsPage } from '@campus/workspace/features/records/RecordsPage'
 import { Editor } from '@campus/workspace/features/admissions/EnquiryEditor'
@@ -136,6 +136,7 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
     write,
     action,
     failure,
+    busy,
     opened,
     loadError,
   } = useCRM('Inbox', false, lead)
@@ -269,7 +270,7 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
           )}
           {write && !admitted && !pending && e.stage !== 'Lost' && (
             <Button disabled={winning} onClick={() => void win()}>
-              {winning ? 'Winning…' : 'Win'}
+              {winning ? <Working>Winning…</Working> : 'Win'}
             </Button>
           )}
           {pending && (
@@ -402,6 +403,7 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
               {write && runs.some((r) => r.status === 'Active') && (
                 <button
                   className="text-action"
+                  disabled={busy}
                   onClick={() => action({ action: 'stopSequence', lead }, 'Sequence stopped')}
                 >
                   Stop sequence
@@ -415,6 +417,7 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
               <small>Owed to {e.referredBy} now that the family has joined.</small>
               <button
                 className="text-action"
+                disabled={busy}
                 onClick={() => action({ action: 'referralPaid', lead }, 'Reward recorded')}
               >
                 Mark reward given

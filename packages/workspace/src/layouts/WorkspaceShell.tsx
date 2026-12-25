@@ -26,7 +26,7 @@ import { Sidebar } from './Sidebar'
 import { usePreload } from './usePreload'
 import { AccountCard, OwnAvatar } from '../features/photos/Photos'
 import dynamic from 'next/dynamic'
-import { LoadingPanel } from './Loading'
+import { LoadingPanel, SavingBar } from './Loading'
 
 const StaffLogin = dynamic(() => import('../features/auth/StaffLogin').then((m) => m.StaffLogin), {
   loading: () => <LoadingPanel />,
@@ -92,6 +92,9 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     const step = ++sequence.current
     setError('')
     setBusy(true)
+    // The lists on the page load beside the workspace, not after it.
+    const here = !which && !auth
+    if (here) setVersion(performance.now())
     try {
       const ticket = which
         ? (await request<{ token: string }>('demo', undefined, { school: which })).token
@@ -100,7 +103,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
       if (sequence.current !== step) return false
       setToken(ticket)
       setData(payload)
-      setVersion((n) => n + 1)
+      if (!here) setVersion(performance.now())
       if (which || (auth && !resume)) {
         setLogin(false)
         if (auth) {
@@ -505,6 +508,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
         </div>
       </main>
       {dialogs}
+      <SavingBar />
     </div>
   )
 }

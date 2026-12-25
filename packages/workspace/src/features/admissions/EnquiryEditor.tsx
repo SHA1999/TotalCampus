@@ -71,7 +71,7 @@ export function Editor({
   // The lead as someone else saved it while this form was open.
   const [latest, setLatest] = useState<Enquiry>()
   const findTwin = (e: { student: string; phone: string; email: string }) =>
-    request<{ twin: LeadTwin | null }>('leads/twin', token, e)
+    request<{ twin: LeadTwin | null }>('leads/twin', token, e, 'POST', true)
       .then((r) => r.twin)
       .catch(() => null)
   const locked = readonly || entry?.stage === 'Admitted'

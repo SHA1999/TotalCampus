@@ -6,9 +6,10 @@ import {
   type BankQuestion,
   type ClassDetail,
 } from '@campus/contracts'
-import { Button, useConfirmation } from '@campus/ui'
+import { Button, useConfirmation, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useWork } from '@campus/workspace/lib/useWork'
 import { ActionDialog, useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { Rows } from '@campus/workspace/features/forms/Rows'
 import { Pending } from '../shared/Frame'
@@ -21,6 +22,7 @@ export function BankTab({ detail }: { detail: ClassDetail }) {
   const [open, setOpen] = useState<BankQuestion | 'new'>()
   const [problem, setProblem] = useState('')
   const { setNotice, toast } = useNotice()
+  const { working, run } = useWork()
   const { ask, confirmation } = useConfirmation()
   if (!data) return <Pending error={error} reload={reload} label="question bank" />
   async function remove(x: BankQuestion) {
@@ -31,14 +33,16 @@ export function BankTab({ detail }: { detail: ClassDetail }) {
       destructive: true,
     })
     if (!sure) return
-    setProblem('')
-    try {
-      await request('learning/remove', token, { kind: 'question', id: x.id, version: x.version })
-      setNotice('Question deleted')
-      await reload()
-    } catch (err) {
-      setProblem((err as Error).message)
-    }
+    await run(x.id, async () => {
+      setProblem('')
+      try {
+        await request('learning/remove', token, { kind: 'question', id: x.id, version: x.version })
+        setNotice('Question deleted')
+        await reload()
+      } catch (err) {
+        setProblem((err as Error).message)
+      }
+    })
   }
   return (
     <section className="panel" aria-label="Question bank">
@@ -77,9 +81,10 @@ export function BankTab({ detail }: { detail: ClassDetail }) {
               <button
                 className="text-action"
                 aria-label={'Delete ' + x.question.prompt}
+                disabled={!!working}
                 onClick={() => void remove(x)}
               >
-                Delete
+                {working === x.id ? <Working>Deleting…</Working> : 'Delete'}
               </button>
             </span>,
           ],

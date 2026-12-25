@@ -4,10 +4,11 @@ import NextLink from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Megaphone } from 'lucide-react'
 import { className, type CourseCommand, type OpenCourse } from '@campus/contracts'
-import { Button, Tabs, useConfirmation } from '@campus/ui'
+import { Button, Tabs, useConfirmation, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useWork } from '@campus/workspace/lib/useWork'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { LessonsTab } from '../classes/LessonsTab'
 import { link, Pending } from '../shared/Frame'
@@ -35,6 +36,7 @@ export function CourseView({ id }: { id: string }) {
   const [open, setOpen] = useState<'course' | 'test' | 'publish'>()
   const [problem, setProblem] = useState('')
   const { setNotice, toast } = useNotice()
+  const { working, run } = useWork()
   const { ask, confirmation } = useConfirmation()
   const back = (
     <NextLink className="text-action" href={link('courses')}>
@@ -52,7 +54,7 @@ export function CourseView({ id }: { id: string }) {
     setOpen(undefined)
     setProblem('')
     setNotice(message)
-    void reload()
+    return reload()
   }
   async function remove() {
     const sure = await ask({
@@ -62,12 +64,14 @@ export function CourseView({ id }: { id: string }) {
       destructive: true,
     })
     if (!sure) return
-    try {
-      await request('learning/remove', token, { kind: 'course', id, version: data!.version })
-      router.push(link('courses'))
-    } catch (err) {
-      setProblem((err as Error).message)
-    }
+    await run('remove', async () => {
+      try {
+        await request('learning/remove', token, { kind: 'course', id, version: data!.version })
+        router.push(link('courses'))
+      } catch (err) {
+        setProblem((err as Error).message)
+      }
+    })
   }
   async function unpublish() {
     const sure = await ask({
@@ -76,14 +80,16 @@ export function CourseView({ id }: { id: string }) {
       action: 'Unpublish course',
     })
     if (!sure) return
-    try {
-      const { fields } = await import('./CourseDialogs')
-      const body: CourseCommand = { ...fields(data!), published: false }
-      await request('learning/courses', token, body)
-      finish('Course unpublished')
-    } catch (err) {
-      setProblem((err as Error).message)
-    }
+    await run('unpublish', async () => {
+      try {
+        const { fields } = await import('./CourseDialogs')
+        const body: CourseCommand = { ...fields(data!), published: false }
+        await request('learning/courses', token, body)
+        await finish('Course unpublished')
+      } catch (err) {
+        setProblem((err as Error).message)
+      }
+    })
   }
   const who =
     data.sectionIds === null
@@ -129,13 +135,13 @@ export function CourseView({ id }: { id: string }) {
                   Edit course
                 </Button>
                 {data.published && (
-                  <Button variant="secondary" onClick={() => void unpublish()}>
-                    Unpublish
+                  <Button variant="secondary" disabled={!!working} onClick={() => void unpublish()}>
+                    {working === 'unpublish' ? <Working>Unpublishing…</Working> : 'Unpublish'}
                   </Button>
                 )}
                 {!data.joined && !data.published && (
-                  <Button variant="secondary" onClick={() => void remove()}>
-                    Delete course
+                  <Button variant="secondary" disabled={!!working} onClick={() => void remove()}>
+                    {working === 'remove' ? <Working>Deleting…</Working> : 'Delete course'}
                   </Button>
                 )}
               </div>

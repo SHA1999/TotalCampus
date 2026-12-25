@@ -28,7 +28,7 @@ export function TimetablePage() {
   function done(message: string) {
     setEditing(undefined)
     setNotice(message)
-    void reload()
+    return reload()
   }
   if (!data)
     return error ? (

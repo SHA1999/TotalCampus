@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { Pool } from 'pg'
+import { Client, Pool } from 'pg'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { sql } from 'drizzle-orm'
 export { sql }
@@ -13,7 +13,8 @@ export function connection(kind: 'api' | 'worker') {
   const config = JSON.parse(readFileSync(resolve(home, kind + '.json'), 'utf8'))
   const pool = new Pool({
     ...config,
-    max: kind === 'worker' ? 2 : amount('TC_DB_CONNECTIONS', 10),
+    // The worker's three loops can each hold one.
+    max: kind === 'worker' ? 3 : amount('TC_DB_CONNECTIONS', 10),
     // Without these limits one slow query could hold every connection and stop the whole API.
     connectionTimeoutMillis: 10000,
     statement_timeout: kind === 'worker' ? 120000 : amount('TC_DB_STATEMENT_MS', 20000),
@@ -23,6 +24,40 @@ export function connection(kind: 'api' | 'worker') {
   // An idle connection can drop when the database restarts. Unhandled, that would end the process.
   pool.on('error', (err) => console.error('Database connection lost', err.name))
   return drizzle(pool)
+}
+// Hears what the database announces when a change commits. It is only a hint: after a lost connection the
+// caller still looks for itself, so a missed announcement never loses work.
+export function listen(kind: 'api' | 'worker', channel: string, heard: (what: string) => void) {
+  const config = JSON.parse(readFileSync(resolve(home, kind + '.json'), 'utf8'))
+  let client: Client | undefined
+  let retry: NodeJS.Timeout | undefined
+  let stopped = false
+  const open = async () => {
+    const next = new Client({ ...config, connectionTimeoutMillis: 10000, keepAlive: true })
+    client = next
+    let lost = false
+    const again = () => {
+      if (lost) return
+      lost = true
+      void next.end().catch(() => undefined)
+      if (!stopped) retry = setTimeout(() => void open(), 5000)
+    }
+    next.on('error', again)
+    next.on('end', again)
+    next.on('notification', (message) => heard(message.payload ?? ''))
+    try {
+      await next.connect()
+      await next.query('LISTEN ' + next.escapeIdentifier(channel))
+    } catch {
+      again()
+    }
+  }
+  void open()
+  return async () => {
+    stopped = true
+    clearTimeout(retry)
+    await client?.end().catch(() => undefined)
+  }
 }
 export type DB = ReturnType<typeof connection>
 export type Tx = Parameters<Parameters<DB['transaction']>[0]>[0]

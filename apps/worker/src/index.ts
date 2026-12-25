@@ -1,8 +1,9 @@
-import { connection } from '@campus/database'
+import { connection, listen } from '@campus/database'
 import {
   connectStorage,
   drawRoads,
   learnRoads,
+  moveCases,
   processEvents,
   sendPhoneAlerts,
 } from '@campus/domain'
@@ -10,34 +11,68 @@ const db = connection('worker')
 // Workflow jobs act as each school's automation member through the API role, so row security applies.
 const api = connection('api')
 let stopping = false
-process.once('SIGINT', () => {
+// The loops that wait for work, by the kind of work that wakes them.
+const waiting = new Map<() => void, string>()
+const wake = (what?: string) => {
+  for (const [go, kind] of waiting) if (!what || kind === what) go()
+}
+const stop = () => {
   stopping = true
-})
-process.once('SIGTERM', () => {
-  stopping = true
-})
-async function repeat(work: () => Promise<unknown>, problem: string) {
+  wake()
+}
+process.once('SIGINT', stop)
+process.once('SIGTERM', stop)
+
+// Works at once when the database announces this kind of work, and looks by itself every second.
+async function repeat(kind: string, work: () => Promise<unknown>, problem: string) {
+  let called = false
+  let go = () => {}
+  waiting.set(() => {
+    called = true
+    go()
+  }, kind)
   while (!stopping) {
+    called = false
+    let failed = false
     try {
       await work()
     } catch (e) {
+      failed = true
       console.error(problem, e instanceof Error ? e.name : 'worker error')
     }
-    await new Promise((resolve) => setTimeout(resolve, 1000))
+    // After a failure it always waits, so a lasting fault cannot keep the worker busy.
+    if (called && !failed) continue
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 1000)
+      if (!failed)
+        go = () => {
+          clearTimeout(timer)
+          resolve()
+        }
+    })
+    go = () => {}
   }
 }
 async function main() {
   await connectStorage()
+  const deaf = listen('worker', 'campus_work', wake)
   console.log('Processing local activity events')
   await Promise.all([
-    repeat(async () => {
-      await processEvents(db, api)
-      await learnRoads(db)
-      await drawRoads(db)
-    }, 'Activity processing failed. Retrying.'),
+    // Someone may be watching a case, so its next step does not wait for messages to be sent.
+    repeat('workflows', () => moveCases(db, api), 'Case processing failed. Retrying.'),
+    repeat(
+      'messages',
+      async () => {
+        await processEvents(db, api, false)
+        await learnRoads(db)
+        await drawRoads(db)
+      },
+      'Activity processing failed. Retrying.',
+    ),
     // A bus does not wait for slow emails.
-    repeat(() => sendPhoneAlerts(db), 'Phone alerts failed. Retrying.'),
+    repeat('messages', () => sendPhoneAlerts(db), 'Phone alerts failed. Retrying.'),
   ])
+  await deaf()
   await db.$client.end()
   await api.$client.end()
 }

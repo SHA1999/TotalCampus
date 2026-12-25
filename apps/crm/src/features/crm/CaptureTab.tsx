@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Button, useConfirmation } from '@campus/ui'
+import { Button, useConfirmation, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useWork } from '@campus/workspace/lib/useWork'
 import { classList, classNumbers } from '@campus/contracts'
 import type { CRMModel } from './useCRM'
 
@@ -11,6 +12,7 @@ export function CaptureTab({ model }: { model: CRMModel }) {
   const { token, refresh } = useWorkspace()
   const { ask, confirmation } = useConfirmation()
   const [key, setKey] = useState('')
+  const { working, run } = useWork()
   const [error, setError] = useState('')
   const [copied, setCopied] = useState('')
   const copy = (what: string, text: string) => {
@@ -99,8 +101,12 @@ export function CaptureTab({ model }: { model: CRMModel }) {
             </small>
           </div>
           {admin && (
-            <Button variant="secondary" onClick={newKey}>
-              {c.keySet ? 'Replace key' : 'Make key'}
+            <Button
+              variant="secondary"
+              disabled={!!working}
+              onClick={() => void run('key', newKey)}
+            >
+              {working ? <Working>Making a key…</Working> : c.keySet ? 'Replace key' : 'Make key'}
             </Button>
           )}
         </div>

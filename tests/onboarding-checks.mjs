@@ -296,6 +296,43 @@ export async function onboardingTests({
     },
   )
 
+  await t.test(
+    'New work wakes the worker, and one pass carries a case as far as it goes',
+    async () => {
+      const { listen } = await import('../packages/database/dist/index.js')
+      const heard = []
+      const stop = listen('worker', 'campus_work', (what) => heard.push(what))
+      try {
+        // Give the listener a moment to connect.
+        await new Promise((done) => setTimeout(done, 500))
+        const child = lead({ student: 'Wake Child', phone: '9822200077', email: '' })
+        await ok(call('enquiries', a, child))
+        await win(child.id)
+        for (let i = 0; i < 50 && !heard.includes('workflows'); i++)
+          await new Promise((done) => setTimeout(done, 20))
+        // Only the kind of work is announced, never the school or the record.
+        assert.deepEqual(
+          [...new Set(heard)].filter((x) => !['workflows', 'messages'].includes(x)),
+          [],
+        )
+        assert.ok(heard.includes('workflows'))
+        await processEvents(worker, api)
+        assert.equal((await caseOf(child.id)).state, 'Invited')
+        await ok(
+          act(child.id, {
+            action: 'cancel',
+            version: (await caseOf(child.id)).version,
+            reason: 'Made for a test',
+          }),
+        )
+        await processEvents(worker, api)
+        assert.equal((await caseOf(child.id)).state, 'Cancelled')
+      } finally {
+        await stop()
+      }
+    },
+  )
+
   await t.test('The family proves the mobile number before seeing anything', async () => {
     await fails(410, family()('open', { token: 'x'.repeat(30) }), /no longer works/)
     const { token, code } = await opened(anaya.id)

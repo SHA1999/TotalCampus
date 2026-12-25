@@ -3,9 +3,10 @@ import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { weekdays, type SchoolDay } from '@campus/contracts'
-import { Button } from '@campus/ui'
+import { Button, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useWork } from '@campus/workspace/lib/useWork'
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
 import { pretty } from '@campus/workspace/lib/format'
 
@@ -22,9 +23,10 @@ export function SchoolDayView({
 }: {
   setup: SchoolDay
   canManage: boolean
-  done: (message: string) => void
+  done: (message: string) => unknown
 }) {
   const { token } = useWorkspace()
+  const { working, run } = useWork()
   const [open, setOpen] = useState<'week' | 'holiday'>()
   const [error, setError] = useState('')
   const finish = (message: string) => {
@@ -32,13 +34,15 @@ export function SchoolDayView({
     done(message)
   }
   async function remove(day: string) {
-    setError('')
-    try {
-      await request('erp/holidays', token, { action: 'remove', day })
-      done('Holiday removed')
-    } catch (err) {
-      setError((err as Error).message)
-    }
+    await run(day, async () => {
+      setError('')
+      try {
+        await request('erp/holidays', token, { action: 'remove', day })
+        await done('Holiday removed')
+      } catch (err) {
+        setError((err as Error).message)
+      }
+    })
   }
   return (
     <>
@@ -97,9 +101,10 @@ export function SchoolDayView({
                       <button
                         className="text-action"
                         aria-label={'Remove ' + row.name}
+                        disabled={!!working}
                         onClick={() => void remove(row.day)}
                       >
-                        Remove
+                        {working === row.day ? <Working>Removing…</Working> : 'Remove'}
                       </button>
                     )}
                   </td>

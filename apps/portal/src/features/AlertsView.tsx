@@ -6,7 +6,7 @@ import {
   type FamilyInbox,
   type FamilyPreference,
 } from '@campus/contracts'
-import { Button, Checkbox } from '@campus/ui'
+import { Button, Checkbox, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
@@ -57,7 +57,7 @@ export function AlertsView({ changed }: { changed: () => void }) {
               disabled={!!busy}
               onClick={() => void act('all', 'portal/notifications/read', {})}
             >
-              Mark all read
+              {busy === 'all' ? <Working>Saving…</Working> : 'Mark all read'}
             </Button>
           )}
         </div>
@@ -79,7 +79,7 @@ export function AlertsView({ changed }: { changed: () => void }) {
                       aria-label={'Mark read: ' + n.subject}
                       onClick={() => void act(n.id, 'portal/notifications/read', { ids: [n.id] })}
                     >
-                      Mark read
+                      {busy === n.id ? <Working>Saving…</Working> : 'Mark read'}
                     </button>
                   )}
                 </span>
@@ -119,7 +119,8 @@ export function AlertsView({ changed }: { changed: () => void }) {
                         <td key={channel} data-label={channel}>
                           <Checkbox
                             aria-label={`${event} by ${channel}`}
-                            checked={p.offered && p.enabled}
+                            // The box shows the choice at once. It goes back if the server refuses it.
+                            checked={p.offered && (busy === key ? !p.enabled : p.enabled)}
                             disabled={!p.offered || !!busy}
                             onCheckedChange={(value) =>
                               void act(key, 'portal/notifications/preferences', {

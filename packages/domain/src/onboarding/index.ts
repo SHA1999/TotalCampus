@@ -1,4 +1,4 @@
-import type { DB } from '@campus/database'
+import { sql, type DB } from '@campus/database'
 import { runWorkflows } from '../workflow'
 import { registerOnboarding } from './actions'
 import { applyRetention, deliverOnboardingMessages, waitingMessages } from './delivery'
@@ -24,13 +24,17 @@ export { lookUpFamily } from './matches'
 export { applyRetention, deliverOnboardingMessages, waitingMessages }
 
 const retained = new Map<string, number>()
-// One pass of automation for a school, with the API's database role acting as the automation member.
-export async function runAutomation(api: DB, school: string) {
-  const done = await runWorkflows(api, school)
+// Sends the messages of a school's admission cases, and clears old documents once an hour.
+export async function sendCaseMessages(api: DB, school: string) {
   await deliverOnboardingMessages(api, school)
   if (Date.now() - (retained.get(school) ?? 0) > 3_600_000) {
     await applyRetention(api, school)
     retained.set(school, Date.now())
   }
-  return done
+}
+// Moves the cases of every school. The worker's role may list the schools; the steps themselves run
+// with the API's role, acting as each school's automation member.
+export async function moveCases(db: DB, api: DB) {
+  const schools = (await db.execute(sql`SELECT id FROM campus.schools ORDER BY id`)).rows
+  for (const { id } of schools) await runWorkflows(api, String(id))
 }

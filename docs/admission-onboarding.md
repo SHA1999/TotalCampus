@@ -109,7 +109,7 @@ Tables in `029_workflow_engine.sql`, all keyed by `(school_id, id)` with forced 
 | `workflow_history` | Append-only. Every transition, action result, message, decision, payment event, error and manual step with the actor. No update or delete grant exists. |
 | `workflow_tasks` | Manual checkpoints: state, allowed roles, assignee, due time, outcome. Open tasks feed the "needs a person" queue. |
 
-The worker step `runWorkflows` per school, every second:
+The worker step `runWorkflows` runs per school. The database announces new events and jobs when they commit (migration 078, `campus_work`), so it starts at once, and it also looks every second in case an announcement is lost. It repeats steps 1 and 2 until nothing is left, so an approval reaches the created student in one go. Messages are sent by a separate loop, so a slow email provider does not hold up a case.
 
 1. **Route events.** Claim unprocessed events. For each, find the instance (or start one for a start event), evaluate the transitions from the current state whose `on` matches, take the first whose `when` holds, record the transition, and queue the target state's entry actions and timers.
 2. **Run due jobs.** Claim up to ten due jobs. Run each handler in its own transaction as the automation member. Success marks the job Done and may raise events (for example `verification.passed`). Failure rolls back, then a second transaction records the error and schedules the next attempt with exponential backoff (30 s, 2 min, 8 min, 32 min). After the last attempt the instance becomes **Failed** and appears under **Needs action**. An error that is a rule broken by the data (an HTTP 4xx `Problem`, such as a missing mobile number) fails at once, because retrying cannot fix it.

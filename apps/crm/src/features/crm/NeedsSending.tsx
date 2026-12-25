@@ -29,11 +29,10 @@ export function NeedsSending({ model }: { model: CRMModel }) {
   }
   const sent = async (m: WaitingMessage) => {
     try {
-      await send({ action: 'messageSent', id: m.id }, 'Marked as sent')
+      await send({ action: 'messageSent', id: m.id }, 'Marked as sent', reload)
     } catch (e) {
       setFailure((e as Error).message)
     }
-    await reload()
   }
   return group(
     data.messages

@@ -1,7 +1,7 @@
 'use client'
 import { Fragment } from 'react'
 import type { FamilyBill, FamilyChild, FamilyPayments } from '@campus/contracts'
-import { Button, Dialog } from '@campus/ui'
+import { Button, Dialog, Working } from '@campus/ui'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { firstName } from '@campus/workspace/lib/child'
 import { usePayment } from '@campus/workspace/features/payments/usePayment'
@@ -36,11 +36,8 @@ export function FeesView({
   const paying = groups.filter((x) => x.child.relationship && x.child.active)
   const mayPay = (bill: FamilyBill) => paying.some((x) => x.bills.includes(bill))
   const canPay = paying.length > 0
-  const { payments, open, chosen, total, due, choose, start, starting, ...payment } = usePayment(
-    bills,
-    mayPay,
-    reload,
-  )
+  const { payments, open, chosen, total, due, choose, start, starting, confirming, ...payment } =
+    usePayment(bills, mayPay, reload)
   const { checkout, setCheckout, simulate, paid, error } = payment
   return (
     <section className="panel" aria-label="Fees">
@@ -55,7 +52,13 @@ export function FeesView({
         </div>
         {open.some(mayPay) && (
           <Button disabled={!chosen.length || starting} onClick={() => void start()}>
-            {starting ? 'Opening payment…' : `Pay ${exactMoney(total)} online`}
+            {confirming ? (
+              <Working>Checking the payment…</Working>
+            ) : starting ? (
+              <Working>Opening payment…</Working>
+            ) : (
+              `Pay ${exactMoney(total)} online`
+            )}
           </Button>
         )}
       </div>

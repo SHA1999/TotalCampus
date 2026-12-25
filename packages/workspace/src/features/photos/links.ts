@@ -23,7 +23,9 @@ async function lookUp() {
       for (let i = 0; i < list.length; i += 300) {
         const who = list.slice(i, i + 300)
         // Initials stay when the lookup fails.
-        const found = await request<Photos>('photos/find', token, { who }).catch(() => null)
+        const found = await request<Photos>('photos/find', token, { who }, 'POST', true).catch(
+          () => null,
+        )
         if (found) who.forEach((name) => known.set(token + ' ' + name, found[name] ?? null))
       }
     }),

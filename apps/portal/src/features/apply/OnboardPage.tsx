@@ -6,10 +6,11 @@ import {
   type FamilyCase,
   type LinkOpened,
 } from '@campus/contracts'
-import { Button, Form } from '@campus/ui'
+import { Button, Form, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { DocumentBadge } from '@campus/workspace/features/documents/DocumentBadge'
 import { academicLabel, money, pretty } from '@campus/workspace/lib/format'
+import { useFollow } from '@campus/workspace/lib/useFollow'
 import { PublicFrame } from './ApplyPage'
 import { OnboardForm } from './OnboardForm'
 import './apply.css'
@@ -27,8 +28,8 @@ function loadRazorpay() {
     document.body.appendChild(script)
   })
 }
-// While the school works on the case the page checks again every few seconds.
-const working = ['Verifying', 'Review', 'CreatingStudent', 'Activating']
+// The steps that finish by themselves within a second or two.
+const working = ['Verifying', 'CreatingStudent', 'Activating']
 
 export function OnboardPage({ school }: { school: string }) {
   const base = 'public/onboarding/' + encodeURIComponent(school)
@@ -110,11 +111,14 @@ export function OnboardPage({ school }: { school: string }) {
   useEffect(() => {
     void load()
   }, [load])
-  useEffect(() => {
-    if (!c || !(working.includes(c.state) || (c.state === 'AwaitingPayment' && !c.payment))) return
-    const timer = setInterval(() => void load(), 5000)
-    return () => clearInterval(timer)
-  }, [c, load])
+  // The gateway took the payment and the school has not heard from it yet.
+  const [sent, setSent] = useState(false)
+  const paying = c?.state === 'AwaitingPayment' && (sent || c.fee.paid)
+  useFollow(
+    !!c && (working.includes(c.state) || paying || (c.state === 'AwaitingPayment' && !c.payment)),
+    load,
+    c?.state === 'Review' ? 10_000 : undefined,
+  )
 
   const run = async (work: () => Promise<void>) => {
     if (busy) return
@@ -283,7 +287,14 @@ export function OnboardPage({ school }: { school: string }) {
             </dl>
           )}
           {error && <div role="alert">{error}</div>}
-          {c.payment ? (
+          {paying ? (
+            <p className="apply-note">
+              <Working live>
+                Payment sent. Waiting for the bank to confirm. This page updates by itself, so
+                please don’t pay again.
+              </Working>
+            </p>
+          ) : c.payment ? (
             <div className="apply-actions">
               {c.payment.gateway === 'Sandbox' ? (
                 <>
@@ -296,6 +307,7 @@ export function OnboardPage({ school }: { school: string }) {
                     onClick={() =>
                       void run(async () => {
                         await call('sandbox-pay', { outcome: 'success' })
+                        setSent(true)
                         await load()
                       })
                     }
@@ -332,7 +344,7 @@ export function OnboardPage({ school }: { school: string }) {
                         description: 'Admission fee ' + c.reference,
                         // The gateway tells the school directly. This page only waits for that.
                         handler: () => {
-                          setNotice('Payment sent. Waiting for the bank to confirm…')
+                          setSent(true)
                           void load()
                         },
                       }).open()
@@ -344,7 +356,9 @@ export function OnboardPage({ school }: { school: string }) {
               )}
             </div>
           ) : (
-            <p className="apply-note">Preparing your payment link…</p>
+            <p className="apply-note">
+              <Working live>Preparing your payment link…</Working>
+            </p>
           )}
           {notice && (
             <p role="status" className="apply-note">

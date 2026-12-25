@@ -9,6 +9,7 @@ import { combine } from './records'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useQuery, useSettled } from '@campus/workspace/lib/useQuery'
 import { crmPages } from '@campus/workspace/layouts/navigation'
+import { useFollow } from '@campus/workspace/lib/useFollow'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 
 const views = {
@@ -100,23 +101,26 @@ export function useCRM(page: (typeof crmPages)[number], team = false, record?: s
   const [years, setYears] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
-  const send = async (cmd: Command, msg?: string | ((result: unknown) => string)) => {
+  // `also` loads what the screen shows besides its own list.
+  const send = async (
+    cmd: Command,
+    msg?: string | ((result: unknown) => string),
+    also?: () => Promise<unknown>,
+  ) => {
     if (pending.current) throw Error('A change is being saved. Try again in a moment.')
     pending.current = true
     setBusy(true)
     setFailure('')
     try {
       const result = await request('crm', token, cmd)
-      await refresh()
-      // The dialog closes on the saved records, not on the ones from before.
-      await reload()
+      // The dialog closes on the saved records, not on the ones from before. They load side by side.
+      await Promise.all([refresh(), reload(), also?.()])
       if (msg) setNotice(typeof msg === 'function' ? msg(result) : msg)
       return true
     } catch (err) {
       // Someone else got there first, so show what they saved.
       if (err instanceof Refused && err.status === 409) {
-        await refresh()
-        await reload()
+        await Promise.all([refresh(), reload(), also?.()])
       }
       throw err
     } finally {
@@ -133,13 +137,14 @@ export function useCRM(page: (typeof crmPages)[number], team = false, record?: s
     return () => clearTimeout(timer)
   }, [notice])
   const polling = crm.connections.some((c) => c.live)
-  useEffect(() => {
-    if (!polling) return
-    const poll = setInterval(() => {
-      if (!document.hidden && !pending.current) void reload()
-    }, 10000)
-    return () => clearInterval(poll)
-  }, [polling, reload])
+  // A message leaves in the background a moment after it is saved, so its status is watched until then.
+  const sending = crm.log.some(
+    (i) =>
+      (i.status === 'Queued' || i.status === 'Sending') &&
+      Date.now() - Date.parse(i.created) < 120000,
+  )
+  const follow = useCallback(() => (pending.current ? Promise.resolve() : reload()), [reload])
+  useFollow(sending, follow, polling ? 10000 : undefined)
   const name = (lead: string) => leadName(data, lead)
   const owner = (id: string) => operator(data, id)
   const go = (id: string, call = false) => {

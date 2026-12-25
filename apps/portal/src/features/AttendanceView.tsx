@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import type { FamilyChild, FamilyLeave, FamilyLeavesCommand, FamilyRecord } from '@campus/contracts'
-import { Button, Checkbox, DatePicker } from '@campus/ui'
+import { Button, Checkbox, DatePicker, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ActionDialog, useNotice } from '@campus/workspace/features/forms/shared'
@@ -82,7 +82,7 @@ export function AttendanceView({
                   aria-label={'Cancel leave from ' + pretty(leave.from, true)}
                   onClick={() => void cancel(leave)}
                 >
-                  Cancel request
+                  {busy ? <Working>Cancelling…</Working> : 'Cancel request'}
                 </button>
               ),
             ],

@@ -97,7 +97,11 @@ export function FeesScreen() {
                 void pay.start()
               }}
             >
-              {pay.starting ? 'Opening payment…' : `Pay ${exactMoney(total)}`}
+              {pay.confirming
+                ? 'Checking the payment…'
+                : pay.starting
+                  ? 'Opening payment…'
+                  : `Pay ${exactMoney(total)}`}
             </Button>
           ) : (
             <Note>

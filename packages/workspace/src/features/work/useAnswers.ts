@@ -40,7 +40,7 @@ export function useAnswers(
     if (!timed || kept === answers) return
     const timer = setTimeout(() => {
       saves.current = saves.current.then(() =>
-        request(path + '/answers', token, { answers }).then(
+        request(path + '/answers', token, { answers }, 'POST', true).then(
           () => setKept(answers),
           () => void setTimeout(() => setRetry((x) => x + 1), 4000),
         ),

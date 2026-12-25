@@ -5,7 +5,7 @@ import type { CRMModel } from './useCRM'
 
 // Leads assigned to me, family replies, tasks and missed deadlines.
 export function AlertsButton({ model }: { model: CRMModel }) {
-  const { crm, action, write } = model
+  const { crm, action, write, busy } = model
   const unread = crm.alerts.filter((a) => !a.read)
   if (!write) return null
   return (
@@ -24,6 +24,7 @@ export function AlertsButton({ model }: { model: CRMModel }) {
         {unread.length > 0 && (
           <button
             className="text-action push"
+            disabled={busy}
             onClick={() => action({ action: 'readAlerts', ids: [] }, 'All alerts read')}
           >
             Mark all read

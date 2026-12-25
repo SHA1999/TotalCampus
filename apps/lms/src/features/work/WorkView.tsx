@@ -4,11 +4,12 @@ import { useState } from 'react'
 import NextLink from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { BroughtCommand, MarkCommand, QuizResults, WorkDetail } from '@campus/contracts'
-import { Button, Checkbox, useConfirmation } from '@campus/ui'
+import { Button, Checkbox, useConfirmation, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { day, pretty } from '@campus/workspace/lib/format'
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useWork } from '@campus/workspace/lib/useWork'
 import { ActionDialog, useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { Rows } from '@campus/workspace/features/forms/Rows'
 import { classLink, link, Pending } from '../shared/Frame'
@@ -33,6 +34,7 @@ export function WorkView({ id }: { id: string }) {
   const [problem, setProblem] = useState('')
   const [saving, setSaving] = useState(false)
   const { setNotice, toast } = useNotice()
+  const { working, run } = useWork()
   const { ask, confirmation } = useConfirmation()
   const back = (
     <NextLink className="text-action" href={link('work')}>
@@ -55,12 +57,14 @@ export function WorkView({ id }: { id: string }) {
       destructive: true,
     })
     if (!sure) return
-    try {
-      await request('learning/remove', token, { kind: 'work', id, version: data.version })
-      router.push(link('work'))
-    } catch (err) {
-      setProblem((err as Error).message)
-    }
+    await run('remove', async () => {
+      try {
+        await request('learning/remove', token, { kind: 'work', id, version: data.version })
+        router.push(link('work'))
+      } catch (err) {
+        setProblem((err as Error).message)
+      }
+    })
   }
   const school = data.handIn === 'School'
   const ticking = school && data.published
@@ -98,8 +102,8 @@ export function WorkView({ id }: { id: string }) {
                 Edit
               </Button>
               {!data.submitted && !data.started && (
-                <Button variant="secondary" onClick={() => void remove()}>
-                  Delete
+                <Button variant="secondary" disabled={!!working} onClick={() => void remove()}>
+                  {working ? <Working>Deleting…</Working> : 'Delete'}
                 </Button>
               )}
             </div>

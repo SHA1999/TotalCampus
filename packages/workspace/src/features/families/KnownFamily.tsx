@@ -58,7 +58,7 @@ export function KnownFamily({
   useEffect(() => {
     if (!number) return
     let current = true
-    request<FamilyLookup>('families/find', token, { phone: number, student: child })
+    request<FamilyLookup>('families/find', token, { phone: number, student: child }, 'POST', true)
       .then((result) => current && setFound({ ...result, phone: number }))
       // The family can still be added. The same is asked again before the admission is approved.
       .catch(() => current && setFound(undefined))

@@ -33,7 +33,7 @@ export function ExamsPage() {
   function done(message: string) {
     setDialog(undefined)
     setNotice(message)
-    void reload()
+    return reload()
   }
   if (!data)
     return error ? (

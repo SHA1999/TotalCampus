@@ -3,9 +3,10 @@ import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { classTitle, type Exam, type ExamPaper, type Subject } from '@campus/contracts'
-import { Button, useConfirmation } from '@campus/ui'
+import { Button, useConfirmation, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useWork } from '@campus/workspace/lib/useWork'
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
 import { pretty } from '@campus/workspace/lib/format'
 
@@ -30,11 +31,12 @@ export function ExamView({
   back: () => void
   openMarks: (paperId: string, sectionId: string) => void
   openResults: () => void
-  done: (message: string) => void
+  done: (message: string) => unknown
 }) {
   const { data, token } = useWorkspace()
   const [editing, setEditing] = useState<ExamPaper | 'new'>()
   const [problem, setProblem] = useState('')
+  const { working, run } = useWork()
   const { ask, confirmation } = useConfirmation()
   const sectionName = new Map(data.sections.map((s) => [s.id, s.label]))
   const editable = canManage && !exam.published
@@ -48,15 +50,17 @@ export function ExamView({
       destructive: true,
     })
     if (!sure) return
-    setProblem('')
-    try {
-      const path = paper ? `erp/papers/${paper.id}/remove` : `erp/exams/${exam.id}/remove`
-      await request(path, token, { version: (paper ?? exam).version })
-      if (!paper) back()
-      done(paper ? 'Paper removed' : 'Exam deleted')
-    } catch (err) {
-      setProblem((err as Error).message)
-    }
+    await run((paper ?? exam).id, async () => {
+      setProblem('')
+      try {
+        const path = paper ? `erp/papers/${paper.id}/remove` : `erp/exams/${exam.id}/remove`
+        await request(path, token, { version: (paper ?? exam).version })
+        if (!paper) back()
+        await done(paper ? 'Paper removed' : 'Exam deleted')
+      } catch (err) {
+        setProblem((err as Error).message)
+      }
+    })
   }
   return (
     <section className="panel" aria-label={exam.name}>
@@ -137,9 +141,10 @@ export function ExamView({
                           <button
                             className="text-action"
                             aria-label={'Remove paper ' + paper.subject}
+                            disabled={!!working}
                             onClick={() => void remove(paper)}
                           >
-                            Remove
+                            {working === paper.id ? <Working>Removing…</Working> : 'Remove'}
                           </button>
                         </>
                       )}
@@ -154,8 +159,8 @@ export function ExamView({
         <p className="finance-empty">
           No papers yet.{' '}
           {editable && (
-            <button className="text-action" onClick={() => void remove()}>
-              Delete this exam
+            <button className="text-action" disabled={!!working} onClick={() => void remove()}>
+              {working ? <Working>Deleting…</Working> : 'Delete this exam'}
             </button>
           )}
         </p>

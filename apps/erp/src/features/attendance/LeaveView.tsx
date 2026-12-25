@@ -8,7 +8,7 @@ import {
   type LeaveRequest,
   type StudentOption,
 } from '@campus/contracts'
-import { Button, DatePicker, Pagination } from '@campus/ui'
+import { Button, DatePicker, Pagination, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
@@ -25,7 +25,7 @@ export function LeaveView({ notify }: { notify: (message: string) => void }) {
   const [problem, setProblem] = useState('')
 
   async function decide(leave: LeaveRequest, status: 'Approved' | 'Rejected' | 'Cancelled') {
-    setBusy(leave.id)
+    setBusy(leave.id + status)
     setProblem('')
     try {
       await request('erp/leave/' + leave.id, token, { status, version: leave.version })
@@ -93,7 +93,7 @@ export function LeaveView({ notify }: { notify: (message: string) => void }) {
                           aria-label={'Approve leave for ' + row.student}
                           onClick={() => void decide(row, 'Approved')}
                         >
-                          Approve
+                          {busy === row.id + 'Approved' ? <Working>Approving…</Working> : 'Approve'}
                         </button>
                         <button
                           className="text-action"
@@ -101,7 +101,7 @@ export function LeaveView({ notify }: { notify: (message: string) => void }) {
                           aria-label={'Reject leave for ' + row.student}
                           onClick={() => void decide(row, 'Rejected')}
                         >
-                          Reject
+                          {busy === row.id + 'Rejected' ? <Working>Rejecting…</Working> : 'Reject'}
                         </button>
                       </>
                     )}
@@ -112,7 +112,11 @@ export function LeaveView({ notify }: { notify: (message: string) => void }) {
                         aria-label={'Cancel leave for ' + row.student}
                         onClick={() => void decide(row, 'Cancelled')}
                       >
-                        Cancel leave
+                        {busy === row.id + 'Cancelled' ? (
+                          <Working>Cancelling…</Working>
+                        ) : (
+                          'Cancel leave'
+                        )}
                       </button>
                     )}
                   </td>

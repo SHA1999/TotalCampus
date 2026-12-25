@@ -1,10 +1,11 @@
 import { Download } from 'lucide-react'
-import { Button, Select } from '@campus/ui'
+import { Button, Select, Working } from '@campus/ui'
 import { leadOwners } from '@campus/contracts'
 import { request } from '@campus/api-client'
 import { csv } from './csv'
 import { periods } from './reportFormat'
 import { crmPages } from '@campus/workspace/layouts/navigation'
+import { useWork } from '@campus/workspace/lib/useWork'
 import type { CRMModel } from './useCRM'
 import { AlertsButton } from './AlertsButton'
 
@@ -28,6 +29,7 @@ export function CRMHeader({ model }: { model: CRMModel }) {
     extra,
     sub,
   } = model
+  const { working, run } = useWork()
   const descriptions = [
     'Conversations and files for each admission lead.',
     'Guardian contacts, school partners and first-response deadlines.',
@@ -108,21 +110,24 @@ export function CRMHeader({ model }: { model: CRMModel }) {
               <Button
                 key={c.provider}
                 variant="secondary"
-                onClick={async () => {
-                  try {
-                    const r = await request<{ imported: number; checked: number }>(
-                      c.provider.toLowerCase() + '/sync',
-                      token,
-                      {},
-                    )
-                    await refresh()
-                    setNotice('Imported ' + r.imported + ' of ' + r.checked + ' messages')
-                  } catch (e) {
-                    setFailure((e as Error).message)
-                  }
-                }}
+                disabled={!!working}
+                onClick={() =>
+                  run(c.provider, async () => {
+                    try {
+                      const r = await request<{ imported: number; checked: number }>(
+                        c.provider.toLowerCase() + '/sync',
+                        token,
+                        {},
+                      )
+                      await refresh()
+                      setNotice('Imported ' + r.imported + ' of ' + r.checked + ' messages')
+                    } catch (e) {
+                      setFailure((e as Error).message)
+                    }
+                  })
+                }
               >
-                Sync {c.provider}
+                {working === c.provider ? <Working>Syncing…</Working> : 'Sync ' + c.provider}
               </Button>
             ))}
         {extra && tab === 'Templates' && add('template', 'New template')}

@@ -2,7 +2,7 @@
 import { Person } from '@campus/workspace/features/photos/Photos'
 import { useState } from 'react'
 import type { LeaveType, StaffLeave, StaffLeaveCommand } from '@campus/contracts'
-import { Checkbox, DatePicker, Select } from '@campus/ui'
+import { Checkbox, DatePicker, Select, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
@@ -21,11 +21,11 @@ export function LeaveRequests({
 }) {
   const { data, token } = useWorkspace()
   const { hrLeave, schoolAdmin } = data.permissions
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState('')
   const [problem, setProblem] = useState('')
 
   async function decide(leave: StaffLeave, status: 'Approved' | 'Rejected' | 'Cancelled') {
-    setBusy(true)
+    setBusy(leave.id + status)
     setProblem('')
     try {
       await request('hrms/leave/' + leave.id, token, { status, version: leave.version })
@@ -33,7 +33,7 @@ export function LeaveRequests({
     } catch (err) {
       setProblem((err as Error).message)
     }
-    setBusy(false)
+    setBusy('')
   }
   const action = (
     leave: StaffLeave,
@@ -42,11 +42,11 @@ export function LeaveRequests({
   ) => (
     <button
       className="text-action"
-      disabled={busy}
+      disabled={!!busy}
       aria-label={`${label} for ${leave.employee}, ${pretty(leave.from, true)}`}
       onClick={() => void decide(leave, status)}
     >
-      {label}
+      {busy === leave.id + status ? <Working>Saving…</Working> : label}
     </button>
   )
   if (!requests.length) return <p className="finance-empty">No leave requested yet.</p>

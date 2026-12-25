@@ -12,6 +12,7 @@ import {
 } from '@campus/contracts'
 import { Checkbox, Tabs } from '@campus/ui'
 import { request } from '@campus/api-client'
+import { useFollow } from '@campus/workspace/lib/useFollow'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { ActionDialog, useNotice, useReport } from '@campus/workspace/features/forms/shared'
@@ -36,6 +37,13 @@ export function NotificationsPage() {
   const [view, setView] = useState('Templates')
   const [editing, setEditing] = useState<NotificationTemplate>()
   const { setNotice, toast } = useNotice()
+  // Alerts leave in the background, so the log is watched while new ones are on their way.
+  const leaving = !!data?.log.some(
+    (d) =>
+      (d.status === 'Queued' || d.status === 'Sending') &&
+      Date.now() - Date.parse(d.created) < 120000,
+  )
+  useFollow(leaving && view !== 'Templates', reload)
   if (!data)
     return error ? (
       <div role="alert">

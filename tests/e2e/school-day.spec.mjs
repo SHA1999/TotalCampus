@@ -80,7 +80,7 @@ export default function schoolDayUseCases(useCase) {
   })
 
   useCase('SD-05', 'Record and approve a student’s leave', async ({ openTab }) => {
-    const { dialog, press, button, choose, closed } = await erp(openTab, 'Attendance')
+    const { page, dialog, press, button, choose, closed } = await erp(openTab, 'Attendance')
     await press('Leave')
     await press('Record leave')
     await press('Save leave')
@@ -89,8 +89,22 @@ export default function schoolDayUseCases(useCase) {
     await dialog.getByLabel('Reason').fill('Family function')
     await press('Save leave')
     await closed()
-    await press('Approve leave for ' + student)
+    // On a slow connection the button says what happens, and a second press does nothing.
+    let sent = 0
+    await page.route(/\/api\/erp\/leave\/[0-9a-f-]{36}$/, async (route) => {
+      sent++
+      await new Promise((done) => setTimeout(done, 900))
+      await route.continue()
+    })
+    const approve = button('Approve leave for ' + student)
+    await approve.click()
+    await approve.getByText('Approving…').waitFor()
+    assert.ok(await approve.isDisabled())
+    await approve.click({ force: true })
+    await page.locator('.saving-bar').waitFor()
     await button('Cancel leave for ' + student).waitFor()
+    assert.equal(sent, 1)
+    await page.locator('.saving-bar').waitFor({ state: 'detached' })
   })
 
   useCase('SD-06', 'Take the daily attendance register', async ({ openTab }) => {

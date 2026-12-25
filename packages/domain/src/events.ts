@@ -3,7 +3,8 @@ import { dispatch } from './delivery'
 import { deliverNotifications } from './notifications'
 import { escalateOverdue } from './followUp'
 import { runSequences } from './growth'
-import { runAutomation } from './onboarding'
+import { sendCaseMessages } from './onboarding'
+import { runWorkflows } from './workflow'
 import { removeObjects } from './objects'
 
 // Uploads that nothing uses are cleared once an hour.
@@ -12,11 +13,15 @@ const cleaned = new Map<string, number>()
 const escalated = new Map<string, number>()
 
 // With the API connection, workflows also run, acting as each school's automation member.
-export async function processEvents(db: DB, api?: DB) {
+// The worker moves cases on their own (moveCases), so that no slow email holds them up.
+export async function processEvents(db: DB, api?: DB, workflows = true) {
   const schools = (await db.execute(sql`SELECT id FROM campus.schools ORDER BY id`)).rows
   for (const { id } of schools) {
     await dispatch(db, String(id))
-    if (api) await runAutomation(api, String(id))
+    if (api) {
+      if (workflows) await runWorkflows(api, String(id))
+      await sendCaseMessages(api, String(id))
+    }
     await deliverNotifications(db, String(id))
     if (Date.now() - (escalated.get(String(id)) ?? 0) > 60000) {
       await escalateOverdue(db, String(id))

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Check, Circle, ListChecks } from 'lucide-react'
 import type { FamilyChild, LearnerCourse } from '@campus/contracts'
-import { Button } from '@campus/ui'
+import { Button, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { useReport } from '@campus/workspace/features/forms/shared'
@@ -132,7 +132,13 @@ export function LessonReader({
               disabled={saving}
               onClick={() => void mark(!lesson.finished)}
             >
-              {lesson.finished ? 'Mark as not done' : 'Mark as done'}
+              {saving ? (
+                <Working>Saving…</Working>
+              ) : lesson.finished ? (
+                'Mark as not done'
+              ) : (
+                'Mark as done'
+              )}
             </Button>
           ) : (
             <span className={'badge ' + (lesson.finished ? 's4' : 's1')}>

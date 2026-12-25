@@ -53,12 +53,37 @@ const reach = (url: string, options: RequestInit) =>
     throw Error(unavailable)
   })
 
-export async function request<T>(
+// Tells the page when something is being saved, and when the records are read again just after it.
+// The shell shows one bar for it on every screen.
+let waiting = 0
+let savedAt = -Infinity
+const watchers = new Set<(busy: boolean) => void>()
+export function whenSaving(watcher: (busy: boolean) => void) {
+  watchers.add(watcher)
+  return () => void watchers.delete(watcher)
+}
+async function shown<T>(save: boolean, work: () => Promise<T>) {
+  if (!save && performance.now() - savedAt > 500) return work()
+  if (!waiting++) watchers.forEach((tell) => tell(true))
+  try {
+    return await work()
+  } finally {
+    if (save) savedAt = performance.now()
+    if (!--waiting) watchers.forEach((tell) => tell(false))
+  }
+}
+
+// `quiet` is for a request that nobody waits for, such as keeping a reader's place.
+export const request = <T>(
   url: string,
   token?: string,
   data?: unknown,
   method?: string,
-): Promise<T> {
+  quiet = false,
+): Promise<T> =>
+  quiet ? ask<T>(url, token, data, method) : shown(!!data, () => ask<T>(url, token, data, method))
+
+async function ask<T>(url: string, token?: string, data?: unknown, method?: string): Promise<T> {
   const response = await reach(apiUrl(url, token), {
     method: method ?? (data ? 'POST' : 'GET'),
     cache: 'no-store',
@@ -134,16 +159,18 @@ async function picture(
   body?: Blob,
   failed = 'The picture could not be saved or opened. Try again.',
 ) {
-  const response = await reach(apiUrl(path, token), {
-    method: body ? 'POST' : 'GET',
-    cache: 'no-store',
-    headers: {
-      ...own,
-      ...(token ? { Authorization: 'Bearer ' + token } : {}),
-      ...(body ? { 'Content-Type': 'application/octet-stream' } : {}),
-    },
-    body,
-  })
+  const send = () =>
+    reach(apiUrl(path, token), {
+      method: body ? 'POST' : 'GET',
+      cache: 'no-store',
+      headers: {
+        ...own,
+        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+        ...(body ? { 'Content-Type': 'application/octet-stream' } : {}),
+      },
+      body,
+    })
+  const response = await (body ? shown(true, send) : send())
   if (response.ok) return response
   const info = await response.json().catch(() => null)
   throw new Refused(info?.message || failed, response.status)

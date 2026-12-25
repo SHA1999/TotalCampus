@@ -2,9 +2,10 @@
 import { useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import type { AiModel, AiSettings, AiSettingsCommand } from '@campus/contracts'
-import { Button, Form, useConfirmation } from '@campus/ui'
+import { Button, Form, useConfirmation, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useWork } from '@campus/workspace/lib/useWork'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { AiUse } from './AiUse'
@@ -25,6 +26,7 @@ export function AiPage() {
   const [open, setOpen] = useState<Open>()
   const [problem, setProblem] = useState('')
   const { setNotice, toast } = useNotice()
+  const { working, run } = useWork()
   const { ask, confirmation } = useConfirmation()
   if (!data)
     return error ? (
@@ -43,14 +45,15 @@ export function AiPage() {
     setNotice(message)
     await reload()
   }
-  async function attempt(step: () => Promise<void>) {
-    setProblem('')
-    try {
-      await step()
-    } catch (err) {
-      setProblem((err as Error).message)
-    }
-  }
+  const attempt = (step: () => Promise<void>) =>
+    run('ai', async () => {
+      setProblem('')
+      try {
+        await step()
+      } catch (err) {
+        setProblem((err as Error).message)
+      }
+    })
   async function remove(provider: LiveProvider) {
     const sure = await ask({
       title: `Remove the ${titleOf(provider)} key?`,
@@ -102,21 +105,23 @@ export function AiPage() {
         {data.provider ? (
           <Button
             variant="secondary"
+            disabled={!!working}
             onClick={() =>
               void attempt(() => save({ provider: null, model: '' }, 'AI is off for teachers'))
             }
           >
-            Turn AI off
+            {working ? <Working>Saving…</Working> : 'Turn AI off'}
           </Button>
         ) : (
           !ready && (
             <Button
               variant="secondary"
+              disabled={!!working}
               onClick={() =>
                 void attempt(() => save({ provider: 'Sample', model: '' }, 'Sample text is on'))
               }
             >
-              Use sample text
+              {working ? <Working>Saving…</Working> : 'Use sample text'}
             </Button>
           )
         )}

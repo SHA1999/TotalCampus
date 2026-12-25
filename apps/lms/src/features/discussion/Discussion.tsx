@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Megaphone } from 'lucide-react'
 import type { Discussion as Posts, Post } from '@campus/contracts'
-import { Button, Checkbox, Form, useConfirmation } from '@campus/ui'
+import { Button, Checkbox, Form, useConfirmation, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useWork } from '@campus/workspace/lib/useWork'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { Pending } from '../shared/Frame'
 import { count } from '../shared/time'
@@ -30,6 +31,7 @@ type Props = {
 export function Discussion({ path, staff = false, parent = false, save, removePath }: Props) {
   const { token } = useWorkspace()
   const { data, error, reload } = useReport<Posts>(path)
+  const { working, run } = useWork()
   const { ask, confirmation } = useConfirmation()
   const { setNotice, toast } = useNotice()
   const [replying, setReplying] = useState('')
@@ -54,14 +56,16 @@ export function Discussion({ path, staff = false, parent = false, save, removePa
       destructive: true,
     })
     if (!sure) return
-    setProblem('')
-    try {
-      await request(removePath(post.id), token, {})
-      setNotice('Post removed')
-      await reload()
-    } catch (err) {
-      setProblem((err as Error).message)
-    }
+    await run(post.id, async () => {
+      setProblem('')
+      try {
+        await request(removePath(post.id), token, {})
+        setNotice('Post removed')
+        await reload()
+      } catch (err) {
+        setProblem((err as Error).message)
+      }
+    })
   }
   const message = (x: Post) => (
     <>
@@ -92,9 +96,10 @@ export function Discussion({ path, staff = false, parent = false, save, removePa
             <button
               className="text-action"
               aria-label={`Remove the post by ${x.author}`}
+              disabled={!!working}
               onClick={() => void remove(x)}
             >
-              Remove
+              {working === x.id ? <Working>Removing…</Working> : 'Remove'}
             </button>
           )}
         </div>
