@@ -6,8 +6,8 @@ import { Children, childLine } from '@campus/workspace/features/families/KnownFa
 import { pretty } from '@campus/workspace/lib/format'
 
 type Answer = Extract<OnboardingAction, { action: 'answer_match' }>['answer']
-export const unanswered = (c: OnboardingCase) =>
-  c.matches.filter((m) => !m.answer || m.answer === 'Not related').length
+const isOpen = (m: CaseMatch) => !m.answer || m.answer === 'Not related'
+export const unanswered = (c: OnboardingCase) => c.matches.filter(isOpen).length
 
 const choices: Record<CaseMatch['kind'], { answer: Answer; label: string }[]> = {
   Student: [
@@ -201,7 +201,8 @@ export function FamilyMatches(props: {
           <Children list={c.siblings} />
         </div>
       )}
-      {c.matches.map((m) => (
+      {/* Questions still open come first. */}
+      {[...c.matches.filter(isOpen), ...c.matches.filter((m) => !isOpen(m))].map((m) => (
         <Question key={m.id + (m.answer ?? '')} m={m} {...props} />
       ))}
     </section>

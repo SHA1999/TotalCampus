@@ -294,9 +294,23 @@ export async function uploadFamilyDocument(
   bytes: unknown,
 ) {
   const c = await sessionCase(tx, school, session, true)
-  const q = uploadQuery.parse(query)
   if (!familyEditable(c.state))
     throw new Problem(409, 'The form has been sent and cannot be changed now.')
+  const saved = await saveDocument(tx, school, c, query, bytes)
+  if (saved.added) await familyNote(tx, c.id, `Family uploaded ${saved.requirement}`)
+  return { id: saved.id }
+}
+
+// One file for one requirement, from the family or from staff. The caller has locked the case and
+// checked that it still takes documents.
+export async function saveDocument(
+  tx: Tx,
+  school: string,
+  c: CaseRow,
+  query: unknown,
+  bytes: unknown,
+) {
+  const q = uploadQuery.parse(query)
   if (!Buffer.isBuffer(bytes) || !bytes.length) throw invalid('Choose a file to upload.')
   const requirement = (await requirementsFor(tx, c)).find((r) => r.id === q.requirement)
   if (!requirement) throw invalid('This document is not needed for this admission.')
@@ -329,7 +343,7 @@ export async function uploadFamilyDocument(
       AND requirement_id=${requirement.id} AND status IN ('Submitted','Verified') AND sha256=${digest}
       AND expires_on IS NOT DISTINCT FROM ${q.expires || null}::date`)
   ).rows
-  if (same) return { id: String(same.id) }
+  if (same) return { id: String(same.id), requirement: requirement.name, added: false }
   const id = randomUUID()
   const key = await saveObject(
     tx,
@@ -341,10 +355,9 @@ export async function uploadFamilyDocument(
   await tx.execute(sql`INSERT INTO campus.onboarding_documents(school_id,id,onboarding_id,requirement_id,name,kind,bytes,sha256,
       object_key,expires_on,round)
     VALUES(campus.school_ctx(),${id},${c.id},${requirement.id},${q.name},${kind},${bytes.length},${digest},
-      ${key},${q.expires || null},${c.round + 1})`)
-  await raise(tx, c.id, 'application.saved', 'saved:' + c.id)
-  await familyNote(tx, c.id, `Family uploaded ${requirement.name}`)
-  return { id }
+      ${key},${q.expires || null},${familyEditable(c.state) ? c.round + 1 : c.round})`)
+  if (familyEditable(c.state)) await raise(tx, c.id, 'application.saved', 'saved:' + c.id)
+  return { id, requirement: requirement.name, added: true }
 }
 
 export async function submitFamilyApplication(

@@ -127,6 +127,21 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+.onboarding-doc-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.onboarding-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px;
+}
+.onboarding-add small {
+  flex-basis: 100%;
+}
 .onboarding-case {
   display: grid;
   gap: 4px;

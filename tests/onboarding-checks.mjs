@@ -1182,7 +1182,76 @@ export async function onboardingTests({
             note: 'Seen at the desk',
           }),
         )
-      await ok(act(walkIn.id, { action: 'approve', version: (await caseOf(walkIn.id)).version }))
+      // The school asks for one more paper after the form was sent. Staff add it on the case.
+      const letter = requirement({
+        name: 'Guardian letter',
+        needsExpiry: true,
+        verification: 'Manual',
+        grades: [4],
+        position: 9,
+      })
+      await ok(call('onboarding-settings/requirements', a, letter))
+      const complete = (c) => c.checks.find((x) => x.kind === 'Completeness' && x.round === c.round)
+      c = await caseOf(walkIn.id)
+      assert.deepEqual(c.missingDocuments, ['Guardian letter'])
+      assert.deepEqual(
+        [complete(c).result, complete(c).detail],
+        ['Fail', 'Missing: Guardian letter'],
+      )
+      assert.ok(c.actions.includes('add_document'))
+      await fails(
+        409,
+        act(walkIn.id, { action: 'approve', version: c.version }),
+        /Verify every required document first: Guardian letter/,
+      )
+      const add = async (bytes, { name = 'letter.pdf', expires = at(300), token = a } = {}) => {
+        const query = new URLSearchParams({ requirement: letter.id, name, expires })
+        const res = await fetch(`${url}/onboarding/${walkIn.id}/documents?${query}`, {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer ' + token,
+            'Content-Type': 'application/octet-stream',
+          },
+          body: bytes,
+        })
+        return { status: res.status, data: await res.json() }
+      }
+      await fails(403, add(pdf('letter'), { token: viewer }))
+      await fails(400, add(Buffer.from('not a pdf')), /contents must match/)
+      await fails(400, add(pdf('letter'), { expires: '' }), /expires/)
+      const letterId = (await ok(add(pdf('letter of Kabir'), { token: counsellor }))).id
+      // The same file again changes nothing. Another one replaces it.
+      assert.equal((await ok(add(pdf('letter of Kabir')))).id, letterId)
+      const clearerId = (await ok(add(pdf('clearer letter of Kabir')))).id
+      c = await caseOf(walkIn.id)
+      assert.equal(c.state, 'Review')
+      assert.equal(complete(c).result, 'Pass')
+      assert.equal(c.documents.find((d) => d.id === letterId).status, 'Superseded')
+      const added = c.documents.find((d) => d.id === clearerId)
+      assert.deepEqual([added.status, added.round], ['Submitted', c.round])
+      assert.equal(
+        c.timeline.filter((h) => h.summary === 'Guardian letter added by the school').length,
+        2,
+      )
+      // It still has to be checked before the admission is approved.
+      await fails(409, act(walkIn.id, { action: 'approve', version: c.version }), /Guardian letter/)
+      await ok(
+        call('onboarding/' + walkIn.id + '/documents/' + added.id, a, {
+          decision: 'Verified',
+          reason: '',
+          version: added.version,
+        }),
+      )
+      // Every check is looked at, so there is nothing to choose under Mark a check as reviewed.
+      c = await caseOf(walkIn.id)
+      assert.ok(c.checks.every((x) => x.settled))
+      assert.ok(!c.actions.includes('resolve') && c.actions.includes('approve'))
+      await ok(act(walkIn.id, { action: 'approve', version: c.version }))
+      await settle()
+      await fails(409, add(pdf('too late')), /can’t be added/)
+      await ok(
+        call('onboarding-settings/requirements', a, { ...letter, active: false, version: 1 }),
+      )
       await settle()
       c = await caseOf(walkIn.id)
       if (c.state === 'AwaitingPayment') {

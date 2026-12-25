@@ -9,18 +9,22 @@ import {
   onboardingStates,
   needsForm,
   needsStudent,
+  type CaseCheck,
   type CaseDocument,
   type DocumentDecision,
+  type DocumentRequirement,
   type OnboardingAction,
   type OnboardingCase,
 } from '@campus/contracts'
 import { Button, Dialog, Form, Select } from '@campus/ui'
-import { Refused, request } from '@campus/api-client'
+import { Refused, request, sendCaseDocument } from '@campus/api-client'
 import { branchOptions, useBranches } from '@campus/workspace/features/branches/Branches'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { DocumentBadge } from '@campus/workspace/features/documents/DocumentBadge'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { academicLabel, money, pretty } from '@campus/workspace/lib/format'
 import { toPaise, rupeeInput } from '@campus/workspace/features/forms/shared'
+import { AddDocument } from './AddDocument'
 import { DocumentViewer } from './DocumentViewer'
 import { nextStep, readable, stageOf, stages } from './nextStep'
 import { StateBadge } from './StateBadge'
@@ -56,6 +60,9 @@ const linkSteps = ['share', 'resend', 'fill_in', 'give_code', 'place', 'branch',
 // The steps that move an admission forward open by themselves, in this order.
 // Everything else, above all ending the case, is only ever a deliberate choice.
 // The reason a step failed can be below the part of the case staff are looking at.
+// What still needs staff comes first, then what they settled, then what passed.
+const urgency = (x: CaseCheck) =>
+  x.result === 'Pass' ? 3 : x.settled ? 2 : x.result === 'Fail' ? 0 : 1
 const reveal = (alert: HTMLElement | null) => alert?.scrollIntoView({ block: 'center' })
 const forward: Step[] = ['retry', 'record_payment', 'approve', 'activation', 'resume']
 const order: Step[] = [
@@ -231,8 +238,25 @@ export function CaseDialog({
     }
   }
 
+  const addDocument = async (requirement: DocumentRequirement, file: File, expires?: string) => {
+    setSaving(true)
+    setError('')
+    try {
+      await sendCaseDocument(id, token, file, { requirement: requirement.id, expires })
+      changed(`${requirement.name} added`)
+    } finally {
+      await load()
+      setSaving(false)
+    }
+  }
+
   const current = c?.documents.filter((d) => d.status !== 'Superseded') ?? []
-  const openChecks = c?.checks.filter((x) => x.result !== 'Pass' && !x.resolvedBy) ?? []
+  // This round only: a check the family's new form ran again would otherwise be listed twice.
+  const checks = (c?.checks.filter((x) => x.round === c.round) ?? []).sort(
+    (a, b) => urgency(a) - urgency(b),
+  )
+  // A missing document is added or asked for, not reviewed away.
+  const openChecks = checks.filter((x) => !x.settled && x.kind !== 'Completeness')
   const required = c?.requirements.filter((r) => r.mandatory) ?? []
   const unverified = required.filter(
     (r) => !current.some((d) => d.requirementId === r.id && d.status === 'Verified'),
@@ -242,6 +266,7 @@ export function CaseDialog({
   const steps = order.filter((s) => c?.actions.includes(s))
   // Moved past the form before it was sent: the way on is to fill it in.
   const formMissing = !!c && c.actions.includes('fill_in') && needsForm(c.state)
+  const canAdd = !!c?.actions.includes('add_document')
   const at = c ? stageOf(c.state) : 0
   const canDecide =
     !!c && ['Verifying', 'Review', 'Corrections'].includes(c.state) && c.actions.length > 0
@@ -279,7 +304,7 @@ export function CaseDialog({
             </div>
             {!c.ended && c.state !== 'Completed' && !c.error && !formMissing && (
               <p className="case-next">
-                <b>What’s next:</b> {nextStep(c)}
+                <b>What’s next:</b> {nextStep(c, openChecks.length)}
               </p>
             )}
             {formMissing ? (
@@ -402,12 +427,15 @@ export function CaseDialog({
                   return (
                     <div key={r.id} className="onboarding-doc">
                       <span>
-                        {r.name}
-                        {r.mandatory ? '' : ' (optional)'}
+                        <span className="onboarding-doc-name">
+                          {r.name}
+                          {r.mandatory ? '' : ' (optional)'}
+                          <DocumentBadge status={doc?.status} mandatory={r.mandatory} />
+                        </span>
                         <small>
                           {doc
-                            ? `${doc.name} · ${doc.status}${doc.status === 'Verified' ? (doc.reviewer ? ' by ' + doc.reviewer : ' by the automatic check') : ''}${doc.expiresOn ? ' · expires ' + pretty(doc.expiresOn, true) : ''}${doc.reason ? ' · ' + doc.reason : ''}`
-                            : 'Not uploaded'}
+                            ? `${doc.name}${doc.status === 'Verified' ? (doc.reviewer ? ' · verified by ' + doc.reviewer : ' · verified by the automatic check') : ''}${doc.expiresOn ? ' · expires ' + pretty(doc.expiresOn, true) : ''}${doc.reason ? ' · ' + doc.reason : ''}`
+                            : `${r.formats.map((f) => f.toUpperCase()).join(', ')}, up to ${Math.round(r.maxBytes / 100_000) / 10} MB`}
                         </small>
                         {doc?.checks
                           .filter((x) => x.result !== 'Pass')
@@ -417,8 +445,8 @@ export function CaseDialog({
                             </small>
                           ))}
                       </span>
-                      {doc && !doc.purged && (
-                        <span className="onboarding-doc-actions">
+                      <span className="onboarding-doc-actions">
+                        {doc && !doc.purged && (
                           <Button
                             variant={
                               canDecide && doc.status === 'Submitted' ? 'default' : 'secondary'
@@ -432,11 +460,44 @@ export function CaseDialog({
                             <Eye size={15} />
                             {canDecide && doc.status === 'Submitted' ? 'Check' : 'View'}
                           </Button>
-                        </span>
-                      )}
+                        )}
+                        {canAdd && doc?.status !== 'Verified' && (
+                          <AddDocument
+                            requirement={r}
+                            replaces={!!doc}
+                            disabled={saving}
+                            add={(file, expires) => addDocument(r, file, expires)}
+                          />
+                        )}
+                      </span>
                     </div>
                   )
                 })}
+                {canAdd && c.missingDocuments.length > 0 && (
+                  <p className="finance-copy">
+                    {c.actions.includes('corrections') ? (
+                      <>
+                        Add the files the family gave you here. If the family should send them,{' '}
+                        <button
+                          type="button"
+                          className="text-action"
+                          onClick={() => {
+                            setStep('corrections')
+                            // Below the documents on a phone.
+                            document
+                              .querySelector('.onboarding-case .application-step')
+                              ?.scrollIntoView({ block: 'center' })
+                          }}
+                        >
+                          send the form back to them
+                        </button>
+                        .
+                      </>
+                    ) : (
+                      'The family adds these on their form. If they gave them to you, add the files here.'
+                    )}
+                  </p>
+                )}
               </section>
             )}
 
@@ -450,29 +511,26 @@ export function CaseDialog({
               </section>
             )}
 
-            {c.checks.length > 0 && (
+            {checks.length > 0 && (
               <section aria-label="Checks" className="onboarding-section">
                 <strong>Checks, round {c.round}</strong>
-                {c.checks
-                  .filter((x) => x.round === c.round)
-                  .map((x) => (
-                    <p key={x.id}>
-                      <span
-                        className={
-                          'badge ' +
-                          (x.result === 'Pass' ? 's4' : x.result === 'Fail' ? 's3' : 's2')
-                        }
-                      >
-                        {x.result}
-                      </span>{' '}
-                      {x.kind}: {x.detail}
-                      {x.resolvedBy && (
-                        <small>
-                          Reviewed by {x.resolvedBy}: {x.resolution}
-                        </small>
-                      )}
-                    </p>
-                  ))}
+                {checks.map((x) => (
+                  <p key={x.id}>
+                    <span
+                      className={
+                        'badge ' + (x.result === 'Pass' ? 's4' : x.result === 'Fail' ? 's3' : 's2')
+                      }
+                    >
+                      {x.result}
+                    </span>{' '}
+                    {x.kind}: {x.detail}
+                    {x.resolvedBy && (
+                      <small>
+                        Reviewed by {x.resolvedBy}: {x.resolution}
+                      </small>
+                    )}
+                  </p>
+                ))}
               </section>
             )}
 
@@ -755,7 +813,9 @@ export function CaseDialog({
                           ? 'Answer the questions under Family at this school first.'
                           : unverified.length
                             ? `Verify first: ${unverified.map((r) => r.name).join(', ')}.`
-                            : 'If this class has an admission fee, the family is asked for it next. With no fee the student is created at once.'}
+                            : openChecks.length
+                              ? 'Mark the open checks as reviewed first. Choose that step above.'
+                              : 'If this class has an admission fee, the family is asked for it next. With no fee the student is created at once.'}
                       </p>
                     )}
                     {(step === 'cancel' || step === 'reject') && (
@@ -876,14 +936,15 @@ export function CaseDialog({
             {(c.payments.length > 0 || c.messages.length > 0) && (
               <section aria-label="Payments and messages" className="onboarding-section">
                 <strong>Payments and messages</strong>
-                {c.payments.map((p) => (
+                {/* Newest first, like the timeline below. */}
+                {[...c.payments].reverse().map((p) => (
                   <p key={p.id}>
                     Payment {money(p.amount)} · {p.gateway} · {p.status}
                     {p.note && ` · ${p.note}`} ·{' '}
                     {p.gateway.startsWith('Office') ? pretty(p.created, true) : when(p.created)}
                   </p>
                 ))}
-                {c.messages.map((x) => (
+                {[...c.messages].reverse().map((x) => (
                   <p key={x.id}>
                     {x.purpose} {x.channel === 'By hand' ? 'by hand' : `by ${x.channel}`} ·{' '}
                     {x.status}

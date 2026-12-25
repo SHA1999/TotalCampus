@@ -1050,6 +1050,12 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 **Who:** CRM Manager or administrator. **Where:** CRM → **Admissions** → **Admit a walk-in**.
 **Example:** Nikhil Pillai left Class 5 and his mother brings him back. The form says that he was a student here. On the case the manager answers **Same child** and approves. Nikhil is a student again with the same record and history, and no second student is made.
 
+### ONB-14 Add a document the family handed to the school
+
+**Who:** Admissions counsellor. **Where:** CRM → **Admissions** → the case → **Documents** → **Add file**.
+**Example:** Ira Bose's form is already sent when the school starts asking for an Aadhaar card in Class 11. Her case says **Add Aadhaar card, or ask the family**, and the completeness check names it as missing. Her mother emails the card. The counsellor chooses **Add file** beside it, opens it with **Check** and verifies it, and the case can be approved.
+**Checks:** a file that is not what its name says is refused. A file added by the school is checked like one from the family. **send the form back to them** opens **Send back for corrections** instead.
+
 ## Team access and sign-in
 
 ### ACC-01 Add a team member with app roles

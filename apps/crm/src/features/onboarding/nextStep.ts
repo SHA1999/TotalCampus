@@ -7,7 +7,8 @@ const list = (names: string[]) =>
     : names.join(', ')
 
 // What has to happen next on a case, in words staff can act on.
-export function nextStep(r: OnboardingRow): string {
+// `checks` is how many automatic checks still need a look, where the case itself is open.
+export function nextStep(r: OnboardingRow, checks?: number): string {
   if (r.status === 'Failed') return 'A step failed. Open the case to see what to do.'
   if (r.status === 'Paused') return 'Paused. Resume it to continue.'
   switch (r.state) {
@@ -27,9 +28,11 @@ export function nextStep(r: OnboardingRow): string {
       if (!r.branch) return 'Choose the branch the student joins'
       if (r.questions) return 'Say whether this child or parent is here already'
       if (r.toVerify) return `Verify ${r.toVerify} document${r.toVerify > 1 ? 's' : ''}`
-      return r.missingDocuments.length
-        ? `Ask the family for ${list(r.missingDocuments)}`
-        : 'Check the form and approve'
+      if (r.missingDocuments.length) return `Add ${list(r.missingDocuments)}, or ask the family`
+      if (checks === undefined) return 'Look over the details and approve'
+      return checks
+        ? `Look at the ${checks === 1 ? 'check' : checks + ' checks'} marked in yellow or red below and mark ${checks === 1 ? 'it' : 'them'} as reviewed. Then approve.`
+        : 'Look over the details below, then choose Approve this admission. Nothing more is needed from the family.'
     case 'AwaitingPayment':
       return r.feeNet ? `Collect ${money(r.feeNet)}` : 'Collect the admission fee'
     case 'CreatingStudent':
@@ -61,7 +64,8 @@ const events: Record<string, string> = {
   'Started: lead.won': 'Admission case opened',
   'link.opened': 'The form was opened',
   'application.saved': 'The form was started',
-  'application.submitted': 'Form and documents sent to the school',
+  // Who sent the form is the entry before it.
+  'application.submitted': 'Automatic checks started',
   'verification.passed': 'Automatic checks passed',
   'verification.exceptions': 'Automatic checks finished, staff to review',
   'review.approved': 'Case approved',
@@ -90,6 +94,8 @@ const jobs: Record<string, string> = {
 export function readable(entry: HistoryEntry): string | null {
   const { summary } = entry
   if (summary.startsWith('Ignored ')) return null
+  // The step to the next stage already says so.
+  if (summary === 'All automated checks passed') return null
   if (events[summary]) return events[summary]
   const [first, ...rest] = summary.split(' ')
   if (events[first]) return [events[first], ...rest].join(' ')

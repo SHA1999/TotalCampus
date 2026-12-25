@@ -10,6 +10,7 @@ import {
 } from '@campus/contracts'
 import { Button, Form, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
+import { DocumentBadge } from '@campus/workspace/features/documents/DocumentBadge'
 import { academicLabel, money, pretty } from '@campus/workspace/lib/format'
 import { PublicFrame } from './ApplyPage'
 import './apply.css'
@@ -260,8 +261,14 @@ export function OnboardPage({ school }: { school: string }) {
     <PublicFrame title={`Admission of ${c.student}`} school={c.school}>
       <section className="panel apply-done" aria-live="polite">
         <p className="apply-status">
-          <strong>{c.state === 'Invited' ? 'To fill in' : onboardingStateLabels[c.state]}</strong> ·{' '}
-          {c.message}
+          <strong>
+            {c.state === 'Invited'
+              ? 'To fill in'
+              : c.state === 'Review'
+                ? 'With the school'
+                : onboardingStateLabels[c.state]}
+          </strong>{' '}
+          · {c.message}
         </p>
         <dl>
           <dt>Reference</dt>
@@ -438,7 +445,13 @@ export function OnboardPage({ school }: { school: string }) {
                     <b>
                       {r.name}
                       {!r.mandatory && ' (optional)'}
-                    </b>
+                    </b>{' '}
+                    <DocumentBadge
+                      status={r.document?.status}
+                      mandatory={r.mandatory}
+                      reader="family"
+                      sent={false}
+                    />
                     <small>
                       {r.description && r.description + ' · '}
                       {r.formats.join(', ').toUpperCase()}, up to{' '}
@@ -453,7 +466,7 @@ export function OnboardPage({ school }: { school: string }) {
                             : ''
                         }
                       >
-                        {r.document.name} · {r.document.status}
+                        {r.document.name}
                         {r.document.reason && ': ' + r.document.reason}
                       </small>
                     )}
@@ -539,6 +552,30 @@ export function OnboardPage({ school }: { school: string }) {
           </footer>
         </Form>
       )}
+
+      {['Verifying', 'Review', 'AwaitingPayment'].includes(c.state) &&
+        c.requirements.length > 0 && (
+          <section className="panel apply-done" aria-label="Your documents">
+            <h2>Your documents</h2>
+            <dl>
+              {c.requirements.map((r) => (
+                <Fragment key={r.id}>
+                  <dt>
+                    {r.name}
+                    {!r.mandatory && ' (optional)'}
+                  </dt>
+                  <dd>
+                    <DocumentBadge
+                      status={r.document?.status}
+                      mandatory={r.mandatory}
+                      reader="family"
+                    />
+                  </dd>
+                </Fragment>
+              ))}
+            </dl>
+          </section>
+        )}
 
       {c.state === 'AwaitingPayment' && (
         <section className="panel apply-done" aria-label="Admission fee">

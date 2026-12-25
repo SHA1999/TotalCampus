@@ -421,6 +421,8 @@ export type CaseCheck = {
   detail: string
   resolvedBy: string | null
   resolution: string
+  // Nothing is left to do about it: it passed, staff reviewed it, or its document is verified.
+  settled: boolean
   created: string
 }
 export type CaseMessage = {

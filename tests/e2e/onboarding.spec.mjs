@@ -174,12 +174,12 @@ export default function onboardingUseCases(useCase) {
           mimeType: 'application/pdf',
           buffer: Buffer.from('%PDF-1.4\nBirth certificate of Kiara Menon\n%%EOF\n'),
         })
-      await page.getByText('birth-certificate.pdf · Submitted').waitFor()
+      await page.getByText('Uploaded', { exact: true }).waitFor()
       await form.getByRole('checkbox').check()
       await fits('Onboarding form')
       await page.getByRole('button', { name: 'Send to the school' }).click()
       await page
-        .getByText(/Checking|Needs review/)
+        .getByText(/Checking|With the school/)
         .first()
         .waitFor({ timeout: 20_000 })
       assert.equal(await form.count(), 0)
@@ -192,7 +192,7 @@ export default function onboardingUseCases(useCase) {
     await page.getByRole('button', { name: 'Needs action', exact: true }).click()
     await caseButton(page).waitFor({ timeout: 30_000 })
     await caseButton(page).click()
-    await dialog.getByText('birth-certificate.pdf · Verified by the automatic check').waitFor()
+    await dialog.getByText('birth-certificate.pdf · verified by the automatic check').waitFor()
     await dialog.getByText('1 of 1 required documents verified').waitFor()
     // Staff read the file beside the decision, without leaving the case.
     await tab.press('View Birth certificate')
@@ -201,7 +201,7 @@ export default function onboardingUseCases(useCase) {
     await dialog.getByLabel(/What should the family fix/).waitFor()
     await tab.press('Back')
     await tab.press('Verify')
-    await dialog.getByText('birth-certificate.pdf · Verified by Ananya Rao').waitFor()
+    await dialog.getByText('birth-certificate.pdf · verified by Ananya Rao').waitFor()
     await dialog
       .getByText(/Consistency: /)
       .first()
@@ -322,12 +322,12 @@ export default function onboardingUseCases(useCase) {
         mimeType: 'application/pdf',
         buffer: Buffer.from('%PDF-1.4\nBirth certificate of Arjun Pillai\n%%EOF\n'),
       })
-    await family.getByText('birth-certificate.pdf · Submitted').waitFor()
+    await family.getByText('Uploaded', { exact: true }).waitFor()
     await form.getByRole('checkbox').check()
     await family.getByRole('button', { name: 'Send to the school' }).click()
     // Every case is reviewed by staff, even when the checks pass.
     await open('Needs action')
-    await dialog.getByText('birth-certificate.pdf · Verified').waitFor({ timeout: 30_000 })
+    await dialog.getByText('birth-certificate.pdf · verified').waitFor({ timeout: 30_000 })
     await choose(dialog, 'Next step', 'Approve this admission')
     await press('Approve this admission')
     await dialog.getByText(/^Approved/).waitFor()
@@ -411,11 +411,11 @@ export default function onboardingUseCases(useCase) {
           mimeType: 'application/pdf',
           buffer: Buffer.from('%PDF-1.4\nBirth certificate of Sara Thomas\n%%EOF\n'),
         })
-      await form.getByText('birth-certificate.pdf · Submitted').waitFor()
+      await form.getByText('Uploaded', { exact: true }).waitFor()
       await fields.getByRole('checkbox').check()
       await form.getByRole('button', { name: 'Send to the school' }).click()
       await form
-        .getByText(/Checking|Needs review|reviewing/)
+        .getByText(/Checking|With the school|reviewing/)
         .first()
         .waitFor({ timeout: 20_000 })
       await dialog
@@ -537,4 +537,80 @@ export default function onboardingUseCases(useCase) {
       await two.alert('is open for this lead')
     },
   )
+
+  useCase('ONB-14', 'Add a document the family handed to the school', async ({ openTab, call }) => {
+    const name = 'Ira Bose'
+    const admin = (await call('demo', null, { school: 'maple' })).data.token
+    const tab = await desk(openTab)
+    const { page, dialog, press, choose } = tab
+    await press('Admit a walk-in')
+    await dialog.getByLabel('Student name').fill(name)
+    await choose(dialog, 'Class', 'Class 11')
+    await dialog.getByLabel('Parent or guardian').fill('Mala Bose')
+    await dialog.getByLabel('Mobile number').fill('9833300141')
+    await press('Open admission case')
+    await dialog.getByText(/opened at the desk/).waitFor({ timeout: 20_000 })
+    const pdf = (text) => ({
+      name: text.toLowerCase().replaceAll(' ', '-') + '.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(`%PDF-1.4\n${text} of ${name}\n%%EOF\n`),
+    })
+    // Before the form is sent, staff can add a paper on the case as well.
+    const documents = dialog.getByRole('region', { name: 'Documents' })
+    await documents
+      .getByLabel('File for Birth certificate', { exact: true })
+      .setInputFiles(pdf('Birth certificate'))
+    await documents.getByText('Waiting for verification').waitFor()
+    const [form] = await Promise.all([
+      page.context().waitForEvent('page'),
+      press('Fill in with the family'),
+    ])
+    const fields = form.getByRole('form', { name: 'Admission form' })
+    await fields.waitFor({ timeout: 20_000 })
+    // The family sees the file the school added.
+    await form.getByText('Uploaded', { exact: true }).waitFor()
+    await fields.getByLabel('Date of birth').fill(`${year - 17}-02-11`)
+
+    await fields.getByLabel('Relationship').first().fill('Mother')
+    await fields
+      .getByLabel(/address/i)
+      .first()
+      .fill('3 Park Street, Kolkata')
+    await fields.getByRole('checkbox').check()
+    await form.getByRole('button', { name: 'Send to the school' }).click()
+    await dialog.getByText('Needs review').first().waitFor({ timeout: 30_000 })
+    // The school asks for another document only now.
+    const rule = await call('onboarding-settings/requirements', admin, {
+      id: randomUUID(),
+      name: 'Aadhaar card',
+      description: '',
+      mandatory: true,
+      formats: ['pdf', 'jpg', 'png'],
+      maxMegabytes: 2,
+      needsExpiry: false,
+      verification: 'Manual',
+      year: null,
+      grades: [11],
+      admissionType: null,
+      position: 5,
+      active: true,
+      version: 0,
+    })
+    assert.ok([200, 201].includes(rule.status), JSON.stringify(rule.data))
+    await dialog.getByText('Missing: Aadhaar card').waitFor({ timeout: 20_000 })
+    await dialog.getByText(/Add Aadhaar card, or ask the family/).waitFor()
+    await press('send the form back to them')
+    await dialog.getByLabel('Message to the family').waitFor()
+    const file = documents.getByLabel('File for Aadhaar card', { exact: true })
+    await file.setInputFiles({ ...pdf('Aadhaar'), buffer: Buffer.from('not a pdf') })
+    await documents.getByRole('alert').filter({ hasText: 'contents must match' }).waitFor()
+    await file.setInputFiles(pdf('Aadhaar'))
+    await documents.getByText('Waiting for verification').waitFor()
+    await dialog.getByText('Every required document is present.').waitFor()
+    await press('Check Aadhaar card')
+    await press('Verify')
+    await documents.getByText(/aadhaar\.pdf · verified by/).waitFor()
+    await documents.getByText('2 of 2 required documents verified').waitFor()
+    await dialog.getByText(/Nothing more is needed from the family/).waitFor()
+  })
 }

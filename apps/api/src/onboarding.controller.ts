@@ -14,6 +14,7 @@ import {
 import { sessionChoice } from '@campus/contracts'
 import {
   actOnCase,
+  addCaseDocument,
   automation,
   decideDocument,
   documentFile,
@@ -98,6 +99,14 @@ export class OnboardingController {
     @Body() body: unknown,
   ) {
     return run(auth, (tx) => actOnCase(tx, id, body))
+  }
+  @HttpCode(200) @Post('onboarding/:id/documents') add(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Query() query: unknown,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => addCaseDocument(tx, id, query, body))
   }
   @Post('onboarding/:id/documents/:doc') decide(
     @Headers('authorization') auth: string,

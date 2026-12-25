@@ -92,6 +92,7 @@ const large: [RegExp, number][] = [
   [/^\/imports$/, 7_100_000],
   [/^\/leads\/imports(\/check)?$/, 7_100_000],
   [/^\/public\/onboarding\/:school\/documents$/, 7_100_000],
+  [/^\/onboarding\/:id\/documents$/, 7_100_000],
   [/^\/photos\/:who$/, 5_000_000],
   [/^\/school\/logo$/, 1_000_000],
   [/^\/learning\/files\/:id\/parts\/:part$/, 5_000_000],

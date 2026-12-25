@@ -46,6 +46,16 @@ export function useKycProvider(p: KycProvider) {
   provider = p
 }
 
+export const completeness = (missing: string[], asked = true): Omit<CheckResult, 'kind'> =>
+  missing.length
+    ? { result: 'Fail', detail: 'Missing: ' + missing.join(', ') }
+    : {
+        result: 'Pass',
+        detail: asked
+          ? 'Every required document is present.'
+          : 'The school asks for no required documents for this class.',
+      }
+
 export async function runChecks(tx: Tx, c: CaseRow, school: string) {
   const data = c.submitted as unknown as FamilyApplication
   const results: CheckResult[] = []
@@ -62,21 +72,13 @@ export async function runChecks(tx: Tx, c: CaseRow, school: string) {
     const d = byRequirement.get(r.id)
     return r.mandatory && (!d || d.status === 'Rejected' || d.status === 'Correction requested')
   })
-  results.push(
-    missing.length
-      ? {
-          kind: 'Completeness',
-          result: 'Fail',
-          detail: 'Missing: ' + missing.map((r) => r.name).join(', '),
-        }
-      : {
-          kind: 'Completeness',
-          result: 'Pass',
-          detail: requirements.some((r) => r.mandatory)
-            ? 'Every required document is present.'
-            : 'The school asks for no required documents for this class.',
-        },
-  )
+  results.push({
+    kind: 'Completeness',
+    ...completeness(
+      missing.map((r) => r.name),
+      requirements.some((r) => r.mandatory),
+    ),
+  })
 
   for (const r of requirements) {
     const d = byRequirement.get(r.id)
@@ -157,15 +159,15 @@ export async function runChecks(tx: Tx, c: CaseRow, school: string) {
   ).rows
   const issues: string[] = []
   if (lead && !same(lead.student, data.student.name))
-    issues.push('the child’s name differs from the name the school already has')
+    issues.push('The child’s name differs from the name the school already has')
   const birth = lead?.applied || lead?.birth
   if (birth && birth !== data.student.birthDate)
-    issues.push('the birth date differs from what the family gave earlier')
+    issues.push('The birth date differs from what the family gave earlier')
   if (!data.guardians.some((g) => g.phone === c.phone))
-    issues.push('no guardian has the mobile number the school has been using')
+    issues.push('No guardian has the mobile number the school has been using')
   results.push(
     issues.length
-      ? { kind: 'Consistency', result: 'Review', detail: 'Check: ' + issues.join('; ') + '.' }
+      ? { kind: 'Consistency', result: 'Review', detail: issues.join('. ') + '.' }
       : { kind: 'Consistency', result: 'Pass', detail: 'Matches what the school already has.' },
   )
 

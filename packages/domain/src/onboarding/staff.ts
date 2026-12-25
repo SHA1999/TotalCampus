@@ -48,6 +48,7 @@ import {
   admissionNumber,
   caseOf,
   ended,
+  familyEditable,
   pad,
   requirementsFor,
   rupees,
@@ -64,7 +65,8 @@ import {
   refreshMatches,
   siblingsOf,
 } from './matches'
-import { activationUrl, linkUrl, newCode } from './family'
+import { completeness } from './checks'
+import { activationUrl, linkUrl, newCode, saveDocument } from './family'
 import { activationToken, familySession } from './links'
 
 async function role(tx: Tx) {
@@ -210,11 +212,28 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     : []
   const checks = (
     await tx.execute(sql`SELECT c.id,c.round,c.kind,c.document_id AS "documentId",c.result,c.detail,
-      m.display_name AS "resolvedBy",c.resolution,c.created::text FROM campus.onboarding_checks c
+      m.display_name AS "resolvedBy",c.resolution,c.created::text,
+      (c.result='Pass' OR c.resolved_by IS NOT NULL OR EXISTS(SELECT FROM campus.onboarding_documents d
+        JOIN campus.onboarding_documents v ON (v.school_id,v.onboarding_id,v.requirement_id)=(d.school_id,d.onboarding_id,d.requirement_id)
+        WHERE (d.school_id,d.id)=(c.school_id,c.document_id) AND v.status='Verified')) AS settled
+      FROM campus.onboarding_checks c
       LEFT JOIN campus.memberships m ON (m.school_id,m.user_id)=(c.school_id,c.resolved_by)
       WHERE c.onboarding_id=${id} AND (c.kind<>'Duplicate student' OR c.resolved_by IS NOT NULL)
       ORDER BY c.round DESC,c.created,c.kind`)
   ).rows as unknown as CaseCheck[]
+  const requirements = await requirementsFor(tx, c)
+  // The school may ask for another document, or staff may add one, after the checks ran.
+  if (r.staff && c.state === 'Review')
+    for (const check of checks)
+      if (check.kind === 'Completeness' && check.round === c.round && !check.resolvedBy)
+        Object.assign(
+          check,
+          completeness(
+            (row as unknown as OnboardingRow).missingDocuments,
+            requirements.some((q) => q.mandatory),
+          ),
+          { settled: !(row as unknown as OnboardingRow).missingDocuments.length },
+        )
   const messages = (
     await tx.execute(sql`SELECT id,purpose,channel,
       CASE WHEN channel IN ('SMS','WhatsApp','By hand') THEN '••••••'||right(destination,4) ELSE destination END AS destination,
@@ -250,8 +269,14 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     'AwaitingPayment',
   ].includes(c.state)
   if (r.staff) {
-    if (c.state === 'Review' && !formMissing)
-      actions.push('approve', 'corrections', 'resolve', 'answer')
+    if (c.state === 'Review' && !formMissing) actions.push('approve', 'corrections', 'answer')
+    if (
+      c.state === 'Review' &&
+      !formMissing &&
+      // A missing document is added or asked for, not reviewed away. Earlier rounds are history.
+      checks.some((x) => x.round === c.round && !x.settled && x.kind !== 'Completeness')
+    )
+      actions.push('resolve')
     if (beforeStudent) actions.push('cancel', 'concession')
     if (
       ['Invited', 'Collecting', 'Corrections', 'AwaitingPayment'].includes(c.state) &&
@@ -261,6 +286,7 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     if (['Invited', 'Collecting', 'Corrections'].includes(c.state) || formMissing)
       actions.push('fill_in')
     if (beforeStudent) actions.push('place', 'branch')
+    if (takesDocuments(c)) actions.push('add_document')
     if (instance.status === 'Failed' && !formMissing) actions.push('retry')
     if (['Cancelled', 'Rejected'].includes(c.state) && (c.state === 'Cancelled' || manager))
       actions.push('reopen')
@@ -302,7 +328,7 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     section: c.section_id,
     sections: await sectionsFor(tx, c),
     version: c.version,
-    requirements: await requirementsFor(tx, c),
+    requirements,
     documents,
     checks,
     matches: r.staff ? await caseMatches(tx, id) : [],
@@ -551,6 +577,9 @@ async function studentMade(tx: Tx, c: CaseRow) {
     .rows
   return lead?.stage === 'Admitted'
 }
+// Until the case is approved. Not while the automatic checks read the documents.
+const takesDocuments = (c: CaseRow) =>
+  familyEditable(c.state) || (c.state === 'Review' && !!c.submitted)
 const noForm = () =>
   new Problem(
     409,
@@ -623,7 +652,10 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
       const { rows: open } = await tx.execute(sql`SELECT c.kind FROM campus.onboarding_checks c
         LEFT JOIN campus.onboarding_documents d ON (d.school_id,d.id)=(c.school_id,c.document_id)
         WHERE c.onboarding_id=${id} AND c.round=${c.round} AND c.result<>'Pass' AND c.resolved_by IS NULL
-          AND c.kind NOT IN ('Completeness','Duplicate student') AND (d.id IS NULL OR d.status<>'Verified')`)
+          AND c.kind NOT IN ('Completeness','Duplicate student')
+          -- Settled when staff verify that document, or the file that replaced it.
+          AND (d.id IS NULL OR NOT EXISTS(SELECT FROM campus.onboarding_documents v WHERE (v.school_id,v.onboarding_id,
+            v.requirement_id)=(d.school_id,d.onboarding_id,d.requirement_id) AND v.status='Verified'))`)
       if (open.length)
         throw new Problem(
           409,
@@ -927,6 +959,23 @@ export async function decideDocument(tx: Tx, key: string, documentKey: string, i
     `${found.name}: ${d.decision.toLowerCase()}${d.reason && d.decision !== 'Verified' ? ' (' + d.reason + ')' : ''}`,
   )
   return { ok: true }
+}
+
+// A file the family handed in at the office or sent by email. Staff still check it like any other.
+export async function addCaseDocument(tx: Tx, key: string, query: unknown, bytes: unknown) {
+  const r = await need(tx, 'staff')
+  const c = await caseOf(tx, validId.parse(key).toLowerCase(), true)
+  if (!takesDocuments(c))
+    throw new Problem(409, 'Documents can’t be added at this stage of the admission.')
+  const saved = await saveDocument(tx, r.school, c, query, bytes)
+  if (saved.added)
+    await recordHistory(
+      tx,
+      await instanceOf(tx, c.id),
+      'Action',
+      `${saved.requirement} added by the school`,
+    )
+  return { id: saved.id }
 }
 
 // The decrypted file for staff. Each view is written to the audit log.
