@@ -1,10 +1,11 @@
-import { Plus, Phone, MessageCircle, Mail, Settings2 } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { automationLogin } from '@campus/contracts'
 import { Button } from '@campus/ui'
 import { useBranches } from '@campus/workspace/features/branches/Branches'
 import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
 import { pretty } from '@campus/workspace/lib/format'
 import type { CRMModel } from './useCRM'
+import { ConnectorsTab } from './ConnectorsTab'
 import { MessagingTab } from './MessagingTab'
 import { RulesTab } from './RulesTab'
 import { CaptureTab } from './CaptureTab'
@@ -17,68 +18,7 @@ export function SettingsView({ model }: { model: CRMModel }) {
   return (
     <>
       {!admin && <p className="crm-hint">Only administrators can change these settings.</p>}
-      {tab === 'Connectors' && (
-        <>
-          <div className="connections">
-            {crm.connections.map((p, i) => {
-              const Icon = [Mail, MessageCircle, Phone, Phone, Mail, MessageCircle][i] ?? Mail
-              return (
-                <article key={p.provider} className="panel">
-                  <div className="flex">
-                    <span className={'metric-icon tone' + i}>
-                      <Icon size={20} />
-                    </span>
-                    <h3>{p.provider}</h3>
-                    <span className={'badge push ' + (p.enabled ? (p.live ? 's4' : 's1') : 's3')}>
-                      {!p.enabled
-                        ? 'Disabled'
-                        : p.live
-                          ? 'Live'
-                          : crm.staffOnly
-                            ? p.configured
-                              ? 'Saved'
-                              : 'Unconfigured'
-                            : 'Demo'}
-                    </span>
-                  </div>
-                  <p>
-                    {
-                      [
-                        'Send email and import recent inbox messages.',
-                        'Receive replies and send messages or approved templates.',
-                        'Bridge calls and track outcomes and recordings.',
-                        crm.messaging.settings.smsProvider === 'Twilio'
-                          ? 'Connect counsellors to guardians, keep a call log and send SMS.'
-                          : 'Connect counsellors to guardians and keep a call log. Calls only, no SMS.',
-                        'Send email from a Microsoft 365 mailbox and import replies.',
-                        'Send SMS to families in India and record what was delivered.',
-                      ][i]
-                    }
-                  </p>
-                  <div className="flex">
-                    <small>
-                      {p.provider === 'Twilio' || p.provider === 'Exotel'
-                        ? p.retention + ' day recording retention'
-                        : p.live
-                          ? 'Account configured'
-                          : p.configured
-                            ? 'Live delivery is off'
-                            : 'Server credentials required for live use'}
-                    </small>
-                    {admin && edit({ kind: 'preference', key: p.provider }, 'Configure')}
-                  </div>
-                </article>
-              )
-            })}
-          </div>
-          <div className="crm-hint icon-hint">
-            <Settings2 size={17} />
-            {crm.staffOnly
-              ? 'Live delivery requires server configuration and school-specific credentials.'
-              : 'Demo mode keeps all messages and calls local. Use fictional information only.'}
-          </div>
-        </>
-      )}
+      {tab === 'Connectors' && <ConnectorsTab model={model} />}
       {tab === 'Templates' &&
         group(
           crm.templates.map((t) => (

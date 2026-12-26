@@ -16,6 +16,7 @@ import { sql, type Tx } from '@campus/database'
 import {
   member,
   account,
+  askProvider,
   verifyMeta,
   verifyCall,
   equal,
@@ -77,7 +78,11 @@ export class IntegrationsController {
       )
         throw new HttpException('Access denied', 403)
       const c = config(school, provider)
-      const mail = provider === 'Gmail' ? await pullGmail(c) : await pullOutlook(c)
+      const mail = await askProvider(
+        provider,
+        () => (provider === 'Gmail' ? pullGmail(c) : pullOutlook(c)),
+        'A school administrator can replace it in CRM settings, under Connectors.',
+      )
       let imported = 0
       for (const message of mail) if (await receive(tx, provider, message)) imported++
       return { imported, checked: mail.length }

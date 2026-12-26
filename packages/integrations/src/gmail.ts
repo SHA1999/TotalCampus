@@ -1,7 +1,7 @@
 import { type Interaction } from '@campus/contracts'
 import { type Account, fetchFixed } from './http'
 
-async function google(c: Account) {
+export async function google(c: Account) {
   const r = await fetchFixed('https://oauth2.googleapis.com/token', {
     method: 'POST',
     body: new URLSearchParams({

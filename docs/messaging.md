@@ -55,7 +55,7 @@ After sending:
 5. In **Messaging**, choose MSG91, add the template ID for sign-in codes (one variable, `code`), and paste each message's template ID.
 6. Use **Send test**.
 
-Connectors can be entered in the app only when the server runs in staff mode with `TC_CONNECTOR_KEY`, and send only with `TC_LIVE=1`. See [CRM](crm.md).
+Connectors can be entered in the app when the server runs in staff mode. `TC_LIVE=0` holds back all sending. See [CRM](crm.md).
 
 ## Data
 

@@ -9,7 +9,7 @@ import {
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { AiFailed, aiAdapters, type Account } from '@campus/integrations'
-import { connectorReady, openSealed, seal, staffOnly } from '../accounts'
+import { connectorReady, mayGoLive, openSealed, seal, staffOnly } from '../accounts'
 import { invalid, missing, Problem, requireAccess } from '../base'
 import { conflict } from '../conflict'
 import { audit } from '../security'
@@ -23,7 +23,7 @@ const file = (school: string) => school + '.ai'
 const keys = (school: string): Keys =>
   connectorReady() ? (openSealed(file(school), file(school)) ?? {}) : {}
 const save = (school: string, value: Keys) => seal(file(school), file(school), value)
-const live = () => connectorReady() && process.env.TC_LIVE === '1'
+const live = () => connectorReady() && mayGoLive()
 
 const troubles = {
   Key: 'The AI provider refused the key. An administrator can check it in School settings, under AI.',
@@ -105,10 +105,8 @@ export async function aiSettings(tx: Tx, school: string): Promise<AiSettings> {
 
 function connectable() {
   if (!connectorReady())
-    throw invalid(
-      'This server cannot keep API keys yet. Turn on staff mode and set TC_CONNECTOR_KEY.',
-    )
-  if (!live()) throw invalid('This server may not contact outside services yet. Set TC_LIVE to 1.')
+    throw invalid('API keys cannot be saved in the demo, or while TC_CONNECTOR_KEY is not valid.')
+  if (!live()) throw invalid('Outside services are switched off on this server with TC_LIVE.')
 }
 const modelsOf = async (provider: Live, account: Account): Promise<AiModel[]> => {
   try {

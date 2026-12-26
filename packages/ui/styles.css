@@ -22,6 +22,9 @@
   --warning-bg: light-dark(#fef3c7, #422b0b);
   --rose: light-dark(#9d174d, #f9a8d4);
   --rose-bg: light-dark(#fce7f3, #4a1732);
+  --info: light-dark(#1e40af, #bfdbfe);
+  --info-bg: light-dark(#eff6ff, #172a4d);
+  --info-edge: light-dark(#bfdbfe, #2b4a80);
   --destructive: #b91c1c;
   --danger: light-dark(#b91c1c, #fca5a5);
   --danger-bg: light-dark(#fee2e2, #451a1a);

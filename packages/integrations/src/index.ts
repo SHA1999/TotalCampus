@@ -24,6 +24,7 @@ export async function deliver(item: Interaction, c: Account) {
 }
 export { Refused, Busy, type Account } from './http'
 export { readMsg91, type SmsReport } from './msg91'
+export { checkConnection } from './check'
 export { pullGmail } from './gmail'
 export { pullOutlook, sendOutlook } from './outlook'
 export { recording } from './recording'

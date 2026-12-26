@@ -1,11 +1,15 @@
 // Provide JSON on stdin. No connector credentials are passed as command arguments.
 import { createCipheriv, randomBytes } from 'node:crypto'
-import { writeFileSync, readFileSync, renameSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, writeFileSync, readFileSync, renameSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 const school = process.argv[2]
-const key = process.env.TC_CONNECTOR_KEY
+const home = resolve(process.env.TC_HOME || '.local/demo')
+// The key the app made when the first account was saved, unless the server was given one.
+const made = join(home, 'connectors.key')
+const key =
+  process.env.TC_CONNECTOR_KEY || (existsSync(made) ? readFileSync(made, 'utf8').trim() : '')
 if (!/^[a-z][a-z0-9-]{1,29}$/.test(school) || !key || !/^[a-f0-9]{64}$/i.test(key))
-  throw Error('Expected school and a 32-byte hex TC_CONNECTOR_KEY')
+  throw Error('Expected school, and a 32-byte hex TC_CONNECTOR_KEY or connectors.key in TC_HOME')
 const cfg = JSON.parse(readFileSync(0, 'utf8'))
 const keys = {
   Gmail: ['clientId', 'clientSecret', 'refreshToken'],
@@ -37,7 +41,7 @@ const iv = randomBytes(12)
 const cipher = createCipheriv('aes-256-gcm', Buffer.from(key, 'hex'), iv)
 cipher.setAAD(Buffer.from(school))
 const encrypted = Buffer.concat([cipher.update(JSON.stringify(cfg)), cipher.final()])
-const path = resolve(process.env.TC_HOME || '.local/demo', school + '.providers')
+const path = join(home, school + '.providers')
 const temp = path + '.' + randomBytes(8).toString('hex')
 writeFileSync(temp, Buffer.concat([iv, cipher.getAuthTag(), encrypted]), {
   mode: 0o600,

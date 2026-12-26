@@ -3,7 +3,7 @@ import { type Interaction } from '@campus/contracts'
 import { type Account, fetchFixed } from './http'
 
 // Microsoft 365 mail through Microsoft Graph, with a delegated refresh token for the school mailbox.
-async function microsoft(c: Account) {
+export async function microsoft(c: Account) {
   if (!/^[\w.-]{1,100}$/.test(c.tenant)) throw Error('Invalid tenant')
   const r = await fetchFixed(
     'https://login.microsoftonline.com/' + c.tenant + '/oauth2/v2.0/token',

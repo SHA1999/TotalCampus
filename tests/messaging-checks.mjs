@@ -203,6 +203,8 @@ export async function messagingTests({
         }),
       )
       assert.ok(!readFileSync(temp + '/maple.providers').includes('demo-auth-key'))
+      // Saving Twilio tried the account once.
+      assert.equal(hits.splice(0).length, 1)
 
       // Twilio is connected for calls, and no SMS leaves through it unless the school says so.
       await ok(channels({ channels: ['SMS'] }))

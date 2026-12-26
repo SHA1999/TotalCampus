@@ -1076,4 +1076,67 @@ export default function crmUseCases(useCase) {
     await row('Neil Thomas').waitFor()
     await row('Nora Thomas').waitFor()
   })
+
+  useCase('CRM-38', 'Add a connector account from the settings', async ({ openTab }) => {
+    const { page, dialog, press, closed, alert, fits } = await crm(openTab, 'CRM settings')
+    // A real school where nothing is set up yet. The save is answered here, so no account is kept.
+    let sent
+    await page.route('**/api/workspace', async (route) => {
+      const response = await route.fetch()
+      const data = await response.json()
+      data.crm.staffOnly = true
+      for (const c of data.crm.connections) {
+        c.canConfigure = true
+        c.live = c.configured = c.provider === sent?.provider
+      }
+      await route.fulfill({ response, json: data })
+    })
+    await page.route('**/api/crm', async (route) => {
+      const body = route.request().postDataJSON()
+      if (body.action !== 'preference') return route.continue()
+      sent = body
+      await route.fulfill({ status: 201, json: { ok: true } })
+    })
+    await page.reload()
+    await press('Connectors')
+    const group = (name) => page.getByRole('region', { name, exact: true })
+    for (const [name, cards, note] of [
+      ['Email', ['Gmail', 'Outlook'], /turns on email across CampusWeave/],
+      ['Calls and SMS', ['Twilio', 'Exotel', 'MSG91'], /turns on phone calls .* and SMS/],
+      ['Live messaging', ['WhatsApp'], /turns on WhatsApp chats/],
+    ]) {
+      assert.deepEqual(
+        await group(name).getByRole('heading', { level: 3 }).allTextContents(),
+        cards,
+      )
+      await group(name).getByRole('note').getByText(note).waitFor()
+    }
+    const card = (name) => page.locator('.connections article').filter({ hasText: name })
+    await card('Gmail').getByText('Not set up').waitFor()
+    await card('Gmail').getByRole('button', { name: 'Configure' }).click()
+    await dialog.getByLabel('OAuth client ID').fill('client')
+    await dialog.getByLabel('Client secret').fill('secret')
+    await press('Save connector')
+    await alert(/Refresh token is required/)
+    await dialog.getByLabel('Refresh token').fill('refresh')
+    await press('Save connector')
+    await closed()
+    await card('Gmail').getByText('Account saved').waitFor()
+    assert.deepEqual(sent, {
+      action: 'preference',
+      provider: 'Gmail',
+      account: { clientId: 'client', clientSecret: 'secret', refreshToken: 'refresh' },
+      enabled: true,
+      retention: 30,
+    })
+    // The school's own web address is filled in for the calling service.
+    await card('Twilio').getByRole('button', { name: 'Configure' }).click()
+    assert.equal(
+      await dialog.getByLabel('HTTPS callback URL').inputValue(),
+      new URL(page.url()).origin + '/api/hooks/maple/Twilio',
+    )
+    await press('Cancel')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await fits()
+  })
 }
