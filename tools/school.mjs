@@ -41,6 +41,8 @@ const need = (name, pattern, hint) => {
 }
 const id = () =>
   need('id', /^[a-z][a-z0-9-]{1,29}$/, 'use 2 to 30 small letters, numbers or hyphens.')
+const notOurs = (school) =>
+  school === 'platform' ? stop('--id: platform is the ID of the owner portal.') : school
 const name = () => need('name', /^[^\r\n]{2,120}$/, 'give the name of the school.')
 const code = () => {
   values.code = (values.code ?? '').toUpperCase()
@@ -65,7 +67,7 @@ const taken = (err) => {
 }
 
 async function add() {
-  const school = id()
+  const school = notOurs(id())
   const title = name()
   const person = need('admin', /^[^\r\n]{2,120}$/, 'give the name of the first administrator.')
   const wanted = values.code === undefined ? undefined : code()
@@ -129,12 +131,13 @@ try {
     const { rows } = await client.query(
       `SELECT coalesce(d.school_id,s.id,'-') AS id,coalesce(s.name,d.name) AS name,
         coalesce(d.code,'-') AS code,coalesce(d.server,'shared') AS server
-       FROM campus.schools s FULL JOIN campus.school_directory d ON d.school_id=s.id ORDER BY 2,3`,
+       FROM campus.schools s FULL JOIN campus.school_directory d ON d.school_id=s.id
+       WHERE s.id IS DISTINCT FROM 'platform' ORDER BY 2,3`,
     )
     console.table(rows)
   } else if (cmd === 'add') await add()
   else if (cmd === 'code') {
-    const row = [code(), id()]
+    const row = [code(), notOurs(id())]
     await client.query('INSERT INTO campus.school_directory(code,school_id) VALUES ($1,$2)', row)
     console.log(`${row[0]} now opens ${row[1]}. Earlier codes still work until you drop them.`)
   } else if (cmd === 'drop-code') {

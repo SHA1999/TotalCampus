@@ -35,6 +35,7 @@ import { CaptureController } from './capture.controller'
 import { LeadImportController } from './leadImport.controller'
 import { PhotosController } from './photos.controller'
 import { AiController } from './ai.controller'
+import { PlatformController } from './platform.controller'
 
 @Module({
   controllers: [
@@ -68,6 +69,7 @@ import { AiController } from './ai.controller'
     LeadImportController,
     PhotosController,
     AiController,
+    PlatformController,
   ],
 })
 class ApiModule {}

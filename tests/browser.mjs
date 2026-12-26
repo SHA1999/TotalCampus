@@ -41,8 +41,8 @@ const origin = 'http://127.0.0.1:3190'
 // Lists come from the server. Wait until the rows match the search and filters on screen.
 const settled = (tab) =>
   tab.waitForFunction(() => !document.querySelector('section[aria-busy=true]'))
-async function checkBrand(tab) {
-  assert.equal(await tab.title(), 'CampusWeave · School workspace')
+async function checkBrand(tab, title = 'School workspace') {
+  assert.equal(await tab.title(), 'CampusWeave · ' + title)
   const brand = tab.locator('.brand')
   assert.equal(await brand.textContent(), 'CampusWeave')
   const mark = brand.locator('img')
@@ -138,7 +138,7 @@ try {
   }
   await page.route('**/*', localRequests(origin))
   {
-    const products = ['crm', 'erp', 'lms', 'hrms', 'portal']
+    const products = ['crm', 'erp', 'lms', 'hrms', 'portal', 'platform']
     for (const [index, product] of products.entries()) {
       const port = zones[product].port
       const address = 'http://127.0.0.1:' + port
@@ -171,9 +171,9 @@ try {
           await delay(200)
         }
         await tab.goto(address)
-        await checkBrand(tab)
-        // An administrator has no family record, so the portal opens without one.
-        if (product === 'portal') {
+        await checkBrand(tab, product === 'platform' ? 'Owner portal' : undefined)
+        // An administrator has no family record and is not on the team that runs CampusWeave.
+        if (product === 'portal' || product === 'platform') {
           await tab.getByText(/don’t have access/).waitFor()
           console.log(product + ' standalone passed')
           continue

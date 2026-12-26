@@ -4,6 +4,8 @@ One installation holds any number of schools. Each school has a permanent ID, su
 
 ## Add a school
 
+The team that runs CampusWeave adds schools on a screen in the [owner portal](platform.md). The command below does the same from the server.
+
 ```
 pnpm school add --id green --name "Green Valley School" --admin "Meera Iyer"
 pnpm school add --id green --name "Green Valley School" --admin "Meera Iyer" --code GVS2027
@@ -65,6 +67,5 @@ Migration `068_school_branches.sql` adds `campus.branches` and puts existing rec
 
 ## Not done yet
 
-- A screen for adding schools, and billing for them. The command needs access to the server.
 - A logo for each school. The app shows the first letter of the name.
 - Removing a school.

@@ -1,6 +1,6 @@
 # Keycloak sign-in
 
-Keycloak signs people in for the shell, CRM, ERP, LMS, HRMS, Portal and the API. One sign-in opens every app. Keycloak owns passwords, two-step codes, lockout and the single sign-on session. CampusWeave still owns school memberships, what each role may do, and the audit log. Use fictional data only in the demo.
+Keycloak signs people in for the shell, CRM, ERP, LMS, HRMS, Portal, the owner portal and the API. One sign-in opens every app. Keycloak owns passwords, two-step codes, lockout and the single sign-on session. CampusWeave still owns school memberships, what each role may do, and the audit log. Use fictional data only in the demo.
 
 ## Start it
 

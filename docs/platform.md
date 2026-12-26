@@ -1,0 +1,61 @@
+# Owner portal
+
+The owner portal at `/platform` is for the company that runs CampusWeave. It shows every school account: size, plan, state, invoices and who looks after it. Schools never see it, and it gives no way into a school's records.
+
+## Opening it
+
+The demo has a portal with the owner Neha Kapoor (`staff-platform`). In `pnpm dev:local`, choose **CampusWeave (owner portal)** in the school menu. The demo selector gives anyone on loopback this session, as it does for schools, so it is for local use only.
+
+On a real server, run this once after the migrations:
+
+```
+pnpm auth:apply
+pnpm platform setup --name "Your company" --owner "Your name"
+```
+
+`auth:apply` adds the portal to Keycloak. `platform setup` creates the first owner, `staff-platform@platform`, with a password to change at first sign-in, in the file that the command names. It refuses to run twice. Add everybody else under **Team**. The portal is one more web server, `apps/platform` on port 3006, behind the same address as the other apps.
+
+## The pages
+
+| Page            | What it is for                                                                                                                                        |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview        | All schools by number of students, what the active ones are worth a month, what needs attention, new students and sign-ins                            |
+| Schools         | Every account with its plan, students against the plan's limit and use this week. Open one for its figures, set-up, invoices and history               |
+| Plans           | A fixed price, a price per student, or both, before GST, and an optional limit on students                                                              |
+| Invoices        | Issue an invoice for 1 to 12 months, print it, record its payment or cancel it. Numbers run without gaps for each year                                  |
+| Team            | The people who use the portal and their roles                                                                                                           |
+| Activity        | Every change the team made. No line can be edited or deleted                                                                                            |
+| Portal settings | Your company's name, address and GSTIN on invoices, the GST rate, the length of a trial and the time to pay                                            |
+
+## Roles
+
+| Role    | May                                                                            |
+| ------- | ------------------------------------------------------------------------------ |
+| Owner   | Everything, including the team, the settings, and closing a school or opening it again |
+| Manager | Add and pause schools, change plans and accounts, and handle invoices            |
+| Viewer  | Look at everything and change nothing                                          |
+
+There is always at least one owner. The database refuses to remove the last one.
+
+## The life of a school account
+
+**Trial**, **Active**, **Paused** and **Closed**. A school added on the screen or with `pnpm school add` starts on trial. When the trial ends, or a school grows past its plan, nothing stops working. The overview says so and a person decides.
+
+**Pause** stops staff, parents and students at their next request, on the web and in the phone app, and closes the public forms. They see that the account is paused. Nothing is deleted. Reports from payment providers about money already paid are still recorded, and the background worker continues with work it has begun. **Close** does the same for a school that has left, and only an owner can undo it.
+
+## What the team can see
+
+Only numbers leave a school: how many students, staff and family accounts, branches, leads and files, how many people signed in and when, and the name of the provider for payments, email, messages and AI. No names, keys or records.
+
+The portal is itself an account named `platform`, which holds no school data. Its functions in migration `093_owner_portal.sql` count across schools with `SECURITY DEFINER`, and each one first asks `campus.platform_role()`, which is empty for everybody outside the team. The other tables of the portal have forced row security with the same check.
+
+## In the code
+
+`apps/platform`, `packages/domain/src/platform.ts`, `packages/contracts/src/platform.ts`, `apps/api/src/platform.controller.ts` and `tools/platform.mjs`. The [checks](../tests/platform-checks.mjs) cover roles, counts, invoices, pausing and what a school can reach, and the [use cases](use-cases.md#owner-portal-running-campusweave-for-many-schools) cover the screens.
+
+## Not done yet
+
+- Schools signing up and paying for CampusWeave by themselves. Invoices are recorded by hand and printed, not emailed.
+- Limits that switch features on or off by plan.
+- Opening a school's records to help its staff. That needs the school's approval and a record of each visit.
+- Exporting or deleting everything a school has when it leaves.

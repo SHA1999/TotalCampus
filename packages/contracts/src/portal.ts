@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { PaymentGateway } from './payments'
 import type { Notice } from './services'
 import type { ReportCard } from './exams'
 import type { LearnerWork } from './learning'
@@ -140,7 +141,7 @@ export type FamilyRecord = {
 
 export type FamilyOrder = {
   id: string
-  gateway: 'Razorpay' | 'Sandbox'
+  gateway: PaymentGateway
   amount: number
   status: 'Created' | 'Paid' | 'Failed' | 'Review' | 'Refunded'
   created: string
@@ -148,12 +149,16 @@ export type FamilyOrder = {
   refunded: number
   bills: { bill: string; amount: number }[]
 }
-export type FamilyPayments = { gateway: 'Razorpay' | 'Sandbox'; orders: FamilyOrder[] }
+// No gateway means that the school takes fees only at its office.
+export type FamilyPayments = { gateway: PaymentGateway | null; orders: FamilyOrder[] }
 // What the browser needs to open checkout for one order.
 export type CheckoutOrder = {
   id: string
-  gateway: 'Razorpay' | 'Sandbox'
+  gateway: PaymentGateway
   keyId: string
+  // Cashfree's payment page opens with this.
+  session: string | null
+  live: boolean
   gatewayOrder: string
   amount: number
   school: string

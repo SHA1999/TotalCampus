@@ -4,7 +4,7 @@
 // Fixed ids let the API look up role mappings without permission to read clients and their secrets.
 export const apiClientUuid = '6f0c1d5e-2f1b-4f57-9d53-7c0a3a6f0a10'
 // The browser-facing clients. Each address of the product signs in as its own client.
-export const appClients = ['web', 'crm', 'erp', 'lms', 'hrms', 'portal', 'mobile']
+export const appClients = ['web', 'crm', 'erp', 'lms', 'hrms', 'portal', 'platform', 'mobile']
 export const clientId = (app) => 'campus-' + app
 export const serviceClient = 'campus-provisioner'
 export const cliClient = 'campus-cli'

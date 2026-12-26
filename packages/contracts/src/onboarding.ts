@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { classNumbers, gradeNumber } from './classes'
 import type { HistoryEntry, InstanceStatus, WorkflowTask } from './workflow'
 import { paymentMethods } from './finance'
+import type { PaymentGateway } from './payments'
 
 const id = z.uuid().toLowerCase()
 const version = z.number().int().nonnegative()
@@ -533,10 +534,14 @@ export type FamilyCase = {
     } | null
   })[]
   fee: { quote: FeeQuote | null; concession: number; net: number | null; paid: boolean }
+  // Whether the school takes this fee online. Without it the family pays at the office.
+  online: boolean
   payment: {
     orderId: string
-    gateway: string
+    gateway: PaymentGateway
     keyId: string
+    session: string | null
+    live: boolean
     gatewayOrder: string
     amount: number
   } | null

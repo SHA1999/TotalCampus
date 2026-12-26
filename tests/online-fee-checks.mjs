@@ -396,4 +396,5 @@ export async function onlineFeeTests({ t, call, read, a, b, url }) {
     await fails(400, call(`erp/fee-reports?from=${today}&to=${year - 1}-01-01`, a))
     assert.equal((await ok(call(`erp/fee-reports?from=${today}&to=${today}`, b))).orders.length, 0)
   })
+  return maple.parent
 }

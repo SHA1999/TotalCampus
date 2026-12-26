@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { PaymentGateway } from './payments'
 import { gradeNumber } from './classes'
 
 export const accountTypes = ['Asset', 'Liability', 'Equity', 'Income', 'Expense'] as const
@@ -123,8 +124,15 @@ export const familyPayCommand = z.strictObject({
   bills: z.array(z.uuid().toLowerCase()).min(1).max(60),
 })
 export const checkoutResult = z.strictObject({
-  payment: z.string().regex(/^pay_[A-Za-z0-9]{6,40}$/),
-  signature: z.string().regex(/^[0-9a-f]{64}$/),
+  // Razorpay gives the browser both. For Cashfree the server asks the provider instead.
+  payment: z
+    .string()
+    .regex(/^pay_[A-Za-z0-9]{6,40}$/)
+    .optional(),
+  signature: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
 })
 export const sandboxOutcome = z.strictObject({ outcome: z.enum(['success', 'failure']) })
 export const feeReportQuery = z.strictObject({
@@ -289,7 +297,7 @@ export type OpenBill = {
 }
 export type PaymentOrder = {
   id: string
-  gateway: 'Razorpay' | 'Sandbox'
+  gateway: PaymentGateway
   gatewayOrder: string
   gatewayPayment: string | null
   amount: number

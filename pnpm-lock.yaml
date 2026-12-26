@@ -357,6 +357,43 @@ importers:
         specifier: ^5.24.2
         version: 5.24.2
 
+  apps/platform:
+    dependencies:
+      '@campus/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@campus/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@campus/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@campus/workspace':
+        specifier: workspace:*
+        version: link:../../packages/workspace
+      '@fontsource-variable/inter':
+        specifier: ^5.2.0
+        version: 5.3.2
+      lucide-react:
+        specifier: ^0.562.0
+        version: 0.562.0(react@19.3.0)
+      next:
+        specifier: ^16.1.0
+        version: 16.5.2(@babel/core@7.29.21(supports-color@8.1.1))(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      react:
+        specifier: ^19.2.0
+        version: 19.3.0
+      react-dom:
+        specifier: ^19.2.0
+        version: 19.3.0(react@19.3.0)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.0
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: ^19.2.0
+        version: 19.3.0(@types/react@19.3.4)
+
   apps/portal:
     dependencies:
       '@campus/api-client':
@@ -8048,6 +8085,10 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
+  lucide-react@0.562.0(react@19.3.0):
+    dependencies:
+      react: 19.3.0
+
   lucide-react@0.562.0(react@19.3.1):
     dependencies:
       react: 19.3.1
@@ -8465,6 +8506,34 @@ snapshots:
   negotiator@1.1.0:
     dependencies:
       content-type: 2.1.0
+
+  next@16.5.2(@babel/core@7.29.21(supports-color@8.1.1))(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
+    dependencies:
+      '@next/env': 16.5.2
+      '@next/safe-image-optimization': 0.0.5
+      '@swc/helpers': 0.5.24
+      baseline-browser-mapping: 2.11.44
+      caniuse-lite: 1.0.30001834
+      postcss: 8.5.23
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+      styled-jsx: 5.1.6(@babel/core@7.29.21(supports-color@8.1.1))(react@19.3.0)
+    optionalDependencies:
+      '@next/swc-darwin-arm64': 16.5.2
+      '@next/swc-darwin-x64': 16.5.2
+      '@next/swc-linux-arm64-gnu': 16.5.2
+      '@next/swc-linux-arm64-musl': 16.5.2
+      '@next/swc-linux-x64-gnu': 16.5.2
+      '@next/swc-linux-x64-musl': 16.5.2
+      '@next/swc-win32-arm64-msvc': 16.5.2
+      '@next/swc-win32-x64-msvc': 16.5.2
+      babel-plugin-react-compiler: 1.0.0
+      sharp: 0.35.6(@types/node@24.19.5)
+    transitivePeerDependencies:
+      - '@babel/core'
+      - '@next/safe-image-optimization-wasm32'
+      - '@types/node'
+      - babel-plugin-macros
 
   next@16.5.2(@babel/core@7.29.21(supports-color@8.1.1))(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
@@ -9188,6 +9257,13 @@ snapshots:
       '@tokenizer/token': 0.3.0
 
   structured-headers@0.4.1: {}
+
+  styled-jsx@5.1.6(@babel/core@7.29.21(supports-color@8.1.1))(react@19.3.0):
+    dependencies:
+      client-only: 0.0.1
+      react: 19.3.0
+    optionalDependencies:
+      '@babel/core': 7.29.21(supports-color@8.1.1)
 
   styled-jsx@5.1.6(@babel/core@7.29.21(supports-color@8.1.1))(react@19.3.1):
     dependencies:

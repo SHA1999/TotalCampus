@@ -1,0 +1,117 @@
+.pay-page h2 {
+  font-size: 17px;
+}
+.pay-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 16px;
+  padding: 20px 21px;
+}
+.pay-state > svg {
+  color: var(--sub);
+}
+.pay-state[data-on] > svg {
+  color: var(--success);
+}
+.pay-state[data-practice] {
+  border-color: var(--warning);
+}
+.pay-state[data-practice] > svg {
+  color: var(--warning);
+}
+.pay-state > div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.pay-state p,
+.pay-provider p {
+  max-width: 72ch;
+  color: var(--sub);
+  font-size: 13px;
+}
+.pay-providers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 17px;
+  margin-top: 12px;
+}
+.pay-provider {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+}
+.pay-provider[data-used] {
+  border-color: var(--success);
+}
+.pay-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pay-provider h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+}
+.pay-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font-size: 15px;
+}
+.pay-razorpay {
+  fill: light-dark(#0c2451, #7db0ff);
+}
+.pay-provider dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 12.5px;
+}
+.pay-provider dt {
+  color: var(--sub);
+}
+.pay-provider dd {
+  margin: 0;
+}
+.pay-keys {
+  display: flex;
+  align-items: center;
+}
+.pay-keys span {
+  margin-right: auto;
+}
+.pay-provider > button {
+  width: 100%;
+  margin-top: auto;
+}
+.pay-webhook {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--shade);
+  font-size: 13px;
+}
+.pay-webhook > div {
+  display: flex;
+  gap: 8px;
+}
+.pay-webhook input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 11px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+}

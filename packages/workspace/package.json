@@ -36,6 +36,7 @@
     "./lib/useChild": "./src/lib/useChild.ts",
     "./lib/lectures": "./src/lib/lectures.ts",
     "./features/files/files": "./src/features/files/files.ts",
+    "./features/payments/checkout": "./src/features/payments/checkout.ts",
     "./features/payments/usePayment": "./src/features/payments/usePayment.ts",
     "./features/work/useAnswers": "./src/features/work/useAnswers.ts",
     "./features/forms/usePrint": "./src/features/forms/usePrint.ts",

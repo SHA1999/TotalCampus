@@ -48,7 +48,7 @@ export function FeesScreen() {
   // The receipt arrives as an alert and Home shows what is left, so everything that is open loads again.
   const pay = usePayment(bills, (bill) => payer.some((x) => x.bills.includes(bill)), store.refresh)
   const { open, chosen, total, due, checkout, paid } = pay
-  const canPay = payer.length > 0
+  const canPay = payer.length > 0 && pay.online
   const settled = children.flatMap((x) =>
     x.bills.filter((bill) => !bill.outstanding).map((bill) => ({ bill, name: firstName(x.name) })),
   )
@@ -129,7 +129,7 @@ export function FeesScreen() {
                   key={bill.id}
                   bill={bill}
                   today={today}
-                  chosen={payer.includes(x) ? chosen.includes(bill) : undefined}
+                  chosen={canPay && payer.includes(x) ? chosen.includes(bill) : undefined}
                   choose={(on) => pay.choose(bill.id, on)}
                 />
               ))}
@@ -165,11 +165,10 @@ export function FeesScreen() {
             checkout ? (
               <>
                 <Heading size={22} weight={800}>
-                  Sandbox payment
+                  Practice payment
                 </Heading>
                 <Txt tone={color.muted}>
-                  This school uses the payment sandbox. It copies Razorpay test mode, and no money
-                  moves.
+                  This school is practising with online payments. No money moves.
                 </Txt>
                 <Txt size={36} weight={800} style={styles.sum}>
                   {exactMoney(checkout.order.amount)}

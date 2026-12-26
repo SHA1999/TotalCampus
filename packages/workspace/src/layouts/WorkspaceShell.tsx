@@ -19,7 +19,7 @@ import { useRouter, usePathname } from 'next/navigation'
 import { Button, Dialog, ThemeSelector, Tooltip } from '@campus/ui'
 import { request, sessionEnded, signInUrl } from '@campus/api-client'
 import { day, pretty } from '../lib/format'
-import { Page, paths, allowed, owner, settingsPages, isSetting } from './navigation'
+import { Page, paths, allowed, owner, settingsPages, isSetting, pageName } from './navigation'
 import { WorkspaceContext } from './workspace'
 import { Logo } from './Logo'
 import { Sidebar } from './Sidebar'
@@ -132,7 +132,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           sessionStorage.setItem('tc-session', ticket)
         }
         sessionStorage.setItem('tc-school', payload.school)
-        if (data || auth) open(standalone ?? 'Apps')
+        if (data || auth) open(standalone ?? (payload.permissions.platform ? 'Platform' : 'Apps'))
         setSchoolMenu(false)
       }
       return true
@@ -217,6 +217,18 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
       window.removeEventListener('pageshow', restore)
     }
   }, [])
+  // The company's team has one app, so My apps would only be a stop on the way.
+  const toPlatform = !!data?.permissions.platform && section === 'Apps'
+  useEffect(() => {
+    if (toPlatform) window.location.replace(paths.Platform)
+  }, [toPlatform])
+  if (toPlatform)
+    return (
+      <div className="loading">
+        <Logo />
+        <p>Opening the owner portal…</p>
+      </div>
+    )
   if (!data && requireLogin && !sso)
     return (
       <div className="loading">
@@ -433,7 +445,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
               </button>
             </>
           )}
-          {app && !standalone && (
+          {app && !standalone && !data.permissions.platform && (
             <Tooltip label="Back to apps">
               <button className="icon" aria-label="Apps" onClick={() => open('Apps')}>
                 <LayoutGrid size={18} />
@@ -448,7 +460,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           {!home && (
             <>
               <ChevronRight className="crumb-arrow" size={14} />
-              <span>{pending ?? section}</span>
+              <span>{pageName(pending ?? section)}</span>
             </>
           )}
           <div className="bar-end">

@@ -1,4 +1,9 @@
-import type { Permissions, Role, App } from '@campus/contracts'
+import type { Permissions, PlatformRole, Role, App } from '@campus/contracts'
+
+// The company's own team opens the owner portal and nothing of a school.
+export function platformPermissions(role: PlatformRole, profiles: Role[]): Permissions {
+  return { ...permissions([]), apps: ['Platform'], profiles, platform: role }
+}
 export function permissions(profiles: Role[]): Permissions {
   const schoolAdmin = profiles.includes('Admin')
   const has = (...roles: Role[]) => schoolAdmin || roles.some((r) => profiles.includes(r))
@@ -38,5 +43,6 @@ export function permissions(profiles: Role[]): Permissions {
     teach,
     lessons,
     grade,
+    platform: null,
   }
 }

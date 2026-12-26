@@ -1,4 +1,4 @@
-import { BookOpen, Building2, House, MessagesSquare, Users } from 'lucide-react'
+import { BookOpen, ChartNoAxesColumn, Building2, House, MessagesSquare, Users } from 'lucide-react'
 
 export const catalog = {
   CRM: {
@@ -34,5 +34,11 @@ export const catalog = {
     description: 'See attendance, timetable, results and fees.',
     limitedDescription: 'See attendance, timetable, results and fees.',
     limitedLabel: 'For parents and students',
+  },
+  Platform: {
+    icon: ChartNoAxesColumn,
+    tone: 'tone2',
+    name: 'Owner portal',
+    description: 'Look after every school on CampusWeave.',
   },
 }

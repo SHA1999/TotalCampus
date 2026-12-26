@@ -18,6 +18,7 @@ export {
   submitFamilyApplication,
   familyPayment,
   sandboxPayment,
+  paidOrder,
 } from './family'
 export { useKycProvider } from './checks'
 export { lookUpFamily } from './matches'

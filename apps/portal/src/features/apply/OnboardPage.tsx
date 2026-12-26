@@ -11,23 +11,11 @@ import { request } from '@campus/api-client'
 import { DocumentBadge } from '@campus/workspace/features/documents/DocumentBadge'
 import { academicLabel, money, pretty } from '@campus/workspace/lib/format'
 import { useFollow } from '@campus/workspace/lib/useFollow'
+import { openCheckout } from '@campus/workspace/features/payments/checkout'
 import { PublicFrame } from './ApplyPage'
 import { OnboardForm } from './OnboardForm'
 import './apply.css'
 
-type RazorpayWindow = Window & {
-  Razorpay?: new (options: Record<string, unknown>) => { open: () => void }
-}
-function loadRazorpay() {
-  return new Promise<void>((resolve, reject) => {
-    if ((window as RazorpayWindow).Razorpay) return resolve()
-    const script = document.createElement('script')
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
-    script.onload = () => resolve()
-    script.onerror = () => reject(new Error('Could not open the payment page. Try again.'))
-    document.body.appendChild(script)
-  })
-}
 // The steps that finish by themselves within a second or two.
 const working = ['Verifying', 'CreatingStudent', 'Activating']
 
@@ -115,7 +103,10 @@ export function OnboardPage({ school }: { school: string }) {
   const [sent, setSent] = useState(false)
   const paying = c?.state === 'AwaitingPayment' && (sent || c.fee.paid)
   useFollow(
-    !!c && (working.includes(c.state) || paying || (c.state === 'AwaitingPayment' && !c.payment)),
+    !!c &&
+      (working.includes(c.state) ||
+        paying ||
+        (c.state === 'AwaitingPayment' && c.online && !c.payment)),
     load,
     c?.state === 'Review' ? 10_000 : undefined,
   )
@@ -303,8 +294,8 @@ export function OnboardPage({ school }: { school: string }) {
               {c.payment.gateway === 'Sandbox' ? (
                 <>
                   <p className="apply-note">
-                    This school uses the payment sandbox. No money moves. The school confirms the
-                    payment from the gateway, not from this page.
+                    This school is practising with online payments. No money moves. The school
+                    confirms the payment from the provider, not from this page.
                   </p>
                   <Button
                     disabled={busy}
@@ -337,21 +328,21 @@ export function OnboardPage({ school }: { school: string }) {
                   onClick={() =>
                     void run(async () => {
                       const p = c.payment!
-                      await loadRazorpay()
-                      const Razorpay = (window as RazorpayWindow).Razorpay!
-                      new Razorpay({
-                        key: p.keyId,
-                        order_id: p.gatewayOrder,
-                        amount: p.amount,
-                        currency: 'INR',
-                        name: c.school,
-                        description: 'Admission fee ' + c.reference,
-                        // The gateway tells the school directly. This page only waits for that.
-                        handler: () => {
+                      await openCheckout(
+                        p,
+                        { school: c.school, description: 'Admission fee ' + c.reference },
+                        // The school's server asks the provider for proof before the case moves on.
+                        (proof) => {
                           setSent(true)
-                          void load()
+                          call('confirm', proof)
+                            .catch((err) => {
+                              setSent(false)
+                              setError((err as Error).message)
+                            })
+                            .finally(() => void load())
                         },
-                      }).open()
+                        setError,
+                      )
                     })
                   }
                 >
@@ -359,6 +350,11 @@ export function OnboardPage({ school }: { school: string }) {
                 </Button>
               )}
             </div>
+          ) : !c.online ? (
+            <p className="apply-note">
+              Pay this fee at the school office by cash, UPI, cheque or bank transfer. Give them
+              your reference, {c.reference}. This page updates once the school records it.
+            </p>
           ) : (
             <p className="apply-note">
               <Working live>Preparing your payment link…</Working>

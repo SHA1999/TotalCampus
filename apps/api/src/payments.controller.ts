@@ -10,7 +10,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common'
-import { sessionChoice } from '@campus/contracts'
+import { sessionChoice, type GatewayName } from '@campus/contracts'
 import {
   applyLateFees,
   collect,
@@ -19,14 +19,21 @@ import {
   feeReport,
   handleGatewayEvent,
   openBills,
-  paymentGateway,
+  connectGateway,
+  disconnectGateway,
+  gatewayNamed,
+  paymentSettings,
+  savePaymentSettings,
   refundOrder,
   sandboxCheckoutFor,
   settleOrder,
+  staffOnly,
   startFamilyPayment,
   verifyCheckout,
 } from '@campus/domain'
-import { run, runAs } from './session'
+import { actor, failure, run, runAs } from './session'
+
+type Hook = { rawBody: Buffer; headers: Record<string, string | string[] | undefined> }
 
 // The school's owner account records payments that a parent or the gateway confirms.
 const owner = (school: string) => () => ({ school, user: 'staff-' + school })
@@ -73,34 +80,54 @@ export class PaymentsController {
     @Body() body: unknown,
   ) {
     const order = await run(auth, (tx) => familyOrder(tx, id))
-    const gateway = paymentGateway()
-    if (order.gateway !== gateway.name)
-      throw new HttpException('This order was made with another gateway.', 409)
-    let payment: string
-    try {
-      payment = verifyCheckout(order.gatewayOrder, body, gateway)
-    } catch {
-      throw new HttpException('The payment could not be verified.', 400)
-    }
+    const paid = await verifyCheckout(order, body).catch(failure)
     const outcome = await runAs(owner(order.school), (tx) =>
-      settleOrder(tx, { gateway: gateway.name, order: order.gatewayOrder, payment }),
+      settleOrder(tx, { gateway: order.gateway, order: order.gatewayOrder, ...paid }),
     )
     return { id, outcome }
   }
 
-  @HttpCode(200) @Post('hooks/:school/Razorpay') hook(
-    @Param('school') school: string,
-    @Headers('x-razorpay-signature') signature: string,
-    @Headers('x-razorpay-event-id') eventId: string,
-    @Req() req: { rawBody: Buffer },
+  // An administrator's own provider accounts, under School settings.
+  @Get('payments/settings') settings(@Headers('authorization') auth: string) {
+    return run(auth, paymentSettings)
+  }
+  @Post('payments/settings') save(@Headers('authorization') auth: string, @Body() body: unknown) {
+    return run(auth, (tx) => savePaymentSettings(tx, body))
+  }
+  @Post('payments/connect') connect(@Headers('authorization') auth: string, @Body() body: unknown) {
+    const { school } = actor(auth)
+    return connectGateway((step) => run(auth, step), school, body).catch(failure)
+  }
+  @Post('payments/disconnect') disconnect(
+    @Headers('authorization') auth: string,
     @Body() body: unknown,
   ) {
+    return run(auth, (tx) => disconnectGateway(tx, actor(auth).school, body))
+  }
+
+  @HttpCode(200) @Post('hooks/:school/Razorpay') razorpay(
+    @Param('school') school: string,
+    @Req() req: Hook,
+  ) {
+    return this.hook(school, 'Razorpay', req)
+  }
+  @HttpCode(200) @Post('hooks/:school/Cashfree') cashfree(
+    @Param('school') school: string,
+    @Req() req: Hook,
+  ) {
+    return this.hook(school, 'Cashfree', req)
+  }
+  private hook(school: string, name: GatewayName, req: Hook) {
     if (!sessionChoice.safeParse({ school }).success) throw new HttpException('Unknown school', 404)
-    const gateway = paymentGateway()
-    if (!req.rawBody || !gateway.verifyWebhook(req.rawBody, signature || ''))
-      throw new HttpException('Invalid signature', 403)
+    // The demo's practice checkout stands in for Razorpay.
+    const gateway =
+      gatewayNamed(school, name) ??
+      (name === 'Razorpay' && !staffOnly() ? gatewayNamed(school, 'Sandbox') : undefined)
+    if (!gateway) throw new HttpException('No payment provider is set up here.', 404)
+    const signed = req.rawBody && gateway.readWebhook(req.rawBody, req.headers)
+    if (!signed) throw new HttpException('Invalid signature', 403)
     return runAs(owner(school), (tx) =>
-      handleGatewayEvent(tx, gateway.name, eventId || '', body as never),
+      handleGatewayEvent(tx, gateway.name, signed.id, signed.event),
     )
   }
 }

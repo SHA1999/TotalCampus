@@ -26,6 +26,7 @@ import onboarding from './onboarding.spec.mjs'
 import enquiries from './enquiries.spec.mjs'
 import access from './access.spec.mjs'
 import siblings from './siblings.spec.mjs'
+import owner from './owner.spec.mjs'
 
 let campus
 const tabs = []
@@ -86,5 +87,6 @@ for (const area of [
   enquiries,
   access,
   siblings,
+  owner,
 ])
   area(useCase)

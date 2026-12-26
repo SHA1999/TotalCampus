@@ -15,7 +15,8 @@ import { Problem } from '../base'
 import { channelsReady, messageRule, placeMessage } from '../messaging'
 import { chargeStudents, planGoods, instalmentShare } from '../billing'
 import { concessions, digest, lockLedger, post, receivable, schoolToday } from '../ledger'
-import { feeAdvances, paymentGateway } from '../onlineFees'
+import { feeAdvances } from '../onlineFees'
+import { askGateway, paymentGateway } from '../gateways'
 import { joiningBranch } from '../branches'
 import { placeStudent } from '../academics'
 import { moveTo, registerActions, registerWorkflow, type JobContext } from '../workflow'
@@ -401,25 +402,38 @@ export async function requestPayment(ctx: JobContext, replace = false) {
   ).rows
   if (c.receipt_id || paid) return 'Already paid'
   const s = await settingsOf(tx)
+  const gateway = await paymentGateway(tx)
   const [open] = (
-    await tx.execute(sql`SELECT id,amount::float8,expires FROM campus.payment_orders
+    await tx.execute(sql`SELECT id,gateway,amount::float8,expires FROM campus.payment_orders
       WHERE onboarding_id=${c.id} AND status='Created'`)
   ).rows
   if (
     open &&
-    (replace || Number(open.amount) !== net || new Date(String(open.expires)) <= new Date())
+    (replace ||
+      open.gateway !== gateway?.name ||
+      Number(open.amount) !== net ||
+      new Date(String(open.expires)) <= new Date())
   )
     await tx.execute(
       sql`UPDATE campus.payment_orders SET status='Failed',note='Order expired' WHERE id=${open.id}`,
     )
   else if (open) return 'Payment order already open'
-  const gateway = paymentGateway()
+  if (!gateway) {
+    // The family's page asks them to pay at the office, where staff record it on the case.
+    await queueMessage(tx, c, 'Payment', `payoffice:${c.id}:${net}`, {
+      amount: rupees(net),
+      due: pretty(days(s.paymentDays)),
+    })
+    return `${rupees(net)} to pay at the office. Online payment is off for this school`
+  }
   const id = randomUUID()
-  const order = await gateway.createOrder(net, id.replaceAll('-', '').slice(0, 40))
+  const order = await askGateway(() =>
+    gateway.createOrder(net, id.replaceAll('-', ''), { id: c.id, phone: c.phone }),
+  )
   const expires = days(s.paymentDays)
-  await tx.execute(sql`INSERT INTO campus.payment_orders(school_id,id,gateway,gateway_order,amount,allocations,created_by,
+  await tx.execute(sql`INSERT INTO campus.payment_orders(school_id,id,gateway,gateway_order,gateway_session,amount,allocations,created_by,
       request_id,payload_hash,onboarding_id,expires)
-    VALUES(campus.school_ctx(),${id},${gateway.name},${order.id},${net},'[]'::jsonb,campus.user_ctx(),${randomUUID()},
+    VALUES(campus.school_ctx(),${id},${gateway.name},${order.id},${order.session ?? null},${net},'[]'::jsonb,campus.user_ctx(),${randomUUID()},
       ${digest('onboarding payment', c.id, net)},${c.id},${expires.toISOString()}::timestamptz)`)
   await tx.execute(
     sql`UPDATE campus.onboardings SET payment_order_id=${id},updated=now() WHERE id=${c.id}`,

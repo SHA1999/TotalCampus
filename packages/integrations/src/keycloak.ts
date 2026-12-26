@@ -1,7 +1,7 @@
 import * as oidc from 'openid-client'
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose'
 
-export type KeycloakApp = 'web' | 'crm' | 'erp' | 'lms' | 'hrms' | 'portal' | 'mobile'
+export type KeycloakApp = 'web' | 'crm' | 'erp' | 'lms' | 'hrms' | 'portal' | 'platform' | 'mobile'
 // Written by tools/keycloak.mjs. Holds the client secrets, so it lives in the server home.
 export type KeycloakSettings = {
   issuer: string

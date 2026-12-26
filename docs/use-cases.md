@@ -2,7 +2,7 @@
 
 This catalogue lists what each person can do in CampusWeave today, with a worked example for each use case. Every use case has a Playwright test with the same ID in [tests/e2e](../tests/e2e). `tests/use-cases.test.mjs` fails when a use case here has no test, or a test has no entry here.
 
-Run the browser tests with `pnpm build` and then `pnpm test:use-cases`. The suite starts its own database and servers, so stop the demo first and leave ports 3001–3005, 3190 and 4010 free. The database takes a free loopback port unless `TC_DB_PORT` is set. It runs the use cases in the order below on one fresh database, because later use cases build on records made by earlier ones, the way a school year builds up. To run part of it, add `-- --test-name-pattern="CRM-"`, and expect a use case to need the ones before it. On failure, screenshots are saved under `.local/e2e-failures/`.
+Run the browser tests with `pnpm build` and then `pnpm test:use-cases`. The suite starts its own database and servers, so stop the demo first and leave ports 3001–3006, 3190 and 4010 free. The database takes a free loopback port unless `TC_DB_PORT` is set. It runs the use cases in the order below on one fresh database, because later use cases build on records made by earlier ones, the way a school year builds up. To run part of it, add `-- --test-name-pattern="CRM-"`, and expect a use case to need the ones before it. On failure, screenshots are saved under `.local/e2e-failures/`.
 
 The use cases run with the built-in sign-in (`pnpm dev:local`). With [Keycloak](keycloak.md), people sign in on the Keycloak page instead of SEC-03, SEC-04 and ACC-02, and everything after sign-in is the same. [Keycloak tests](keycloak.md#tests) cover that part.
 
@@ -21,6 +21,7 @@ All names, numbers and amounts are fictional. The examples follow one family thr
 | Any staff member         | Employee                              | HRMS → My HR                                       |
 | Parent                   | Parent                                | Portal and LMS, for children with a verified link  |
 | Student                  | Student or LMS Student                | Portal and LMS, their own record                   |
+| Owner portal team        | Owner, Manager or Viewer              | Owner portal, with no access to a school’s records |
 | Applying family          | No sign-in                            | The public application form and status page        |
 
 See [App access and school roles](app-access.md) for the full permission table.
@@ -1170,6 +1171,36 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 **Example:** The administrator adds Kiran Rao and ticks Kondapur under **Branches**. Kiran sees Rishi Paul, who joins Kondapur, and cannot find Ila Banerjee, who joins Baner. Kiran adds the plan "Kondapur day scholar" for Class 11. Its branch is already Kondapur.
 **Checks:** somebody with no branch ticked sees every branch.
 
+### ACC-13 Turn online payment on or off for the school
+
+**Who:** Administrator. **Where:** My apps → **Payments**.
+**Example:** Online payment is optional. The demo starts with practice payments, which move no money. The administrator chooses **Turn off**, and families are asked to pay at the office. A real school adds its Razorpay or Cashfree keys here. In the demo those buttons stay closed.
+**Checks:** practice payments ask first, because a parent can then mark a bill as paid without paying.
+
+## Owner portal: running CampusWeave for many schools
+
+### OWN-01 See every school at a glance
+
+**Who:** The team that runs CampusWeave. **Where:** Owner portal → **Overview** and **Schools**, at `/platform`.
+**Example:** Neha Kapoor opens the portal. The first panel shows how many students there are and draws each school by its size. Neha opens Maple Grove School and sees its students, staff, sign-ins and whether it takes payments online.
+**Checks:** the portal shows totals, never the name of a student or a parent. Every page fits a phone.
+
+### OWN-02 Add a school and bill it
+
+**Who:** Owner or Manager. **Where:** Owner portal → **Schools** and **Invoices**.
+**Example:** Lakeside Public School joins on a 30-day trial with the Growth plan. Neha gives the first administrator, Ravi Menon, the username and password that the screen shows once. When the trial ends well, Neha makes the school active, issues an invoice for ₹2,950 with GST, prints it and records the bank transfer.
+
+### OWN-03 Pause a school and open it again
+
+**Who:** Owner or Manager. **Where:** Owner portal → **Schools** → the school.
+**Example:** Cedar Heights School has two unpaid invoices, so Neha pauses it. Its staff see that the account is paused at their next click. After payment Neha opens the school again and everything is as it was.
+
+### OWN-04 Give a colleague a role in the owner portal
+
+**Who:** Owner. **Where:** Owner portal → **Team**.
+**Example:** Neha adds Arun Das as a Viewer. Arun sees every school and changes nothing.
+**Checks:** the last owner cannot step down.
+
 ## Not covered by browser tests yet
 
 | Capability                                                                                         | Why                                                                                                  | Where it is tested instead                                                       |
@@ -1180,4 +1211,4 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 | Live Gmail, WhatsApp, MSG91, Twilio and Exotel connectors                                          | The demo sends nothing outside the machine                                                           | `tests/crm-checks.mjs` and `tests/messaging-checks.mjs` with simulated providers |
 | The Join button appearing 15 minutes before an online lecture, and the lecture now on for students | Depends on the time of day                                                                           | `tests/learning-browser.mjs` sets the page clock to check both                   |
 | Live Claude, ChatGPT, Gemini and custom AI providers                                               | The demo contacts no outside service                                                                 | `tests/ai.test.mjs` with simulated providers                                     |
-| Live Razorpay payments and refunds                                                                 | The demo uses the sandbox gateway only                                                               | `tests/online-fee-checks.mjs`                                                    |
+| Live Razorpay and Cashfree payments and refunds                                                    | The demo uses practice payments only                                                                 | `tests/gateways.test.mjs`, `tests/payment-checks.mjs` and `tests/online-fee-checks.mjs` |

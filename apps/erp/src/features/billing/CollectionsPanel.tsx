@@ -199,7 +199,7 @@ export function CollectionsPanel({
               <p>
                 The latest payments families started in the portal.
                 {data.orders.some((o) => o.gateway === 'Sandbox') &&
-                  ' Sandbox payments are simulated and move no money.'}
+                  ' Practice payments move no money.'}
               </p>
             </div>
           </div>
@@ -226,7 +226,7 @@ export function CollectionsPanel({
                           <span>
                             <strong>{order.gatewayPayment ?? order.gatewayOrder}</strong>
                             <small>
-                              {order.gateway === 'Sandbox' ? 'Sandbox' : 'Razorpay'} ·{' '}
+                              {order.gateway === 'Sandbox' ? 'Practice' : order.gateway} ·{' '}
                               {pretty(order.created.slice(0, 10), true)}
                               {order.receipt && ' · ' + order.receipt}
                             </small>
@@ -383,7 +383,7 @@ function RefundDialog({
     >
       <p className="full finance-copy">
         {scope === 'Full'
-          ? `${exactMoney(amount)} goes back to the family through ${order.gateway === 'Sandbox' ? 'the sandbox (no real money)' : 'Razorpay'}. The bills it paid open again. This cannot be undone.`
+          ? `${exactMoney(amount)} goes back to the family through ${order.gateway === 'Sandbox' ? 'the practice checkout (no real money)' : order.gateway}. The bills it paid open again. This cannot be undone.`
           : `${exactMoney(amount)} received above the bills goes back to the family. The bills stay paid. This cannot be undone.`}
       </p>
       <label className="full">

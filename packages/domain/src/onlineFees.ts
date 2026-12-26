@@ -1,6 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import {
   checkoutResult,
   familyPayCommand,
@@ -17,10 +15,10 @@ import {
   type OpenBill,
   type PaymentOrder,
 } from '@campus/contracts'
-import { home, sql, type Tx } from '@campus/database'
-import { razorpay, sandbox, sandboxCheckout, type Gateway } from '@campus/integrations'
+import { sql, type Tx } from '@campus/database'
+import { sandboxCheckout, type Gateway, type GatewayEvent } from '@campus/integrations'
 import { invalid, missing, Problem, requireAccess } from './base'
-import { staffOnly } from './accounts'
+import { askGateway, gatewayNamed, gatewayOf, paymentGateway, sandboxSecret } from './gateways'
 import { billRows, chargeStudents } from './billing'
 import {
   bank,
@@ -39,41 +37,6 @@ export const feeAdvances = '2300'
 export const lateFees = '4050'
 const methodAccount = (method: string) =>
   method === 'Online' ? gatewayClearing : bank[method as keyof typeof bank]
-
-// The sandbox signs callbacks with a key kept beside the demo database.
-function sandboxSecret() {
-  const path = join(home, 'payments.key')
-  if (!existsSync(path)) {
-    try {
-      writeFileSync(path, randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' })
-    } catch (err) {
-      if ((err as { code?: string }).code !== 'EEXIST') throw err
-    }
-  }
-  return readFileSync(path, 'utf8').trim()
-}
-
-// Razorpay runs only in staff mode with test keys. Everything else uses the local sandbox.
-export function paymentGateway(): Gateway {
-  const {
-    TC_RAZORPAY_KEY_ID: keyId,
-    TC_RAZORPAY_KEY_SECRET,
-    TC_RAZORPAY_WEBHOOK_SECRET,
-  } = process.env
-  if (
-    staffOnly() &&
-    process.env.TC_LIVE === '1' &&
-    keyId?.startsWith('rzp_test_') &&
-    TC_RAZORPAY_KEY_SECRET &&
-    TC_RAZORPAY_WEBHOOK_SECRET
-  )
-    return razorpay({
-      keyId,
-      keySecret: TC_RAZORPAY_KEY_SECRET,
-      webhookSecret: TC_RAZORPAY_WEBHOOK_SECRET,
-    })
-  return sandbox(sandboxSecret())
-}
 
 type Allocation = { bill: string; student: string; voucher: string; amount: number }
 
@@ -233,33 +196,37 @@ export async function applyLateFees(tx: Tx, input: unknown) {
 }
 
 // A parent starts paying one or more open bills of their children.
-export async function startFamilyPayment(
-  tx: Tx,
-  input: unknown,
-  gateway = paymentGateway(),
-): Promise<CheckoutOrder> {
+export async function startFamilyPayment(tx: Tx, input: unknown): Promise<CheckoutOrder> {
   await requireAccess(tx, 'family')
   const c = familyPayCommand.parse(input)
   const bills = [...new Set(c.bills)].sort()
   const hash = digest('family payment', bills)
   const [school] = (await tx.execute(sql`SELECT name FROM campus.schools`)).rows
-  const checkout = (row: Record<string, unknown>) => ({
+  const checkout = (row: Record<string, unknown>, gateway: Gateway) => ({
     id: String(row.id),
-    gateway: row.gateway as CheckoutOrder['gateway'],
+    gateway: gateway.name,
     keyId: gateway.keyId,
+    live: gateway.live,
+    session: row.gateway_session ? String(row.gateway_session) : null,
     gatewayOrder: String(row.gateway_order),
     amount: Number(row.amount),
     school: String(school.name),
   })
+  const closed = () =>
+    new Problem(409, 'This school does not take payments online now. Pay at the school office.')
   const [old] = (
     await tx.execute(
-      sql`SELECT id,gateway,gateway_order,amount::float8,payload_hash FROM campus.payment_orders WHERE request_id=${c.requestId}`,
+      sql`SELECT id,gateway,gateway_order,gateway_session,amount::float8,payload_hash FROM campus.payment_orders WHERE request_id=${c.requestId}`,
     )
   ).rows
   if (old) {
     if (old.payload_hash !== hash) throw new Problem(409, 'This request ID is already in use.')
-    return checkout(old)
+    const begun = await gatewayOf(tx, String(old.gateway))
+    if (!begun) throw closed()
+    return checkout(old, begun)
   }
+  const gateway = await paymentGateway(tx)
+  if (!gateway) throw closed()
   const { rows } = await tx.execute(
     sql`SELECT bill_id,outstanding::float8 FROM campus.family_open_bills() WHERE bill_id IN (SELECT jsonb_array_elements_text(${JSON.stringify(bills)}::jsonb)::uuid)`,
   )
@@ -272,11 +239,23 @@ export async function startFamilyPayment(
   const amount = allocations.reduce((sum, x) => sum + x.amount, 0)
   if (amount < 100) throw invalid('Online payments start at ₹1.')
   const id = randomUUID()
-  const order = await gateway.createOrder(amount, id.replaceAll('-', '').slice(0, 40))
-  await tx.execute(sql`INSERT INTO campus.payment_orders(school_id,id,gateway,gateway_order,amount,allocations,created_by,request_id,payload_hash)
-    VALUES(campus.school_ctx(),${id},${gateway.name},${order.id},${amount},${JSON.stringify(allocations)}::jsonb,
+  const payer = gateway.name === 'Cashfree' ? await payerOf(tx) : undefined
+  const order = await askGateway(() => gateway.createOrder(amount, id.replaceAll('-', ''), payer))
+  await tx.execute(sql`INSERT INTO campus.payment_orders(school_id,id,gateway,gateway_order,gateway_session,amount,allocations,created_by,request_id,payload_hash)
+    VALUES(campus.school_ctx(),${id},${gateway.name},${order.id},${order.session ?? null},${amount},${JSON.stringify(allocations)}::jsonb,
       campus.user_ctx(),${c.requestId},${hash})`)
-  return checkout({ id, gateway: gateway.name, gateway_order: order.id, amount })
+  return checkout({ id, gateway_order: order.id, gateway_session: order.session, amount }, gateway)
+}
+// Cashfree asks who pays. The parent's own mobile number, the one codes go to.
+async function payerOf(tx: Tx) {
+  const [row] = (
+    await tx.execute(
+      sql`SELECT campus.school_ctx()||':'||campus.user_ctx() AS id,(SELECT phone FROM campus.code_target()) AS phone`,
+    )
+  ).rows
+  if (!/^[6-9]\d{9}$/.test(String(row.phone ?? '')))
+    throw invalid('Ask the school office to add your mobile number, and then pay online.')
+  return { id: String(row.id), phone: String(row.phone) }
 }
 
 export async function familyPayments(tx: Tx): Promise<FamilyPayments> {
@@ -285,7 +264,7 @@ export async function familyPayments(tx: Tx): Promise<FamilyPayments> {
     await tx.execute(sql`SELECT id,gateway,amount::float8,status,created::text,paid::text,
     bills,refunded::float8 FROM campus.family_orders()`)
   return {
-    gateway: paymentGateway().name,
+    gateway: (await paymentGateway(tx))?.name ?? null,
     orders: rows as unknown as FamilyPayments['orders'],
   }
 }
@@ -312,17 +291,31 @@ export async function sandboxCheckoutFor(tx: Tx, key: string, input: unknown) {
   const { outcome } = sandboxOutcome.parse(input)
   const order = await familyOrder(tx, key)
   if (order.gateway !== 'Sandbox') throw new Problem(409, 'This order uses the live gateway.')
+  // A practice payment settles real bills in the books, so it stops when the school stops using it.
+  if ((await paymentGateway(tx))?.name !== 'Sandbox')
+    throw new Problem(409, 'This school does not use practice payments now.')
   if (!['Created', 'Failed'].includes(order.status))
     throw new Problem(409, 'This order is already settled.')
   if (outcome === 'failure') return { failed: true as const }
   return sandboxCheckout(sandboxSecret(), order.gatewayOrder)
 }
 
-export function verifyCheckout(gatewayOrder: string, input: unknown, gateway = paymentGateway()) {
-  const c = checkoutResult.parse(input)
-  if (!gateway.verifyCheckout(gatewayOrder, c.payment, c.signature))
-    throw new Problem(400, 'The payment could not be verified.')
-  return c.payment
+// Proof that an order was paid. The provider's signature is checked, or the provider is asked.
+export async function verifyCheckout(
+  order: { school: string; gateway: string; gatewayOrder: string },
+  input: unknown,
+) {
+  const proof = checkoutResult.parse(input)
+  const gateway = gatewayNamed(order.school, order.gateway)
+  if (!gateway) throw new Problem(409, 'This school no longer uses that payment provider.')
+  const paid = await askGateway(() => gateway.confirm(order.gatewayOrder, proof))
+  if (paid) return paid
+  throw order.gateway === 'Cashfree'
+    ? new Problem(
+        409,
+        'The payment is not complete. If money left your account, wait a few minutes.',
+      )
+    : new Problem(400, 'The payment could not be verified.')
 }
 
 // Records a captured payment once, against the bills chosen when the order was made.
@@ -385,20 +378,12 @@ export async function settleOrder(
   return total > allocated ? 'Recorded with an advance' : 'Recorded'
 }
 
-type GatewayEvent = {
-  event?: string
-  payload?: {
-    payment?: { entity?: Record<string, unknown> }
-    refund?: { entity?: Record<string, unknown> }
-  }
-}
-
 // A signed webhook. Each event ID is handled once, in any order.
 export async function handleGatewayEvent(
   tx: Tx,
   gateway: string,
   eventId: string,
-  body: GatewayEvent,
+  event: GatewayEvent,
 ) {
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(eventId)) throw invalid('Missing event ID.')
   await lockLedger(tx)
@@ -408,28 +393,25 @@ export async function handleGatewayEvent(
     )
   ).rows
   if (seen) return { outcome: String(seen.outcome), replay: true }
-  const kind = String(body.event ?? '').slice(0, 60) || 'unknown'
-  const payment = body.payload?.payment?.entity ?? {}
-  const refund = body.payload?.refund?.entity ?? {}
-  const text = (v: unknown) => (typeof v === 'string' ? v.slice(0, 60) : '')
+  const { kind } = event
   let outcome = 'Ignored'
-  if ((kind === 'payment.captured' || kind === 'order.paid') && text(payment.order_id)) {
+  if (event.type === 'paid')
     outcome = await settleOrder(tx, {
       gateway,
-      order: text(payment.order_id),
-      payment: text(payment.id),
-      amount: Number(payment.amount),
-      currency: text(payment.currency),
+      order: event.order,
+      payment: event.payment,
+      amount: event.amount,
+      currency: event.currency,
     })
-  } else if (kind === 'payment.failed' && text(payment.order_id)) {
+  else if (event.type === 'failed') {
     const failed = await tx.execute(sql`UPDATE campus.payment_orders SET status='Failed',
-      note=${text(payment.error_description) || 'The payment failed'}
-      WHERE gateway=${gateway} AND gateway_order=${text(payment.order_id)} AND status='Created'`)
+      note=${event.reason || 'The payment failed'}
+      WHERE gateway=${gateway} AND gateway_order=${event.order} AND status='Created'`)
     outcome = failed.rowCount ? 'Marked failed' : 'No open order'
-  } else if ((kind === 'refund.processed' || kind === 'refund.failed') && text(refund.id)) {
+  } else if (event.type === 'refund') {
     const done = await tx.execute(sql`UPDATE campus.payment_refunds
-      SET status=${kind === 'refund.processed' ? 'Processed' : 'Failed'}
-      WHERE gateway_refund=${text(refund.id)} AND status='Pending'`)
+      SET status=${event.done ? 'Processed' : 'Failed'}
+      WHERE gateway_refund=${event.refund} AND status='Pending'`)
     outcome = done.rowCount ? 'Refund updated' : 'No pending refund'
   }
   await tx.execute(sql`INSERT INTO campus.gateway_events(school_id,gateway,event_id,kind,outcome)
@@ -438,7 +420,7 @@ export async function handleGatewayEvent(
 }
 
 // Refund a whole online payment, which reopens its bills, or only its advance.
-export async function refundOrder(tx: Tx, key: string, input: unknown, gateway = paymentGateway()) {
+export async function refundOrder(tx: Tx, key: string, input: unknown) {
   await requireAccess(tx, 'payment')
   const id = validId.parse(key).toLowerCase()
   const c = refundCommand.parse(input)
@@ -446,14 +428,18 @@ export async function refundOrder(tx: Tx, key: string, input: unknown, gateway =
   await lockLedger(tx)
   if (await replayed(tx, request)) return { id }
   const [order] = (
-    await tx.execute(sql`SELECT o.status,o.gateway,o.gateway_payment,o.amount::float8,o.receipt_id,
+    await tx.execute(sql`SELECT o.status,o.gateway,o.gateway_order,o.gateway_payment,o.amount::float8,o.receipt_id,
       r.advance::float8,r.advance_refunded::float8,r.advance_applied::float8,r.reversal_entry FROM campus.payment_orders o
       LEFT JOIN campus.fee_receipts r ON (r.school_id,r.id)=(o.school_id,o.receipt_id) WHERE o.id=${id}`)
   ).rows
   if (!order) throw missing()
   if (order.status !== 'Paid') throw new Problem(409, 'Only a paid order can be refunded.')
-  if (order.gateway !== gateway.name)
-    throw new Problem(409, 'This order was paid through another gateway.')
+  const gateway = await gatewayOf(tx, String(order.gateway))
+  if (!gateway)
+    throw new Problem(
+      409,
+      `This was paid through ${order.gateway}. Add its keys again under School settings, Payments, or refund it on the ${order.gateway} website.`,
+    )
   // An advance applied to a bill later, as admission onboarding does, is refunded with that bill's payment.
   const advanceLeft =
     Number(order.advance) - Number(order.advance_refunded) - Number(order.advance_applied)
@@ -506,7 +492,14 @@ export async function refundOrder(tx: Tx, key: string, input: unknown, gateway =
     await tx.execute(sql`UPDATE campus.payment_orders SET status='Refunded' WHERE id=${id}`)
   }
   // The gateway is called last, so a failed database step never leaves money refunded.
-  const refund = await gateway.refund(String(order.gateway_payment), amount, entry.slice(0, 40))
+  const refund = await askGateway(() =>
+    gateway.refund({
+      order: String(order.gateway_order),
+      payment: String(order.gateway_payment),
+      amount,
+      receipt: entry.slice(0, 40),
+    }),
+  )
   await tx.execute(sql`INSERT INTO campus.payment_refunds(school_id,id,order_id,scope,amount,reason,gateway_refund,status,entry_id,actor)
     VALUES(campus.school_ctx(),${randomUUID()},${id},${c.scope},${amount},${c.reason},${refund.id},
       ${refund.status === 'processed' ? 'Processed' : 'Pending'},${entry},campus.user_ctx())`)

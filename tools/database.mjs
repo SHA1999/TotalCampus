@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 import { randomBytes, createHash, scryptSync } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import pg from 'pg'
-import { writeSchools } from './schools.mjs'
+import { openPlatform, writeSchools } from './schools.mjs'
 const home = resolve(process.env.TC_HOME || '.local/demo')
 const cluster = join(home, 'postgres')
 const cmd = process.argv[2]
@@ -103,6 +103,12 @@ try {
     const accounts = existsSync(join(home, 'accounts.json'))
       ? JSON.parse(read('accounts.json'))
       : {}
+    const opened = await openPlatform(client, 'CampusWeave', 'Neha Kapoor', true)
+    if (opened) {
+      await client.query(readFileSync('packages/database/platform-seed.sql', 'utf8'))
+      accounts.platform = opened
+      put('accounts.json', JSON.stringify(accounts, null, 2))
+    }
     for (const school of ['maple', 'cedar']) {
       const login = 'staff-' + school
       const { rows } = await client.query(

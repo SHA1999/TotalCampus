@@ -27,6 +27,7 @@ import {
   openEnquiryLink,
   openLink,
   startApplication,
+  paidOrder,
   sandboxPayment,
   saveFamilyDraft,
   saveOnboardingSettings,
@@ -35,9 +36,11 @@ import {
   admitWalkIn,
   submitFamilyApplication,
   uploadFamilyDocument,
+  settleOrder,
+  verifyCheckout,
   verifyLink,
 } from '@campus/domain'
-import { run, runAs } from './session'
+import { failure, run, runAs } from './session'
 import { spend, type Visitor } from './limits'
 
 // The family's link or session is checked in the domain step, which then acts only on that case
@@ -196,6 +199,21 @@ export class OnboardingController {
     @Headers('x-onboarding-session') session: string,
   ) {
     return runAs(asSchool(school), (tx) => familyPayment(tx, school, session))
+  }
+  // Asks for the provider's own proof, so the case also moves on when the provider's message is late.
+  @HttpCode(200) @Post('public/onboarding/:school/confirm') async confirm(
+    @Req() req: Visitor,
+    @Param('school') school: string,
+    @Headers('x-onboarding-session') session: string,
+    @Body() body: unknown,
+  ) {
+    spend(req, 'onboarding-pay', 20)
+    const order = await runAs(asSchool(school), (tx) => paidOrder(tx, school, session))
+    const paid = await verifyCheckout(order, body).catch(failure)
+    await runAs(asSchool(school), (tx) =>
+      settleOrder(tx, { gateway: order.gateway, order: order.gatewayOrder, ...paid }),
+    )
+    return { ok: true }
   }
   @HttpCode(200) @Post('public/onboarding/:school/sandbox-pay') sandbox(
     @Req() req: Visitor,

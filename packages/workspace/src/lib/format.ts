@@ -41,3 +41,18 @@ export function resultOf(card: ReportCard) {
   if (card.papers.some((p) => p.marks === null && !p.absent)) return 'Incomplete'
   return card.passed ? 'Pass' : 'Needs improvement'
 }
+
+// Short amounts for headlines: ₹45,000, ₹6.8 lakh or ₹1.2 crore. Amounts are in paise.
+export function compact(paise: number) {
+  const rupees = paise / 100
+  const [size, unit] =
+    rupees >= 9_995_000 ? [10_000_000, ' crore'] : rupees >= 100_000 ? [100_000, ' lakh'] : [1, '']
+  const digits = unit ? 1 : 0
+  return '₹' + (rupees / size).toLocaleString('en-IN', { maximumFractionDigits: digits }) + unit
+}
+
+// A round number for the chart's grid lines, giving at most four of them.
+export function gridStep(peak: number) {
+  const base = 10 ** Math.floor(Math.log10(Math.max(peak, 1)))
+  return [0.2, 0.5, 1, 2, 5].map((n) => n * base).find((s) => peak / s <= 4) ?? base * 5
+}

@@ -2,6 +2,7 @@
 import type { CSSProperties } from 'react'
 import {
   ArrowUpRight,
+  CreditCard,
   MapPin,
   School,
   ScrollText,
@@ -24,6 +25,7 @@ const tools = [
   { page: 'School profile', icon: School, hint: 'Address on receipts and reports' },
   { page: 'Branches', icon: MapPin, hint: 'Campuses of the school' },
   { page: 'Audit log', icon: ScrollText, hint: 'Who changed what' },
+  { page: 'Payments', icon: CreditCard, hint: 'Razorpay or Cashfree for fees' },
   { page: 'AI', icon: Sparkles, hint: 'Provider, key and limits' },
   { page: 'Security', icon: ShieldCheck, hint: 'Your sign-in and sessions' },
 ] as const

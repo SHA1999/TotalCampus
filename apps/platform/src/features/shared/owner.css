@@ -1,0 +1,509 @@
+/* The same navy, blue and teal as the CRM reports. Blue is an active school, teal one on trial. */
+.owner {
+  --owner-blue: light-dark(#174bff, #4d7dff);
+  --owner-warn: light-dark(#b45309, #e0982a);
+  --owner-track: light-dark(#eef1f8, #24262f);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 30px;
+}
+.owner :is(ol, ul, dl, dd, figure) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.owner section > h2 + p,
+.owner-none {
+  margin-top: 4px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.owner-hero {
+  --soft: #c3cff2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 30px;
+  padding: 32px 32px 26px;
+  border-radius: 16px;
+  background: light-dark(#08163f, #0f1f56);
+  color: #fff;
+}
+.owner-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 48px;
+}
+.owner-headline > div {
+  flex: 1 1 380px;
+}
+.owner-headline h2 {
+  max-width: 17em;
+  font-size: clamp(27px, 3.4vw, 36px);
+  font-weight: 640;
+  line-height: 1.12;
+  letter-spacing: -1.2px;
+  text-wrap: balance;
+}
+.owner .owner-headline p {
+  max-width: 36em;
+  margin-top: 10px;
+  color: #d3dcf7;
+  font-size: 15px;
+}
+.owner-headline dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 36px;
+}
+.owner-headline dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.owner-headline dt {
+  color: var(--soft);
+  font-size: 13px;
+}
+.owner-headline dd {
+  font-size: 22px;
+  font-weight: 640;
+  letter-spacing: -0.6px;
+}
+.skyline {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  border-bottom: 1px solid #ffffff38;
+  padding-bottom: 46px !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.skyline li {
+  flex: 1 1 0;
+  min-width: 72px;
+  max-width: 240px;
+}
+.skyline button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  gap: 8px;
+  color: #fff;
+  text-align: left;
+  border-radius: 4px 4px 0 0;
+}
+.skyline button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.skyline strong {
+  font-size: 22px;
+  font-weight: 640;
+  letter-spacing: -0.6px;
+  line-height: 1.1;
+}
+.skyline i {
+  height: calc(4px + 170px * var(--share));
+  border-radius: 4px 4px 0 0;
+  background: #7787b8;
+  transition: filter 0.15s;
+}
+.skyline button:hover i {
+  filter: brightness(1.18);
+}
+.skyline [data-state='Active'] i,
+.skyline-key [data-state='Active'] i {
+  background: #4d7cff;
+}
+.skyline [data-state='Trial'] i,
+.skyline-key [data-state='Trial'] i {
+  background: #00a892;
+}
+.skyline [data-state='Paused'] i,
+.skyline-key [data-state='Paused'] i {
+  background: #d08a2e;
+}
+.skyline span {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 8px;
+  max-height: 34px;
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.skyline-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin-top: -14px !important;
+  color: var(--soft);
+  font-size: 13px;
+}
+.skyline-key li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.skyline-key i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.owner-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 30px 44px;
+  padding-top: 30px;
+  border-top: 1px solid var(--edge);
+}
+.owner-split .text-action {
+  margin-top: 12px;
+}
+.owner-todo {
+  margin-top: 10px !important;
+}
+.owner-todo li + li,
+.owner-log li + li {
+  border-top: 1px solid var(--edge);
+}
+.owner-todo button {
+  display: block;
+  width: 100%;
+  padding: 12px 0;
+  text-align: left;
+  color: var(--secondary-ink);
+  font-size: 13.5px;
+}
+.owner-todo button:hover b {
+  text-decoration: underline;
+}
+.owner-todo b,
+.owner-log b {
+  color: var(--ink);
+  font-weight: 620;
+}
+.owner-log {
+  margin-top: 8px !important;
+}
+.owner-log li {
+  display: grid;
+  gap: 2px;
+  padding: 11px 0;
+  color: var(--secondary-ink);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.owner-log small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.owner-chart {
+  display: grid;
+  gap: 6px;
+  margin-top: 18px !important;
+}
+.owner-plot {
+  position: relative;
+  height: 170px;
+  margin-top: 12px;
+  border-bottom: 1px solid var(--faint);
+}
+.owner-grid {
+  position: absolute;
+  inset-inline: 0;
+  border-bottom: 1px solid var(--edge);
+  color: var(--sub);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.owner-columns,
+.owner-ticks {
+  display: flex;
+  margin-left: 40px;
+}
+.owner-columns {
+  position: absolute;
+  inset: 0;
+}
+.owner-columns > div {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.owner-columns i {
+  width: min(24px, calc(100% - 3px));
+  min-height: 0;
+  border-radius: 4px 4px 0 0;
+  background: var(--owner-blue);
+}
+.owner-columns:hover > :not([data-at]) i {
+  opacity: 0.45;
+}
+.owner-ticks span {
+  flex: 1 1 0;
+  width: 0;
+  display: flex;
+  justify-content: center;
+  white-space: nowrap;
+  color: var(--sub);
+  font-size: 11.5px;
+}
+/* The last date is wider than its column, so it ends where the plot ends. */
+.owner-ticks[data-sparse] span:last-child {
+  justify-content: flex-end;
+}
+.owner-chart figcaption {
+  margin-top: 6px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--shade);
+  font-size: 13px;
+}
+.owner-chart summary {
+  width: max-content;
+  padding: 4px 0;
+  color: var(--sub);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.owner-chart table {
+  margin-top: 6px;
+  font-size: 12.5px;
+  border-collapse: collapse;
+}
+.owner-chart :is(th, td) {
+  padding: 4px 24px 4px 0;
+  border-bottom: 1px solid var(--edge);
+  font-weight: 450;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.owner-schools tbody tr {
+  cursor: pointer;
+}
+.owner-schools tbody tr:hover {
+  background: var(--shade);
+}
+.owner-name {
+  display: block;
+  color: var(--ink);
+  font-weight: 620;
+  text-align: left;
+}
+.owner-limit {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 4px 6px;
+  min-width: 110px;
+  max-width: 150px;
+}
+.owner-limit b {
+  color: var(--ink);
+  font-weight: 620;
+}
+.owner-limit span {
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 450;
+  letter-spacing: 0;
+}
+.owner-limit i {
+  grid-column: 1/-1;
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(var(--owner-blue) 0 0) left / calc(100% * var(--used)) 100% no-repeat
+    var(--owner-track);
+}
+.owner-limit[data-over] i {
+  background: var(--owner-warn);
+}
+.owner-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.owner-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.owner-title .badge {
+  letter-spacing: 0;
+}
+.owner-paused {
+  padding: 14px 18px;
+  border-color: var(--danger);
+}
+.owner-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 40px;
+}
+.owner-figures > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.owner-figures dt {
+  color: var(--sub);
+  font-size: 13px;
+}
+.owner-figures dd {
+  font-size: 24px;
+  font-weight: 640;
+  line-height: 1.3;
+  letter-spacing: -0.6px;
+}
+.owner-facts {
+  display: grid;
+  grid-template-columns: minmax(110px, auto) minmax(0, 1fr);
+  margin: 14px 0 18px !important;
+  font-size: 13.5px;
+}
+.owner-facts > div {
+  display: grid;
+  grid-column: 1/-1;
+  grid-template-columns: subgrid;
+}
+.owner-facts :is(dt, dd) {
+  padding: 9px 20px 9px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.owner-facts dt {
+  color: var(--sub);
+}
+.owner-facts dd {
+  font-weight: 540;
+  overflow-wrap: anywhere;
+}
+.owner-facts dd a {
+  display: block;
+  font-weight: 450;
+}
+.owner-note {
+  white-space: pre-wrap;
+}
+.owner-roles {
+  max-width: 720px;
+}
+.owner-roles dd {
+  font-weight: 450;
+}
+.owner-danger {
+  color: var(--danger);
+}
+.owner .finance-actions .text-action {
+  margin: 0 0 0 6px;
+}
+.owner-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 14px;
+}
+.owner-row-actions .text-action + .text-action {
+  margin-left: 0;
+}
+.owner-check {
+  flex-direction: row !important;
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+}
+.owner-sum,
+.owner-handover dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--shade);
+  font-size: 13.5px;
+}
+.owner-sum dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.owner-handover {
+  display: grid;
+  gap: 16px;
+  padding: 4px 22px 20px;
+  font-size: 13.5px;
+}
+.owner-handover dl {
+  grid-template-columns: auto 1fr;
+}
+.owner-handover dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+@media (max-width: 1050px) {
+  .owner-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 650px) {
+  .owner-hero {
+    padding: 24px 18px 20px;
+    border-radius: 14px;
+  }
+  /* Names need room, so the buildings lie down. */
+  .skyline {
+    display: grid;
+    gap: 14px;
+    border-bottom: 0;
+    padding-bottom: 6px !important;
+  }
+  .skyline li {
+    max-width: none;
+  }
+  .skyline button {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 5px 12px;
+    align-items: baseline;
+  }
+  .skyline span {
+    position: static;
+    grid-area: 1/1;
+    max-height: none;
+    color: #fff;
+    font-size: 13.5px;
+  }
+  .skyline strong {
+    font-size: 15px;
+  }
+  .skyline i {
+    grid-column: 1/-1;
+    width: calc(4px + (100% - 4px) * var(--share));
+    height: 8px;
+    border-radius: 0 4px 4px 0;
+  }
+  .skyline-key {
+    margin-top: 0 !important;
+  }
+  .owner-schools td:is([data-label='Staff'], [data-label='Families']) {
+    display: none !important;
+  }
+  .owner-schools .owner-limit {
+    justify-content: end;
+  }
+  .owner-figures {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

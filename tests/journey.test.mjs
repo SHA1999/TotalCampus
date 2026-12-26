@@ -15,6 +15,8 @@ import { portalTests } from './portal-checks.mjs'
 import { learningTests } from './learning-checks.mjs'
 import { securityTests } from './security-checks.mjs'
 import { onlineFeeTests } from './online-fee-checks.mjs'
+import { paymentTests } from './payment-checks.mjs'
+import { platformTests } from './platform-checks.mjs'
 import { notificationTests } from './notification-checks.mjs'
 import { admissionTests } from './admission-checks.mjs'
 import { assignmentTests } from './assignment-checks.mjs'
@@ -377,7 +379,8 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     scoped(worker, { school, user: 'worker' }, (tx) => tx.execute(sql`SELECT campus.clean_files()`))
   await learningTests({ t, call, read, a, b, db: api.db, scoped, sql, url, clean })
   await securityTests({ t, call, read, a, b, db: api.db, scoped, sql, totp })
-  await onlineFeeTests({ t, call, read, a, b, url })
+  const parent = await onlineFeeTests({ t, call, read, a, b, url })
+  await paymentTests({ t, call, a, b, parent, db: api.db, scoped, sql })
   const book = await shopTests({ t, call, read, a, b, db: api.db, scoped, sql })
   await notificationTests({ t, call, read, a, b, worker, processEvents })
   await admissionTests({ t, call, read, a, b, db: api.db, scoped, sql })
@@ -466,4 +469,5 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await phoneTests({ t, call, families, db: api.db, worker, processEvents, scoped, sql })
   await moreFamilyTests({ t, call, families })
   await familySignInTests({ t, call, families, api: api.db, worker, processEvents, scoped, sql })
+  await platformTests({ t, call, a, b, db: api.db, scoped, sql })
 })

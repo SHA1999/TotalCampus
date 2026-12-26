@@ -44,7 +44,11 @@ export class CaptureController {
   ) {
     spend(req, 'lead-hook', 300)
     if (!key) throw new HttpException('Invalid key', 403)
-    return runPublic(school, (tx) => captureLead(tx, school, webhookLead(body), 'Webhook', key))
+    return runPublic(
+      school,
+      (tx) => captureLead(tx, school, webhookLead(body), 'Webhook', key),
+      true,
+    )
   }
   // Google Ads lead form extensions send the key inside the body.
   @Post('hooks/:school/google-ads') @HttpCode(200) google(
@@ -57,6 +61,6 @@ export class CaptureController {
     if (!key) throw new HttpException('Invalid key', 403)
     // Google's "Send test data" button only checks the key.
     if (test) return runPublic(school, (tx) => checkCaptureKey(tx, school, key))
-    return runPublic(school, (tx) => captureLead(tx, school, lead, 'Webhook', key))
+    return runPublic(school, (tx) => captureLead(tx, school, lead, 'Webhook', key), true)
   }
 }

@@ -1,6 +1,6 @@
 # Online fee collection
 
-This adds instalments, late fees, receipts that settle several bills, parent payment in the portal, refunds and collection reports to [Fee billing](finance.md). The demo uses a local **payment sandbox** that behaves like Razorpay test mode. No money moves, and the sandbox is marked as such on every screen that uses it. Use fictional data only.
+This adds instalments, late fees, receipts that settle several bills, parent payment in the portal, refunds and collection reports to [Fee billing](finance.md). The demo uses a local **payment sandbox** that behaves like a payment provider. No money moves, and the sandbox is marked as such on every screen that uses it. Use fictional data only.
 
 ## For the accounts office
 
@@ -38,15 +38,31 @@ Parents have no ledger access, so steps 2 to 6 run as the school's owner account
 
 **Payment gateway** (1020) holds online money until the gateway settles to the bank. Record each settlement with a journal entry: debit Bank account and Gateway charges (an expense account the school adds), credit Payment gateway.
 
-## Using Razorpay test mode
+## Setting up a provider
 
-The sandbox runs unless all of these are set on the API server: `TC_STAFF_ONLY=1`, `TC_LIVE=1`, `TC_RAZORPAY_KEY_ID` starting with `rzp_test_`, `TC_RAZORPAY_KEY_SECRET` and `TC_RAZORPAY_WEBHOOK_SECRET`. Point the Razorpay webhook at `https://<your host>/api/hooks/<school>/Razorpay` with the events `payment.captured`, `order.paid`, `payment.failed`, `refund.processed` and `refund.failed`. The portal then opens Razorpay's hosted checkout from `checkout.razorpay.com`. Live keys are refused by design until the school's finance owner approves live use. One set of keys serves every school on the server.
+Online payment is optional and each school chooses for itself. An administrator opens **My apps → Payments** (`/access/payments`). A new school starts with online payment off: families see their bills and pay at the office.
 
-The sandbox signs with `payments.key`, which `pnpm db:seed` creates beside the demo database.
+| Choice                 | What families can do                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------ |
+| Off                    | See bills. An approved admission form asks them to pay at the office                                   |
+| Practise without money | Press Pay and have the bill marked as paid. No money moves. Turn this off before real families sign in |
+| Razorpay               | Pay with UPI, cards, net banking or wallets in Razorpay's window                                       |
+| Cashfree               | The same through Cashfree's page                                                                       |
+
+To add a provider, choose **Add keys** and paste the keys from its dashboard. They are tried with the provider before they are saved, and a wrong key is refused. Then choose **Use Razorpay** or **Use Cashfree**. A school can keep keys for both and use one at a time. Test keys and live keys both work, and the page says which kind is in use.
+
+Last, copy the webhook address from the same card into the provider's dashboard. It is `https://<your host>/api/hooks/<school>/Razorpay` or `.../Cashfree`. Without it a payment is still recorded when the family returns to the page, but not when they close it early. The card shows when the provider last reported something.
+
+- **Razorpay** needs the key ID, key secret and a webhook secret of your choice. Events: `payment.captured`, `order.paid`, `payment.failed`, `refund.processed` and `refund.failed`.
+- **Cashfree** needs the app ID and secret key, and signs webhooks with the same secret. Events: payment success, payment failed and refund status.
+
+A payment is always checked with the provider it was made through. Turning payment off or changing provider leaves earlier payments, and their refunds, with the old one as long as its keys stay. Removing keys means those refunds are made on the provider's own website.
+
+Keys are sealed with the server's connector key before they reach the database, and no API answer returns them. Adding them needs `TC_STAFF_ONLY=1` on the server, and `TC_LIVE=0` stops calls to providers. The earlier `TC_RAZORPAY_*` settings are no longer read. Practice payments are signed with `payments.key` in `TC_HOME`.
 
 ## Implementation
 
-Migration `020_online_fees.sql` adds `fee_instalments`, late-fee columns on `fee_plans` and `fee_bills.late_for`, `fee_receipts` with `fee_payments.receipt_id`, `payment_orders`, `payment_refunds` and `gateway_events`, the three accounts, the `RF` voucher series and the `Online` method. Every new table has forced row security. Families reach orders only through `family_open_bills()`, `family_owns_bills()` and `family_orders()`.
+Migration `020_online_fees.sql` adds `fee_instalments`, late-fee columns on `fee_plans` and `fee_bills.late_for`, `fee_receipts` with `fee_payments.receipt_id`, `payment_orders`, `payment_refunds` and `gateway_events`, the three accounts, the `RF` voucher series and the `Online` method. Every new table has forced row security. Migration `092_payment_connectors.sql` adds each school's provider and its sealed keys. Families reach orders only through `family_open_bills()`, `family_owns_bills()` and `family_orders()`.
 
 | Boundary                                        | Where it is enforced                                                                            |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -59,7 +75,7 @@ Migration `020_online_fees.sql` adds `fee_instalments`, late-fee columns on `fee
 | A refund happens once                           | Request ID on the refund entry and a unique full refund per order                               |
 | The gateway is never called on a failed posting | The refund call is the last step of the transaction                                             |
 
-Code: `packages/domain/src/onlineFees.ts`, changes in `billing.ts`, `packages/integrations/src/razorpay.ts`, `packages/contracts/src/finance.ts` and `portal.ts`, `apps/api/src/payments.controller.ts`, `apps/erp/src/features/billing/{CollectDialog,CollectionsPanel,PlanDialogs}.tsx` and `apps/portal/src/features/FeesView.tsx`. Checks are in [online-fee-checks.mjs](../tests/online-fee-checks.mjs), with browser steps in [finance-browser.mjs](../tests/finance-browser.mjs) and [portal-browser.mjs](../tests/portal-browser.mjs).
+Code: `packages/domain/src/onlineFees.ts`, changes in `billing.ts`, `gateways.ts`, `packages/integrations/src/{razorpay,cashfree,gateway,checkGateway}.ts`, `packages/contracts/src/payments.ts`, `apps/crm/src/features/payments`, `packages/workspace/src/features/payments`, `packages/contracts/src/finance.ts` and `portal.ts`, `apps/api/src/payments.controller.ts`, `apps/erp/src/features/billing/{CollectDialog,CollectionsPanel,PlanDialogs}.tsx` and `apps/portal/src/features/FeesView.tsx`. Checks are in [online-fee-checks.mjs](../tests/online-fee-checks.mjs), with browser steps in [finance-browser.mjs](../tests/finance-browser.mjs) and [portal-browser.mjs](../tests/portal-browser.mjs).
 
 | API                                  | Purpose                                                           |
 | ------------------------------------ | ----------------------------------------------------------------- |
@@ -71,7 +87,8 @@ Code: `packages/domain/src/onlineFees.ts`, changes in `billing.ts`, `packages/in
 | GET, POST `portal/payments`          | A family's orders, or start paying chosen bills                   |
 | POST `portal/payments/:id/sandbox`   | The sandbox checkout                                              |
 | POST `portal/payments/:id/confirm`   | Verify checkout's signature and record the payment                |
-| POST `hooks/:school/Razorpay`        | Signed gateway webhook                                            |
+| POST `hooks/:school/Razorpay`        | Signed gateway webhook. Also `hooks/:school/Cashfree`             |
+| GET, POST `payments/settings`        | The school's provider and what it has set up                      |
 
 ## Reference and differences
 
@@ -82,10 +99,10 @@ Compared with the record definitions of ERPNext Payment Request, Payment Entry (
 | Instalments are shares of one plan           | Payment terms templates on the fee structure      |
 | One flat late fee per plan, billed on demand | Dunning types with interest and fees, and letters |
 | Advance held when a bill was paid meanwhile  | Unallocated amount on Payment Entry               |
-| One set of Razorpay test keys per server     | Gateway settings per company                      |
+| Each school has its own keys                 | Gateway settings per company                      |
 
 ## Not built yet
 
 - **Fee reminders.** The defaulter list has the guardian's phone. Sending reminders waits for the notifications workstream, which can trigger on bills that pass their due date and on each receipt.
-- Automatic daily late fees from the worker, percentage late fees, partial refunds of an allocated payment, gateway settlement import, GST on fees, and per-school gateway keys.
+- Automatic daily late fees from the worker, percentage late fees, partial refunds of an allocated payment, gateway settlement import and GST on fees.
 - Decisions for the school's accountant: whether late fees are income or a separate fund, how gateway charges are booked, and receipt wording before real use.

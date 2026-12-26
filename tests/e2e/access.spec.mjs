@@ -503,4 +503,20 @@ export default function accessUseCases(useCase) {
       await page.close()
     },
   )
+
+  useCase('ACC-13', 'Turn online payment on or off for the school', async ({ openTab }) => {
+    const { page, press, button, confirm, heading, phone, see } = await openTab()
+    await press('Payments')
+    await heading('Payments')
+    await see('Practice payments are on')
+    // The demo keeps no real keys.
+    assert.ok(await button('Add keys').first().isDisabled())
+    await press('Turn off')
+    await page.getByRole('heading', { name: 'Online payment is off' }).waitFor()
+    await phone('Payments')
+    await press('Practise without money')
+    await confirm.getByText(/without paying/).waitFor()
+    await confirm.getByRole('button', { name: 'Turn on practice payments' }).click()
+    await see('Practice payments are on')
+  })
 }

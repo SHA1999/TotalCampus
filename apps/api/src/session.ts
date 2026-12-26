@@ -4,7 +4,16 @@ import { join } from 'node:path'
 import { createHmac } from 'node:crypto'
 import { sessionChoice, login } from '@campus/contracts'
 import { home, connection, undoable, type Tx } from '@campus/database'
-import { Problem, staffOnly, equal, asStaff, identityMode, schoolExists } from '@campus/domain'
+import {
+  Problem,
+  staffOnly,
+  equal,
+  asStaff,
+  identityMode,
+  paused,
+  schoolExists,
+  schoolPaused,
+} from '@campus/domain'
 
 const key = readFileSync(join(home, 'session.key'))
 export const db = connection('api')
@@ -132,13 +141,19 @@ export async function attempt<T>(
   }
 }
 // Steps a family takes without signing in. The school comes from the URL and no user is set.
-export async function runPublic<T>(school: string, fn: (tx: Tx, school: string) => Promise<T>) {
+// A paused school shows no forms, but still takes the leads that its advertisements send.
+export async function runPublic<T>(
+  school: string,
+  fn: (tx: Tx, school: string) => Promise<T>,
+  webhook = false,
+) {
   if (!sessionChoice.safeParse({ school }).success)
     throw new HttpException('Record not found for this school.', 404)
   try {
     return await undoable(db, async (tx) => {
       if (!(await schoolExists(tx, school)))
         throw new Problem(404, 'Record not found for this school.')
+      if (!webhook && (await schoolPaused(tx, school))) throw paused()
       return fn(tx, school)
     })
   } catch (err) {

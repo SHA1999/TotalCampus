@@ -10,6 +10,9 @@ import {
   BriefcaseBusiness,
   ChartColumn,
   ContactRound,
+  CreditCard,
+  ChartNoAxesColumn,
+  Tags,
   GraduationCap,
   Handshake,
   House,
@@ -50,16 +53,10 @@ import {
 import { type App, type Workspace } from '@campus/contracts'
 import { Tooltip } from '@campus/ui'
 import { OwnAvatar } from '../features/photos/Photos'
-import { navGroups, sections, settingsPages, allowed, Page } from './navigation'
+import { navGroups, sections, settingsPages, allowed, Page, pageName } from './navigation'
 import { Logo } from './Logo'
 
-const icons: Record<
-  Exclude<
-    Page,
-    'Apps' | App | 'Team access' | 'School profile' | 'Branches' | 'Audit log' | 'AI' | 'Security'
-  >,
-  LucideIcon
-> = {
+const icons: Record<Exclude<Page, 'Apps' | App | (typeof settingsPages)[number]>, LucideIcon> = {
   Leads: Inbox,
   'Follow-ups': CalendarCheck,
   Applications: FileText,
@@ -96,6 +93,12 @@ const icons: Record<
   'Staff leave': CalendarDays,
   Payroll: Wallet,
   'My HR': ContactRound,
+  Schools: School,
+  Plans: Tags,
+  Invoices: ReceiptText,
+  Team: Users,
+  Activity: ScrollText,
+  'Portal settings': Settings,
 }
 export function Sidebar({
   app,
@@ -145,7 +148,11 @@ export function Sidebar({
       menu.scrollTop += row.top - frame.top - (frame.height - row.height) / 2
   }, [active])
   const marker = <span className="nav-highlight" ref={highlight} aria-hidden />
-  const workspace = !sso && data.crm.staffOnly ? 'Staff workspace' : 'School workspace'
+  const workspace = pms.platform
+    ? 'Owner portal'
+    : !sso && data.crm.staffOnly
+      ? 'Staff workspace'
+      : 'School workspace'
   return (
     <aside>
       <div className="logo-row">
@@ -186,19 +193,23 @@ export function Sidebar({
                       ? MapPin
                       : x === 'Audit log'
                         ? ScrollText
-                        : x === 'AI'
-                          ? Sparkles
-                          : x === 'Security'
-                            ? KeyRound
-                            : x === 'CRM'
-                              ? Handshake
-                              : x === 'ERP'
-                                ? Building2
-                                : x === 'LMS'
-                                  ? BookOpen
-                                  : x === 'Portal'
-                                    ? House
-                                    : BriefcaseBusiness
+                        : x === 'Payments'
+                          ? CreditCard
+                          : x === 'AI'
+                            ? Sparkles
+                            : x === 'Security'
+                              ? KeyRound
+                              : x === 'CRM'
+                                ? Handshake
+                                : x === 'ERP'
+                                  ? Building2
+                                  : x === 'LMS'
+                                    ? BookOpen
+                                    : x === 'Platform'
+                                      ? ChartNoAxesColumn
+                                      : x === 'Portal'
+                                        ? House
+                                        : BriefcaseBusiness
             return (
               <button
                 key={x}
@@ -208,7 +219,7 @@ export function Sidebar({
               >
                 {active === x && marker}
                 {pending === x ? <LoaderCircle className="spin" size={17} /> : <Icon size={17} />}
-                {x}
+                {pageName(x)}
               </button>
             )
           })}
@@ -279,7 +290,9 @@ export function Sidebar({
         <OwnAvatar data={data} token={token} />
         <span className="info">
           <strong>{data.operator}</strong>
-          <small>{pms.schoolAdmin ? 'School administrator' : pms.profiles.join(' · ')}</small>
+          <small>
+            {pms.platform ?? (pms.schoolAdmin ? 'School administrator' : pms.profiles.join(' · '))}
+          </small>
         </span>
       </div>
     </aside>

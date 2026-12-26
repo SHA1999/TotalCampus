@@ -4,6 +4,8 @@ export * from './mailText'
 export * from './reports'
 export * from './students'
 export * from './finance'
+export * from './payments'
+export * from './platform'
 export * from './schoolDay'
 export * from './exams'
 export * from './staff'
@@ -224,7 +226,7 @@ export type Enrollment = {
   due?: number
   paid?: boolean
 }
-export const apps = ['CRM', 'ERP', 'LMS', 'HRMS', 'Portal'] as const
+export const apps = ['CRM', 'ERP', 'LMS', 'HRMS', 'Portal', 'Platform'] as const
 export type App = (typeof apps)[number]
 export type Permissions = {
   apps: App[]
@@ -251,6 +253,8 @@ export type Permissions = {
   teach: boolean
   lessons: boolean
   grade: boolean
+  // Set for the company's own team, who run the owner portal and have no school of their own.
+  platform: import('./platform').PlatformRole | null
 }
 export type Workspace = {
   permissions: Permissions

@@ -3,25 +3,10 @@ import type { CheckoutOrder, FamilyBill, FamilyPayments } from '@campus/contract
 import { openOutside, request } from '@campus/api-client'
 import { useWorkspace } from '../../layouts/workspace'
 import { useQuery } from '../../lib/useQuery'
+import { openCheckout, type CheckoutProof } from './checkout'
 
 type Checkout = { order: CheckoutOrder; error: string; busy: boolean }
-type RazorpayWindow = Window & {
-  Razorpay?: new (options: Record<string, unknown>) => { open: () => void }
-}
-
-// Razorpay's hosted checkout, loaded only when the school uses the live test gateway.
-function loadRazorpay() {
-  return new Promise<void>((resolve, reject) => {
-    if ((window as RazorpayWindow).Razorpay) return resolve()
-    const script = document.createElement('script')
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
-    script.onload = () => resolve()
-    script.onerror = () => reject(new Error('Could not open the payment page. Try again.'))
-    document.body.appendChild(script)
-  })
-}
-
-// Choosing bills and paying them, through the sandbox or Razorpay. Used by the family portal and the phone app.
+// Choosing bills and paying them, through the school's payment provider. Used by the family portal and the phone app.
 // The bills can belong to several children. They are still paid at once.
 export function usePayment(
   bills: FamilyBill[],
@@ -42,10 +27,10 @@ export function usePayment(
   const [paid, setPaid] = useState<number>()
   const [error, setError] = useState('')
   const [starting, setStarting] = useState(false)
-  // Razorpay took the money and the school's server is checking it.
+  // The provider took the money and the school's server is checking it.
   const [confirming, setConfirming] = useState(false)
 
-  async function finish(order: CheckoutOrder, result: { payment: string; signature: string }) {
+  async function finish(order: CheckoutOrder, result: CheckoutProof) {
     await request(`portal/payments/${order.id}/confirm`, token, result)
     setCheckout(undefined)
     setRequestId(crypto.randomUUID())
@@ -65,30 +50,21 @@ export function usePayment(
       })
       if (order.gateway === 'Sandbox') setCheckout({ order, error: '', busy: false })
       else if (openOutside())
-        // Razorpay's page needs a browser. The website shows the same bills.
+        // The provider's page needs a browser. The website shows the same bills.
         throw Error('Pay this on the website for now. Open it from your profile.')
-      else {
-        await loadRazorpay()
-        const Razorpay = (window as RazorpayWindow).Razorpay!
-        new Razorpay({
-          key: order.keyId,
-          order_id: order.gatewayOrder,
-          amount: order.amount,
-          currency: 'INR',
-          name: order.school,
-          description: chosen.map((bill) => bill.label).join(', '),
+      else
+        await openCheckout(
+          order,
+          { school: order.school, description: chosen.map((bill) => bill.label).join(', ') },
           // The money is on its way, so the bills cannot be paid again while the school's server checks it.
-          handler: (r: { razorpay_payment_id: string; razorpay_signature: string }) => {
+          (proof) => {
             setConfirming(true)
-            void finish(order, {
-              payment: r.razorpay_payment_id,
-              signature: r.razorpay_signature,
-            })
+            void finish(order, proof)
               .catch((err) => setError((err as Error).message))
               .finally(() => setConfirming(false))
           },
-        }).open()
-      }
+          setError,
+        )
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -123,6 +99,8 @@ export function usePayment(
   }
   return {
     payments,
+    // Until the answer arrives the page says nothing about paying online.
+    online: !!payments.data?.gateway,
     open,
     chosen,
     total,

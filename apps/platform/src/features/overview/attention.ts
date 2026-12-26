@@ -1,0 +1,38 @@
+import type { SchoolAccount } from '@campus/contracts'
+import { pretty } from '@campus/workspace/lib/format'
+import { plural } from '../shared/Shared'
+
+const days = (from: string, to: string) =>
+  Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / 86400000)
+
+export const overLimit = (x: SchoolAccount) =>
+  x.plan?.studentLimit != null && x.students > x.plan.studentLimit
+export const quiet = (x: SchoolAccount, today: string) => !x.seen || days(x.seen, today) >= 14
+
+// What someone should do something about, the most urgent first. A school appears once for each reason.
+export function attention(schools: SchoolAccount[], today: string) {
+  const found: { school: string; name: string; text: string; rank: number }[] = []
+  const add = (x: SchoolAccount, rank: number, text: string) =>
+    found.push({ school: x.school, name: x.name, text, rank })
+  for (const x of schools) {
+    if (x.status === 'Paused') add(x, 3, 'is paused. ' + x.reason.replace(/[.!?]?$/, '.'))
+    if (x.status !== 'Trial' && x.status !== 'Active') continue
+    if (x.status === 'Trial' && x.trialEnds) {
+      const left = days(today, x.trialEnds)
+      if (left < 0) add(x, 0, `finished its trial on ${pretty(x.trialEnds)}.`)
+      else if (left <= 7)
+        add(
+          x,
+          1,
+          left ? `has ${plural(left, 'day')} of its trial left.` : 'finishes its trial today.',
+        )
+    }
+    if (x.status === 'Active' && !x.plan)
+      add(x, 2, 'is active without a plan, so it cannot be billed.')
+    if (overLimit(x))
+      add(x, 2, `has ${plural(x.students, 'student')}. Its plan covers ${x.plan!.studentLimit}.`)
+    if (quiet(x, today))
+      add(x, 4, x.seen ? `has not signed in since ${pretty(x.seen)}.` : 'has never signed in.')
+  }
+  return found.sort((a, b) => a.rank - b.rank)
+}

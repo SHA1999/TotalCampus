@@ -127,6 +127,21 @@ export async function setFamilyPassword(school: string, login: string, password:
     await endKeycloakSessions(db, settings.issuer, id)
   })
 }
+// The first administrator of a school that the owner portal added. They replace the password at once.
+export async function openAdministrator(school: string, login: string, password: string) {
+  const { admin } = provider()
+  await inKeycloak(
+    () =>
+      provision(
+        school,
+        login,
+        asAutomation(school),
+        (id) => admin.setPassword(id, password, true),
+        async () => undefined,
+      ),
+    'The school is added, but its administrator cannot sign in yet. Run pnpm auth:sync on the server. ',
+  )
+}
 // Before a family comes in, their account must exist and be linked to the family page.
 export async function readyFamily(school: string, login: string) {
   const { admin, settings } = provider()

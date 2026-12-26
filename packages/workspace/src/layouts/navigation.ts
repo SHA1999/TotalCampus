@@ -47,6 +47,7 @@ export const settingsPages = [
   'School profile',
   'Branches',
   'Audit log',
+  'Payments',
   'AI',
   'Security',
 ] as const
@@ -62,6 +63,7 @@ export const paths = {
   'School profile': '/access/school',
   Branches: '/access/branches',
   'Audit log': '/access/audit',
+  Payments: '/access/payments',
   AI: '/access/ai',
   Security: '/access/security',
   Leads: '/admissions',
@@ -100,6 +102,13 @@ export const paths = {
   Calls: '/crm/calls',
   Reports: '/crm/reports',
   'CRM settings': '/crm/settings',
+  Platform: '/platform',
+  Schools: '/platform/schools',
+  Plans: '/platform/plans',
+  Invoices: '/platform/invoices',
+  Team: '/platform/team',
+  Activity: '/platform/activity',
+  'Portal settings': '/platform/settings',
 } as const
 
 // Core ERP pages come before school pages, the way ERPNext puts accounts,
@@ -131,6 +140,7 @@ export const sections: Record<App, Page[]> = {
   LMS: ['My classes', 'Classwork', 'Courses', 'Library'],
   HRMS: ['Staff', 'Staff attendance', 'Staff leave', 'Payroll', 'My HR'],
   Portal: [],
+  Platform: ['Schools', 'Plans', 'Invoices', 'Team', 'Activity', 'Portal settings'],
 }
 
 // The sidebar's headed groups, in order. A heading shows only when the
@@ -142,8 +152,10 @@ export const navGroups: { label?: string; pages: readonly Page[] }[] = [
   ...erpGroups,
   { pages: sections.LMS },
   { pages: sections.HRMS },
+  { pages: sections.Platform },
 ]
 
+export const pageName = (page: Page) => (page === 'Platform' ? 'Overview' : page)
 export function owner(page: Page): App | undefined {
   if (page === 'Apps') return
   if (isSetting(page)) return 'CRM'
@@ -159,6 +171,7 @@ export function allowed(page: Page, p: Permissions) {
     case 'School profile':
     case 'Branches':
     case 'Audit log':
+    case 'Payments':
     case 'AI':
       return p.schoolAdmin
     case 'Security':
@@ -168,6 +181,7 @@ export function allowed(page: Page, p: Permissions) {
     case 'ERP':
     case 'HRMS':
     case 'Portal':
+    case 'Platform':
       return p.apps.includes(page)
     case 'Students':
     case 'Attendance':
@@ -204,6 +218,13 @@ export function allowed(page: Page, p: Permissions) {
       return p.hrManage
     case 'My HR':
       return p.hrSelf
+    case 'Schools':
+    case 'Plans':
+    case 'Invoices':
+    case 'Team':
+    case 'Activity':
+    case 'Portal settings':
+      return !!p.platform
     case 'CRM settings':
       return p.crmAdmin
     default:

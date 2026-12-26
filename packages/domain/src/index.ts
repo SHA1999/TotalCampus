@@ -16,7 +16,15 @@ export * from './fees'
 export * from './accounting'
 export * from './billing'
 export * from './onlineFees'
+export {
+  connectGateway,
+  disconnectGateway,
+  gatewayNamed,
+  paymentSettings,
+  savePaymentSettings,
+} from './gateways'
 export * from './events'
+export * from './platform'
 export * from './academics'
 export * from './schoolProfile'
 export { listBranches, saveBranch } from './branches'

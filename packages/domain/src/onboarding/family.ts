@@ -12,7 +12,7 @@ import {
   type LinkOpened,
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
-import { sendCode } from '@campus/integrations'
+import { razorpayEvent, sendCode } from '@campus/integrations'
 import { staffOnly } from '../accounts'
 import { invalid, Problem } from '../base'
 import { byEmail, canSendCode, codeRoute } from '../messaging'
@@ -22,7 +22,8 @@ import { conflict } from '../conflict'
 import { leadApplied } from '../leadCase'
 import { formatOf } from '../media'
 import { saveObject } from '../objects'
-import { handleGatewayEvent, paymentGateway } from '../onlineFees'
+import { handleGatewayEvent } from '../onlineFees'
+import { gatewayNamed, paymentGateway } from '../gateways'
 import { recordHistory, instanceFor } from '../workflow'
 import { sha256 } from './checks'
 import {
@@ -241,16 +242,24 @@ export async function familyCase(tx: Tx, school: string, session: string): Promi
     await tx.execute(sql`SELECT id,requirement_id,name,status,reason,expires_on::text
     FROM campus.onboarding_documents WHERE onboarding_id=${c.id} AND status<>'Superseded'`)
   let payment: FamilyCase['payment'] = null
+  let online = false
   if (c.state === 'AwaitingPayment') {
     const [o] = (
-      await tx.execute(sql`SELECT id,gateway,gateway_order,amount::float8 FROM campus.payment_orders
+      await tx.execute(sql`SELECT id,gateway,gateway_order,gateway_session,amount::float8 FROM campus.payment_orders
         WHERE onboarding_id=${c.id} AND status='Created' AND expires>now()`)
     ).rows
-    if (o)
+    const current = await paymentGateway(tx)
+    online = !!current
+    // An order made with a provider the school has left is replaced, not shown.
+    const gateway =
+      current && o?.gateway === current.name ? gatewayNamed(school, current.name) : undefined
+    if (o && gateway)
       payment = {
         orderId: String(o.id),
-        gateway: String(o.gateway),
-        keyId: paymentGateway().keyId,
+        gateway: gateway.name,
+        keyId: gateway.keyId,
+        live: gateway.live,
+        session: o.gateway_session ? String(o.gateway_session) : null,
         gatewayOrder: String(o.gateway_order),
         amount: Number(o.amount),
       }
@@ -296,6 +305,7 @@ export async function familyCase(tx: Tx, school: string, session: string): Promi
       net: c.fee_net === null ? null : Number(c.fee_net),
       paid: !!paid,
     },
+    online,
     payment,
     result:
       c.student_number && c.admission_no
@@ -308,7 +318,9 @@ export async function familyCase(tx: Tx, school: string, session: string): Promi
         : null,
     message:
       requirements.length || !['Invited', 'Collecting'].includes(c.state)
-        ? (stateMessage[c.state] ?? '')
+        ? c.state === 'AwaitingPayment' && !online
+          ? 'Your form is approved. Pay the admission fee at the school office to finish.'
+          : (stateMessage[c.state] ?? '')
         : 'Check the details we already have and add the rest.',
   }
 }
@@ -465,6 +477,7 @@ export async function familyPayment(tx: Tx, school: string, session: string) {
     throw new Problem(409, 'There is nothing to pay now.')
   const view = await familyCase(tx, school, session)
   if (view.payment) return view.payment
+  if (!view.online) throw new Problem(409, 'Pay this fee at the school office.')
   // Queue a job to make a new order, as the payment step does, and ask the family to wait a moment.
   // At most one such job waits at a time.
   const instance = await instanceFor(tx, onboardingWorkflow, c.id)
@@ -474,6 +487,13 @@ export async function familyPayment(tx: Tx, school: string, session: string) {
     WHERE NOT EXISTS(SELECT FROM campus.workflow_jobs WHERE instance_id=${instance.id} AND action='onboarding.requestPayment'
       AND status='Queued')`)
   return { preparing: true as const }
+}
+
+// The open order that the family says it has paid. The provider then confirms it, or does not.
+export async function paidOrder(tx: Tx, school: string, session: string) {
+  const { payment } = await familyCase(tx, school, session)
+  if (!payment) throw new Problem(409, 'There is nothing to pay now.')
+  return { school, gateway: payment.gateway, gatewayOrder: payment.gatewayOrder }
 }
 
 // Sandbox only: stands in for the gateway calling the webhook after a test payment.
@@ -488,8 +508,6 @@ export async function sandboxPayment(
   if ('preparing' in pay)
     throw new Problem(409, 'A new payment link is being prepared. Try again in a few seconds.')
   if (pay.gateway !== 'Sandbox') throw new Problem(409, 'This school uses the live gateway.')
-  const secret = paymentGateway()
-  if (secret.name !== 'Sandbox') throw new Problem(409, 'This school uses the live gateway.')
   const event = 'evt_sbx' + randomUUID().replaceAll('-', '').slice(0, 16)
   const payment = 'pay_sbx' + randomUUID().replaceAll('-', '').slice(0, 18)
   const body =
@@ -519,5 +537,5 @@ export async function sandboxPayment(
             },
           },
         }
-  return handleGatewayEvent(tx, 'Sandbox', event, body)
+  return handleGatewayEvent(tx, 'Sandbox', event, razorpayEvent(body))
 }

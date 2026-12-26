@@ -14,7 +14,7 @@ import { createServer } from 'node:net'
 
 export const origin = 'http://127.0.0.1:3190'
 export const password = 'samplepassphrase123'
-const products = ['crm', 'erp', 'lms', 'hrms', 'portal']
+const products = ['crm', 'erp', 'lms', 'hrms', 'portal', 'platform']
 const timeout = Number(process.env.TC_E2E_TIMEOUT || 8000)
 
 async function freePort() {

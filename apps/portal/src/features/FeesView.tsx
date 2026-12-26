@@ -36,8 +36,19 @@ export function FeesView({
   const paying = groups.filter((x) => x.child.relationship && x.child.active)
   const mayPay = (bill: FamilyBill) => paying.some((x) => x.bills.includes(bill))
   const canPay = paying.length > 0
-  const { payments, open, chosen, total, due, choose, start, starting, confirming, ...payment } =
-    usePayment(bills, mayPay, reload)
+  const {
+    payments,
+    online,
+    open,
+    chosen,
+    total,
+    due,
+    choose,
+    start,
+    starting,
+    confirming,
+    ...payment
+  } = usePayment(bills, mayPay, reload)
   const { checkout, setCheckout, simulate, paid, error } = payment
   return (
     <section className="panel" aria-label="Fees">
@@ -45,12 +56,12 @@ export function FeesView({
         <div>
           <h2>{due ? exactMoney(due) + ' to pay' : 'Nothing to pay'}</h2>
           <p>
-            {canPay
+            {canPay && online
               ? 'Choose the bills to pay online, or pay at the school office.'
               : 'Pay at the school office. Payments show here once the school records them.'}
           </p>
         </div>
-        {open.some(mayPay) && (
+        {online && open.some(mayPay) && (
           <Button disabled={!chosen.length || starting} onClick={() => void start()}>
             {confirming ? (
               <Working>Checking the payment…</Working>
@@ -83,7 +94,9 @@ export function FeesView({
               bill={bill}
               today={today}
               name={several ? `${bill.label} for ${firstName(group.child.name)}` : bill.label}
-              chosen={mayPay(bill) && bill.outstanding > 0 ? chosen.includes(bill) : undefined}
+              chosen={
+                online && mayPay(bill) && bill.outstanding > 0 ? chosen.includes(bill) : undefined
+              }
               choose={(on) => choose(bill.id, on)}
             />
           ))}
@@ -98,7 +111,7 @@ export function FeesView({
                 {pretty(order.created.slice(0, 10), true)}
                 <small>
                   {order.bills.length} {order.bills.length === 1 ? 'bill' : 'bills'}
-                  {order.gateway === 'Sandbox' && ' · sandbox test'}
+                  {order.gateway === 'Sandbox' && ' · practice'}
                   {order.refunded > 0 && ` · ${exactMoney(order.refunded)} refunded`}
                 </small>
               </span>
@@ -112,16 +125,13 @@ export function FeesView({
       )}
       {checkout && (
         <Dialog
-          title="Sandbox payment"
+          title="Practice payment"
           close={() => {
             if (!checkout.busy) setCheckout(undefined)
           }}
         >
           <div className="portal-sandbox">
-            <p>
-              This school uses the payment sandbox. It simulates Razorpay test mode, and no money
-              moves.
-            </p>
+            <p>This school is practising with online payments. No money moves.</p>
             <strong>{exactMoney(checkout.order.amount)}</strong>
             <span>{checkout.order.school}</span>
             {checkout.error && <div role="alert">{checkout.error}</div>}

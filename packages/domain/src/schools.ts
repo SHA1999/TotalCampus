@@ -12,6 +12,10 @@ export async function schoolExists(db: DB | Tx, id: string) {
   const [row] = (await db.execute(sql`SELECT campus.school_exists(${id}) AS found`)).rows
   return row.found === true
 }
+export async function schoolPaused(tx: Tx, id: string) {
+  const [row] = (await tx.execute(sql`SELECT campus.school_paused(${id}) AS paused`)).rows
+  return row.paused === true
+}
 // The schools on this computer, for the offline sign-in form. tools/database.mjs writes the file.
 export function localSchools(): LocalSchool[] {
   const path = join(home, 'schools.json')
