@@ -137,6 +137,7 @@ function page(b: EmailBrand, title: string, top: string, body: string, why: stri
     reach.join('&nbsp;&nbsp; '),
   ].filter(Boolean)
   return {
+    sender: b.school,
     images,
     html: `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${safe(title)}</title><style>@media (max-width:480px){.pad{padding-left:22px!important;padding-right:22px!important}.title{font-size:23px!important;line-height:29px!important}}</style></head>

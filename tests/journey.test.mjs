@@ -428,7 +428,19 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     scoped,
     sql,
   })
-  await mailTests({ t, call, read, url, temp, worker, api: api.db, checkMailboxes, scoped, sql })
+  await mailTests({
+    t,
+    call,
+    read,
+    url,
+    temp,
+    worker,
+    api: api.db,
+    checkMailboxes,
+    processEvents,
+    scoped,
+    sql,
+  })
   await preschoolTests({ t, call, read, a, b, db: api.db, scoped, sql })
   await schoolTests({ t, call, url, a, b })
   await erpTests({ t, call, url, read, a, b, db: api.db, scoped, sql })

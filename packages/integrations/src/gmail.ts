@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { type Interaction } from '@campus/contracts'
 import { type Account, fetchFixed } from './http'
-import { automatic, type Fresh, type Mail } from './mail'
+import { automatic, returnedMail, type Fresh, type Mail } from './mail'
 import { type MailPage } from './page'
 
 export async function google(c: Account) {
@@ -18,7 +18,8 @@ export async function google(c: Account) {
   if (!access_token) throw Error('Missing token')
   return { Authorization: 'Bearer ' + access_token }
 }
-const gmail = 'https://gmail.googleapis.com/gmail/v1/users/me/messages'
+const mailbox = 'https://gmail.googleapis.com/gmail/v1/users/me'
+const gmail = mailbox + '/messages'
 const base64 = (bytes: string | Buffer) =>
   Buffer.from(bytes)
     .toString('base64')
@@ -55,9 +56,35 @@ function content(body: string, page?: MailPage) {
     pictures.length ? several('related', [html, ...pictures]) : html,
   ])
 }
+// Gmail shows its account name as the sender unless the email carries one with the mailbox's own address.
+const owners = new Map<string, string>()
+async function sender(name: string, c: Account, headers: Record<string, string>) {
+  try {
+    let address = owners.get(c.refreshToken)
+    if (!address) {
+      const r = await fetchFixed(mailbox + '/profile', { headers })
+      address = String((await r.json()).emailAddress ?? '')
+      if (!/^[^\s<>@",]+@[^\s<>@",]+$/.test(address)) return []
+      owners.set(c.refreshToken, address)
+    }
+    // An encoded word holds at most 75 characters, so a long name takes several.
+    const words =
+      name
+        .replace(/\s+/g, ' ')
+        .trim()
+        .match(/.{1,14}/gsu) ?? []
+    const shown = words.map((w) => `=?UTF-8?B?${Buffer.from(w).toString('base64')}?=`).join('\r\n ')
+    return shown ? [`From: ${shown} <${address}>`] : []
+  } catch {
+    // The account's own name is better than no email.
+    return []
+  }
+}
 export async function sendGmail(item: Interaction, c: Account, page?: MailPage) {
+  const headers = await google(c)
   const raw = Buffer.from(
     [
+      ...(page ? await sender(page.sender, c, headers) : []),
       'To: ' + item.destination,
       'Subject: =?UTF-8?B?' + Buffer.from(item.subject).toString('base64') + '?=',
       'MIME-Version: 1.0',
@@ -66,7 +93,7 @@ export async function sendGmail(item: Interaction, c: Account, page?: MailPage) 
   ).toString('base64url')
   const r = await fetchFixed(gmail + '/send', {
     method: 'POST',
-    headers: { ...(await google(c)), 'Content-Type': 'application/json' },
+    headers: { ...headers, 'Content-Type': 'application/json' },
     body: JSON.stringify({ raw }),
   })
   return (await r.json()).id
@@ -82,6 +109,14 @@ function plain(p: Part): string {
     return Buffer.from(p.body.data, 'base64url').toString()
   return p.parts?.map(plain).find(Boolean) || ''
 }
+// All text of a message, including the report inside a "not delivered" notice.
+const allText = (p: Part): string =>
+  [
+    p.mimeType === 'text/plain' && p.body?.data
+      ? Buffer.from(p.body.data, 'base64url').toString()
+      : '',
+    ...(p.parts ?? []).map(allText),
+  ].join('\n')
 // Reads up to 20 inbox messages of the last week that `fresh` does not know, oldest first.
 export async function pullGmail(c: Account, fresh: Fresh): Promise<Mail[]> {
   const headers = await google(c)
@@ -97,6 +132,12 @@ export async function pullGmail(c: Account, fresh: Fresh): Promise<Mail[]> {
     const header = (name: string) =>
       p.headers.find((h) => h.name.toLowerCase() === name)?.value || ''
     const email = (header('from').match(/<([^>]+)>/)?.[1] || header('from')).trim().toLowerCase()
+    const returned = returnedMail(
+      email,
+      header('subject'),
+      header('x-failed-recipients'),
+      allText(p),
+    )
     result.push({
       id: String(id),
       from: email,
@@ -107,7 +148,9 @@ export async function pullGmail(c: Account, fresh: Fresh): Promise<Mail[]> {
       subject: header('subject').slice(0, 200),
       body: (plain(p) || mail.snippet || '').slice(0, 4000),
       received: new Date(Number(mail.internalDate) || Date.now()).toISOString(),
-      automatic: automatic(email, header),
+      automatic: !!returned || automatic(email, header),
+      thread: mail.threadId ? String(mail.threadId) : undefined,
+      returned,
     })
   }
   return result

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { type Interaction } from '@campus/contracts'
 import { type Account, fetchFixed } from './http'
-import { automatic, type Fresh, type Mail } from './mail'
+import { automatic, returnedMail, type Fresh, type Mail } from './mail'
 import { type MailPage } from './page'
 
 // Microsoft 365 mail through Microsoft Graph, with a delegated refresh token for the school mailbox.
@@ -76,14 +76,17 @@ export async function pullOutlook(c: Account, fresh: Fresh): Promise<Mail[]> {
       const from = String(m.from?.emailAddress?.address ?? '').toLowerCase()
       const header = (name: string) =>
         m.internetMessageHeaders?.find((h) => h.name.toLowerCase() === name)?.value ?? ''
+      const text = String(m.body?.content || m.bodyPreview || '')
+      const returned = returnedMail(from, String(m.subject ?? ''), '', text)
       return {
         id: String(m.id),
         from,
         name: String(m.from?.emailAddress?.name ?? '').trim(),
         subject: String(m.subject ?? '').slice(0, 200),
-        body: String(m.body?.content || m.bodyPreview || '').slice(0, 4000),
+        body: text.slice(0, 4000),
         received: m.receivedDateTime ?? new Date().toISOString(),
-        automatic: automatic(from, header),
+        automatic: !!returned || automatic(from, header),
+        ...(returned ? { returned } : {}),
       }
     })
 }

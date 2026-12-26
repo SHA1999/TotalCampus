@@ -450,6 +450,8 @@ export type Interaction = {
   subject: string
   body: string
   status: string
+  // Why it was not delivered.
+  detail?: string
   seconds: number
   created: string
 }
@@ -546,7 +548,16 @@ export type Assignment = {
 }
 export type StaffAlert = {
   id: string
-  kind: 'Assigned' | 'Reply' | 'Task' | 'Overdue' | 'Escalated' | 'Visit' | 'Repeat' | 'Referral'
+  kind:
+    | 'Assigned'
+    | 'Reply'
+    | 'Task'
+    | 'Overdue'
+    | 'Escalated'
+    | 'Visit'
+    | 'Repeat'
+    | 'Referral'
+    | 'Not delivered'
   lead: string | null
   body: string
   created: string

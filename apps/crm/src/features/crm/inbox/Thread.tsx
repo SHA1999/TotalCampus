@@ -11,6 +11,7 @@ import { FileItem } from './FileItem'
 import { Recording } from './Recording'
 import { Composer } from './Composer'
 import { useComposer } from './useComposer'
+import { MailBody } from './MailBody'
 export function Thread({
   data,
   token,
@@ -189,12 +190,17 @@ export function Thread({
                   </small>
                 </div>
                 {item.subject && item.channel !== 'Call' && <strong>{item.subject}</strong>}
-                <p>{item.body}</p>
-                <small>
-                  {item.status}
+                {item.channel === 'Email' && item.direction === 'Inbound' ? (
+                  <MailBody body={item.body} subject={item.subject} />
+                ) : (
+                  <p>{item.body}</p>
+                )}
+                <small className={item.status === 'Failed' ? 'late' : ''}>
+                  {item.status === 'Failed' ? 'Not delivered' : item.status}
                   {item.channel === 'Call' ? ' · ' + item.seconds + 's' : ''} ·{' '}
-                  {operator(data, item.actor)}
+                  {item.direction === 'Inbound' ? 'From ' + e.guardian : operator(data, item.actor)}
                 </small>
+                {item.detail && <p role="note">{item.detail}</p>}
                 {item.channel === 'Call' && (
                   <Recording item={item} data={data} token={token} send={send} />
                 )}

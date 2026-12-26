@@ -1,9 +1,13 @@
-import { classLabel } from '@campus/contracts'
+import { classLabel, mailWords, type Interaction } from '@campus/contracts'
 import { PersonAvatar } from '@campus/workspace/features/photos/Photos'
 import { StageBadge } from '@campus/workspace/features/admissions/EnquiryDetails'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { Props } from './types'
 import { Thread } from './Thread'
+
+const preview = (i: Interaction) =>
+  (i.channel === 'Email' && i.direction === 'Inbound' ? mailWords(i.body, i.subject) : i.body) ||
+  i.channel
 
 export function Inbox(
   props: Props & {
@@ -40,7 +44,7 @@ export function Inbox(
                 {e.student} · {classLabel(e.grade)}
               </small>
               {recent.has(e.id) ? (
-                <small>{recent.get(e.id)?.body || recent.get(e.id)?.channel}</small>
+                <small>{preview(recent.get(e.id)!)}</small>
               ) : (
                 <StageBadge stage={e.stage} won={e.won} />
               )}

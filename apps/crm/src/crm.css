@@ -312,6 +312,20 @@ label.check {
   line-height: 1.55;
   margin: 4px 0;
 }
+.quoted summary {
+  width: fit-content;
+  padding: 4px 0;
+  color: var(--sub);
+  font-size: 12px;
+  cursor: pointer;
+}
+.quoted p {
+  padding-left: 10px;
+  border-left: 2px solid var(--edge);
+  color: var(--sub);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .bubble.Outbound {
   margin-left: auto;
   background: var(--selected);

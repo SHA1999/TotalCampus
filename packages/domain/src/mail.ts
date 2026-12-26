@@ -1,12 +1,13 @@
 // Incoming email. Mail from a lead joins their conversation. Mail from anyone else waits for staff.
 import { randomUUID } from 'node:crypto'
-import { type Command, type UnknownMail } from '@campus/contracts'
+import { mailWords, type Command, type UnknownMail } from '@campus/contracts'
 import { sql, type DB, type Tx } from '@campus/database'
 import { pullGmail, pullOutlook, type Account, type Mail } from '@campus/integrations'
 import { asStaff } from './access'
 import { account, askProvider } from './accounts'
 import { event, missing, Problem } from './base'
 import { receive } from './delivery'
+import { reportDelivery } from './messaging'
 
 type MailProvider = 'Gmail' | 'Outlook'
 type Run = <T>(op: (tx: Tx) => Promise<T>) => Promise<T>
@@ -59,6 +60,70 @@ async function attach(tx: Tx, sender: string, lead: string, only: string | null 
   return rows.length
 }
 
+// The lead whose email this one answers, for a parent whose address is on several leads. Gmail names the
+// conversation. Otherwise the subject decides, and only when one of the leads was sent it.
+async function answered(tx: Tx, provider: MailProvider, m: Mail) {
+  const mine = sql`SELECT lead FROM campus.contacts WHERE lead IS NOT NULL AND lower(email)=${m.from}`
+  const one = (rows: Record<string, unknown>[]) =>
+    rows.length === 1 ? String(rows[0].lead) : undefined
+  if (m.thread) {
+    const lead = one(
+      (
+        await tx.execute(sql`SELECT lead FROM campus.interactions WHERE provider=${provider}
+            AND external_id=${m.thread} AND lead IN (${mine})
+          UNION SELECT lead_id FROM campus.lead_messages WHERE channel='Email'
+            AND external_id=${m.thread} AND lead_id IN (${mine})`)
+      ).rows,
+    )
+    if (lead) return lead
+  }
+  const subject = m.subject.match(/^\s*(?:re|aw|sv)\s*:\s*(.+)$/i)?.[1].trim()
+  if (!subject) return undefined
+  return one(
+    (
+      await tx.execute(sql`SELECT lead FROM campus.interactions WHERE provider=${provider} AND direction='Outbound'
+          AND external_id IS NOT NULL AND lower(destination)=${m.from} AND subject=${subject}
+          AND created>now()-interval '30 days' AND lead IN (${mine})
+        UNION SELECT lead_id FROM campus.lead_messages WHERE channel='Email' AND external_id IS NOT NULL
+          AND lower(destination)=${m.from} AND subject=${subject}
+          AND created>now()-interval '30 days' AND lead_id IN (${mine})`)
+    ).rows,
+  )
+}
+
+// An email of ours came back. The conversation shows why and its owner gets an alert. An automatic
+// message tries the family's next channel.
+async function bounced(tx: Tx, provider: MailProvider, m: Mail) {
+  const { to, subject, reason } = m.returned!
+  if (!to.length) return
+  const people = sql`${sql.param(to)}::text[]`
+  // Outlook does not say which email came back, so the newest one with that subject is taken.
+  const which = m.thread
+    ? sql`external_id=${m.thread}`
+    : sql`subject=${subject} AND created>now()-interval '7 days'`
+  const [sent] = (
+    await tx.execute(sql`UPDATE campus.interactions SET status='Failed',detail=${reason} WHERE id=(
+      SELECT id FROM campus.interactions WHERE provider=${provider} AND channel='Email' AND direction='Outbound'
+        AND status='Sent' AND lower(destination)=ANY(${people}) AND ${which}
+      ORDER BY created DESC LIMIT 1) RETURNING lead`)
+  ).rows
+  if (sent) return event(tx, String(sent.lead), provider + ' · not delivered')
+  const [auto] = m.thread
+    ? [{ id: m.thread }]
+    : (
+        await tx.execute(sql`SELECT external_id AS id FROM campus.lead_messages WHERE channel='Email' AND status='Sent'
+          AND external_id IS NOT NULL AND lower(destination)=ANY(${people}) AND ${which}
+          ORDER BY created DESC LIMIT 1`)
+      ).rows
+  if (!auto) return
+  const [{ school }] = (await tx.execute(sql`SELECT campus.school_ctx() AS school`)).rows
+  await reportDelivery(tx, String(school), 'Email', {
+    id: String(auto.id),
+    status: 'Failed',
+    reason,
+  })
+}
+
 // Reads the new mail of one mailbox. `run` opens a transaction, so none stays open during the download.
 export async function checkMailbox(run: Run, provider: MailProvider, c: Account) {
   const fresh = (ids: string[]) => run((tx) => unseen(tx, provider, ids))
@@ -73,9 +138,12 @@ export async function checkMailbox(run: Run, provider: MailProvider, c: Account)
       let waiting = 0
       for (const m of mail) {
         if (!m.id || !m.from || m.from.length > 200) continue
-        // An address on two leads, such as siblings, is never guessed. That mail waits for staff too.
+        if (m.returned) await bounced(tx, provider, m)
+        // An address on two leads, such as siblings, is never guessed. That mail waits for staff too,
+        // unless it answers an email from one of them.
         const leads = await leadsWith(tx, m.from)
-        if (leads === 1) imported += Number(await receive(tx, provider, m))
+        const lead = leads > 1 ? await answered(tx, provider, m) : undefined
+        if (leads === 1 || lead) imported += Number(await receive(tx, provider, m, lead))
         else waiting += Number(await keep(tx, provider, m, leads > 0))
       }
       // Someone may have added the sender as a lead by hand since the last check.
@@ -197,7 +265,9 @@ export async function decideMail(
   const lead = c.lead ?? found[0] ?? randomUUID()
   if (!found.length) {
     const name = String(m.name).trim()
-    const text = [m.subject, m.body].filter(Boolean).join(': ')
+    const text = [m.subject, mailWords(String(m.body), String(m.subject))]
+      .filter(Boolean)
+      .join(': ')
     await tx.execute(sql`INSERT INTO campus.enquiries(school_id,id,student,guardian,grade,source,phone,follow_up,note,profile)
       VALUES(campus.school_ctx(),${lead},'Name not given',${name.length > 1 ? name : 'Email contact'},NULL,'Email','',NULL,
         ${text.replace(/\s+/g, ' ').trim().slice(0, 500)},'{}'::jsonb)`)

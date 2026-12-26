@@ -6,6 +6,7 @@ import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useReport } from '@campus/workspace/features/forms/shared'
 import { contains, stamp } from '../format'
 import type { CRMModel } from '../useCRM'
+import { MailBody } from './MailBody'
 
 // Email from people who are not leads yet. Adding one opens their conversation.
 export function NewSenders({ model }: { model: CRMModel }) {
@@ -61,7 +62,7 @@ export function NewSenders({ model }: { model: CRMModel }) {
               <div className="cell">
                 <b>{m.subject || 'No subject'}</b>
                 <small>{[m.name, m.sender, stamp(m.received)].filter(Boolean).join(' · ')}</small>
-                <p>{m.body.length > 400 ? m.body.slice(0, 400).trimEnd() + '…' : m.body}</p>
+                <MailBody body={m.body} subject={m.subject} most={400} />
               </div>
               {write && (
                 <div className="flex">

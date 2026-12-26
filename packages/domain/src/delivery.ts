@@ -46,14 +46,22 @@ export type Incoming = {
   body: string
   received?: string
 }
-export async function receive(tx: Tx, provider: 'Gmail' | 'Outlook' | 'WhatsApp', msg: Incoming) {
+// `known` is the lead, when the message answers an email sent from it.
+export async function receive(
+  tx: Tx,
+  provider: 'Gmail' | 'Outlook' | 'WhatsApp',
+  msg: Incoming,
+  known?: string,
+) {
   if (!msg.id || !msg.from) return false
   const email = provider !== 'WhatsApp'
   const address = email ? msg.from.toLowerCase() : msg.from.replace(/^\+?91(?=\d{10}$)/, '')
-  const matches = (
-    await tx.execute(sql`SELECT lead FROM campus.contacts WHERE lead IS NOT NULL AND
+  const matches: { lead?: unknown }[] = known
+    ? [{ lead: known }]
+    : (
+        await tx.execute(sql`SELECT lead FROM campus.contacts WHERE lead IS NOT NULL AND
   ${email ? sql`lower(email)` : sql`phone`}=${address} LIMIT 2`)
-  ).rows
+      ).rows
   // A WhatsApp message from a number the CRM has never seen starts a new lead.
   if (!matches.length && !email) {
     const created = await unknownNumber(tx, await currentSchool(tx), address, 'WhatsApp')

@@ -208,6 +208,8 @@ export async function messagingTests({
       const u = new URL(target)
       const body = opts?.body === undefined ? '' : String(opts.body)
       if (u.hostname === 'oauth2.googleapis.com') return Response.json({ access_token: 'test' })
+      if (u.pathname.endsWith('/me/profile'))
+        return Response.json({ emailAddress: 'office@example.test' })
       hits.push({ host: u.hostname, body, headers: opts?.headers })
       if (u.hostname === 'gmail.googleapis.com') return Response.json({ id: 'mail' + hits.length })
       if (u.hostname === 'control.msg91.com') return sms()
@@ -291,6 +293,16 @@ export async function messagingTests({
       // Emails go out designed, with the school's details, and the plain text for apps that show only text.
       const mail = () => readMail(JSON.parse(to('gmail.googleapis.com').at(-1).body).raw)
       const form = mail()
+      // The family sees the school's name, whatever the Google account is called.
+      const from = Buffer.from(JSON.parse(to('gmail.googleapis.com').at(-1).body).raw, 'base64url')
+        .toString()
+        .match(/^From: ((?:.|\r\n )*) <office@example\.test>\r$/m)[1]
+      assert.equal(
+        from.replace(/=\?UTF-8\?B\?(.*?)\?=(\r\n )?/g, (_, w) =>
+          Buffer.from(w, 'base64').toString(),
+        ),
+        (await read(staff)).name,
+      )
       assert.match(form.text, /Dear Mitali Bose, .*\/apply\/maple\/onboard\?t=/)
       assert.match(form.html, /<h1[^>]*>Complete Tara&#39;s admission to Maple Grove/)
       assert.match(
