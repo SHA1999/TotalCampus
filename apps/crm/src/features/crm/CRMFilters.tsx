@@ -5,6 +5,12 @@ import type { CRMModel } from './useCRM'
 
 export function CRMFilters({ model }: { model: CRMModel }) {
   const { data, crm, query, setQuery, tab, setTab, filter, setFilter, sub, counts } = model
+  // Shown once a mailbox is connected, or while mail from an earlier one still waits.
+  const senders =
+    model.page === 'Inbox' &&
+    model.write &&
+    (crm.newSenders > 0 ||
+      crm.connections.some((c) => ['Gmail', 'Outlook'].includes(c.provider) && c.live && c.enabled))
   return (
     <>
       {sub !== 'Reports' && (
@@ -18,6 +24,14 @@ export function CRMFilters({ model }: { model: CRMModel }) {
               value={tab}
               select={setTab}
               counts={counts}
+            />
+          )}
+          {senders && (
+            <Tabs
+              values={['All', 'New senders']}
+              value={tab}
+              select={setTab}
+              counts={{ 'New senders': crm.newSenders }}
             />
           )}
           {sub === 'Calls' && (

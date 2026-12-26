@@ -450,12 +450,13 @@ export async function messagingTests({
 
       // Codes go by the first of the school's channels that is SMS or email and works.
       const post = (path, body) => call('public/onboarding/maple/' + path, null, body)
-      const mails = () =>
+      const letters = () =>
         to('gmail.googleapis.com').map((h) => {
           const raw = Buffer.from(JSON.parse(h.body).raw, 'base64url').toString()
-          const [head, text] = raw.split('\r\n\r\n')
+          // A designed email carries its plain text in a part of its own.
+          const [, text] = /text\/plain[\s\S]*?\r\n\r\n([\w+/=\r\n]+)/.exec(raw)
           return {
-            to: /^To: (.*)$/m.exec(head)[1].trim(),
+            to: /^To: (.*)$/m.exec(raw)[1].trim(),
             text: Buffer.from(text, 'base64').toString(),
           }
         })
@@ -467,16 +468,16 @@ export async function messagingTests({
         ).rows[0].phone_proved
       await ok(channels({ channels: ['Email', 'SMS'] }))
       const invited = await won()
-      const link = /onboard\?t=(\S+)/.exec(mails().at(-1).text)[1]
+      const link = /onboard\?t=(\S+)/.exec(letters().at(-1).text)[1]
       const token = decodeURIComponent(link)
       const texts = to('api.twilio.com').length
       const opened = await ok(post('open', { token }))
       assert.equal(opened.maskedEmail, 'm•••@example.test')
       assert.equal(opened.preview, undefined)
       assert.equal(opened.codeUnavailable, undefined)
-      const mail = mails().at(-1)
-      assert.equal(mail.to, 'mitali.bose@example.test')
-      const code = /^(\d{6}) is your code/.exec(mail.text)[1]
+      const letter = letters().at(-1)
+      assert.equal(letter.to, 'mitali.bose@example.test')
+      const code = /^(\d{6}) is your code/.exec(letter.text)[1]
       assert.equal(to('api.twilio.com').length, texts)
       await fails(400, post('verify', { token, code: code === '000000' ? '111111' : '000000' }))
       assert.ok((await ok(post('verify', { token, code }))).session)
@@ -485,9 +486,9 @@ export async function messagingTests({
 
       // With SMS first, the same family gets an SMS, which does prove the number.
       await ok(channels({ channels: ['SMS', 'Email'] }))
-      const mailed = mails().length
+      const mailed = letters().length
       assert.equal((await ok(post('open', { token }))).maskedEmail, undefined)
-      assert.equal(mails().length, mailed)
+      assert.equal(letters().length, mailed)
       const bySms = new URLSearchParams(String(to('api.twilio.com').at(-1).body)).get('Body')
       await ok(post('verify', { token, code: bySms.slice(0, 6) }))
       assert.ok(await proved(invited))
@@ -500,26 +501,38 @@ export async function messagingTests({
       await ok(connect('Gmail', google))
 
       // A parent's sign-in code goes to the email on the guardian record.
-      const [parent] = (
-        await scoped(api, { school: 'maple', user: 'staff-maple' }, (tx) =>
-          tx.execute(sql`SELECT p.login,g.id,g.phone FROM campus.portal_logins p
-            JOIN campus.guardians g ON (g.school_id,g.id)=(p.school_id,p.guardian_id)
-            JOIN campus.memberships m ON (m.school_id,m.user_id)=(p.school_id,p.login)
-            WHERE m.active AND g.phone<>'' ORDER BY p.login LIMIT 1`),
-        )
-      ).rows
-      assert.ok(parent, 'the earlier checks leave a parent sign-in')
+      const pupil = (await read(staff)).students.at(-1).studentId
+      const record = (body) =>
+        ok(call('erp/students/' + pupil, staff, { requestId: randomUUID(), ...body }))
+      const member = { login: 'codeparent', password: randomUUID() }
+      await ok(
+        call('crm', staff, {
+          action: 'staff',
+          name: 'Code Parent',
+          active: true,
+          role: 'Parent',
+          additional: [],
+          ...member,
+        }),
+      )
+      const kin = { name: 'Code Guardian', phone: '9822277001', email: '' }
+      const made = await record({ action: 'create', ...kin, relationship: 'Mother' })
+      const parent = made.guardians.find((g) => g.name === kin.name)
+      const { id: guardianId, linkVersion } = parent
+      const verified = { relationship: 'Mother', status: 'Verified' }
+      await record({ action: 'relationship', guardianId, linkVersion, ...verified })
+      await record({ action: 'portal', guardianId, login: member.login, current: null })
       const address = (email) =>
         scoped(api, { school: 'maple', user: 'staff-maple' }, (tx) =>
           tx.execute(sql`UPDATE campus.guardians SET email=${email} WHERE id=${parent.id}`),
         )
-      const reset = () => call('password/reset', null, { school: 'maple', login: parent.login })
+      const reset = () => call('password/reset', null, { school: 'maple', login: member.login })
       const audited = async () =>
         (await ok(call('auth/audit', staff))).entries.find((e) => /^Code /.test(e.action))
       await address('parent@example.test')
       await ok(reset())
-      assert.equal(mails().at(-1).to, 'parent@example.test')
-      assert.match(mails().at(-1).text, /^\d{6} is your CampusWeave password reset code/)
+      assert.equal(letters().at(-1).to, 'parent@example.test')
+      assert.match(letters().at(-1).text, /^\d{6} is your CampusWeave password reset code/)
       assert.equal((await audited()).action, 'Code sent')
       // Without an address nothing is sent, and the log says so.
       await address('')

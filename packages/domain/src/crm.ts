@@ -3,6 +3,7 @@ import { sql, type Tx } from '@campus/database'
 import { automationLogin, crmCommand } from '@campus/contracts'
 import { event, missing, denied, writable, invalid } from './base'
 import { saveFile } from './media'
+import { decideMail } from './mail'
 import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { manageContacts } from './manageContacts'
@@ -155,6 +156,9 @@ export async function command(tx: Tx, input: unknown) {
       return testMessage(tx, school, c)
     case 'messageSent':
       return markMessageSent(tx, c)
+    case 'mailLead':
+    case 'dismissMail':
+      return decideMail(tx, c)
     case 'broadcast':
       return broadcast(tx, c, school)
     case 'template':

@@ -3,6 +3,7 @@ import { automationLogin, providers, type CRM } from '@campus/contracts'
 import { member } from './base'
 import { messagingOverview, noMessaging } from './messaging'
 import { staffOnly, accounts, connectorReady, mayGoLive } from './accounts'
+import { unknownMailCount } from './mail'
 
 export async function dashboard(tx: Tx, school: string): Promise<CRM> {
   const staff = await member(tx)
@@ -12,6 +13,7 @@ export async function dashboard(tx: Tx, school: string): Promise<CRM> {
       role: staff.role,
       staffOnly: staffOnly(),
       messaging: noMessaging,
+      newSenders: 0,
       connections: [],
       team: [],
       orgs: [],
@@ -46,6 +48,7 @@ export async function dashboard(tx: Tx, school: string): Promise<CRM> {
     role: staff.role,
     staffOnly: staffOnly(),
     messaging: await messagingOverview(tx),
+    newSenders: await unknownMailCount(tx),
     connections,
     team: await get(
       sql`SELECT *,(SELECT array_agg(b.branch_id) FROM campus.staff_branches b WHERE b.login=directory.login) AS branches

@@ -7,7 +7,9 @@ import {
   identityMode,
   crmReport,
   downloadReport,
+  unknownMail,
   waitingMessages,
+  writable,
   tryAccount,
 } from '@campus/domain'
 import { failure, run } from './session'
@@ -39,6 +41,12 @@ export class CRMController {
   }
   @Get('crm/messages') messages(@Headers('authorization') auth: string) {
     return run(auth, (tx) => waitingMessages(tx))
+  }
+  @Get('crm/mail') mail(@Headers('authorization') auth: string) {
+    return run(auth, async (tx) => {
+      await writable(tx)
+      return unknownMail(tx)
+    })
   }
   @Get('media/:id') media(@Headers('authorization') auth: string, @Param('id') id: string) {
     return run(auth, (tx) => readFile(tx, id))

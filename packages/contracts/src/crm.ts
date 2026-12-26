@@ -403,6 +403,10 @@ export const crmCommand = z.discriminatedUnion('action', [
     base64: z.base64().max(7000000),
   }),
   z.strictObject({ action: z.literal('deleteFile'), id }),
+  // Email from someone who is not a lead yet.
+  // `lead` says which child is meant when the address is on several leads.
+  z.strictObject({ action: z.literal('mailLead'), id, lead: id.optional() }),
+  z.strictObject({ action: z.literal('dismissMail'), id }),
   ...messagingCommands,
 ])
 export type Command = z.infer<typeof crmCommand>
@@ -463,7 +467,25 @@ export type Row<A> = Omit<Extract<Command, { action: A }>, 'action' | 'id' | 're
   id: string
 }
 // Settings and the team. Leads and the records linked to them load a page at a time, see lists.ts.
+export type UnknownMail = {
+  mail: {
+    id: string
+    provider: 'Gmail' | 'Outlook'
+    sender: string
+    name: string
+    subject: string
+    body: string
+    received: string
+    // The leads that already have this address, when there are several.
+    leads: { id: string; student: string }[]
+  }[]
+  checks: { provider: 'Gmail' | 'Outlook'; checked: string; problem: string }[]
+  // Newsletters and no-reply mail left out in the last 30 days.
+  automatic: number
+}
 export type CRM = {
+  // Emails from people who are not leads yet.
+  newSenders: number
   login: string
   role: Role
   staffOnly: boolean

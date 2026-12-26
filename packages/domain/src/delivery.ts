@@ -39,7 +39,13 @@ export async function dispatch(db: DB, school: string, api?: DB) {
 }
 const currentSchool = async (tx: Tx) =>
   String((await tx.execute(sql`SELECT campus.school_ctx() AS s`)).rows[0].s)
-export type Incoming = { id: string; from: string; subject: string; body: string }
+export type Incoming = {
+  id: string
+  from: string
+  subject: string
+  body: string
+  received?: string
+}
 export async function receive(tx: Tx, provider: 'Gmail' | 'Outlook' | 'WhatsApp', msg: Incoming) {
   if (!msg.id || !msg.from) return false
   const email = provider !== 'WhatsApp'
@@ -57,8 +63,8 @@ export async function receive(tx: Tx, provider: 'Gmail' | 'Outlook' | 'WhatsApp'
   if (matches.length !== 1) return false
   const lead = String(matches[0].lead)
   const result =
-    await tx.execute(sql`INSERT INTO campus.interactions(school_id,lead,actor,channel,direction,provider,destination,external_id,subject,body,status)
- VALUES(campus.school_ctx(),${lead},campus.user_ctx(),${email ? 'Email' : 'WhatsApp'},'Inbound',${provider},${address},${msg.id},${msg.subject},${msg.body.slice(0, 4000)},'Received')
+    await tx.execute(sql`INSERT INTO campus.interactions(school_id,lead,actor,channel,direction,provider,destination,external_id,subject,body,status,created)
+ VALUES(campus.school_ctx(),${lead},campus.user_ctx(),${email ? 'Email' : 'WhatsApp'},'Inbound',${provider},${address},${msg.id},${msg.subject},${msg.body.slice(0, 4000)},'Received',coalesce(${msg.received ?? null}::timestamptz,now()))
  ON CONFLICT DO NOTHING`)
   if (result.rowCount) await event(tx, lead, provider + ' · received')
   return !!result.rowCount

@@ -266,10 +266,12 @@ export async function growthTests({ t, call, read, a, b, worker, db, scoped, sql
           value: [
             {
               id: 'm1',
-              from: { emailAddress: { address: 'Parent@Example.com' } },
+              from: { emailAddress: { address: 'Parent@Example.com', name: 'Asha' } },
               subject: 'Bus route',
               body: { content: 'Is there a bus from Baner?' },
+              receivedDateTime: '2026-12-20T05:00:00Z',
             },
+            { id: 'm0', from: { emailAddress: { address: 'old@example.com' } } },
           ],
         }),
         { status: 200 },
@@ -287,12 +289,15 @@ export async function growthTests({ t, call, read, a, b, worker, db, scoped, sql
         { emailAddress: { address: 'parent@example.com' } },
       ])
       assert.equal(seen[1].init.headers.Authorization, 'Bearer token')
-      assert.deepEqual(await pullOutlook(c), [
+      assert.deepEqual(await pullOutlook(c, async (ids) => ids.filter((id) => id !== 'm0')), [
         {
           id: 'm1',
           from: 'parent@example.com',
+          name: 'Asha',
           subject: 'Bus route',
           body: 'Is there a bus from Baner?',
+          received: '2026-12-20T05:00:00Z',
+          automatic: false,
         },
       ])
       await assert.rejects(

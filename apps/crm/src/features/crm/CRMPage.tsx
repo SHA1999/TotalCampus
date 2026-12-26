@@ -13,6 +13,9 @@ const CallPopup = dynamic(() => import('./inbox/CallPopup').then((m) => m.CallPo
 const ConversationInbox = dynamic(() => import('./inbox/Inbox').then((m) => m.Inbox), {
   loading: () => <LoadingPanel />,
 })
+const NewSenders = dynamic(() => import('./inbox/NewSenders').then((m) => m.NewSenders), {
+  loading: () => <LoadingPanel />,
+})
 const Reports = dynamic(() => import('./Reports').then((m) => m.Reports), {
   loading: () => <LoadingPanel />,
 })
@@ -59,6 +62,7 @@ export function CRMPage({
     call,
     notice,
   } = model
+  const senders = page === 'Inbox' && model.tab === 'New senders'
   return (
     <section className="crm" aria-busy={model.loading}>
       {model.confirmation}
@@ -76,8 +80,9 @@ export function CRMPage({
           <CRMFilters model={model} />
         </>
       )}
-      {sub === 'Inbox' && !model.loaded && !model.loadError && <LoadingPanel />}
-      {sub === 'Inbox' && model.loaded && (
+      {senders && <NewSenders model={model} />}
+      {sub === 'Inbox' && !senders && !model.loaded && !model.loadError && <LoadingPanel />}
+      {sub === 'Inbox' && !senders && model.loaded && (
         <ConversationInbox
           {...{
             data,

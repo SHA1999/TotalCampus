@@ -506,7 +506,9 @@ export async function crmTests({
         assert.equal((await gmailOf('cedar')).configured, false)
         assert.ok(!readFileSync(temp + '/maple.providers').includes('client-of-school'))
         assert.equal(files().filter((f) => f.startsWith('maple.providers.unread-')).length, 1)
-        assert.equal(statSync(temp + '/connectors.key').mode & 0o777, 0o600)
+        // Windows keeps no owner-only mode bits.
+        if (process.platform !== 'win32')
+          assert.equal(statSync(temp + '/connectors.key').mode & 0o777, 0o600)
         // An account withdrawn later is named when the school fetches its mail.
         google = () => Response.json({ error: 'invalid_grant' }, { status: 400 })
         const sync = await call('gmail/sync', auth.maple, {})

@@ -10,7 +10,7 @@ type Group = {
 const groups: Group[] = [
   {
     title: 'Email',
-    note: 'This turns on email across CampusWeave: messages from the CRM, admission updates and school alerts. You need only one of these. If both are connected, automatic emails go through Gmail.',
+    note: 'This turns on email across CampusWeave: messages from the CRM, sign-in codes, admission updates and school alerts. You need only one of these. If both are connected, automatic emails go through Gmail.',
     connectors: [
       {
         provider: 'Gmail',

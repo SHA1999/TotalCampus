@@ -24,6 +24,7 @@ import { onboardingTests } from './onboarding-checks.mjs'
 import { twoPeopleTests } from './two-people-checks.mjs'
 import { leadImportTests } from './lead-import-checks.mjs'
 import { messagingTests } from './messaging-checks.mjs'
+import { mailTests } from './mail-checks.mjs'
 import { photoTests } from './photo-checks.mjs'
 import { listTests } from './list-checks.mjs'
 import { readAll } from './records.mjs'
@@ -87,7 +88,7 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   ctl('seed')
   const { start } = await import('../apps/api/dist/index.js')
   const { connection, scoped, sql } = await import('../packages/database/dist/index.js')
-  const { processEvents, totp } = await import('../packages/domain/dist/index.js')
+  const { checkMailboxes, processEvents, totp } = await import('../packages/domain/dist/index.js')
   api = await start(0)
   worker = connection('worker')
   const url = await api.server.getUrl()
@@ -426,6 +427,7 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
     scoped,
     sql,
   })
+  await mailTests({ t, call, read, url, temp, worker, api: api.db, checkMailboxes, scoped, sql })
   await preschoolTests({ t, call, read, a, b, db: api.db, scoped, sql })
   await schoolTests({ t, call, url, a, b })
   await erpTests({ t, call, url, read, a, b, db: api.db, scoped, sql })

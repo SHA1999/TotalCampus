@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { type Interaction } from '@campus/contracts'
 import { type Account, fetchFixed } from './http'
+import { automatic, type Fresh, type Mail } from './mail'
 import { type MailPage } from './page'
 
 export async function google(c: Account) {
@@ -81,24 +82,32 @@ function plain(p: Part): string {
     return Buffer.from(p.body.data, 'base64url').toString()
   return p.parts?.map(plain).find(Boolean) || ''
 }
-export async function pullGmail(c: Account) {
+// Reads up to 20 inbox messages of the last week that `fresh` does not know, oldest first.
+export async function pullGmail(c: Account, fresh: Fresh): Promise<Mail[]> {
   const headers = await google(c)
-  const r = await fetchFixed(gmail + '?maxResults=20&q=in%3Ainbox%20newer_than%3A7d', { headers })
-  const list = (await r.json()).messages || []
+  const r = await fetchFixed(gmail + '?maxResults=200&q=in%3Ainbox%20newer_than%3A7d', { headers })
+  const list = ((await r.json()).messages || []) as { id: string }[]
+  const ids = await fresh(list.map((m) => String(m.id)))
   const result = []
-  for (const { id } of list) {
+  for (const id of ids.slice(-20).reverse()) {
     const mail = await (
       await fetchFixed(gmail + '/' + encodeURIComponent(id) + '?format=full', { headers })
     ).json()
     const p: Part = mail.payload
     const header = (name: string) =>
       p.headers.find((h) => h.name.toLowerCase() === name)?.value || ''
-    const email = header('from').match(/<([^>]+)>/)?.[1] || header('from')
+    const email = (header('from').match(/<([^>]+)>/)?.[1] || header('from')).trim().toLowerCase()
     result.push({
       id: String(id),
-      from: email.toLowerCase(),
+      from: email,
+      name: header('from')
+        .replace(/<[^>]*>/, '')
+        .replace(/"/g, '')
+        .trim(),
       subject: header('subject').slice(0, 200),
       body: (plain(p) || mail.snippet || '').slice(0, 4000),
+      received: new Date(Number(mail.internalDate) || Date.now()).toISOString(),
+      automatic: automatic(email, header),
     })
   }
   return result

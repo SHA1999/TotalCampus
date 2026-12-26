@@ -1,5 +1,6 @@
 import { connection, listen } from '@campus/database'
 import {
+  checkMailboxes,
   connectStorage,
   drawRoads,
   learnRoads,
@@ -69,6 +70,8 @@ async function main() {
       },
       'Activity processing failed. Retrying.',
     ),
+    // Reading mail can be slow, so nothing else waits for it.
+    repeat('mail', () => checkMailboxes(db, api), 'Mailbox checks failed. Retrying.'),
     // A bus does not wait for slow emails.
     repeat('messages', () => sendPhoneAlerts(db), 'Phone alerts failed. Retrying.'),
   ])

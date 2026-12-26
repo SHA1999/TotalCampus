@@ -116,11 +116,21 @@ All four provider adapters have mock HTTP tests. Live account behaviour, carrier
 }
 ```
 
-- Outlook (Microsoft 365) works like Gmail through Microsoft Graph: an externally issued refresh token for the admissions mailbox, **Sync Outlook** for the last week's inbox, and email sent through Outlook when it is live and Gmail is not. See [the CRM guide](crm-assignment.md#outlook-mail).
-- Gmail uses an externally issued OAuth refresh token with send and read access. **Sync Gmail** imports at most 20 recent inbox messages from the last seven days. Only a unique guardian email match is attached. There is no OAuth consent wizard, push subscription, full mailbox history, MIME attachment sync or thread reconciliation.
+- Outlook (Microsoft 365) works like Gmail through Microsoft Graph: an externally issued refresh token for the admissions mailbox, the same check every two minutes, **Sync Outlook** to do it at once, and email sent through Outlook when it is live and Gmail is not. See [the CRM guide](crm-assignment.md#outlook-mail).
+- Gmail uses an externally issued OAuth refresh token with send and read access. CampusWeave reads the inbox every two minutes, up to 20 new messages of the last seven days at a time, and **Sync Gmail** does it at once. See [Incoming email](#incoming-email). There is no OAuth consent wizard, push subscription, full mailbox history, MIME attachment sync or thread reconciliation.
 - WhatsApp uses the Meta Cloud API. Choose a supported Graph version. Subscribe to GET and POST `/api/hooks/maple/WhatsApp`. Verify token challenges and app-secret signatures are checked. Outbound delivery requires opt-in. Outside the 24-hour reply window use an approved, parameter-free template by name. Non-text inbound messages are represented by type. Ambiguous and unknown senders are skipped, including shared sibling numbers. Check the provider inbox separately.
 - Twilio calls the configured agent and bridges the guardian. Set the incoming voice webhook to POST `/api/hooks/maple/Twilio/incoming`. It returns TwiML for the configured agent and adds a notification in CRM views for unique matches. Answer on the agent phone. Inbound calls are not auto-recorded. Exotel supports outbound connect and status callbacks. There is no live inbound Exotel routing. Check caller ID, regional endpoint and recording availability with your provider. Hide Exotel callback query parameters from logs.
 - Numbers entered in the application use ten-digit Indian mobile format. This pilot supports one provider account and one configured agent number per provider per school. No telephony subscription, vendor fees, template approvals or account provisioning are included.
+
+## Incoming email
+
+- Mail from an address that belongs to exactly one lead joins that lead's conversation.
+- Mail from anyone else waits in **Inbox → New senders**. **Add as lead** creates a lead from the sender's name, address and message (source Email, child's name and class still to fill in), moves all their waiting mail into its conversation and opens it. If a lead with that address was added by hand meanwhile, the mail joins it. An address on two leads, such as two children of one parent, stays in the list, and staff choose the child for each email.
+- **Dismiss sender** hides the sender for good and removes what they wrote. Only the address is kept, so that later mail stays away.
+- Newsletters and automatic mail never reach the list. They are recognised by their mailing-list headers or by a no-reply address. The list shows how many were left out, because a real enquiry sent through such a service would be among them.
+- Waiting mail is deleted after 30 days. Text only: attachments stay in the mailbox.
+- The list is for administrators, CRM administrators, CRM managers and counsellors. Someone limited to their own contacts does not see it.
+- If Google or Microsoft refuses the saved account, the list says so. A connector that is turned off is not read. The worker does the checking, so it must run with the same connector key as the API.
 
 ## Data and operational limits
 
@@ -128,4 +138,4 @@ Files are kept in [object storage](object-storage.md), encrypted with AES-256-GC
 
 The workspace currently loads all authorised records for one school. The test with 500 extra students per school checks correctness only. Before deployment, paginate histories, test load, add operational monitoring, rehearse recovery, and validate privacy obligations for children and call recordings. The first-response metric counts first outgoing messages or completed calls, including demo activity. It uses elapsed hours without holidays or business calendars.
 
-This release does not reproduce all Frappe CRM modules. Gaps include Outlook and generic IMAP, Facebook lead forms, enrichment, product catalogues, ERPNext sync, configurable layouts, advanced workflow scripting, territory hierarchies, business-hour SLAs and automatic handling of unmatched messages. See the [reference inventory](reference-inventory.md) for original definitions.
+This release does not reproduce all Frappe CRM modules. Gaps include Outlook and generic IMAP, Facebook lead forms, enrichment, product catalogues, ERPNext sync, configurable layouts, advanced workflow scripting, territory hierarchies, business-hour SLAs and automatic leads from unknown email senders. See the [reference inventory](reference-inventory.md) for original definitions.

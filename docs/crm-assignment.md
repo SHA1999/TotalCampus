@@ -48,7 +48,7 @@ The **Alerts** button in the CRM header lists, for the signed-in person only: le
 - **Google Ads lead forms** post to `/api/hooks/<school>/google-ads` with the key in Google's "key" field. Google's test button only checks the key.
 - **Facebook and Instagram lead ads** post to `/api/hooks/<school>/Facebook`. This uses the WhatsApp connector's Meta app: the same verify token and app-secret signature, and its token needs `leads_retrieval` to read each lead from the Graph API. Not tested against Meta from here.
 - **Other sites, Zapier or Make** post JSON to `/api/hooks/<school>/leads` with the key in an `x-lead-key` header. Fields: `name` (or `full_name`, `first_name` and `last_name`), `phone`, `email`, `student_name`, `grade` or a question mentioning class, `source` (one of the lead sources), `utm_campaign`, `utm_source`, `utm_medium`. Unknown fields go into the lead's note.
-- **Unknown numbers.** A Twilio call or WhatsApp message from a mobile number the CRM has never seen creates a lead (source Phone or WhatsApp) before it is logged, so a missed call is never lost.
+- **Unknown numbers.** A Twilio call or WhatsApp message from a mobile number the CRM has never seen creates a lead (source Phone or WhatsApp) before it is logged, so a missed call is never lost. Email from an unknown address waits for staff instead, see [Incoming email](crm.md#incoming-email).
 
 A family that already has an open lead with the same mobile number or email is never added twice: the lead gets a history entry and its owner an alert. Captured leads are assigned by the rules above like any other lead. New sources Facebook ads, Google ads and WhatsApp can be used in rules.
 

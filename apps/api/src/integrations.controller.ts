@@ -16,7 +16,6 @@ import { sql, type Tx } from '@campus/database'
 import {
   member,
   account,
-  askProvider,
   verifyMeta,
   verifyCall,
   equal,
@@ -25,9 +24,7 @@ import {
   handleMeta,
   readMsg91,
   reportDelivery,
-  pullGmail,
-  pullOutlook,
-  receive,
+  checkMailbox,
   type Account,
   asStaff,
   facebookLeads,
@@ -65,9 +62,8 @@ export class IntegrationsController {
   @Post('outlook/sync') syncOutlook(@Headers('authorization') auth: string) {
     return this.pull(auth, 'Outlook')
   }
-  private pull(auth: string, provider: 'Gmail' | 'Outlook') {
-    return run(auth, async (tx) => {
-      const { school } = actor(auth)
+  private async pull(auth: string, provider: 'Gmail' | 'Outlook') {
+    const c = await run(auth, async (tx) => {
       if (
         !(await member(tx)).permissions.crmAdmin ||
         (
@@ -77,16 +73,9 @@ export class IntegrationsController {
         ).rowCount
       )
         throw new HttpException('Access denied', 403)
-      const c = config(school, provider)
-      const mail = await askProvider(
-        provider,
-        () => (provider === 'Gmail' ? pullGmail(c) : pullOutlook(c)),
-        'A school administrator can replace it in CRM settings, under Connectors.',
-      )
-      let imported = 0
-      for (const message of mail) if (await receive(tx, provider, message)) imported++
-      return { imported, checked: mail.length }
+      return config(actor(auth).school, provider)
     })
+    return checkMailbox((op) => run(auth, op), provider, c)
   }
   @Get('hooks/:school/WhatsApp') challenge(@Param('school') school: string, @Query() q: Account) {
     const c = config(school, 'WhatsApp')

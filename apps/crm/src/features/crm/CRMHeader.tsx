@@ -114,13 +114,17 @@ export function CRMHeader({ model }: { model: CRMModel }) {
                 onClick={() =>
                   run(c.provider, async () => {
                     try {
-                      const r = await request<{ imported: number; checked: number }>(
-                        c.provider.toLowerCase() + '/sync',
-                        token,
-                        {},
-                      )
+                      const r = await request<{
+                        imported: number
+                        waiting: number
+                        checked: number
+                      }>(c.provider.toLowerCase() + '/sync', token, {})
                       await refresh()
-                      setNotice('Imported ' + r.imported + ' of ' + r.checked + ' messages')
+                      setNotice(
+                        r.checked
+                          ? `${r.imported} added to conversations · ${r.waiting} from new senders`
+                          : 'No new email',
+                      )
                     } catch (e) {
                       setFailure((e as Error).message)
                     }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { type Interaction } from '@campus/contracts'
 import { type Account, fetchFixed } from './http'
+import { automatic, type Fresh, type Mail } from './mail'
 import { type MailPage } from './page'
 
 // Microsoft 365 mail through Microsoft Graph, with a delegated refresh token for the school mailbox.
@@ -51,25 +52,38 @@ export async function sendOutlook(item: Interaction, c: Account, page?: MailPage
   // Graph accepts the mail without returning an id, so the receipt is our own.
   return 'outlook-' + randomUUID()
 }
-export async function pullOutlook(c: Account) {
+export async function pullOutlook(c: Account, fresh: Fresh): Promise<Mail[]> {
   const since = new Date(Date.now() - 7 * 86400000).toISOString()
   const r = await fetchFixed(
     graph +
-      '/mailFolders/inbox/messages?$top=20&$select=id,from,subject,body,bodyPreview&$filter=' +
+      '/mailFolders/inbox/messages?$top=50&$select=id,from,subject,body,bodyPreview,receivedDateTime,internetMessageHeaders&$filter=' +
       encodeURIComponent('receivedDateTime ge ' + since),
     { headers: { ...(await microsoft(c)), Prefer: 'outlook.body-content-type="text"' } },
   )
   const list = ((await r.json()).value ?? []) as {
     id: string
-    from?: { emailAddress?: { address?: string } }
+    from?: { emailAddress?: { address?: string; name?: string } }
     subject?: string
     body?: { content?: string }
     bodyPreview?: string
+    receivedDateTime?: string
+    internetMessageHeaders?: { name: string; value: string }[]
   }[]
-  return list.map((m) => ({
-    id: String(m.id),
-    from: String(m.from?.emailAddress?.address ?? '').toLowerCase(),
-    subject: String(m.subject ?? '').slice(0, 200),
-    body: String(m.body?.content || m.bodyPreview || '').slice(0, 4000),
-  }))
+  const wanted = new Set(await fresh(list.map((m) => String(m.id))))
+  return list
+    .filter((m) => wanted.has(String(m.id)))
+    .map((m) => {
+      const from = String(m.from?.emailAddress?.address ?? '').toLowerCase()
+      const header = (name: string) =>
+        m.internetMessageHeaders?.find((h) => h.name.toLowerCase() === name)?.value ?? ''
+      return {
+        id: String(m.id),
+        from,
+        name: String(m.from?.emailAddress?.name ?? '').trim(),
+        subject: String(m.subject ?? '').slice(0, 200),
+        body: String(m.body?.content || m.bodyPreview || '').slice(0, 4000),
+        received: m.receivedDateTime ?? new Date().toISOString(),
+        automatic: automatic(from, header),
+      }
+    })
 }
