@@ -191,19 +191,39 @@ export async function familyBus(tx: Tx, key: string): Promise<FamilyBus> {
   return { map: mapStyle(), bus: row?.state ? busView(row.state as BusState) : null }
 }
 
+// Every open map asks again after a few seconds, and all families on a bus get the same answer about it.
+// So each answer is kept for a moment. It is made anew as soon as the bus moves, since `stamp` changes then.
+const kept = new Map<string, { stamp: string; until: number; state: BusState }>()
+const keptFor = 2000
+async function routeState(tx: Tx, x: { student: string; key: string; stamp: string }) {
+  const now = Date.now()
+  const last = kept.get(x.key)
+  if (last && last.stamp === x.stamp && last.until > now) return last.state
+  const [row] = (await tx.execute(sql`SELECT campus.family_bus(${x.student}) AS state`)).rows
+  const state = row?.state as BusState | undefined
+  if (!state) return
+  for (const [key, old] of kept) if (old.until <= now) kept.delete(key)
+  kept.set(x.key, { stamp: x.stamp, until: now + keptFor, state })
+  return state
+}
+
 export async function familyBuses(tx: Tx): Promise<FamilyBuses> {
   await requireAccess(tx, 'family')
+  // The database decides each time which buses this family may see. Only the answer about a bus is shared.
   const { rows } = await tx.execute(
-    sql`SELECT c.id,campus.family_bus(c.id) AS state FROM campus.family_children() c WHERE c.active`,
+    sql`SELECT student,school,route,stop,stamp FROM campus.family_routes()`,
   )
-  const states = new Map(rows.map((x) => [String(x.id), x.state as BusState | null]))
   const buses: FamilyBuses['buses'] = []
-  for (const { id } of await familyChildren(tx)) {
-    const state = states.get(id)
-    if (!state) continue
-    const same = buses.find((x) => x.route.id === state.route.id && x.stop === (state.stop ?? null))
-    if (same) same.children.push(id)
-    else buses.push({ ...busView(state), children: [id] })
+  for (const row of rows) {
+    const [id, stop] = [String(row.student), String(row.stop)]
+    const same = buses.find((x) => x.route.id === row.route && x.stop === stop)
+    if (same) {
+      same.children.push(id)
+      continue
+    }
+    const key = `${row.school}:${row.route}`
+    const state = await routeState(tx, { student: id, key, stamp: String(row.stamp) })
+    if (state) buses.push({ ...busView({ ...state, stop }), children: [id] })
   }
   return { map: mapStyle(), buses }
 }

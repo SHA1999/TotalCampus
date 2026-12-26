@@ -14,25 +14,29 @@ const escalated = new Map<string, number>()
 
 // With the API connection, workflows also run, acting as each school's automation member.
 // The worker moves cases on their own (moveCases), so that no slow email holds them up.
+// True when more messages may be waiting to go out.
 export async function processEvents(db: DB, api?: DB, workflows = true) {
   const schools = (await db.execute(sql`SELECT id FROM campus.schools ORDER BY id`)).rows
-  for (const { id } of schools) {
-    await dispatch(db, String(id), api)
+  const waiting = schools.map((x) => String(x.id))
+  const problems: unknown[] = []
+  let more = false
+  const schoolRound = async (id: string) => {
+    await dispatch(db, id, api)
     if (api) {
-      if (workflows) await runWorkflows(api, String(id))
-      await sendCaseMessages(api, String(id))
+      if (workflows) await runWorkflows(api, id)
+      await sendCaseMessages(api, id)
     }
-    await deliverNotifications(db, String(id), api)
-    if (Date.now() - (escalated.get(String(id)) ?? 0) > 60000) {
-      await escalateOverdue(db, String(id))
-      await runSequences(db, String(id))
-      escalated.set(String(id), Date.now())
+    if (await deliverNotifications(db, id, api)) more = true
+    if (Date.now() - (escalated.get(id) ?? 0) > 60000) {
+      await escalateOverdue(db, id)
+      await runSequences(db, id)
+      escalated.set(id, Date.now())
     }
-    await scoped(db, { school: String(id), user: 'worker' }, async (tx) => {
+    await scoped(db, { school: id, user: 'worker' }, async (tx) => {
       await tx.execute(sql`DELETE FROM campus.media WHERE expires<=now()`)
-      if (Date.now() - (cleaned.get(String(id)) ?? 0) > 3600000) {
+      if (Date.now() - (cleaned.get(id) ?? 0) > 3600000) {
         await tx.execute(sql`SELECT campus.clean_files()`)
-        cleaned.set(String(id), Date.now())
+        cleaned.set(id, Date.now())
       }
       await removeObjects(tx)
       await tx.execute(sql`WITH batch AS (
@@ -43,4 +47,14 @@ export async function processEvents(db: DB, api?: DB, workflows = true) {
    ) INSERT INTO campus.activity SELECT school_id,id,action FROM claimed ON CONFLICT DO NOTHING`)
     })
   }
+  // Several schools side by side, so that the slow email service of one does not hold up the others.
+  // A school that fails does not stop the rest either.
+  await Promise.all(
+    Array.from({ length: 5 }, async () => {
+      for (let id = waiting.shift(); id; id = waiting.shift())
+        await schoolRound(id).catch((err) => problems.push(err))
+    }),
+  )
+  if (problems.length) throw problems[0]
+  return more
 }

@@ -25,6 +25,7 @@ process.once('SIGINT', stop)
 process.once('SIGTERM', stop)
 
 // Works at once when the database announces this kind of work, and looks by itself every second.
+// After work that answers true, more is waiting and it does not rest.
 async function repeat(kind: string, work: () => Promise<unknown>, problem: string) {
   let called = false
   let go = () => {}
@@ -36,7 +37,7 @@ async function repeat(kind: string, work: () => Promise<unknown>, problem: strin
     called = false
     let failed = false
     try {
-      await work()
+      if ((await work()) === true) called = true
     } catch (e) {
       failed = true
       console.error(problem, e instanceof Error ? e.name : 'worker error')
@@ -64,9 +65,10 @@ async function main() {
     repeat(
       'messages',
       async () => {
-        await processEvents(db, api, false)
+        const more = await processEvents(db, api, false)
         await learnRoads(db)
         await drawRoads(db)
+        return more
       },
       'Activity processing failed. Retrying.',
     ),

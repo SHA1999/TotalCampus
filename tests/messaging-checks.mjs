@@ -352,6 +352,50 @@ export async function messagingTests({
       await settle(20)
       assert.ok(to('gmail.googleapis.com').length > mails, 'the notice went by email')
       assert.match(mail().html, /<h1[^>]*>Annual day</)
+
+      // A service that asks to slow down gets a rest, and the alert waits instead of being lost.
+      const smsAlert = { ...notices, channel: 'SMS', providerTemplate: 'notice_1' }
+      await ok(
+        call('erp/notifications/templates', staff, {
+          ...{ ...smsAlert, subject: 'Notice', body: '{title}' },
+        }),
+      )
+      const alert = async (title) => {
+        await ok(
+          call('erp/notices', staff, {
+            ...{ id: randomUUID(), version: 0, title, body: 'Please read.', grade: null },
+            ...{ audience: 'Families', starts: today, ends: null, active: true },
+          }),
+        )
+        await settle(20)
+        const { log } = await ok(call('erp/notifications', staff))
+        return log.filter((x) => x.channel === 'SMS' && x.subject === 'Notice')
+      }
+      const usual = sms
+      sms = () => new Response('busy', { status: 429 })
+      const held = await alert('Rain holiday')
+      assert.ok(held.length > 0)
+      assert.ok(held.every((x) => x.status === 'Queued'))
+      const tries = to('control.msg91.com').length
+      sms = usual
+      await settle()
+      assert.equal(to('control.msg91.com').length, tries, 'it rests for a minute')
+      const later = Date.now
+      Date.now = () => later() + 61000
+      try {
+        await settle(20)
+      } finally {
+        Date.now = later
+      }
+      const { log } = await ok(call('erp/notifications', staff))
+      const texted = log.filter((x) => x.channel === 'SMS' && x.subject === 'Notice')
+      assert.ok(texted.every((x) => x.status === 'Sent'))
+      assert.equal(to('control.msg91.com').length, tries + texted.length)
+      await ok(
+        call('erp/notifications/templates', staff, {
+          ...{ ...smsAlert, subject: 'Notice', body: '{title}', enabled: false, version: 1 },
+        }),
+      )
       assert.deepEqual(mail().pictures, ['notices'])
 
       // A refusal moves on too. An unclear answer never does, so no family gets a message twice.

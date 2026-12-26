@@ -99,7 +99,7 @@ Each message has an ID chosen by the browser, so a retry after a lost response d
 
 1. Database triggers on attendance marks, student leave, fee payments, exams and notices write a row to `notification_events` in the same transaction as the change. Staff replies write one too. Nothing is raised for an uncommitted change.
 2. Each second the worker queues fee reminders, then turns ready events into one `notifications` row per guardian and enabled channel, rendering the school's template. Opt-outs are recorded rather than dropped.
-3. The worker then claims up to five queued outside messages per school. Each claim rechecks that the guardian is still verified, the address is unchanged, the guardian has not opted out and the template is still on.
+3. The worker then sends up to five queued outside messages per school side by side, for five schools at a time, and goes on at once while more are waiting. A school sends at most 50 of these emails a minute, because Google allows one Gmail account 60. A service that answers that it is too busy rests for a minute, and the message goes back into the queue, up to 20 times. Each claim rechecks that the guardian is still verified, the address is unchanged, the guardian has not opted out and the template is still on.
 4. Staff and families share the `/messages` endpoints. Database functions decide which side of a conversation the caller is on. Families never read the tables directly.
 
 All six tables have forced row security. The API can read templates and the delivery log only as a record manager. Everything else goes through security-definer functions scoped to the session's school and user. The worker can only call the four delivery functions.

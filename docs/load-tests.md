@@ -74,12 +74,32 @@ Everything ran on one shared computer with 4 processor cores: the tests, the API
 
 The email times are measured queue time plus half a second for each answer of an email service. No email was sent.
 
-What gives way first:
+What gave way first:
 
-1. **The live bus.** The database spends about 15 ms on each request, because `family_children()` runs four times and the whole track is put together again for every parent.
-2. **Outside messages.** The worker sends one message at a time, at most five for a school in a round.
-3. **The idle worker** keeps 0.4 of a core busy with 10 schools. `queue_fee_reminders()` looks through the bills of each school every round.
+1. **The live bus.** The database spent about 15 ms on each request, because `family_children()` ran four times and the whole track was put together again for every parent.
+2. **Outside messages.** The worker sent one message at a time, at most five for a school in a round.
+3. **The idle worker** kept 0.4 of a core busy with 10 schools. `queue_fee_reminders()` looked through the bills of each school every round.
 4. **Video.** Each piece of a file checks twice who may open it, about 18 ms each time.
+
+## After the first fixes, 27 December 2026
+
+Migration `094_busy_hours.sql` and its code change the first three. Same computer, same data.
+
+| Measure                                     | Before             | After                                |
+| ------------------------------------------- | ------------------ | ------------------------------------ |
+| Bus map, highest step within the limits     | 250 a second       | 600 a second, 95% within 6 ms        |
+| Database time for one bus request           | 15 ms              | 1.5 ms                               |
+| Schools in the busiest minute               | 3                  | 7 in 3 of 3 runs, 10 in 2 of 5 runs  |
+| Database work of an idle worker, 10 schools | 0.4 of a core      | 0.2 of a core                        |
+| 10,000 alerts by SMS, 10 schools            | 83 minutes or more | about 8 minutes                      |
+| 10,000 alerts by email, 10 schools          | about 91 minutes   | about 20 minutes, the limit of Gmail |
+| 1,000 alerts by email, 1 school             | about 16 minutes   | about 20 minutes, the limit of Gmail |
+
+The message times after the fixes come from 15 to 25 seconds of sending to stand-in services that answer in half a second. The times before are worked out from the same half second.
+
+One Gmail account may send [60 emails a minute](https://developers.google.com/workspace/gmail/api/reference/quota), so a school sends 50 alerts a minute and keeps the rest for other emails. Going faster than Google allows lost alerts: they went to **Review** and were not sent again. A school that must reach 1,000 families sooner needs phone alerts, SMS or a bulk email service.
+
+When a function in PL/pgSQL serves every school, put `campus.school_ctx()` in a variable first. A plan is kept for the whole connection, and with the function in the query it fits only the first school that asked.
 
 ## Not tested yet
 

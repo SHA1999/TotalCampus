@@ -24,7 +24,7 @@ import {
   type ThreadMessage,
 } from '@campus/contracts'
 import { scoped, sql, type DB, type Tx } from '@campus/database'
-import { Refused, sendNotification, type Outgoing } from '@campus/integrations'
+import { Busy, Refused, sendNotification, type Outgoing } from '@campus/integrations'
 import { accounts, connectorReady } from './accounts'
 import { messageRoute, messageSender, smsText, templateValues } from './messaging'
 import { denied, member, missing, Problem, requireAccess } from './base'
@@ -95,88 +95,119 @@ export async function saveTemplate(tx: Tx, input: unknown) {
   return { version: c.version + 1 }
 }
 
-// Worker: turn committed events into notifications, then send at most a few outside messages per school.
+// Google lets one Gmail account send 60 emails a minute. The rest of them is left for other messages.
+const emailsPerMinute = 50
+const emailed = new Map<string, number[]>()
+// Services that asked to slow down, by school and channel, and until when.
+const resting = new Map<string, number>()
+function mustWait(school: string) {
+  const now = Date.now()
+  const sent = (emailed.get(school) ?? []).filter((at) => at > now - 60000)
+  emailed.set(school, sent)
+  return (['Email', 'SMS', 'WhatsApp'] as const).filter(
+    (channel) =>
+      (resting.get(school + ':' + channel) ?? 0) > now ||
+      (channel === 'Email' && sent.length >= emailsPerMinute),
+  )
+}
+
+// Worker: turn committed events into notifications, then send at most a few outside messages per school,
+// side by side. True when more may be waiting.
 export async function deliverNotifications(db: DB, school: string, api?: DB, batch = 5) {
-  const actor = { school, user: 'worker' }
-  await scoped(db, actor, async (tx) => {
+  await scoped(db, { school, user: 'worker' }, async (tx) => {
     await tx.execute(sql`SELECT campus.queue_fee_reminders()`)
     await tx.execute(sql`SELECT campus.fan_out_notifications()`)
   })
-  for (let i = 0; i < batch; i++) {
-    const { item, route } = await scoped(db, actor, async (tx) => ({
-      item: (await tx.execute(sql`SELECT * FROM campus.claim_notification()`))
-        .rows[0] as unknown as
-        | (Outgoing & {
-            facts: Record<string, unknown>
-            template: string
-          })
-        | undefined,
-      route: await messageRoute(tx),
-    }))
-    if (!item) return
-    let receipt: string | null = null
-    let note: string | null = null
-    const sender = messageSender(school, item.channel, route.smsProvider)
-    if (!route.channels.includes(item.channel))
-      note = item.channel + ' is turned off in CRM settings → Messaging.'
-    else if (item.channel === 'SMS' && route.smsProvider === 'None')
-      note = 'No SMS service is chosen in CRM settings → Messaging.'
-    else if (!sender) note = 'No ' + item.channel + ' connector is set up.'
-    else if (sender.provider === 'MSG91' && !item.template)
-      note = 'This alert has no MSG91 template ID yet.'
-    // The claim counted this message, so the limit is passed only beyond it.
-    else if (item.channel === 'SMS' && route.smsUsed > route.smsLimit)
-      note = 'The monthly SMS limit is reached.'
-    else
-      try {
-        const sms = item.channel === 'SMS'
-        const [wording] = (
-          await scoped(db, actor, (tx) =>
-            tx.execute(sql`SELECT campus.alert_wording(${item.id}) AS body`),
-          )
-        ).rows
-        const external = await sendNotification(
-          {
-            ...item,
-            body: sms ? smsText(item.body) : item.body,
-            page:
-              item.channel === 'Email'
-                ? await designAs(api, school, async (brand, tx) => {
-                    const [n] = (
-                      await tx.execute(
-                        sql`SELECT event FROM campus.notifications WHERE id=${item.id}`,
-                      )
-                    ).rows
-                    return designedEmail(
-                      brand,
-                      alertLooks[n.event as NotificationEvent],
-                      item,
-                      item.facts,
-                    )
-                  })
-                : undefined,
-            values: templateValues(
-              String(wording?.body ?? ''),
-              Object.fromEntries(
-                Object.entries(item.facts).map(([k, v]) => [
-                  k,
-                  sms ? smsText(String(v)) : String(v),
-                ]),
-              ),
-            ),
-          },
-          sender.provider,
-          sender.account,
+  // The first goes alone, so a school with nothing to send costs one look.
+  if (!(await sendNext(db, school, api))) return false
+  const sent = await Promise.all(Array.from({ length: batch - 1 }, () => sendNext(db, school, api)))
+  return sent.every(Boolean)
+}
+
+// Sends one waiting message. False when there is none that may go now.
+async function sendNext(db: DB, school: string, api?: DB) {
+  const actor = { school, user: 'worker' }
+  const skip = `{${mustWait(school).join(',')}}`
+  const { item, route } = await scoped(db, actor, async (tx) => ({
+    item: (await tx.execute(sql`SELECT * FROM campus.claim_notification(${skip}::text[])`))
+      .rows[0] as unknown as
+      | (Outgoing & {
+          facts: Record<string, unknown>
+          template: string
+        })
+      | undefined,
+    route: await messageRoute(tx),
+  }))
+  if (!item) return false
+  let receipt: string | null = null
+  let note: string | null = null
+  const sender = messageSender(school, item.channel, route.smsProvider)
+  if (!route.channels.includes(item.channel))
+    note = item.channel + ' is turned off in CRM settings → Messaging.'
+  else if (item.channel === 'SMS' && route.smsProvider === 'None')
+    note = 'No SMS service is chosen in CRM settings → Messaging.'
+  else if (!sender) note = 'No ' + item.channel + ' connector is set up.'
+  else if (sender.provider === 'MSG91' && !item.template)
+    note = 'This alert has no MSG91 template ID yet.'
+  // The claim counted this message, so the limit is passed only beyond it.
+  else if (item.channel === 'SMS' && route.smsUsed > route.smsLimit)
+    note = 'The monthly SMS limit is reached.'
+  else
+    try {
+      const sms = item.channel === 'SMS'
+      const [wording] = (
+        await scoped(db, actor, (tx) =>
+          tx.execute(sql`SELECT campus.alert_wording(${item.id}) AS body`),
         )
-        if (typeof external === 'string' && external.length) receipt = external
-      } catch (err) {
-        // A clear refusal is recorded. An unclear result goes to review. Never resend blindly.
-        if (err instanceof Refused) note = 'The provider refused it: ' + err.message
+      ).rows
+      if (item.channel === 'Email') emailed.get(school)?.push(Date.now())
+      const external = await sendNotification(
+        {
+          ...item,
+          body: sms ? smsText(item.body) : item.body,
+          page:
+            item.channel === 'Email'
+              ? await designAs(api, school, async (brand, tx) => {
+                  const [n] = (
+                    await tx.execute(
+                      sql`SELECT event FROM campus.notifications WHERE id=${item.id}`,
+                    )
+                  ).rows
+                  return designedEmail(
+                    brand,
+                    alertLooks[n.event as NotificationEvent],
+                    item,
+                    item.facts,
+                  )
+                })
+              : undefined,
+          values: templateValues(
+            String(wording?.body ?? ''),
+            Object.fromEntries(
+              Object.entries(item.facts).map(([k, v]) => [k, sms ? smsText(String(v)) : String(v)]),
+            ),
+          ),
+        },
+        sender.provider,
+        sender.account,
+      )
+      if (typeof external === 'string' && external.length) receipt = external
+    } catch (err) {
+      // Nothing was sent, so it goes back into the queue and the service gets a minute of rest.
+      if (err instanceof Busy) {
+        resting.set(school + ':' + item.channel, Date.now() + 60000)
+        await scoped(db, actor, (tx) =>
+          tx.execute(sql`SELECT campus.return_notification(${item.id})`),
+        )
+        return true
       }
-    await scoped(db, actor, (tx) =>
-      tx.execute(sql`SELECT campus.finish_notification(${item.id},${receipt},${note})`),
-    )
-  }
+      // A clear refusal is recorded. An unclear result goes to review. Never resend blindly.
+      if (err instanceof Refused) note = 'The provider refused it: ' + err.message
+    }
+  await scoped(db, actor, (tx) =>
+    tx.execute(sql`SELECT campus.finish_notification(${item.id},${receipt},${note})`),
+  )
+  return true
 }
 
 // Families: in-app alerts and the events they want on each channel.

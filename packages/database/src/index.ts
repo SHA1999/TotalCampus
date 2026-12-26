@@ -13,8 +13,8 @@ export function connection(kind: 'api' | 'worker') {
   const config = JSON.parse(readFileSync(resolve(home, kind + '.json'), 'utf8'))
   const pool = new Pool({
     ...config,
-    // The worker's three loops can each hold one.
-    max: kind === 'worker' ? 3 : amount('TC_DB_CONNECTIONS', 10),
+    // The worker's loops can each hold one, and the messages of five schools go out side by side.
+    max: kind === 'worker' ? 8 : amount('TC_DB_CONNECTIONS', 10),
     // Without these limits one slow query could hold every connection and stop the whole API.
     connectionTimeoutMillis: 10000,
     statement_timeout: kind === 'worker' ? 120000 : amount('TC_DB_STATEMENT_MS', 20000),
