@@ -424,7 +424,12 @@ try {
   await page.getByText('Create your first class section').waitFor()
   await button('Students').click()
   await page.getByText('Class 5 Foundations').first().waitFor()
-  const openStudent = (name) => button('Open student record for ' + name).press('Enter')
+  // These buttons are off while the page refreshes, and a key press does not wait for that.
+  const enter = async (control) => {
+    await control.click({ trial: true })
+    await control.press('Enter')
+  }
+  const openStudent = (name) => enter(button('Open student record for ' + name))
   await openStudent('Test Learner')
   await dialog.getByText('updated@example.org', { exact: true }).waitFor()
   await button('Edit student details').click()
@@ -464,7 +469,7 @@ try {
   await aunt.getByRole('button', { name: 'Revoke verification' }).click()
   await aunt.getByRole('button', { name: 'Restore guardian' }).waitFor()
   await button('Done').click()
-  await button('Create section').press('Enter')
+  await enter(button('Create section'))
   await dialog.getByLabel('Academic year').fill('2026')
   await choose(dialog, 'Class', 'Class 5')
   await dialog.getByLabel('Capacity').fill('2')
@@ -475,7 +480,7 @@ try {
   await dialog.getByRole('button', { name: 'Create section' }).click()
   await dialog.waitFor({ state: 'hidden' })
   const pupil = page.locator('tr').filter({ hasText: 'Test Learner' })
-  await pupil.getByRole('button', { name: 'Assign placement' }).press('Enter')
+  await enter(pupil.getByRole('button', { name: 'Assign placement' }))
   await choose(dialog, 'Section')
   await dialog.getByLabel('Roll number').fill('7')
   await button('Save placement').click()
