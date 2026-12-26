@@ -624,6 +624,11 @@ export default function learningUseCases(useCase) {
     await press('Warm page')
     await press('Save for later')
     await button('Saved').waitFor()
+    // A slow connection saves her place only after the library has loaded.
+    await page.route('**/api/library/*/place', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      await route.continue()
+    })
     await follow('← Library')
     // The book waits where she stopped.
     const started = page.getByRole('region', { name: 'Continue' })

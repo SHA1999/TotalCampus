@@ -19,6 +19,7 @@ import { Frame, link as staffLink, Pending, type Learner, type Link } from '../s
 import { Cover } from './Cover'
 import { ItemView } from './ItemView'
 import { audience, formatLabel, kindTabs } from './labels'
+import { useSavedPlaces } from './usePlace'
 import './library.css'
 
 const ItemDialog = dynamic(() => import('./ItemDialog').then((m) => m.ItemDialog), {
@@ -84,6 +85,7 @@ function Shelves({
   const [adding, setAdding] = useState(false)
   const { q, tab, subject, grade, sort, page } = filters
   const search = useSettled(q)
+  const places = useSavedPlaces()
   const { data, error, reload, loading } = useQuery<Shelf>(
     'library' +
       toQuery({
@@ -97,8 +99,12 @@ function Shelves({
         page,
         size,
       }),
+    places,
   )
-  const started = useQuery<Shelf>('library' + toQuery({ shelf: 'started', student, size: 4 })).data
+  const started = useQuery<Shelf>(
+    'library' + toQuery({ shelf: 'started', student, size: 4 }),
+    places,
+  ).data
   const change = (fields: Partial<Filters>) => setFilters({ ...filters, page: 0, ...fields })
   const { page: _page, sort: _sort, ...chosen } = filters
   const filtered = Object.entries(chosen).some(([key, value]) => value !== nothing[key as 'q'])

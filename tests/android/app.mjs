@@ -25,8 +25,9 @@ try {
   const plug = () => adb('reverse', 'tcp:3000', 'tcp:' + new URL(origin).port)
   const unplug = () => quiet('reverse', '--remove', 'tcp:3000')
   const step = (name) => console.log('✔', name)
+  const username = 'Username, mobile number or email'
   const signIn = async (login) => {
-    await type('Username', login)
+    await type(username, login)
     await type('Password', password)
     adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
   }
@@ -43,7 +44,11 @@ try {
   await type('School code', 'maple')
   adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
   // A slow emulator can miss this key too. Then the button does the same.
-  await see(/cannot be reached/, { seconds: 15 }).catch(() => tap('Continue'))
+  for (let turn = 0; turn < 3; turn++) {
+    const told = await see(/cannot be reached/, { seconds: 15 }).catch(() => undefined)
+    if (told) break
+    await tap('Continue')
+  }
   await see(/cannot be reached/)
   plug()
   await tap('Continue')
@@ -102,7 +107,7 @@ try {
   await see('Menu')
   await find('Sign out')
   await tap('Sign out')
-  await see('Username')
+  await see(username)
   await signIn(logins.student)
   await home('Tanvi')
   await picture('08-student')
@@ -139,7 +144,7 @@ try {
   await see('Menu')
   await find('Sign out')
   await tap('Sign out')
-  await see('Username')
+  await see(username)
   for (const name of ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'POST_NOTIFICATIONS'])
     quiet('shell', 'pm', 'grant', pkg, 'android.permission.' + name)
   // Only an emulator can be told where it is.
