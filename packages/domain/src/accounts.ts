@@ -76,8 +76,15 @@ export function accounts(school: string): Partial<Record<Provider, Account>> {
 }
 
 function checkFields(school: string, provider: Provider, c: Account) {
-  if (!connectorReady())
-    throw invalid('Accounts cannot be saved in the demo, or while TC_CONNECTOR_KEY is not valid.')
+  if (!staffOnly())
+    throw invalid('The demo contacts no outside service, so it cannot save accounts.')
+  if (!connectorReady()) {
+    // For the person who runs the server. An administrator cannot act on it.
+    console.error('Accounts cannot be saved: TC_CONNECTOR_KEY is not valid')
+    throw invalid(
+      'Accounts cannot be saved right now. Contact the team that looks after your system.',
+    )
+  }
   const fields = connectorFields[provider]
   if (
     Object.keys(c).length !== Object.keys(fields).length ||

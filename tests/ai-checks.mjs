@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import pg from 'pg'
 
 // Runs after the learning checks, with the same teacher, student and parent in both schools.
 export async function aiTests({ t, call, ok, fails, db, scoped, sql, schools, today, shift }) {
@@ -52,6 +53,7 @@ export async function aiTests({ t, call, ok, fails, db, scoped, sql, schools, to
           ready: true,
           sample: true,
           provider: 'Sample',
+          features: ['Quiz', 'Lesson', 'Class advice'],
         })
         const before = (await ok(call('learning/teaching', s.teacher))).work.length
         const request = ask(s)
@@ -188,10 +190,20 @@ export async function aiTests({ t, call, ok, fails, db, scoped, sql, schools, to
     for (const s of schools) {
       await fails(403, call('ai/settings', s.teacher))
       const start = await ok(call('ai/settings', s.token))
-      assert.deepEqual([start.provider, start.version, start.canConnect], ['Sample', 0, false])
+      assert.deepEqual([start.provider, start.version, start.ready], ['Sample', 0, false])
       assert.ok(start.used.today >= 4)
       assert.ok(start.recent.every((x) => !JSON.stringify(x).includes('Echoes')))
-      const settings = { provider: 'Sample', model: '', dailyLimit: start.used.today, version: 0 }
+      // The log names the teachers, not only the administrator who reads it.
+      assert.ok(start.recent.some((x) => x.feature === 'Lesson'))
+      const settings = {
+        provider: 'Sample',
+        model: '',
+        backup: null,
+        features: ['Quiz', 'Lesson', 'Class advice'],
+        guidance: '',
+        dailyLimit: start.used.today,
+        version: 0,
+      }
       await ok(call('ai/settings', s.token, settings))
       await ok(call('ai/settings', s.token, settings))
       await fails(409, call('ai/settings', s.token, { ...settings, dailyLimit: 9 }))
@@ -210,9 +222,30 @@ export async function aiTests({ t, call, ok, fails, db, scoped, sql, schools, to
       await fails(
         400,
         call('ai/connect', s.token, { provider: 'Claude', key: 'sample-key-1' }),
-        /TC_CONNECTOR_KEY/,
+        /demo does not contact/,
       )
-      await ok(call('ai/settings', s.token, { ...settings, provider: null, version: 2 }))
+      // Each feature can be switched off by itself, and its instructions can be read.
+      assert.match(start.instructions.Quiz, /exactly one right answer/)
+      const fewer = {
+        ...settings,
+        dailyLimit: 200,
+        features: ['Lesson'],
+        guidance: 'Use British spelling.',
+      }
+      await ok(call('ai/settings', s.token, { ...fewer, version: 2 }))
+      await ok(call('ai/settings', s.token, { ...fewer, version: 2 }))
+      const saved = await ok(call('ai/settings', s.token))
+      assert.deepEqual(
+        [saved.features, saved.guidance, saved.version],
+        [['Lesson'], fewer.guidance, 3],
+      )
+      assert.deepEqual((await ok(call('ai/status', s.teacher))).features, ['Lesson'])
+      await fails(409, call('ai/quiz', s.teacher, ask(s)), /switched this off/)
+      const attempt = { id: randomUUID(), provider: 'Gemini', model: 'gemini-a' }
+      await fails(403, call('ai/try', s.teacher, attempt))
+      await fails(400, call('ai/try', s.token, attempt), /demo does not contact/)
+      await fails(400, call('ai/settings', s.token, { ...fewer, features: ['Marks'], version: 3 }))
+      await ok(call('ai/settings', s.token, { ...settings, provider: null, version: 3 }))
       await fails(409, call('ai/quiz', s.teacher, ask(s)), /not set up/)
       assert.equal((await ok(call('ai/status', s.teacher))).ready, false)
     }
@@ -256,9 +289,17 @@ export async function aiTests({ t, call, ok, fails, db, scoped, sql, schools, to
       const choose = {
         provider: 'Claude',
         model: 'claude-opus-5-6',
+        backup: null,
+        features: ['Quiz', 'Lesson', 'Class advice'],
+        guidance: 'Use British spelling.',
         dailyLimit: 200,
         version: settings.version,
       }
+      // A real school never gets sample text.
+      await assert.rejects(
+        admin((tx) => domain.saveAiSettings(tx, 'maple', { ...choose, provider: 'Sample' })),
+        /only for the demo/,
+      )
       await admin((tx) => domain.saveAiSettings(tx, 'maple', choose))
       assert.equal((await teacher((tx) => domain.aiStatus(tx, 'maple'))).provider, 'Claude')
 
@@ -292,6 +333,7 @@ export async function aiTests({ t, call, ok, fails, db, scoped, sql, schools, to
       assert.equal(url, 'https://api.anthropic.com/v1/messages')
       assert.equal(init.headers['x-api-key'], key)
       assert.match(init.body, /hard wall reflects/)
+      assert.match(init.body, /Use British spelling/)
       for (const name of maple.names)
         assert.ok(!init.body.includes(name), 'no student name is sent')
 
@@ -308,17 +350,100 @@ export async function aiTests({ t, call, ok, fails, db, scoped, sql, schools, to
       }
       const { rows } = await scoped(db, { school: 'maple', user: 'staff-maple' }, (tx) =>
         tx.execute(
-          sql`SELECT status,tokens_in FROM campus.ai_runs WHERE provider='Claude' ORDER BY created`,
+          sql`SELECT status,trouble,tokens_in FROM campus.ai_runs WHERE provider='Claude' ORDER BY created`,
         ),
       )
       assert.deepEqual(
         rows.map((x) => x.status),
         ['Done', ...Array(6).fill('Failed')],
       )
+      assert.deepEqual(
+        rows.map((x) => x.trouble),
+        [null, 'Declined', 'Long', 'Unreadable', 'Busy', 'Model', 'Unreadable'],
+      )
       assert.equal(rows[0].tokens_in, 700)
 
       const cedarAdmin = as('cedar', 'staff-cedar')
       assert.deepEqual((await cedarAdmin((tx) => domain.aiSettings(tx, 'cedar'))).accounts, [])
+
+      // The second provider answers when the first does not. A request it would decline too is not repeated.
+      answer = () => Response.json({ models: [] })
+      await domain.connectAi(admin, 'maple', { provider: 'Gemini', key: 'sample-gemini-key' })
+      const backup = { provider: 'Gemini', model: 'gemini-a' }
+      await assert.rejects(
+        admin((tx) =>
+          domain.saveAiSettings(tx, 'maple', {
+            ...choose,
+            backup: { provider: 'ChatGPT', model: 'gpt-a' },
+            version: choose.version + 1,
+          }),
+        ),
+        /Add a key for this provider first/,
+      )
+      await admin((tx) =>
+        domain.saveAiSettings(tx, 'maple', { ...choose, backup, version: choose.version + 1 }),
+      )
+      const gemini = () =>
+        Response.json({
+          candidates: [
+            {
+              finishReason: 'STOP',
+              content: { parts: [{ text: JSON.stringify({ questions: [question(5)] }) }] },
+            },
+          ],
+          usageMetadata: { promptTokenCount: 40, candidatesTokenCount: 8 },
+        })
+      const crowded = () => Response.json({}, { status: 503 })
+      answer = (url) => (url.includes('anthropic') ? crowded() : gemini())
+      sent.length = 0
+      assert.equal((await quiz()).questions.length, 1)
+      assert.deepEqual(
+        sent.map((x) => new URL(x.url).host),
+        ['api.anthropic.com', 'generativelanguage.googleapis.com'],
+      )
+      const last = async () => (await admin((tx) => domain.aiSettings(tx, 'maple'))).recent[0]
+      let run = await last()
+      assert.deepEqual([run.provider, run.model, run.status], ['Gemini', 'gemini-a', 'Done'])
+      answer = crowded
+      await assert.rejects(quiz(), /too many requests right now/)
+      run = await last()
+      assert.deepEqual([run.provider, run.status, run.trouble], ['Gemini', 'Failed', 'Crowded'])
+      answer = () => reply([], { stop_reason: 'refusal' })
+      sent.length = 0
+      await assert.rejects(quiz(), /declined/)
+      assert.equal(sent.length, 1)
+
+      // A try-out asks only the model it names, and only for an administrator.
+      answer = gemini
+      sent.length = 0
+      const attempt = () => ({ id: randomUUID(), ...backup })
+      const tried = await domain.tryAi(admin, 'maple', attempt())
+      assert.match(tried.question.prompt, /echo/)
+      assert.equal(sent.length, 1)
+      assert.equal((await last()).feature, 'Try-out')
+      await assert.rejects(domain.tryAi(teacher, 'maple', attempt()), (err) => err.status === 403)
+      await assert.rejects(
+        domain.tryAi(as('cedar', 'staff-cedar'), 'cedar', attempt()),
+        /Add a key for this provider first/,
+      )
+
+      // Without the first key the backup still answers, and other settings can still be saved.
+      const path = join(process.env.TC_HOME, 'maple.ai')
+      const both = readFileSync(path)
+      rmSync(path)
+      assert.equal((await teacher((tx) => domain.aiStatus(tx, 'maple'))).ready, false)
+      await admin((tx) =>
+        domain.saveAiSettings(tx, 'maple', {
+          ...choose,
+          backup,
+          dailyLimit: 150,
+          version: choose.version + 2,
+        }),
+      )
+      writeFileSync(path, both)
+      await admin((tx) => domain.disconnectAi(tx, 'maple', { provider: 'Gemini' }))
+      const after = await admin((tx) => domain.aiSettings(tx, 'maple'))
+      assert.deepEqual([after.provider, after.backup], ['Claude', null])
       await admin((tx) => domain.disconnectAi(tx, 'maple', { provider: 'Claude' }))
       assert.equal((await teacher((tx) => domain.aiStatus(tx, 'maple'))).ready, false)
     } finally {
@@ -338,6 +463,14 @@ export async function aiTests({ t, call, ok, fails, db, scoped, sql, schools, to
       )
     assert.equal(await count(maple.login, 'campus.ai_runs'), 0)
     assert.equal(await count('lmspupil', 'campus.ai_settings'), 0)
+    assert.equal(await count(maple.login, 'campus.recent_ai()'), 0)
+    assert.ok(await count('staff-maple', 'campus.recent_ai()'))
+    const own = await as(
+      'staff-cedar',
+      (tx) => tx.execute(sql`SELECT name FROM campus.recent_ai()`),
+      'cedar',
+    )
+    assert.ok(own.rows.length && own.rows.every((x) => x.name !== maple.login + ' name'))
     assert.equal(await count('staff-maple', 'campus.ai_settings'), 1)
     const denied = (user, query) =>
       assert.rejects(
@@ -358,5 +491,42 @@ export async function aiTests({ t, call, ok, fails, db, scoped, sql, schools, to
       tx.execute(sql`SELECT campus.start_ai(gen_random_uuid(),'Quiz','Sample','') AS result`),
     )
     assert.equal(rows[0].result, 'Denied')
+    // A teacher cannot record a try-out. A request that never ended stops counting after five minutes.
+    const start = (user, purpose) =>
+      as(user, async (tx) => {
+        const { rows } = await tx.execute(
+          sql`SELECT campus.start_ai(gen_random_uuid(),${purpose}::text,'Sample','') AS result`,
+        )
+        return rows[0].result
+      })
+    assert.equal(await start(maple.login, 'Try-out'), 'Denied')
+    assert.equal(await start('staff-maple', 'Try-out'), 'Started')
+    const file = (name) => readFileSync(join(process.env.TC_HOME, name), 'utf8').trim()
+    const owner = new pg.Client({
+      host: '127.0.0.1',
+      port: Number(file('port')),
+      database: 'postgres',
+      user: 'tc_owner',
+      password: file('owner.key'),
+    })
+    await owner.connect()
+    await owner
+      .query('BEGIN')
+      .then(() => owner.query('ALTER TABLE campus.ai_runs NO FORCE ROW LEVEL SECURITY'))
+      .then(() =>
+        owner.query(
+          "UPDATE campus.ai_runs SET created=now()-interval '6 minutes' WHERE status='Running'",
+        ),
+      )
+      .then(() => owner.query('ALTER TABLE campus.ai_runs FORCE ROW LEVEL SECURITY'))
+      .then(() => owner.query('COMMIT'))
+      .finally(() => owner.end())
+    assert.equal(await start('staff-maple', 'Try-out'), 'Started')
+    const { rows: old } = await as('staff-maple', (tx) =>
+      tx.execute(
+        sql`SELECT status,trouble FROM campus.ai_runs WHERE created<now()-interval '5 minutes'`,
+      ),
+    )
+    assert.deepEqual(old, [{ status: 'Failed', trouble: 'Down' }])
   })
 }

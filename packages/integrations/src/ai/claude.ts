@@ -11,14 +11,15 @@ export const claude: AiAdapter = {
       name: x.display_name || x.id,
     }))
   },
-  async ask({ key }, { model, system, prompt, schema }) {
-    const reply = await callAi(base + 'messages', headers(key), {
+  async ask({ key }, { model, system, prompt, schema, patience }) {
+    const body = {
       model,
       max_tokens: mostTokens,
       system,
       messages: [{ role: 'user', content: prompt }],
       output_config: { format: { type: 'json_schema', schema } },
-    })
+    }
+    const reply = await callAi(base + 'messages', headers(key), body, patience)
     if (reply.stop_reason === 'refusal') throw new AiFailed('Declined')
     if (reply.stop_reason === 'max_tokens') throw new AiFailed('Long')
     if (reply.stop_reason !== 'end_turn') throw new AiFailed('Unreadable')

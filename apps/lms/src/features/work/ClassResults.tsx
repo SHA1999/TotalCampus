@@ -146,6 +146,7 @@ function Spread({ spread }: { spread: number[] }) {
 function Advice({ work, practise }: { work: WorkDetail; practise?: () => void }) {
   const { token } = useWorkspace()
   const ai = useAi()
+  const advises = ai?.ready && ai.features.includes('Class advice')
   const [advice, setAdvice] = useState<AiAdvice>()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -178,14 +179,14 @@ function Advice({ work, practise }: { work: WorkDetail; practise?: () => void })
         </div>
       ) : (
         <p>
-          {ai?.ready
+          {advises
             ? 'AI reads which answers the class chose, without names, and suggests how to explain it again.'
             : 'Give the class a short practice quiz on the questions they missed.'}
         </p>
       )}
       {problem && <div role="alert">{problem}</div>}
       <div className="finance-actions">
-        {ai?.ready && (
+        {advises && (
           <Button
             variant={advice ? 'secondary' : 'default'}
             disabled={busy}

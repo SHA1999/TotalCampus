@@ -1,5 +1,6 @@
 import {
   aiConnectCommand,
+  aiFeatures,
   aiProviderCommand,
   aiSettingsCommand,
   type AiModel,
@@ -10,9 +11,10 @@ import {
 import { sql, type Tx } from '@campus/database'
 import { AiFailed, aiAdapters, type Account } from '@campus/integrations'
 import { connectorReady, mayGoLive, openSealed, seal, staffOnly } from '../accounts'
-import { invalid, missing, Problem, requireAccess } from '../base'
+import { invalid, Problem, requireAccess } from '../base'
 import { conflict } from '../conflict'
 import { audit } from '../security'
+import { instructions } from './instructions'
 
 type Live = Exclude<AiProvider, 'Sample'>
 type Keys = Partial<Record<Live, Account>>
@@ -44,35 +46,50 @@ export function aiProblem(err: unknown) {
   return new Problem(502, troubles[err.trouble])
 }
 
-async function chosen(tx: Tx) {
+type Chosen = Pick<
+  AiSettings,
+  'provider' | 'model' | 'backup' | 'features' | 'guidance' | 'dailyLimit' | 'version'
+>
+async function chosen(tx: Tx): Promise<Chosen> {
   const [row] = (
-    await tx.execute(
-      sql`SELECT provider,model,daily_limit AS "dailyLimit",version FROM campus.ai_settings`,
-    )
+    await tx.execute(sql`SELECT provider,model,
+      CASE WHEN backup_provider IS NOT NULL THEN json_build_object('provider',backup_provider,'model',backup_model) END AS backup,
+      features,guidance,daily_limit AS "dailyLimit",version FROM campus.ai_settings`)
   ).rows
   // The demo starts with sample text. A real school starts with AI off.
-  return (row ?? {
-    provider: staffOnly() ? null : 'Sample',
+  const saved = (row ?? {
+    provider: 'Sample',
     model: '',
+    backup: null,
+    features: [...aiFeatures],
+    guidance: '',
     dailyLimit: 100,
     version: 0,
-  }) as Pick<AiSettings, 'provider' | 'model' | 'dailyLimit' | 'version'>
+  }) as Chosen
+  // Teachers in a real school must never mistake sample text for an answer.
+  return saved.provider === 'Sample' && staffOnly() ? { ...saved, provider: null } : saved
 }
-// The provider to ask, with its key, or null while AI is off.
+export type AiRoute = { provider: AiProvider; model: string; account: Account }
+// The providers to ask, in order, each with its key. There are none while AI is off.
 export async function aiChoice(tx: Tx, school: string) {
-  const { provider, model } = await chosen(tx)
-  if (!provider) return null
-  if (provider === 'Sample') return { provider, model: 'sample', account: {} as Account }
-  const account = live() ? keys(school)[provider] : undefined
-  return account ? { provider, model, account } : null
+  const { provider, model, backup, features, guidance } = await chosen(tx)
+  const routes: AiRoute[] = []
+  if (provider === 'Sample') routes.push({ provider, model: 'sample', account: { key: '' } })
+  else if (provider && live()) {
+    const saved = keys(school)
+    for (const x of [{ provider, model }, backup])
+      if (x && saved[x.provider]) routes.push({ ...x, account: saved[x.provider]! })
+  }
+  return { routes, features, guidance }
 }
 export async function aiStatus(tx: Tx, school: string): Promise<AiStatus> {
   await requireAccess(tx, 'teach')
-  const choice = await aiChoice(tx, school)
+  const { routes, features } = await aiChoice(tx, school)
   return {
-    ready: !!choice,
-    sample: choice?.provider === 'Sample',
-    provider: choice?.provider ?? null,
+    ready: routes.length > 0,
+    sample: routes[0]?.provider === 'Sample',
+    provider: routes[0]?.provider ?? null,
+    features,
   }
 }
 
@@ -85,14 +102,12 @@ export async function aiSettings(tx: Tx, school: string): Promise<AiSettings> {
       coalesce(sum(tokens_in),0)::float8 AS "tokensIn",coalesce(sum(tokens_out),0)::float8 AS "tokensOut"
       FROM campus.ai_runs WHERE created>=date_trunc('month',campus.school_day()::timestamp) AT TIME ZONE 'Asia/Kolkata'`)
   ).rows
-  const { rows: recent } =
-    await tx.execute(sql`SELECT r.id,m.display_name AS name,r.feature,r.provider,r.model,r.status,r.created
-      FROM campus.ai_runs r JOIN campus.memberships m ON (m.school_id,m.user_id)=(r.school_id,r.actor)
-      ORDER BY r.created DESC,r.id LIMIT 20`)
+  const { rows: recent } = await tx.execute(sql`SELECT * FROM campus.recent_ai()`)
   return {
     ...(await chosen(tx)),
-    canConnect: connectorReady(),
-    live: live(),
+    demo: !staffOnly(),
+    ready: live(),
+    instructions,
     accounts: Object.entries(keys(school)).map(([provider, x]) => ({
       provider: provider as AiProvider,
       hint: '•••• ' + x.key.slice(-4),
@@ -103,10 +118,20 @@ export async function aiSettings(tx: Tx, school: string): Promise<AiSettings> {
   }
 }
 
+// The reason is for the person who runs the server, so an administrator does not see it.
 function connectable() {
-  if (!connectorReady())
-    throw invalid('API keys cannot be saved in the demo, or while TC_CONNECTOR_KEY is not valid.')
-  if (!live()) throw invalid('Outside services are switched off on this server with TC_LIVE.')
+  if (!staffOnly())
+    throw invalid('The demo does not contact AI providers, so it cannot save a key.')
+  if (live()) return
+  console.error('AI is off: check TC_LIVE and TC_CONNECTOR_KEY')
+  throw invalid('AI cannot be set up right now. Contact the team that looks after your system.')
+}
+// The saved key of one provider, for a request that an administrator makes.
+export function keyFor(school: string, provider: Live): Account {
+  connectable()
+  const account = keys(school)[provider]
+  if (!account) throw invalid('Add a key for this provider first.')
+  return account
 }
 const modelsOf = async (provider: Live, account: Account): Promise<AiModel[]> => {
   try {
@@ -133,18 +158,16 @@ export async function connectAi(run: Run, school: string, input: unknown) {
 export async function aiModels(run: Run, school: string, input: unknown) {
   await run((tx) => requireAccess(tx, 'schoolAdmin'))
   const { provider } = aiProviderCommand.parse(input)
-  connectable()
-  const account = keys(school)[provider]
-  if (!account) throw missing()
-  return { models: await modelsOf(provider, account) }
+  return { models: await modelsOf(provider, keyFor(school, provider)) }
 }
 export async function disconnectAi(tx: Tx, school: string, input: unknown) {
   await requireAccess(tx, 'schoolAdmin')
   const { provider } = aiProviderCommand.parse(input)
   const { [provider]: gone, ...rest } = keys(school)
   if (!gone) return { ok: true }
-  await tx.execute(sql`UPDATE campus.ai_settings SET provider=NULL,model='',actor=campus.user_ctx(),version=version+1
-    WHERE provider=${provider}`)
+  await tx.execute(sql`UPDATE campus.ai_settings SET provider=CASE WHEN provider=${provider} THEN NULL ELSE provider END,
+    model=CASE WHEN provider=${provider} THEN '' ELSE model END,backup_provider=NULL,backup_model='',
+    actor=campus.user_ctx(),version=version+1 WHERE provider=${provider} OR backup_provider=${provider}`)
   await audit(tx, 'Account', 'AI key removed', { provider })
   save(school, rest)
   return { ok: true }
@@ -153,17 +176,46 @@ export async function disconnectAi(tx: Tx, school: string, input: unknown) {
 export async function saveAiSettings(tx: Tx, school: string, input: unknown) {
   await requireAccess(tx, 'schoolAdmin')
   const c = aiSettingsCommand.parse(input)
-  const model = c.provider && c.provider !== 'Sample' ? c.model : ''
-  if (c.provider && c.provider !== 'Sample' && !keys(school)[c.provider])
-    throw invalid('Add a key for this provider first.')
+  if (c.provider === 'Sample' && staffOnly())
+    throw invalid('Sample text is only for the demo. Choose a provider.')
+  const asks = c.provider !== null && c.provider !== 'Sample'
+  const next = {
+    ...c,
+    model: asks ? c.model : '',
+    backup: asks ? c.backup : null,
+    features: aiFeatures.filter((x) => c.features.includes(x)),
+  }
+  const saved = keys(school)
   const old = await chosen(tx)
-  const same = old.provider === c.provider && old.model === model && old.dailyLimit === c.dailyLimit
-  if (same && old.version && [c.version, c.version + 1].includes(old.version)) return { ok: true }
-  const saved = c.version
-    ? await tx.execute(sql`UPDATE campus.ai_settings SET provider=${c.provider},model=${model},daily_limit=${c.dailyLimit},
+  // A key that can no longer be opened must not stop the other settings from being saved.
+  for (const [x, before] of [
+    [asks ? next : null, old],
+    [next.backup, old.backup],
+  ] as const)
+    if (x && !saved[x.provider as Live] && x.provider !== before?.provider)
+      throw invalid('Add a key for this provider first.')
+  const values = (x: Omit<Chosen, 'version'>) =>
+    JSON.stringify([
+      [x.provider, x.model, x.backup?.provider, x.backup?.model],
+      aiFeatures.filter((f) => x.features.includes(f)),
+      [x.guidance, x.dailyLimit],
+    ])
+  if (
+    old.version &&
+    [c.version, c.version + 1].includes(old.version) &&
+    values(old) === values(next)
+  )
+    return { ok: true }
+  const features = sql`ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(next.features)}::jsonb))`
+  const result = c.version
+    ? await tx.execute(sql`UPDATE campus.ai_settings SET provider=${next.provider},model=${next.model},
+        backup_provider=${next.backup?.provider ?? null},backup_model=${next.backup?.model ?? ''},
+        features=${features},guidance=${next.guidance},daily_limit=${next.dailyLimit},
         actor=campus.user_ctx(),version=version+1 WHERE version=${c.version}`)
-    : await tx.execute(sql`INSERT INTO campus.ai_settings(school_id,provider,model,daily_limit,actor)
-        VALUES(campus.school_ctx(),${c.provider},${model},${c.dailyLimit},campus.user_ctx()) ON CONFLICT DO NOTHING`)
-  if (!saved.rowCount) throw conflict()
+    : await tx.execute(sql`INSERT INTO campus.ai_settings(school_id,provider,model,backup_provider,backup_model,features,
+        guidance,daily_limit,actor)
+        VALUES(campus.school_ctx(),${next.provider},${next.model},${next.backup?.provider ?? null},
+        ${next.backup?.model ?? ''},${features},${next.guidance},${next.dailyLimit},campus.user_ctx()) ON CONFLICT DO NOTHING`)
+  if (!result.rowCount) throw conflict()
   return { ok: true }
 }

@@ -154,6 +154,28 @@ test('A crowded provider is asked again before the teacher sees a message', asyn
   }
 })
 
+test('A provider with a backup is asked once and given less time', async () => {
+  const native = globalThis.fetch
+  let asked = 0
+  globalThis.fetch = (url, { signal }) => {
+    asked += 1
+    return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+  }
+  // Timers behind an abort signal do not keep Node alive.
+  const alive = setInterval(() => {}, 1000)
+  try {
+    for (const provider of ['Claude', 'ChatGPT', 'Gemini']) {
+      asked = 0
+      const go = aiAdapters[provider].ask({ key: 'k' }, { ...ask, patience: 20 })
+      await assert.rejects(go, trouble('Down'))
+      assert.equal(asked, 1)
+    }
+  } finally {
+    clearInterval(alive)
+    globalThis.fetch = native
+  }
+})
+
 test('Only Gemini models that write text are offered', async () => {
   const names = ['gemini-3.8-flash', 'gemini-omni-1.2-flash', 'gemini-nano-banana-3']
   const models = [...names, 'gemini-transcribe-1', 'gemini-3.8-flash-tts'].map((x) => ({

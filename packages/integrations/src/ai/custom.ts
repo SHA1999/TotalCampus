@@ -1,7 +1,7 @@
 import { lookup as resolve, type LookupAddress } from 'node:dns'
 import { request } from 'node:https'
 import { BlockList, isIP } from 'node:net'
-import { AiFailed, mostTokens, readJson, tokens, troubleOf, type AiAdapter } from './types'
+import { AiFailed, longest, mostTokens, readJson, tokens, troubleOf, type AiAdapter } from './types'
 
 // Addresses inside the server's own network. An administrator types the web address of a custom provider,
 // so without this check it could be pointed at the database or at the cloud's own metadata service.
@@ -48,7 +48,7 @@ export function customUrl(address: string, path: string) {
 
 const largest = 2_000_000
 // The connection goes to the same address that was checked, so a name cannot change its answer in between.
-function send(url: URL, key: string, body?: object) {
+function send(url: URL, key: string, body?: object, patience = longest) {
   return new Promise<{ status: number; data: any }>((done, fail) => {
     const down = () => fail(new AiFailed('Down'))
     const call = request(
@@ -60,7 +60,7 @@ function send(url: URL, key: string, body?: object) {
           accept: 'application/json',
           ...(body ? { 'content-type': 'application/json' } : {}),
         },
-        signal: AbortSignal.timeout(body ? 100000 : 15000),
+        signal: AbortSignal.timeout(body ? patience : 15000),
         lookup: (host, options, found) =>
           resolve(host, { ...options, all: true }, (err, list: LookupAddress[]) => {
             const [first] = list ?? []
@@ -116,7 +116,7 @@ export const customWith = (post: typeof send): AiAdapter => ({
           .map((x) => ({ id: x.id, name: x.id }))
       : []
   },
-  async ask({ key, address }, { model, system, prompt, name, schema }) {
+  async ask({ key, address }, { model, system, prompt, name, schema, patience }) {
     const url = customUrl(address, '/chat/completions')
     const body = {
       model,
@@ -130,9 +130,10 @@ export const customWith = (post: typeof send): AiAdapter => ({
       ],
     }
     const format = { type: 'json_schema', json_schema: { name, schema, strict: true } }
-    let result = await post(url, key, { ...body, response_format: format })
+    let result = await post(url, key, { ...body, response_format: format }, patience)
     // Not every service can enforce a schema. The instructions above still describe it.
-    if (result.status === 400 || result.status === 422) result = await post(url, key, body)
+    if (result.status === 400 || result.status === 422)
+      result = await post(url, key, body, patience)
     const reply = checked(result)
     const [choice] = reply.choices ?? []
     if (choice?.finish_reason === 'length') throw new AiFailed('Long')

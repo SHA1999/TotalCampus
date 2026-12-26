@@ -25,7 +25,7 @@ export function LessonWriter({
   const [message, setMessage] = useState('')
   const [problem, setProblem] = useState('')
   const { ask, confirmation } = useConfirmation()
-  if (!ai?.ready) return null
+  if (!ai?.ready || !ai.features.includes('Lesson')) return null
   async function draft() {
     if (busy) return
     setMessage('')

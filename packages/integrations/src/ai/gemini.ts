@@ -19,16 +19,17 @@ export const gemini: AiAdapter = {
       )
       .map((x) => ({ id: x.id, name: x.displayName || x.id }))
   },
-  async ask({ key }, { model, system, prompt, schema }) {
+  async ask({ key }, { model, system, prompt, schema, patience }) {
     const url = base + 'models/' + encodeURIComponent(model) + ':generateContent'
-    const reply = await callAi(url, headers(key), {
+    const body = {
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
         maxOutputTokens: mostTokens,
         responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema } },
       },
-    })
+    }
+    const reply = await callAi(url, headers(key), body, patience)
     const [candidate] = reply.candidates ?? []
     if (!candidate || reply.promptFeedback?.blockReason) throw new AiFailed('Declined')
     if (candidate.finishReason === 'MAX_TOKENS') throw new AiFailed('Long')

@@ -7,6 +7,7 @@ import {
   connectAi,
   disconnectAi,
   saveAiSettings,
+  tryAi,
   writeLesson,
   writeQuiz,
   type Run,
@@ -44,6 +45,9 @@ export class AiController {
   }
   @Post('models') models(@Headers('authorization') auth: string, @Body() body: unknown) {
     return ask(auth, aiModels, body)
+  }
+  @Post('try') try(@Headers('authorization') auth: string, @Body() body: unknown) {
+    return ask(auth, tryAi, body)
   }
   @Post('disconnect') disconnect(@Headers('authorization') auth: string, @Body() body: unknown) {
     return run(auth, (tx) => disconnectAi(tx, actor(auth).school, body))
