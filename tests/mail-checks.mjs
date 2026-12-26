@@ -545,6 +545,9 @@ export async function mailTests({
 
       // A made-up name is not repeated. The form is offered only while applications are open.
       await apply(true)
+      const [plain] = (await settings(maple)).rules.filter((r) => r.kind === 'Enquiry')
+      assert.ok(!plain.body.includes('apply_online'))
+      await ok(thank({ body: plain.body + ' {apply_online}' }))
       mail('"Win at http://evil.test" <odd@example.test>', 'Hello')
       await check()
       assert.ok(sent[1].text.startsWith('Dear Parent, '))

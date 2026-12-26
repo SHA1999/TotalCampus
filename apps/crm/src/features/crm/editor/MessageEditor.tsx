@@ -108,8 +108,8 @@ export function MessageEditor({ model, rule }: { model: EditorModel; rule: Messa
         {only ? (
           <small className="full muted">
             Goes by {only}, once to each address. Newsletters, automatic emails and people whose
-            address is already on a lead do not get it. The application form link is added only
-            while online applications are open.
+            address is already on a lead do not get it. If you add the application form link, it
+            shows only while online applications are open.
           </small>
         ) : (
           <label className="full">

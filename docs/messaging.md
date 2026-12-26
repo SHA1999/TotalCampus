@@ -35,7 +35,7 @@ The review request goes once per mobile number. SMS and WhatsApp need the guardi
 
 ### Thank you for an email
 
-Someone who writes to the school's Gmail or Outlook mailbox for the first time gets one email back: the enquiry arrived, and when the school will answer. The wording says two working days until the school changes it. A sentence and a button for the application form are added only while online applications are open and `TC_PUBLIC_URL` is set.
+Someone who writes to the school's Gmail or Outlook mailbox for the first time gets one email back: the enquiry arrived, and when the school will answer. The wording says two working days until the school changes it. A school can add the application form with `{apply_online}`: a sentence and a button that show only while online applications are open and `TC_PUBLIC_URL` is set. The first wording leaves it out, because that form makes a second lead when staff have already added the sender. The reply staff send carries a personal link instead.
 
 - It goes only by email, from the mailbox they wrote to, so it needs **Email** among the school's channels. It does not count as the staff's first reply.
 - **Once per address.** `email_thanks` has one row per school and address, so a second email, a retry or a second worker sends nothing. The row is deleted after a year.

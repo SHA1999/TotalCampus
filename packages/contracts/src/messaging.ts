@@ -40,7 +40,7 @@ export const messageCatalogue: Record<MessageKind, Kind> = {
     placeholders: ['guardian', 'school', 'apply_online'],
     needs: [],
     subject: 'Thank you for contacting {school}',
-    body: 'Dear {guardian}, thank you for contacting {school}. We have received your email, and our admissions team will reply within two working days. {apply_online}',
+    body: 'Dear {guardian}, thank you for contacting {school}. We have received your email, and our admissions team will reply within two working days.',
     off: true,
     only: 'Email',
   },
