@@ -1,5 +1,6 @@
 import { type Interaction } from '@campus/contracts'
 import { type Account, fetchFixed, basic } from './http'
+import { type MailPage } from './page'
 import { sendGmail } from './gmail'
 import { sendOutlook } from './outlook'
 import { sendWhatsApp } from './whatsapp'
@@ -14,6 +15,8 @@ export type Outgoing = {
   // Approved wording kept by the provider, and the values it needs by name.
   template?: string
   values?: Record<string, string>
+  // The designed version of an email.
+  page?: MailPage
 }
 export type MessageProvider = 'Gmail' | 'Outlook' | 'WhatsApp' | 'MSG91' | 'Twilio'
 
@@ -43,9 +46,9 @@ export async function sendNotification(item: Outgoing, provider: MessageProvider
   } as unknown as Interaction
   switch (provider) {
     case 'Gmail':
-      return sendGmail(shaped, c)
+      return sendGmail(shaped, c, item.page)
     case 'Outlook':
-      return sendOutlook(shaped, c)
+      return sendOutlook(shaped, c, item.page)
     case 'MSG91':
       return sendMsg91(item.destination, item.template ?? '', item.values ?? {}, c)
     case 'Twilio':

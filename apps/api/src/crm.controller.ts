@@ -8,14 +8,16 @@ import {
   crmReport,
   downloadReport,
   waitingMessages,
+  tryAccount,
 } from '@campus/domain'
-import { run } from './session'
+import { failure, run } from './session'
 import { saveMember } from './accounts'
 import { senderOf, type Visitor } from './limits'
 
 @Controller()
 export class CRMController {
   @Post('crm') async mutate(@Headers('authorization') auth: string, @Body() body: unknown) {
+    await tryAccount((step) => run(auth, step), body).catch(failure)
     const result = await run(auth, (tx) => command(tx, body))
     const saved = crmCommand.safeParse(body)
     if (saved.data?.action === 'staff' && identityMode() === 'keycloak')

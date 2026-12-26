@@ -19,6 +19,7 @@ import {
   type MessageThread,
   type NotificationCentre,
   type NotificationChannel,
+  type NotificationEvent,
   type NotificationTemplate,
   type ThreadMessage,
 } from '@campus/contracts'
@@ -28,6 +29,7 @@ import { accounts, connectorReady } from './accounts'
 import { messageRoute, messageSender, smsText, templateValues } from './messaging'
 import { denied, member, missing, Problem, requireAccess } from './base'
 import { conflict } from './conflict'
+import { alertLooks, designAs, designedEmail } from './emails'
 import { phonesReached } from './phoneAlerts'
 
 // Staff: templates, delivery log and which outside channels can send.
@@ -94,7 +96,7 @@ export async function saveTemplate(tx: Tx, input: unknown) {
 }
 
 // Worker: turn committed events into notifications, then send at most a few outside messages per school.
-export async function deliverNotifications(db: DB, school: string, batch = 5) {
+export async function deliverNotifications(db: DB, school: string, api?: DB, batch = 5) {
   const actor = { school, user: 'worker' }
   await scoped(db, actor, async (tx) => {
     await tx.execute(sql`SELECT campus.queue_fee_reminders()`)
@@ -104,7 +106,11 @@ export async function deliverNotifications(db: DB, school: string, batch = 5) {
     const { item, route } = await scoped(db, actor, async (tx) => ({
       item: (await tx.execute(sql`SELECT * FROM campus.claim_notification()`))
         .rows[0] as unknown as
-        (Outgoing & { facts: Record<string, unknown>; template: string }) | undefined,
+        | (Outgoing & {
+            facts: Record<string, unknown>
+            template: string
+          })
+        | undefined,
       route: await messageRoute(tx),
     }))
     if (!item) return
@@ -133,6 +139,22 @@ export async function deliverNotifications(db: DB, school: string, batch = 5) {
           {
             ...item,
             body: sms ? smsText(item.body) : item.body,
+            page:
+              item.channel === 'Email'
+                ? await designAs(api, school, async (brand, tx) => {
+                    const [n] = (
+                      await tx.execute(
+                        sql`SELECT event FROM campus.notifications WHERE id=${item.id}`,
+                      )
+                    ).rows
+                    return designedEmail(
+                      brand,
+                      alertLooks[n.event as NotificationEvent],
+                      item,
+                      item.facts,
+                    )
+                  })
+                : undefined,
             values: templateValues(
               String(wording?.body ?? ''),
               Object.fromEntries(

@@ -129,8 +129,9 @@ export function AiPage() {
       {!ready && (
         <p className="banner" role="note">
           <span>
-            Keys cannot be added on this server yet. The person who runs it must turn on staff mode,
-            set <code>TC_CONNECTOR_KEY</code> and set <code>TC_LIVE</code> to 1.
+            {data.canConnect
+              ? 'Outside services are switched off on this server, so keys cannot be added. The person who runs it can turn them on.'
+              : 'Keys cannot be added in the demo. In a real school, an administrator adds them here.'}
           </span>
         </p>
       )}

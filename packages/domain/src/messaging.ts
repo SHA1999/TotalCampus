@@ -30,6 +30,7 @@ import { account, mailProvider } from './accounts'
 import { staffOnly } from './accounts'
 import { event, invalid, missing, Problem } from './base'
 import { conflict } from './conflict'
+import { design, designedEmail, emailBrand, messageLooks } from './emails'
 
 type Of<A extends Command['action']> = Extract<Command, { action: A }>
 type Route = {
@@ -357,15 +358,23 @@ export async function testMessage(tx: Tx, school: string, c: Of<'testMessage'>) 
     school: String(s.name),
     review_link: (await messageSettings(tx)).reviewUrl || sample.link,
   }
+  const subject = fillMessage(rule.subject, facts)
   const body = fillMessage(rule.body, facts)
+  const page =
+    c.channel === 'Email'
+      ? await design(async () =>
+          designedEmail(await emailBrand(tx), messageLooks[c.kind], { subject, body }, facts),
+        )
+      : undefined
   try {
     const id = await sendNotification(
       {
         id: 'test',
         channel: c.channel,
         destination: to,
-        subject: fillMessage(rule.subject, facts),
+        subject,
         body: c.channel === 'SMS' ? smsText(body) : body,
+        page,
         template,
         values: templateValues(rule.body, facts),
       },

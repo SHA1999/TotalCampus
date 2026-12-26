@@ -143,6 +143,31 @@ label.check {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
   gap: 16px;
 }
+.connector-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 30px;
+}
+.connector-groups h2 {
+  margin-bottom: 10px;
+}
+.info-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 11px 14px;
+  border: 1px solid var(--info-edge);
+  border-radius: 10px;
+  background: var(--info-bg);
+  color: var(--info);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.info-note svg {
+  flex: none;
+  margin-top: 1px;
+}
 .connections article {
   padding: 20px;
   display: grid;
@@ -779,4 +804,7 @@ label.check {
     min-height: 42px;
     padding: 8px 14px;
   }
+}
+.hook-address {
+  overflow-wrap: anywhere;
 }

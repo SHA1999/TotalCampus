@@ -252,6 +252,11 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** Parent. **Where:** the school's enquiry form, `/apply/<school>/enquire`.
 **Example:** Leena Thomas asks about Class 1 for Neil. On the thank-you page they press **Enquire for another child**, and only type Nora's name and class. The school gets two leads. If Leena asks about Neil again, no third lead appears: Neil's lead shows **Enquired again** with the new question.
 
+### CRM-38 Add a connector account from the settings
+
+**Who:** School administrator. **Where:** CRM → **CRM settings** → **Connectors**.
+**Example:** The connectors are grouped as **Email**, **Calls and SMS** and **Live messaging**, each with a note about what it turns on. The administrator presses **Configure** on Gmail, enters the client ID, client secret and refresh token, and saves. Gmail then shows as on, and nobody changes the server.
+
 ## ERP: students and guardians
 
 ### STU-01 Correct a student’s name and date of birth

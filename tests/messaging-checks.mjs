@@ -4,6 +4,24 @@ import { readFileSync, rmSync } from 'node:fs'
 
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
 
+// The parts of an email as Gmail receives it.
+function readMail(raw) {
+  const source = Buffer.from(raw, 'base64url').toString()
+  const part = (kind) =>
+    Buffer.from(
+      source
+        .split(`Content-Type: text/${kind}; charset=UTF-8`)[1]
+        .split('\r\n\r\n')[1]
+        .split('\r\n--')[0],
+      'base64',
+    ).toString()
+  return {
+    text: part('plain'),
+    html: part('html'),
+    pictures: [...source.matchAll(/Content-ID: <(\w+)>/g)].map((m) => m[1]),
+  }
+}
+
 // Channels, the SMS service and the rule behind each message to a family. See docs/messaging.md.
 export async function messagingTests({
   t,
@@ -203,6 +221,8 @@ export async function messagingTests({
         }),
       )
       assert.ok(!readFileSync(temp + '/maple.providers').includes('demo-auth-key'))
+      // Saving Twilio tried the account once.
+      assert.equal(hits.splice(0).length, 1)
 
       // Twilio is connected for calls, and no SMS leaves through it unless the school says so.
       await ok(channels({ channels: ['SMS'] }))
@@ -248,6 +268,60 @@ export async function messagingTests({
         ['Email', 'Sent'],
       ])
       assert.equal(to('gmail.googleapis.com').length, 1)
+
+      // Emails go out designed, with the school's details, and the plain text for apps that show only text.
+      const mail = () => readMail(JSON.parse(to('gmail.googleapis.com').at(-1).body).raw)
+      const form = mail()
+      assert.match(form.text, /Dear Mitali Bose, .*\/apply\/maple\/onboard\?t=/)
+      assert.match(form.html, /<h1[^>]*>Complete Tara&#39;s admission to Maple Grove/)
+      assert.match(
+        form.html,
+        /<a href="[^"]+\/apply\/maple\/onboard\?t=[^"]+"[^>]*>Open the admission form</,
+      )
+      assert.deepEqual(form.pictures, ['school'])
+      await ok(
+        crm({
+          action: 'interact',
+          id: randomUUID(),
+          lead: second,
+          channel: 'Email',
+          provider: 'Gmail',
+          direction: 'Outbound',
+          subject: 'Your visit',
+          body: 'Dear Mitali,\n\nSee you at 10 <am>.',
+          record: false,
+          live: true,
+        }),
+      )
+      await settle()
+      assert.equal(mail().text, 'Dear Mitali,\n\nSee you at 10 <am>.')
+      assert.match(mail().html, /See you at 10 &lt;am&gt;\./)
+      const notices = { event: 'Notice', channel: 'Email', enabled: true, version: 0 }
+      await ok(
+        call('erp/notifications/templates', staff, {
+          ...notices,
+          subject: '{title}',
+          body: '{body}',
+        }),
+      )
+      const mails = to('gmail.googleapis.com').length
+      await ok(
+        call('erp/notices', staff, {
+          id: randomUUID(),
+          version: 0,
+          title: 'Annual day',
+          body: 'Gates open at 3:30 pm.',
+          audience: 'Families',
+          grade: null,
+          starts: today,
+          ends: null,
+          active: true,
+        }),
+      )
+      await settle(20)
+      assert.ok(to('gmail.googleapis.com').length > mails, 'the notice went by email')
+      assert.match(mail().html, /<h1[^>]*>Annual day</)
+      assert.deepEqual(mail().pictures, ['notices'])
 
       // A refusal moves on too. An unclear answer never does, so no family gets a message twice.
       sms = () => Response.json({ type: 'error', message: 'Template not approved' })

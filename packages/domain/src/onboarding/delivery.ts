@@ -10,6 +10,7 @@ import { sql, type DB, type Tx } from '@campus/database'
 import { Busy, Refused, sendNotification, type Outgoing } from '@campus/integrations'
 import { asStaff } from '../access'
 import { event, writable } from '../base'
+import { design, designedEmail, emailBrand, messageLooks } from '../emails'
 import {
   messageRoute,
   messageRule,
@@ -152,14 +153,20 @@ async function claim(tx: Tx, school: string): Promise<Claimed | undefined> {
     await tx.execute(
       sql`UPDATE campus.lead_messages SET parts=campus.sms_parts(${body}) WHERE id=${base.row}`,
     )
+  const subject = String(m.subject)
   return {
     ...base,
     item: {
       id: base.row,
       channel,
       destination: String(m.destination),
-      subject: String(m.subject),
+      subject,
       body,
+      page: email
+        ? await design(async () =>
+            designedEmail(await emailBrand(tx), messageLooks[purpose], { subject, body }, filled),
+          )
+        : undefined,
       template:
         channel === 'SMS' ? rule.smsTemplate : channel === 'WhatsApp' ? rule.whatsappTemplate : '',
       values: templateValues(rule.body, filled),

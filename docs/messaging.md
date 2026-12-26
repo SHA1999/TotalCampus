@@ -28,6 +28,19 @@ Each can be turned off, reworded, or given its own channel order. **Send test** 
 
 The review request goes once per mobile number. SMS and WhatsApp need the guardian's opt-in on the contact; a new phone number clears the SMS one.
 
+## How emails look
+
+Every email is designed when it is sent and carries the plain text beside it, for apps that show only text. The subject becomes the title, and the wording stays the school's own. Around it the email adds the school's name, logo and contacts from the **School profile**, a picture, the main facts and a button.
+
+- **Admission messages and school alerts** each have a look in `packages/domain/src/emails/looks.ts`: the picture, the facts to list and the button. The sentence with the link points at the button instead. A new message or alert needs a look there.
+- **Emails staff write**, bulk messages and sequences go on a plain letterhead (`letterEmail`).
+- **Codes** can use `codeEmail`, which never carries a link.
+- **Pictures** travel inside the email, so mail apps have nothing to block and the server need not be reachable. They are in `packages/domain/email-art`, drawn from the phone app's art by `tools/email-art.mjs`.
+- Alerts show **Open the parent portal** only when `TC_PUBLIC_URL` is set.
+- If designing fails, the email still goes, as plain text.
+
+`render.ts` only writes HTML. It uses tables and inline styles because mail apps ignore most modern CSS. The colour is the same green for every school.
+
 ## How a channel is chosen
 
 A channel works when it is allowed, its connector is live and on, and the family has that address. In addition:
@@ -56,7 +69,7 @@ After sending:
 5. In **Messaging**, choose MSG91, add the template ID for sign-in codes (one variable, `code`), and paste each message's template ID.
 6. Use **Send test**.
 
-Connectors can be entered in the app only when the server runs in staff mode with `TC_CONNECTOR_KEY`, and send only with `TC_LIVE=1`. See [CRM](crm.md).
+Connectors can be entered in the app when the server runs in staff mode. `TC_LIVE=0` holds back all sending. See [CRM](crm.md).
 
 ## Data
 
@@ -67,5 +80,6 @@ Rules live in `packages/domain/src/messaging.ts`, sending in `onboarding/deliver
 ## Limits
 
 - MSG91 was tested against a simulated API only.
+- Designed emails were checked in Chrome and against simulated Gmail and Outlook APIs, not in real mail apps.
 - The CRM composer, bulk messages and nurture sequences do not send SMS.
 - Review links are not tracked, so the app does not know who left a review.

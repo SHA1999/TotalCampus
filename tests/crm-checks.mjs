@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { randomUUID, randomBytes, createHmac } from 'node:crypto'
 
@@ -345,6 +345,12 @@ export async function crmTests({
             provider === 'WhatsApp' ? { ...config.WhatsApp, language: 'en' } : config[provider]
           assert.equal((await configure(provider, account)).status, 201)
         }
+        // Each account was tried with its provider, and nothing was sent.
+        assert.deepEqual(hits.splice(0), [
+          'oauth2.googleapis.com',
+          'graph.facebook.com',
+          'api.twilio.com',
+        ])
         const saved = (await read(auth)).crm.connections
         const set = ['Gmail', 'WhatsApp', 'Twilio', 'Exotel']
         assert.ok(
@@ -447,6 +453,86 @@ export async function crmTests({
         delete process.env.TC_LIVE
         delete process.env.TC_STAFF_ONLY
         delete process.env.TC_CONNECTOR_KEY
+      }
+    },
+  )
+
+  await t.test(
+    'A school adds its own accounts on a server with no connector settings',
+    async () => {
+      const domain = await import('../packages/domain/dist/index.js')
+      const files = () => readdirSync(temp)
+      const native = globalThis.fetch
+      let google = () => Response.json({ access_token: 'test' })
+      globalThis.fetch = (url, opts) =>
+        String(url).startsWith('http://127.0.0.1:') ? native(url, opts) : google()
+      const gmail = { clientId: 'demo', clientSecret: 'client-of-school', refreshToken: 'token' }
+      try {
+        process.env.TC_STAFF_ONLY = '1'
+        // Accounts sealed with a lost key read as not set up, and are set aside by the next save.
+        assert.ok(files().includes('maple.providers') && !files().includes('connectors.key'))
+        const auth = {}
+        for (const school of ['maple', 'cedar']) {
+          const login = JSON.parse(readFileSync(temp + '/accounts.json', 'utf8'))[school]
+          auth[school] = (await call('login', null, { school, ...login })).data.token
+        }
+        const gmailOf = async (school) =>
+          (await read(auth[school])).crm.connections.find((c) => c.provider === 'Gmail')
+        const add = (school, account) =>
+          crm(auth[school], {
+            action: 'preference',
+            provider: 'Gmail',
+            account,
+            enabled: true,
+            retention: 30,
+          })
+        const before = await gmailOf('maple')
+        assert.deepEqual([before.canConfigure, before.configured], [true, false])
+        assert.equal((await add('maple', { ...gmail, clientSecret: '' })).status, 400)
+        // A wrong key is named at once, and a silent provider is told apart from it. Neither is saved.
+        google = () => Response.json({ error: 'invalid_grant' }, { status: 400 })
+        const wrong = await add('maple', gmail)
+        assert.equal(wrong.status, 400)
+        assert.match(JSON.stringify(wrong.data), /Gmail refused the account/)
+        google = () => Response.json({}, { status: 500 })
+        assert.equal((await add('maple', gmail)).status, 502)
+        assert.ok(!files().includes('connectors.key'))
+        google = () => Response.json({ access_token: 'test' })
+        assert.equal((await add('maple', gmail)).status, 201)
+        // It works at once, for this school only, and nothing readable is stored.
+        const after = await gmailOf('maple')
+        assert.deepEqual([after.live, after.configured], [true, true])
+        assert.equal(domain.account('maple', 'Gmail').clientSecret, 'client-of-school')
+        assert.equal((await gmailOf('cedar')).configured, false)
+        assert.ok(!readFileSync(temp + '/maple.providers').includes('client-of-school'))
+        assert.equal(files().filter((f) => f.startsWith('maple.providers.unread-')).length, 1)
+        assert.equal(statSync(temp + '/connectors.key').mode & 0o777, 0o600)
+        // An account withdrawn later is named when the school fetches its mail.
+        google = () => Response.json({ error: 'invalid_grant' }, { status: 400 })
+        const sync = await call('gmail/sync', auth.maple, {})
+        assert.equal(sync.status, 400)
+        assert.match(JSON.stringify(sync.data), /Gmail refused the account/)
+        google = () => Response.json({ access_token: 'test' })
+        // A second school shares the server's key. A key given to the server later still opens both.
+        assert.equal((await add('cedar', gmail)).status, 201)
+        process.env.TC_CONNECTOR_KEY = randomBytes(32).toString('hex')
+        assert.ok((await gmailOf('maple')).live && (await gmailOf('cedar')).live)
+        process.env.TC_CONNECTOR_KEY = 'too short'
+        assert.equal((await gmailOf('maple')).canConfigure, false)
+        assert.equal((await add('maple', gmail)).status, 400)
+        delete process.env.TC_CONNECTOR_KEY
+        // The whole server can still be held back from outside services.
+        process.env.TC_LIVE = '0'
+        const held = await gmailOf('maple')
+        assert.deepEqual([held.live, held.configured], [false, true])
+        assert.equal(domain.account('maple', 'Gmail'), undefined)
+      } finally {
+        delete process.env.TC_LIVE
+        delete process.env.TC_STAFF_ONLY
+        delete process.env.TC_CONNECTOR_KEY
+        globalThis.fetch = native
+        for (const f of files())
+          if (f === 'connectors.key' || /^(maple|cedar)\.providers/.test(f)) rmSync(temp + '/' + f)
       }
     },
   )

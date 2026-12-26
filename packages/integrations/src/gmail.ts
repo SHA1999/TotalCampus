@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import { type Interaction } from '@campus/contracts'
 import { type Account, fetchFixed } from './http'
+import { type MailPage } from './page'
 
-async function google(c: Account) {
+export async function google(c: Account) {
   const r = await fetchFixed('https://oauth2.googleapis.com/token', {
     method: 'POST',
     body: new URLSearchParams({
@@ -16,19 +18,49 @@ async function google(c: Account) {
   return { Authorization: 'Bearer ' + access_token }
 }
 const gmail = 'https://gmail.googleapis.com/gmail/v1/users/me/messages'
-export async function sendGmail(item: Interaction, c: Account) {
+const base64 = (bytes: string | Buffer) =>
+  Buffer.from(bytes)
+    .toString('base64')
+    .match(/.{1,76}/g)
+    ?.join('\r\n') ?? ''
+const part = (headers: string[], body: string) => [...headers, '', body].join('\r\n')
+const text = (kind: 'plain' | 'html', body: string) =>
+  part(
+    [`Content-Type: text/${kind}; charset=UTF-8`, 'Content-Transfer-Encoding: base64'],
+    base64(body),
+  )
+function several(kind: string, parts: string[]) {
+  const edge = 'campus-' + randomUUID()
+  const between = parts.map((p) => `--${edge}\r\n${p}\r\n`).join('')
+  return part([`Content-Type: multipart/${kind}; boundary="${edge}"`], between + `--${edge}--`)
+}
+// Plain text alone, or plain text and the designed page, with its pictures inside the message.
+function content(body: string, page?: MailPage) {
+  if (!page) return text('plain', body)
+  const html = text('html', page.html)
+  const pictures = page.images.map(({ name, png }) =>
+    part(
+      [
+        `Content-Type: image/png; name="${name}.png"`,
+        'Content-Transfer-Encoding: base64',
+        `Content-ID: <${name}>`,
+        `Content-Disposition: inline; filename="${name}.png"`,
+      ],
+      base64(png),
+    ),
+  )
+  return several('alternative', [
+    text('plain', body),
+    pictures.length ? several('related', [html, ...pictures]) : html,
+  ])
+}
+export async function sendGmail(item: Interaction, c: Account, page?: MailPage) {
   const raw = Buffer.from(
     [
       'To: ' + item.destination,
       'Subject: =?UTF-8?B?' + Buffer.from(item.subject).toString('base64') + '?=',
       'MIME-Version: 1.0',
-      'Content-Type: text/plain; charset=UTF-8',
-      'Content-Transfer-Encoding: base64',
-      '',
-      Buffer.from(item.body)
-        .toString('base64')
-        .match(/.{1,76}/g)
-        ?.join('\r\n'),
+      content(item.body, page),
     ].join('\r\n'),
   ).toString('base64url')
   const r = await fetchFixed(gmail + '/send', {

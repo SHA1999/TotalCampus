@@ -2,7 +2,7 @@ import { sql, type Tx } from '@campus/database'
 import { automationLogin, providers, type CRM } from '@campus/contracts'
 import { member } from './base'
 import { messagingOverview, noMessaging } from './messaging'
-import { staffOnly, accounts, connectorReady } from './accounts'
+import { staffOnly, accounts, connectorReady, mayGoLive } from './accounts'
 
 export async function dashboard(tx: Tx, school: string): Promise<CRM> {
   const staff = await member(tx)
@@ -36,7 +36,7 @@ export async function dashboard(tx: Tx, school: string): Promise<CRM> {
       provider,
       enabled: p?.enabled ?? true,
       retention: p?.retention ?? 30,
-      live: process.env.TC_LIVE === '1' && !!saved[provider],
+      live: mayGoLive() && !!saved[provider],
       configured: !!saved[provider],
       canConfigure: staff.permissions.schoolAdmin && connectorReady(),
     }

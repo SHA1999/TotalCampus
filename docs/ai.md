@@ -12,7 +12,7 @@ An administrator opens **School settings → AI** (`/access/ai`).
 
 **Daily limit** stops requests for the day after a number the school sets (100 at first). The page shows requests today and this month, tokens this month and the last 20 requests with the teacher's name. The provider bills the school's own account.
 
-Adding a key needs staff mode (`TC_STAFF_ONLY=1`), `TC_LIVE=1` and `TC_CONNECTOR_KEY`. Keys are encrypted in `<school>.ai` under `TC_HOME`, never in the database, and the page shows only the last four characters. Without these settings the demo uses **sample text**, which contacts nobody. A staff server starts with AI off.
+Adding a key needs staff mode (`TC_STAFF_ONLY=1`), and `TC_LIVE` must not be 0. The sealing key works as for the [CRM connectors](crm.md). Keys are encrypted in `<school>.ai` under `TC_HOME`, never in the database, and the page shows only the last four characters. Without these settings the demo uses **sample text**, which contacts nobody. A staff server starts with AI off.
 
 ## What teachers can do
 
