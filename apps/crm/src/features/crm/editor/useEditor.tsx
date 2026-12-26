@@ -11,7 +11,6 @@ import { mergeRecord } from './mergeRecord'
 type Skipped = { skipped?: { reason: string }[]; changed?: number; sent?: number }
 // Bulk actions report how many leads they reached and why any were skipped.
 function notice(action: string) {
-  if (action === 'testMessage') return 'Test sent'
   if (action !== 'bulkStage' && action !== 'broadcast') return 'Changes saved'
   return (result: unknown) => {
     const r = (result ?? {}) as Skipped

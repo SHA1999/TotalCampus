@@ -285,14 +285,6 @@ export function toCommand(
         whatsappTemplate: v('whatsappTemplate'),
       }
       break
-    case 'testMessage':
-      cmd = {
-        action: kind,
-        kind: key as MessageKind,
-        channel: v('channel') as MessageChannel,
-        to: v('to'),
-      }
-      break
     case 'preference':
       cmd = {
         action: kind,

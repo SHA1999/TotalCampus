@@ -146,6 +146,25 @@ export async function messagingTests({
       await fails(400, rule('Invitation', { body: 'Dear {guardian}, welcome.' }), /\{link\}/)
       await fails(400, rule('Invitation', { body: '{link} {birth_date}' }), /birth_date/)
       await fails(400, rule('Review request', { enabled: true }), /review link/)
+      // The preview shows wording that is not saved, with the school's own name, and only to administrators.
+      const draft = {
+        kind: 'Reminder',
+        subject: 'Hello {first_name}',
+        body: 'From {school} {link}',
+      }
+      await fails(403, call('crm/messages/preview', viewer, draft))
+      await fails(400, call('crm/messages/preview', staff, { ...draft, kind: 'Other' }))
+      for (const [token, name] of [
+        [staff, 'Maple Grove'],
+        [b, 'Cedar'],
+      ]) {
+        const shown = await ok(call('crm/messages/preview', token, draft))
+        assert.equal(shown.subject, 'Hello Test')
+        assert.match(shown.text, new RegExp(`From ${name}.* https://example.org/test`))
+        assert.equal(shown.parts, 1)
+        assert.match(shown.html, /<h1[^>]*>Hello Test<.*src="data:image\/png;base64,/s)
+        assert.ok(!shown.html.includes('cid:'))
+      }
       const before = rules.find((r) => r.kind === 'Reminder')
       await ok(rule('Reminder', { channels: ['Email'] }))
       await fails(409, crm({ action: 'messageRule', ...before }))
@@ -439,6 +458,16 @@ export async function messagingTests({
       )
       await ok(crm(trial))
       assert.equal(JSON.parse(hits.at(-1).body).recipients[0].guardian, 'Test Parent')
+      // It uses the wording on screen, saved or not, and refuses wording that could not be saved.
+      const draft = {
+        subject: 'How was it?',
+        body: 'Hello {guardian} {review_link}',
+        smsTemplate: 'review_2',
+        whatsappTemplate: '',
+      }
+      await ok(crm({ ...trial, draft }))
+      assert.equal(JSON.parse(hits.at(-1).body).template_id, 'review_2')
+      await fails(400, crm({ ...trial, draft: { ...draft, body: 'Hello' } }), /review_link/)
       sms = () => Response.json({ type: 'error', message: 'Template not approved' })
       await fails(502, crm(trial), /Template not approved/)
       assert.equal(to('api.twilio.com').length, 0)

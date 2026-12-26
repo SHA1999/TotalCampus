@@ -10,6 +10,7 @@ import {
   unknownMail,
   waitingMessages,
   writable,
+  previewMessage,
   tryAccount,
 } from '@campus/domain'
 import { failure, run } from './session'
@@ -47,6 +48,12 @@ export class CRMController {
       await writable(tx)
       return unknownMail(tx)
     })
+  }
+  @Post('crm/messages/preview') preview(
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => previewMessage(tx, body))
   }
   @Get('media/:id') media(@Headers('authorization') auth: string, @Param('id') id: string) {
     return run(auth, (tx) => readFile(tx, id))

@@ -10,6 +10,7 @@ import { PipelineFields } from './PipelineFields'
 import { AutomationFields } from './AutomationFields'
 import { PreferenceFields } from './PreferenceFields'
 import { MessagingFields } from './MessagingFields'
+import { MessageEditor } from './MessageEditor'
 import { BulkFields } from './BulkFields'
 import { GrowthFields } from './GrowthFields'
 
@@ -36,10 +37,9 @@ const titles = {
   preference: 'connector',
   messaging: 'channels and SMS',
   messageRule: 'message',
-  testMessage: 'test',
 }
 // Editors with more than a screen of fields at the usual width.
-const long = ['contact', 'rule', 'stageTask', 'sequence', 'staff', 'messaging', 'messageRule']
+const long = ['contact', 'rule', 'stageTask', 'sequence', 'staff', 'messaging']
 
 export function CRMEditor({
   data,
@@ -57,16 +57,14 @@ export function CRMEditor({
   const { key } = modal
   return (
     <Dialog
-      size={long.includes(kind) ? 'wide' : undefined}
+      size={kind === 'messageRule' ? 'large' : long.includes(kind) ? 'wide' : undefined}
       title={
         kind === 'reassign'
           ? 'Change owner'
           : kind === 'messaging'
             ? 'Channels and SMS'
-            : kind === 'messageRule' || kind === 'testMessage'
-              ? kind === 'testMessage'
-                ? 'Send a test'
-                : ((model.messageRule && messageCatalogue[model.messageRule.kind].name) ?? '')
+            : kind === 'messageRule'
+              ? ((model.messageRule && messageCatalogue[model.messageRule.kind].name) ?? '')
               : kind === 'away'
                 ? 'Mark as away'
                 : kind === 'merge'
@@ -88,16 +86,20 @@ export function CRMEditor({
       }}
     >
       <Form onSubmit={submit}>
-        <div className={long.includes(kind) ? 'grid thirds' : 'grid'}>
-          <StaffFields model={model} />
-          <ContactFields model={model} />
-          <PipelineFields model={model} />
-          <AutomationFields model={model} />
-          <PreferenceFields model={model} />
-          <MessagingFields model={model} />
-          <BulkFields model={model} />
-          <GrowthFields model={model} />
-        </div>
+        {model.messageRule ? (
+          <MessageEditor model={model} rule={model.messageRule} />
+        ) : (
+          <div className={long.includes(kind) ? 'grid thirds' : 'grid'}>
+            <StaffFields model={model} />
+            <ContactFields model={model} />
+            <PipelineFields model={model} />
+            <AutomationFields model={model} />
+            <PreferenceFields model={model} />
+            <MessagingFields model={model} />
+            <BulkFields model={model} />
+            <GrowthFields model={model} />
+          </div>
+        )}
         {error && <div role="alert">{error}</div>}
         <footer>
           <Button variant="secondary" type="button" onClick={close} disabled={busy}>
@@ -105,17 +107,13 @@ export function CRMEditor({
           </Button>
           <Button disabled={busy} aria-busy={busy || undefined}>
             {busy && <LoaderCircle className="spin" size={16} aria-hidden />}
-            {kind === 'testMessage'
+            {kind === 'broadcast'
               ? busy
                 ? 'Sending…'
-                : 'Send test'
-              : kind === 'broadcast'
-                ? busy
-                  ? 'Sending…'
-                  : 'Send to ' + (modal.leads?.length ?? 0) + ' leads'
-                : busy
-                  ? 'Saving…'
-                  : 'Save ' + titles[kind]}
+                : 'Send to ' + (modal.leads?.length ?? 0) + ' leads'
+              : busy
+                ? 'Saving…'
+                : 'Save ' + titles[kind]}
           </Button>
         </footer>
       </Form>

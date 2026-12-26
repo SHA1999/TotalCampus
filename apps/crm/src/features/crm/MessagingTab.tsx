@@ -1,33 +1,17 @@
-import {
-  messageCatalogue,
-  messageChannels,
-  type MessageChannel,
-  type MessageRule,
-  type Provider,
-} from '@campus/contracts'
+import { messageChannels } from '@campus/contracts'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { channelState } from './channels'
+import { MessageList } from './MessageList'
 import type { CRMModel } from './useCRM'
 
 const chain = (all: readonly string[]) => all.join(', then ')
 
-// Which channel carries each message to a family, and what to do before it can.
+// The channels that carry messages to families, and the messages themselves.
 export function MessagingTab({ model }: { model: CRMModel }) {
   const { crm, admin, edit, setTab } = model
   const { open } = useWorkspace()
-  const { settings, rules, smsUsed, waiting } = crm.messaging
-  const ready = (provider: Provider) => {
-    const c = crm.connections.find((x) => x.provider === provider)
-    return !!c?.enabled && c.live
-  }
-  const mail = ready('Gmail') ? 'Gmail' : ready('Outlook') ? 'Outlook' : ''
-  const state: Record<MessageChannel, { by: string; ready: boolean }> = {
-    WhatsApp: { by: ready('WhatsApp') ? 'WhatsApp Business' : '', ready: ready('WhatsApp') },
-    Email: { by: mail, ready: !!mail },
-    SMS: {
-      by: settings.smsProvider === 'None' ? '' : settings.smsProvider,
-      ready: settings.smsProvider !== 'None' && ready(settings.smsProvider),
-    },
-  }
+  const { settings, smsUsed, waiting } = crm.messaging
+  const state = channelState(crm)
   const twilio = crm.connections.find((c) => c.provider === 'Twilio')
   const codesBy = settings.channels.find(
     (c) =>
@@ -35,23 +19,6 @@ export function MessagingTab({ model }: { model: CRMModel }) {
       state[c].ready &&
       !(c === 'SMS' && settings.smsProvider === 'MSG91' && !settings.codeTemplate),
   )
-  // What still stops a message from using a channel the school wants.
-  const gaps = (r: MessageRule) => {
-    const channels = (r.channels.length ? r.channels : settings.channels).filter((c) =>
-      settings.channels.includes(c),
-    )
-    return [
-      !channels.length && 'No channel is on, so staff send it by hand',
-      channels.includes('WhatsApp') &&
-        state.WhatsApp.ready &&
-        !r.whatsappTemplate &&
-        'WhatsApp needs an approved template, except within 24 hours of a reply',
-      channels.includes('SMS') &&
-        settings.smsProvider === 'MSG91' &&
-        !r.smsTemplate &&
-        'SMS needs its MSG91 template ID',
-    ].filter((x) => typeof x === 'string')
-  }
   return (
     <>
       {waiting > 0 && (
@@ -123,40 +90,7 @@ export function MessagingTab({ model }: { model: CRMModel }) {
               : 'Sign-in and admission form codes can’t be sent yet. Turn on Email or SMS and connect its account.'}
         </p>
       )}
-      <h3 className="message-title">Messages to families</h3>
-      <section className="panel stack">
-        {rules.map((r) => {
-          const k = messageCatalogue[r.kind]
-          return (
-            <div className="entry" key={r.kind}>
-              <div className="cell">
-                <b>{k.name}</b>
-                <small>
-                  {r.kind === 'Review request'
-                    ? `${r.delayDays} days after the admission is complete`
-                    : k.when}{' '}
-                  ·{' '}
-                  {r.channels.length
-                    ? chain(r.channels.filter((c) => settings.channels.includes(c))) || 'by hand'
-                    : 'school order'}
-                </small>
-                {r.enabled && gaps(r).map((g) => <small key={g}>{g}.</small>)}
-              </div>
-              <div className="entry-actions">
-                <span className={'badge ' + (r.enabled ? 's4' : 's3')}>
-                  {r.enabled ? 'On' : 'Off'}
-                </span>
-                {admin && (
-                  <>
-                    {edit({ kind: 'messageRule', key: r.kind })}
-                    {edit({ kind: 'testMessage', key: r.kind }, 'Send test')}
-                  </>
-                )}
-              </div>
-            </div>
-          )
-        })}
-      </section>
+      <MessageList model={model} />
       <p className="crm-hint">
         Alerts about absences, fees and results have their own switches under Notifications in the
         ERP. They use the same channels and SMS service.

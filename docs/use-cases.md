@@ -195,7 +195,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### CRM-26 Choose how messages reach families
 
 **Who:** Admin or CRM Admin. **Where:** CRM → **CRM settings** → **Messaging**.
-**Example:** Maple Grove wants email first and SMS second, and no WhatsApp. The administrator sets that order, picks MSG91 for SMS and pastes the school's review link. They then turn on the **Review request** for five days after an admission, by SMS only. Wording that drops the review link is refused.
+**Example:** Maple Grove wants email first and SMS second, and no WhatsApp. The administrator sets that order, picks MSG91 for SMS and pastes the school's review link. They then open the **Review request**, read the preview of what a family gets, and turn it on for five days after an admission, by SMS only. Wording that drops the review link is refused.
 
 ### CRM-27 Send a message by hand when no channel can
 
