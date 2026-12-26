@@ -1121,6 +1121,7 @@ export default function crmUseCases(useCase) {
       ['Calls and SMS', ['Twilio', 'Exotel', 'MSG91'], /turns on phone calls .* and SMS/],
       ['Live messaging', ['WhatsApp'], /turns on WhatsApp chats/],
     ]) {
+      await group(name).getByRole('heading', { level: 3 }).first().waitFor()
       assert.deepEqual(
         await group(name).getByRole('heading', { level: 3 }).allTextContents(),
         cards,

@@ -14,7 +14,7 @@ import { request, upload } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { fileSize, useUploads } from '@campus/workspace/features/files/files'
 import { ActionDialog, useReport } from '@campus/workspace/features/forms/shared'
-import { makeCover } from './cover'
+import { makeCover } from './makeCover'
 
 const names: Record<LibraryKind, string> = {
   Book: 'PDF or EPUB',

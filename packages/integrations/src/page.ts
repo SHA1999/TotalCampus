@@ -7,3 +7,5 @@ export type MailPage = {
   // fetched from the school's server and the family's mail app has nothing to block.
   images: { name: string; png: Buffer }[]
 }
+// A file the family gets with the email.
+export type MailFile = { name: string; kind: string; bytes: Buffer }

@@ -335,7 +335,18 @@ The family's link asks for a code by SMS or email. While no SMS service or email
 4. The family can pay online from the same link, or at the school office. For an office payment, Accounts or Admin opens the case under **Payment** and chooses **Record a payment received at the office**: the method, the UPI, cheque or transfer reference, the date and the amount (the full fee). This posts a fee receipt in Accounts.
 5. After the gateway confirms payment, or the office payment is recorded, the student is created with a Student ID, the advance is applied to the admission bill, the lead becomes **Admitted**, and the family receives the confirmation with the receipt number, Student ID, and a second message with a link to the sign-in details of the parent and student.
 
-## 2.4 Review a case
+## 2.4 When the family applies from a reply
+
+The button in a [reply to an enquiry](crm.md#answering-an-enquiry) starts the same case earlier, before a deal is won. The case has the origin `Enquiry`.
+
+1. The family opens the link and gives the child's name, and a mobile number if the school has none. The admission form opens at once. It asks for no code, because the link came to their own mailbox. When the school already holds the child's birth date or address, the usual code is asked first, because the form would show them.
+2. Sending the form makes the lead **Applied**. The checks run and staff review the case once. An interview is optional and happens before the approval.
+3. **Approve this admission** wins the deal and asks for the fee. A concession from a quotation that is still valid is already taken off. If it ran out, or the admission fee changed since, the timeline says so.
+4. Paying is accepting. There is no offer to accept first. The student is created and the lead becomes **Admitted**. Without an admission fee, the approval completes it.
+
+An application on the school's website keeps its own steps, with an offer. See [online admissions](admissions.md).
+
+## 2.5 Review a case
 
 Open a case from the dashboard. Until the form is sent, documents are added in the form, also by staff through **Fill in with the family**. After that, **Add file** or **Replace** beside a document that is missing or not verified yet takes a file the family handed in or emailed, up to the moment the case is approved. It is checked like one from the family, and the timeline says the school added it. If the family should send it themselves, choose **Send back for corrections**, then copy the form link. A document added in the settings later is asked for on open cases too. For each document choose **View**, then **Verify** or **Ask to fix** with a reason the family will see. Each document has a badge, such as **Waiting for verification** or **Verified**, and the family sees the same on their page. Checks that need a person's look come first and are cleared with **Mark a check as reviewed**, which is offered only while one is open and lists only the current round. When every mandatory document is verified choose **Approve this admission**. To return the case to the family choose **Send back for corrections**. In a school with several [branches](schools.md#branches), choose the branch the student joins under **Branch and class section** before you approve. Until then the case waits for review and the student is not created. Counsellors can set a concession up to the limit in settings; larger ones need a manager.
 
@@ -347,7 +358,7 @@ While you enter a mobile number under **Admit a walk-in** or **New lead**, the p
 
 To bring back a child who left, admit the child like any other and answer **Same child**. The class can be the one the child left in the same school year, or any class of a later year.
 
-## 2.5 Fix a failed step
+## 2.6 Fix a failed step
 
 Cases with a failed automated step are under **Needs action** with the error. Fix the cause and choose **Retry the failed step**. If the very first step failed (for example the lead had no mobile number), the lead is listed under **Won deals without onboarding** with the error; fix the lead and choose **Retry onboarding**. **Move to another stage** is for managers and needs a reason. A case can't be moved past the family's form before the form is sent: **Checking**, **Needs review** and every later stage are offered only after that. A case that was moved too early before this rule existed says so when you open it; choose **Fill in with the family**, and it goes back to **Filling in** and continues once the form is sent. In the same way, **Activating** and **Admitted** are offered only once the student exists. An older case moved to Admitted by hand shows **No student** under **Needs action**; choose **Open this admission again** and approve it.
 

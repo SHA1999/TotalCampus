@@ -3,6 +3,7 @@ import { classNumbers, gradeNumber } from './classes'
 import { assignmentMethods, stages } from './leads'
 import { schoolCode, schoolId } from './schools'
 import type { CaptureSettings } from './capture'
+import { enquiryCommands, type AnswersOverview, type EnquiryAnswer } from './enquiries'
 import { messagingCommands, type Messaging } from './messaging'
 export const escalations = ['None', 'Alert managers', 'Reassign'] as const
 export const contactPhone = z
@@ -415,6 +416,7 @@ export const crmCommand = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('mailLead'), id, lead: id.optional() }),
   z.strictObject({ action: z.literal('dismissMail'), id }),
   ...messagingCommands,
+  ...enquiryCommands,
 ])
 export type Command = z.infer<typeof crmCommand>
 export type Provider = (typeof providers)[number]
@@ -460,6 +462,9 @@ export type Interaction = {
   detail?: string
   // Whether somebody at the school has opened it.
   seen?: boolean
+  // The reply carries a personal link to the admission form, and when the family opened it.
+  applyLink?: boolean
+  linkOpened?: string | null
   seconds: number
   created: string
 }
@@ -508,6 +513,8 @@ export type CRM = {
   orgs: (Row<'org'> & { revision: number })[]
   fields: string[]
   templates: Row<'template'>[]
+  answers: EnquiryAnswer[]
+  answering: AnswersOverview
   rules: AssignmentRule[]
   stageTasks: StageTask[]
   availability: Availability[]

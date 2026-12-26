@@ -6,6 +6,7 @@ import { automation } from '../workflow'
 import { codeEmail, type EmailBrand } from './render'
 
 export { alertLooks, messageLooks } from './looks'
+export { replyEmail, type ReplyPage } from './reply'
 export { codeEmail, designedEmail, letterEmail, type EmailBrand } from './render'
 
 // The school's name, contacts and logo, from its school profile.

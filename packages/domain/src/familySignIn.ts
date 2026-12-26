@@ -13,9 +13,21 @@ import {
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { Problem, requireAccess } from './base'
+import { identityMode, keycloakUsername } from './identity'
 import { messageRule, placeMessage } from './messaging'
 import { detailsUrl } from './onboarding/family'
 import { activationToken, tokenHash } from './onboarding/links'
+import { passwordWords } from './passwordWords'
+
+type SQL = ReturnType<typeof sql>
+// What a parent types to sign in: their mobile number, or their email, as long as nobody else at the
+// school has it. Otherwise the username.
+export const parentName = (login: SQL, phone: SQL, email: SQL) => sql`CASE
+  WHEN ${phone}<>'' AND campus.family_login(${phone})=${login} THEN ${phone}
+  WHEN ${email}<>'' AND campus.family_login(${email})=${login} THEN ${email} ELSE ${login} END`
+// The name with its school where one Keycloak serves every school.
+export const signInName = (school: string, login: string) =>
+  identityMode() === 'keycloak' ? keycloakUsername(school, login) : login
 
 export type Ways = { school: string; password: boolean; code: boolean }
 // What the school lets families use. Readable before anybody signs in.
@@ -40,12 +52,15 @@ export async function passwordAllowed(tx: Tx) {
   return row?.ok !== false
 }
 
-// Three groups of four, without letters and digits that look alike: about 59 bits, easy to copy.
-const letters = 'abcdefghjkmnpqrstuvwxyz23456789'
-export const newPassword = () =>
-  Array.from({ length: 12 }, () => letters[randomInt(letters.length)])
-    .join('')
-    .replace(/(.{4})(?=.)/g, '$1-')
+// Like River-Mango-4827-Sky: easy for a child to read and type. About 43 bits, which holds because an
+// account locks after a few wrong tries.
+export function newPassword() {
+  const word = () => {
+    const picked = passwordWords[randomInt(passwordWords.length)]
+    return picked[0].toUpperCase() + picked.slice(1)
+  }
+  return [word(), word(), randomInt(1000, 10000), word()].join('-')
+}
 
 const hidden = (phone: string) => (phone ? '••••••' + phone.slice(-4) : '')
 const hiddenEmail = (email: string) => email.replace(/^(.)[^@]*/, '$1•••')
@@ -148,16 +163,40 @@ export async function issueSignIn(tx: Tx, school: string, login: string, deliver
   return detailsUrl(school, token)
 }
 
+// The Student IDs and the parent's username, for the welcome message. A mobile number is shown in part,
+// because an email can be forwarded.
+function identities(school: string, r: Record<string, unknown>) {
+  const names = r.names as string[]
+  const numbers = r.numbers as string[]
+  const name = String(r.username)
+  return {
+    student_id: names
+      .map((child, i) => numbers[i] && (names.length > 1 ? `${child} ${numbers[i]}` : numbers[i]))
+      .filter(Boolean)
+      .join(', '),
+    username: r.student
+      ? ''
+      : name === r.login
+        ? signInName(school, name)
+        : name === r.phone
+          ? name.slice(0, 5) + 'XXXXX'
+          : name,
+  }
+}
 // The details that wait for their message. Runs as the school's automation member.
 export async function placeSignIns(tx: Tx, school: string) {
   const { rows } =
     await tx.execute(sql`SELECT a.login,extract(epoch FROM a.created)::bigint AS issued,
       to_char(a.expires AT TIME ZONE 'Asia/Kolkata','FMDD Month YYYY') AS until,
       p.guardian_id IS NULL AS student,coalesce(g.name,'Parent') AS guardian,coalesce(g.phone,'') AS phone,
-      coalesce(g.email,'') AS email,kids.names,kids.lead
+      coalesce(g.email,'') AS email,kids.names,kids.numbers,kids.lead,
+      ${parentName(sql`a.login`, sql`coalesce(g.phone,'')`, sql`coalesce(g.email,'')`)} AS username,
+      p.guardian_id IS NULL AND EXISTS(SELECT FROM campus.student_guardians l
+       JOIN campus.portal_logins o ON (o.school_id,o.guardian_id)=(l.school_id,l.guardian_id)
+       WHERE (l.school_id,l.student_id)=(p.school_id,p.student_id) AND l.status='Verified') AS parent_ready
     FROM campus.account_activations a JOIN campus.portal_logins p ON (p.school_id,p.login)=(a.school_id,a.login)
     ${adult}
-    CROSS JOIN LATERAL (SELECT array_agg(s.name ORDER BY s.name) AS names,(array_agg(x.enquiry_id ORDER BY s.name))[1] AS lead
+    CROSS JOIN LATERAL (SELECT array_agg(s.name ORDER BY s.name) AS names,array_agg(coalesce(s.student_number,'') ORDER BY s.name) AS numbers,(array_agg(x.enquiry_id ORDER BY s.name))[1] AS lead
      FROM campus.students s JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)
      WHERE s.school_id=p.school_id AND (s.id=p.student_id OR s.id IN (SELECT l.student_id FROM campus.student_guardians l
       WHERE (l.school_id,l.guardian_id)=(p.school_id,p.guardian_id) AND l.status='Verified'))) kids
@@ -176,11 +215,14 @@ export async function placeSignIns(tx: Tx, school: string) {
         names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0],
       first_name: names[0].split(' ')[0],
       school: ways.school,
-      sign_in: ways.code
-        ? 'Your mobile number or email also works, with a one-time code.'
-        : r.student
-          ? ''
-          : 'Your mobile number or email works in place of the username.',
+      ...identities(school, r),
+      sign_in: r.parent_ready
+        ? `This sign-in is for ${names[0].split(' ')[0]}. You keep the one you already have.`
+        : ways.code
+          ? 'Your mobile number or email also works, with a one-time code.'
+          : r.student
+            ? ''
+            : 'Your mobile number or email works in place of the username.',
       details_link: `{activation:${login}}`,
       until: String(r.until),
     }
@@ -213,9 +255,9 @@ const state = sql`CASE
    WHEN x.status IN ('Sent','Delivered','Sent by hand') THEN x.status
    WHEN x.status IS NOT NULL THEN 'Not delivered' ELSE 'Not sent' END
   WHEN x.last_sign_in IS NOT NULL THEN 'Signed in'
-  WHEN x.opened IS NOT NULL THEN 'Details opened' ELSE 'Not sent' END`
+  WHEN x.printed IS NOT NULL THEN 'Slip printed' WHEN x.opened IS NOT NULL THEN 'Details opened' ELSE 'Not sent' END`
 const listed = (pupil: string | null) =>
-  sql`(SELECT x.*,${state} AS state FROM campus.sign_ins(${pupil}::uuid) x) s`
+  sql`(SELECT x.*,${state} AS state FROM (SELECT i.*,campus.slip_printed(i.login) AS printed FROM campus.sign_ins(${pupil}::uuid) i) x) s`
 const time = (value: unknown) => (value ? new Date(String(value)).toISOString() : null)
 const asStatus = (r: Record<string, unknown>): SignInStatus => {
   const state = r.state as SignInStatus['state']
@@ -233,7 +275,7 @@ const asStatus = (r: Record<string, unknown>): SignInStatus => {
     at: time(
       state === 'Signed in'
         ? r.last_sign_in
-        : state === 'Details opened'
+        : state === 'Details opened' || state === 'Slip printed'
           ? r.opened
           : state === 'Link ended'
             ? r.ends

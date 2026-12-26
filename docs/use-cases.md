@@ -957,6 +957,11 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 **Who:** ERP Admin or Admin. **Where:** ERP → **Students** → **Sign-ins**.
 **Example:** The office looks up Mahesh and sees that he has signed in. He lost his password, so it presses **Send new details**. The old password works until he opens the new link. **Needs attention** lists families whose message did not arrive or whose link ended.
 
+### FAM-13 Print sign-in slips for a class
+
+**Who:** ERP Admin or Admin, then a student. **Where:** ERP → **Students** → **Sign-ins** → **Print slips for a class**.
+**Example:** Aarav and Diya Menon came from the old system without an email address. The office picks their section, Class 12 SLIP, and prints a slip for each. The printer jams, so it presses **Print again** and gets the same slips. Each folds shut with only the name outside. Aarav signs in with the Student ID and the password on his slip.
+
 ## Online admissions and certificates
 
 ### ADM-01 Open online applications with a fee and interview slots
@@ -1075,6 +1080,23 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 **Who:** Admissions counsellor. **Where:** CRM → **Admissions** → the case → **Documents** → **Add file**.
 **Example:** Until Ira Bose's form is sent, her case says that documents are added in the form, with **Fill in with the family**. The form is sent, and then the school starts asking for an Aadhaar card in Class 11. Her case says **Add Aadhaar card, or ask the family**, and the completeness check names it as missing. Her mother emails the card. The counsellor chooses **Add file** beside it, opens it with **Check**, verifies it and approves. The case shows at once that the approval is being worked on. Class 11 has no admission fee, so before approving she chooses **Set up the admission fee** or ticks **Admit without an admission fee**.
 **Checks:** a file that is not what its name says is refused. A file added by the school is checked like one from the family. **send the form back to them** opens **Send back for corrections** instead. An admission without a fee reads **Not charged** at the fee step and **No fee asked at admission** under Deals. The address names the open case, so a reload and Back lead to the right child.
+
+## Email enquiries and fee quotations
+
+### ENQ-01 Write the school’s answers to common questions
+
+**Who:** School administrator or CRM Admin. **Where:** CRM → **CRM settings** → **Answers**.
+**Example:** The administrator writes how admission works once for all classes, and who may join Class 5. Whether a class is open, its documents and its fees fill themselves in. The page warns that Class 7 is open but has no fee plan. A second answer about eligibility for Class 5 is refused.
+
+### ENQ-02 Answer an email with everything it asks and a fee quotation
+
+**Who:** Admissions counsellor. **Where:** CRM → the lead → **Prepare reply**.
+**Example:** Ravi Nandan asks by email whether Class 5 is open, and about the process, eligibility, documents and fees. The lead shows these five things. The counsellor opens the reply with all five ticked, takes ₹5,000 off for early admission, changes the opening words, looks at the PDF and sends one email with a total of ₹1,00,000. Class 7 cannot be quoted, because it has no fee plan.
+
+### ENQ-03 Apply from the email, with one form, one check and one payment
+
+**Who:** Parent, then the admissions counsellor. **Where:** the button in the school's email, then CRM → the lead → **Open admission case**.
+**Example:** Ravi presses **Start the application**, types Asha's name and a mobile number, and is in the admission form without a code. Ravi adds the documents and sends it, and the lead becomes Applied. The counsellor approves the case once. Ravi's page asks for ₹20,000, with the quoted ₹5,000 already off. Ravi pays, and Asha is a student.
 
 ## Team access and sign-in
 

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { type Interaction } from '@campus/contracts'
 import { type Account, fetchFixed } from './http'
 import { automatic, returnedMail, wantsNoAnswer, type Fresh, type Mail } from './mail'
-import { type MailPage } from './page'
+import { type MailFile, type MailPage } from './page'
 
 export async function google(c: Account) {
   const r = await fetchFixed('https://oauth2.googleapis.com/token', {
@@ -37,7 +37,25 @@ function several(kind: string, parts: string[]) {
   return part([`Content-Type: multipart/${kind}; boundary="${edge}"`], between + `--${edge}--`)
 }
 // Plain text alone, or plain text and the designed page, with its pictures inside the message.
-function content(body: string, page?: MailPage) {
+function content(body: string, page?: MailPage, files: MailFile[] = []) {
+  const message = words(body, page)
+  if (!files.length) return message
+  return several('mixed', [
+    message,
+    ...files.map(({ name, kind, bytes }) => {
+      const safe = name.replace(/[^\w. -]/g, '_')
+      return part(
+        [
+          `Content-Type: ${kind}; name="${safe}"`,
+          'Content-Transfer-Encoding: base64',
+          `Content-Disposition: attachment; filename="${safe}"`,
+        ],
+        base64(bytes),
+      )
+    }),
+  ])
+}
+function words(body: string, page?: MailPage) {
   if (!page) return text('plain', body)
   const html = text('html', page.html)
   const pictures = page.images.map(({ name, png }) =>
@@ -81,7 +99,13 @@ async function sender(name: string, c: Account, headers: Record<string, string>)
   }
 }
 // `automatic` tells other mail systems that nobody wrote this, so that they do not answer it.
-export async function sendGmail(item: Interaction, c: Account, page?: MailPage, automatic = false) {
+export async function sendGmail(
+  item: Interaction,
+  c: Account,
+  page?: MailPage,
+  files?: MailFile[],
+  automatic = false,
+) {
   const headers = await google(c)
   const raw = Buffer.from(
     [
@@ -90,7 +114,7 @@ export async function sendGmail(item: Interaction, c: Account, page?: MailPage, 
       ...(automatic ? ['Auto-Submitted: auto-replied', 'X-Auto-Response-Suppress: All'] : []),
       'Subject: =?UTF-8?B?' + Buffer.from(item.subject).toString('base64') + '?=',
       'MIME-Version: 1.0',
-      content(item.body, page),
+      content(item.body, page, files),
     ].join('\r\n'),
   ).toString('base64url')
   const r = await fetchFixed(gmail + '/send', {

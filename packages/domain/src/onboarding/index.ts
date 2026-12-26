@@ -9,6 +9,7 @@ registerOnboarding()
 export { onboardingWorkflow, onboardingDefinition } from './definition'
 export * from './staff'
 export {
+  familyAddress,
   openLink,
   verifyLink,
   familyCase,

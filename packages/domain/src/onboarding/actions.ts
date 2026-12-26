@@ -26,7 +26,7 @@ import { onboardingDefinition } from './definition'
 import { activationToken } from './links'
 import { account } from '../accounts'
 import { addStudentDetails } from '../studentRecords'
-import { closeLead } from '../leadCase'
+import { closeLead, winLead } from '../leadCase'
 
 const days = (n: number) => new Date(Date.now() + n * 86_400_000)
 const pretty = (d: Date | string) =>
@@ -148,8 +148,20 @@ export async function caseFacts(tx: Tx, id: string) {
   return { lead, application: !!app, year, email, prefill }
 }
 
+// The last fee quotation for the class and year of a case.
+async function quotedFee(tx: Tx, lead: string, grade: number, year: number) {
+  const [q] = (
+    await tx.execute(sql`SELECT number,admission::float8,concession::float8,concession_reason AS reason,
+      valid_until>=(now() AT TIME ZONE 'Asia/Kolkata')::date AS valid FROM campus.enquiry_replies
+      WHERE lead=${lead} AND grade=${grade} AND year=${year} AND number IS NOT NULL ORDER BY created DESC LIMIT 1`)
+  ).rows
+  return q as
+    | { number: string; admission: number; concession: number; reason: string; valid: boolean }
+    | undefined
+}
+
 // Makes the case.
-export async function createCase(tx: Tx, id: string, origin: 'Lead' | 'Desk' = 'Lead') {
+export async function createCase(tx: Tx, id: string, origin: CaseRow['origin'] = 'Lead') {
   const s = await settingsOf(tx)
   const { lead, application, year, email, prefill } = await caseFacts(tx, id)
   const [n] = (
@@ -162,6 +174,17 @@ export async function createCase(tx: Tx, id: string, origin: 'Lead' | 'Desk' = '
       ${lead.student},${lead.guardian},${lead.phone},${email},${JSON.stringify(prefill)}::jsonb,
       ${days(s.linkDays).toISOString()}::timestamptz,${'Invited'},${origin})`)
   await leadEvent(tx, id, 'Onboarding started · ' + reference)
+  // The family was promised this price, so nobody has to enter the concession again.
+  const quoted = await quotedFee(tx, id, Number(lead.grade), year)
+  if (quoted?.valid && quoted.concession) {
+    await tx.execute(sql`UPDATE campus.onboardings SET concession=${quoted.concession},
+      concession_reason=${`${quoted.reason} (quotation ${quoted.number})`} WHERE id=${id}`)
+    await leadEvent(
+      tx,
+      id,
+      `Concession of ${rupees(quoted.concession)} from quotation ${quoted.number}`,
+    )
+  }
 }
 
 // Invited: create the case from the lead, issue the link and queue the invitation.
@@ -176,6 +199,11 @@ async function open(ctx: JobContext) {
   // The family is at the desk, so staff fill in the form with them; nothing is sent.
   if (c.origin === 'Desk')
     return `Case ${c.reference} opened at the desk. Staff fill in the form with the family.`
+  if (c.origin === 'Enquiry') {
+    // The family is filling in the form already, so there is no link to send.
+    if (s.autoInvite) await scheduleReminders(ctx, s.reminderDays, instance.entry)
+    return `Case ${c.reference} opened by the family from the reply to their enquiry`
+  }
   if (!s.autoInvite)
     return `Case ${c.reference} created. Staff send the link: Copy link or Send link.`
   const sent = await queueMessage(tx, c, 'Invitation', 'invite:' + c.link_version)
@@ -277,12 +305,30 @@ async function quote(ctx: JobContext) {
   const c = await caseOf(ctx.tx, ctx.instance.subjectId, true)
   const { quote: q, net } = await quoteFee(ctx.tx, c)
   await ctx.setFacts({ feeNet: net })
-  // A lead won without a value takes the admission fee, so Deals and Reports show what it brings in.
-  if (net)
-    await ctx.tx.execute(sql`UPDATE campus.deals SET amount=${net},revision=revision+1
-      WHERE lead=${c.lead_id} AND stage='Won' AND amount=0`)
+  await priceDeal(ctx.tx, c.lead_id, net)
   if (!q.plan) return `No admission fee plan for ${classTitle(c.grade)}. No payment is needed.`
-  return `Admission fee ${rupees(net)}${c.concession ? ' after a concession of ' + rupees(Number(c.concession)) : ''}`
+  const quoted = await quotedFee(ctx.tx, c.lead_id, c.grade, c.year)
+  const differs =
+    quoted && quoted.admission - quoted.concession !== net
+      ? `. Quotation ${quoted.number} said ${rupees(quoted.admission - quoted.concession)}${quoted.valid ? '' : ', and it has expired'}`
+      : ''
+  return `Admission fee ${rupees(net)}${c.concession ? ' after a concession of ' + rupees(Number(c.concession)) : ''}${differs}`
+}
+// A lead won without a value takes the admission fee, so Deals and Reports show what it brings in.
+async function priceDeal(tx: Tx, lead: string, net: number) {
+  if (net)
+    await tx.execute(sql`UPDATE campus.deals SET amount=${net},revision=revision+1
+      WHERE lead=${lead} AND stage='Won' AND amount=0`)
+}
+// The school approved the case. A family that started it from a reply wins its lead only now.
+async function winApproved(tx: Tx, c: CaseRow) {
+  if (c.origin !== 'Enquiry') return
+  const won = await tx.execute(
+    sql`SELECT FROM campus.deals WHERE lead=${c.lead_id} AND stage='Won'`,
+  )
+  if (won.rowCount) return
+  await winLead(tx, c.lead_id)
+  await priceDeal(tx, c.lead_id, Number(c.fee_net ?? 0))
 }
 
 // Somebody changed the branch after the fee was worked out.
@@ -341,6 +387,7 @@ async function verify(ctx: JobContext) {
 export async function requestPayment(ctx: JobContext, replace = false) {
   const { tx } = ctx
   const c = await caseOf(tx, ctx.instance.subjectId, true)
+  await winApproved(tx, c)
   const net = Number(c.fee_net ?? 0)
   if (net <= 0) {
     await ctx.raise('payment.captured', { amount: 0 }, 'paid:none:' + c.id)
@@ -429,6 +476,7 @@ async function createStudent(ctx: JobContext) {
     )
   ).rows
   if (!lead) throw new Problem(409, 'The lead no longer exists.')
+  await winApproved(tx, c)
   const [earlier] = (
     await tx.execute(sql`SELECT x.id FROM campus.enrolments x WHERE x.enquiry_id=${c.lead_id}`)
   ).rows

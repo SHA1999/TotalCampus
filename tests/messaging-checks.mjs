@@ -605,7 +605,10 @@ export async function messagingTests({
       assert.match(welcome.text, /Dear Code Guardian, your sign-in for Maple Grove/)
       assert.ok(welcome.text.includes(mailedDetails.link))
       assert.ok(welcome.html.includes(`href="${mailedDetails.link}"`))
-      assert.doesNotMatch(welcome.text, /[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}/)
+      assert.doesNotMatch(welcome.text + welcome.html, /[A-Z][a-z]+-[A-Z][a-z]+-\d{4}-[A-Z]/)
+      // The username is a mobile number that only this parent has, not written in full.
+      assert.match(welcome.html, /Your username/)
+      assert.match(welcome.html, /98222XXXXX/)
       // A refused SMS moves on to the same parent's email, not to the main contact of the admission.
       await new Promise((resolve) => setTimeout(resolve, 1100))
       await ok(channels({ channels: ['SMS', 'Email'], smsProvider: 'MSG91' }))

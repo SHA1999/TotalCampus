@@ -19,6 +19,7 @@ import { byEmail, canSendCode, codeRoute } from '../messaging'
 import { seal } from '../cipher'
 import { designCode } from '../emails'
 import { conflict } from '../conflict'
+import { leadApplied } from '../leadCase'
 import { formatOf } from '../media'
 import { saveObject } from '../objects'
 import { handleGatewayEvent, paymentGateway } from '../onlineFees'
@@ -44,11 +45,14 @@ import {
   type CodeWay,
 } from './links'
 
-const publicBase = () => (process.env.TC_PUBLIC_URL || 'http://127.0.0.1:3000').replace(/\/$/, '')
+export const publicBase = () =>
+  (process.env.TC_PUBLIC_URL || 'http://127.0.0.1:3000').replace(/\/$/, '')
 export const linkUrl = (school: string, c: Pick<CaseRow, 'id' | 'link_version' | 'link_expires'>) =>
   `${publicBase()}/apply/${school}/onboard?t=${linkToken(school, c.id, c.link_version, new Date(c.link_expires))}`
 export const detailsUrl = (school: string, token: string) =>
   `${publicBase()}/family/${school}/details?t=${encodeURIComponent(token)}`
+
+export const familyAddress = (school: string) => `${publicBase()}/family/${school}`
 
 const gone = () =>
   new Problem(410, 'This link no longer works. Ask the school office for a new link.')
@@ -156,7 +160,7 @@ export async function openLink(tx: Tx, school: string, input: unknown): Promise<
   }
 }
 
-async function opened(tx: Tx, c: CaseRow) {
+export async function opened(tx: Tx, c: CaseRow) {
   await tx.execute(sql`UPDATE campus.onboardings SET verified_link=link_version,opened=coalesce(opened,now()),
     code_hash=NULL,code_expires=NULL,code_attempts=0 WHERE id=${c.id}`)
   if (c.state === 'Invited')
@@ -408,6 +412,9 @@ export async function submitFamilyApplication(
   session: string,
   input: unknown,
 ) {
+  // The lead moves with its case. It is locked first, as it is when staff change it.
+  const who = readSession(school, session)
+  if (who) await tx.execute(sql`SELECT FROM campus.enquiries WHERE id=${who.id} FOR UPDATE`)
   const c = await sessionCase(tx, school, session, true)
   const s = familySubmitCommand.parse(input)
   if (!familyEditable(c.state)) throw new Problem(409, 'The form has already been sent.')
@@ -445,6 +452,9 @@ export async function submitFamilyApplication(
     c.id,
     `Family sent the form (round ${round}) and gave consent version ${settings.consentVersion}`,
   )
+  // A family that came from the reply to its enquiry has applied now. The school wins the lead later,
+  // when it approves the case.
+  if (c.origin === 'Enquiry') await leadApplied(tx, c.lead_id, 'application sent')
   return { ok: true }
 }
 

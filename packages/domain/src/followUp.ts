@@ -38,7 +38,14 @@ export async function mergeLeads(tx: Tx, c: Extract<Command, { action: 'merge' }
   if (Number(gone.deals) && Number(kept.deals))
     throw new Problem(409, 'Both leads have deals. Close one deal before merging.')
   await tx.execute(sql`SET CONSTRAINTS campus.media_call_fkey DEFERRED`)
-  for (const table of ['interactions', 'media', 'tasks', 'deals', 'visits'] as const)
+  for (const table of [
+    'interactions',
+    'media',
+    'tasks',
+    'deals',
+    'visits',
+    'enquiry_replies',
+  ] as const)
     await tx.execute(
       sql`UPDATE ${sql.identifier('campus')}.${sql.identifier(table)} SET lead=${keep} WHERE lead=${remove}`,
     )

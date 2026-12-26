@@ -258,6 +258,28 @@ export function toCommand(
         body: v('body'),
       }
       break
+    case 'answer': {
+      const answer = crm.answers.find((x) => x.id === key)
+      cmd = {
+        action: 'enquiryAnswer',
+        id: key ?? crypto.randomUUID(),
+        version: answer?.version ?? 0,
+        topic: v('topic'),
+        words: [
+          ...new Set(
+            v('words')
+              .split(',')
+              .map((w) => w.trim())
+              .filter(Boolean),
+          ),
+        ],
+        body: v('body'),
+        grades: f.getAll('grades').map(Number),
+        position:
+          answer?.position ?? Math.min(99, Math.max(0, ...crm.answers.map((x) => x.position)) + 1),
+      }
+      break
+    }
     case 'messaging':
       cmd = {
         action: kind,

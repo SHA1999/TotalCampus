@@ -15,6 +15,7 @@ import {
   openText,
   resetPassword,
   sealText,
+  signInName,
 } from '@campus/domain'
 import { sessionChoice } from '@campus/contracts'
 import { db, failure } from './session'
@@ -152,8 +153,7 @@ export async function familyCodeRight(
   }
 }
 // The name a family types to sign in. One Keycloak serves every school, so there it names the school.
-export const shownLogin = (school: string, login: string) =>
-  identityMode() === 'keycloak' ? keycloakUsername(school, login) : login
+export const shownLogin = signInName
 export async function givePassword(
   school: string,
   login: string,

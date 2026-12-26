@@ -461,6 +461,21 @@ export async function apiChecks(t, stack) {
     accounts[parent] = people[0].password
   })
 
+  await t.test('A printed slip gives a student a new password in Keycloak', async () => {
+    const { rows } = (await admin.call('students?q=Anaya%20Example')).data
+    const students = [rows[0].studentId]
+    const { slips } = await created(admin.call('erp/sign-in-slips', { students }))
+    const [mine] = slips[0].people
+    assert.deepEqual([slips[0].people.length, slips[0].keep], [1, ['Farah Example']])
+    assert.equal(mine.login, pupil.toUpperCase() + '@maple')
+    await signsIn(pupil + '@maple', mine.password)
+    const page = (request) =>
+      open('/public/family/maple/password', { request, who: mine.login, password: mine.password })
+    const done = await visitor(stack).familySignIn('maple', page)
+    assert.ok(done.location, JSON.stringify(done))
+    await signsIn(parent + '@maple', accounts[parent])
+  })
+
   await t.test('Families sign in on our page, with a password or a code', async () => {
     const page = (step, body) => (request) =>
       open('/public/family/maple' + step, { request, ...body })

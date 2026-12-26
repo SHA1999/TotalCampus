@@ -16,7 +16,7 @@ $$ SELECT ARRAY['Enquiry','Invitation','Reminder','Corrections','Payment','Payme
 
 -- One row per address, so nobody is thanked twice and two mail systems cannot keep answering each other.
 -- The sender is not a lead yet, so this cannot be a row of lead_messages.
-CREATE TABLE campus.enquiry_replies (
+CREATE TABLE campus.email_thanks (
   school_id text NOT NULL REFERENCES campus.schools,
   sender text NOT NULL CHECK(length(sender) BETWEEN 1 AND 200 AND sender=lower(sender)),
   sender_name text NOT NULL DEFAULT '' CHECK(length(sender_name)<=80),
@@ -33,16 +33,16 @@ CREATE TABLE campus.enquiry_replies (
   updated timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(school_id,sender)
 );
-CREATE INDEX queued_enquiry_replies ON campus.enquiry_replies(school_id,send_after) WHERE status='Queued';
-ALTER TABLE campus.enquiry_replies ENABLE ROW LEVEL SECURITY;
-ALTER TABLE campus.enquiry_replies FORCE ROW LEVEL SECURITY;
+CREATE INDEX queued_email_thanks ON campus.email_thanks(school_id,send_after) WHERE status='Queued';
+ALTER TABLE campus.email_thanks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE campus.email_thanks FORCE ROW LEVEL SECURITY;
 -- The same people who see mail from new senders.
-CREATE POLICY lead_staff ON campus.enquiry_replies TO campus_api
+CREATE POLICY lead_staff ON campus.email_thanks TO campus_api
  USING (school_id=campus.school_ctx() AND campus.has_role(ARRAY['Admin','CRM Admin','CRM Manager','Counsellor']))
  WITH CHECK (school_id=campus.school_ctx() AND campus.has_role(ARRAY['Admin','CRM Admin','CRM Manager','Counsellor']));
 GRANT SELECT,DELETE,INSERT(school_id,sender,sender_name,provider),
- UPDATE(status,detail,subject,body,external_id,attempts,send_after,updated) ON campus.enquiry_replies TO campus_api;
-CREATE TRIGGER wake_worker AFTER INSERT ON campus.enquiry_replies
+ UPDATE(status,detail,subject,body,external_id,attempts,send_after,updated) ON campus.email_thanks TO campus_api;
+CREATE TRIGGER wake_worker AFTER INSERT ON campus.email_thanks
  FOR EACH ROW EXECUTE FUNCTION campus.wake_worker('messages');
 
 -- As before, except that a message the automation member sends is not the first reply the staff owe a family.

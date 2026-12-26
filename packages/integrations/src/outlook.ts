@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { type Interaction } from '@campus/contracts'
 import { type Account, fetchFixed } from './http'
 import { automatic, returnedMail, wantsNoAnswer, type Fresh, type Mail } from './mail'
-import { type MailPage } from './page'
+import { type MailFile, type MailPage } from './page'
 
 // Microsoft 365 mail through Microsoft Graph, with a delegated refresh token for the school mailbox.
 export async function microsoft(c: Account) {
@@ -29,8 +29,26 @@ export async function sendOutlook(
   item: Interaction,
   c: Account,
   page?: MailPage,
+  files: MailFile[] = [],
   automatic = false,
 ) {
+  const attachments = [
+    ...(page?.images ?? []).map(({ name, png }) => ({
+      '@odata.type': '#microsoft.graph.fileAttachment',
+      name: name + '.png',
+      contentType: 'image/png',
+      contentId: name,
+      isInline: true,
+      contentBytes: png.toString('base64'),
+    })),
+    ...files.map(({ name, kind, bytes }) => ({
+      '@odata.type': '#microsoft.graph.fileAttachment',
+      name,
+      contentType: kind,
+      isInline: false,
+      contentBytes: bytes.toString('base64'),
+    })),
+  ]
   await fetchFixed(graph + '/sendMail', {
     method: 'POST',
     headers: { ...(await microsoft(c)), 'Content-Type': 'application/json' },
@@ -46,14 +64,7 @@ export async function sendOutlook(
           ? [{ name: 'X-Auto-Response-Suppress', value: 'All' }]
           : undefined,
         toRecipients: [{ emailAddress: { address: item.destination } }],
-        attachments: page?.images.map(({ name, png }) => ({
-          '@odata.type': '#microsoft.graph.fileAttachment',
-          name: name + '.png',
-          contentType: 'image/png',
-          contentId: name,
-          isInline: true,
-          contentBytes: png.toString('base64'),
-        })),
+        attachments: attachments.length ? attachments : undefined,
       },
       saveToSentItems: true,
     }),

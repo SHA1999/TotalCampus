@@ -23,6 +23,7 @@ export * from './lists'
 export * from './capture'
 export * from './leadImport'
 export * from './messaging'
+export * from './enquiries'
 export * from './workflow'
 export * from './onboarding'
 import { contactEmail, contactPhone, type CRM } from './crm'
@@ -97,6 +98,8 @@ export type Enquiry = Edit & {
   updated: string
   // The deal is won, and the admission case is making the student.
   won?: boolean
+  // An admission case is under way, whether or not the deal is won yet.
+  caseOpen?: boolean
   // Set when an ad or a tracked link brought the lead in.
   utmSource?: string
   utmMedium?: string

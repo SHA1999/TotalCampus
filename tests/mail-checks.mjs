@@ -569,7 +569,7 @@ export async function mailTests({
       assert.equal((await from('busy@example.test')).thanks.status, 'Queued')
       const now = () =>
         scoped(api, { school: 'maple', user: 'staff-maple' }, (tx) =>
-          tx.execute(sql`UPDATE campus.enquiry_replies SET send_after=now() WHERE status='Queued'`),
+          tx.execute(sql`UPDATE campus.email_thanks SET send_after=now() WHERE status='Queued'`),
         )
       await now()
       busy = false

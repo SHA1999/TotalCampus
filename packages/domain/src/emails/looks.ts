@@ -110,7 +110,9 @@ export const messageLooks: Record<MessageKind, Look> = {
     deep: true,
     rows: [
       ['For', 'students'],
-      ['Works until', 'until'],
+      ['Student ID', 'student_id'],
+      ['Your username', 'username'],
+      ['Link works until', 'until'],
     ],
     link: 'details_link',
     button: () => 'See your sign-in details',

@@ -16,7 +16,7 @@ import {
   type Source,
 } from '@campus/contracts'
 import { create, edit } from './admissions'
-import { winLead } from './onboarding/staff'
+import { winLead } from './leadCase'
 import { chooseParent } from './onboarding/matches'
 import { denied, invalid, member, missing, Problem } from './base'
 import { checkPublicBranch, publicBranches } from './branches'

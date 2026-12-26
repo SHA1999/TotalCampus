@@ -38,7 +38,7 @@ The review request goes once per mobile number. SMS and WhatsApp need the guardi
 Someone who writes to the school's Gmail or Outlook mailbox for the first time gets one email back: the enquiry arrived, and when the school will answer. The wording says two working days until the school changes it. A sentence and a button for the application form are added only while online applications are open and `TC_PUBLIC_URL` is set.
 
 - It goes only by email, from the mailbox they wrote to, so it needs **Email** among the school's channels. It does not count as the staff's first reply.
-- **Once per address.** `enquiry_replies` has one row per school and address, so a second email, a retry or a second worker sends nothing. The row is deleted after a year.
+- **Once per address.** `email_thanks` has one row per school and address, so a second email, a retry or a second worker sends nothing. The row is deleted after a year.
 - **Never answered:** newsletters, no-reply addresses, notices that an email came back, mail marked as automatic, answers and forwards (`Re:`, `Fwd:`), out-of-office notes, mail older than a day, dismissed senders, leads, and guardians of the school's students.
 - **No loops.** The email carries `Auto-Submitted: auto-replied` and `X-Auto-Response-Suppress: All`, which tell other systems not to answer it. Microsoft Graph lets a sender add only the second. A school sends at most 100 a day.
 - The sender's name is used only when it looks like a name, because anyone can write anything there. Otherwise the email says "Dear Parent".
@@ -90,7 +90,7 @@ Connectors can be entered in the app when the server runs in staff mode. `TC_LIV
 
 ## Data
 
-Migration 050 adds `message_settings` and `message_rules`, and turns the onboarding outbox into `lead_messages`, one row per channel tried. Links are filled in when a message is sent or shown, and are not stored. Rule and settings changes are in the audit log. Migration 091 adds `enquiry_replies`, apart from `lead_messages` because its receiver is not a lead yet.
+Migration 050 adds `message_settings` and `message_rules`, and turns the onboarding outbox into `lead_messages`, one row per channel tried. Links are filled in when a message is sent or shown, and are not stored. Rule and settings changes are in the audit log. Migration 091 adds `email_thanks`, apart from `lead_messages` because its receiver is not a lead yet.
 
 Rules live in `packages/domain/src/messaging.ts`, sending in `onboarding/delivery.ts`, and MSG91 in `packages/integrations/src/msg91.ts`. ERP alerts keep their own switches under [Notifications](notifications.md) and follow the same allowed channels, SMS service and limit.
 

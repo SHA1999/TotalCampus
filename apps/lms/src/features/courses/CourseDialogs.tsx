@@ -6,7 +6,7 @@ import { request, upload } from '@campus/api-client'
 import { day } from '@campus/workspace/lib/format'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
-import { makeCover } from '../library/cover'
+import { makeCover } from '../library/makeCover'
 import { QuizBuilder, useQuestions } from '../work/QuizBuilder'
 import { classRange } from './labels'
 

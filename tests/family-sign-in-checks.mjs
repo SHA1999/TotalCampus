@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
-const made = /^([abcdefghjkmnpqrstuvwxyz2-9]{4}-){2}[abcdefghjkmnpqrstuvwxyz2-9]{4}$/
+const made = /^([A-Z][a-z]{2,6}-){2}[1-9]\d{3}-[A-Z][a-z]{2,6}$/
 
 // Ready-made passwords, sign-in by mobile number or email, and what became of the welcome message.
 // Runs after the family checks, which leave a parent with two children in each school.
@@ -198,6 +198,14 @@ export async function familySignInTests({
       await ok(signIn(school, email, own))
       await fails(401, signIn(school, email, ready.password))
       people[school].password = own
+      // A parent resets the password of a child too: the code for the Student ID goes to the parent.
+      const child = { who: 'kinolder' }
+      const { preview: childs } = await ok(recover(child))
+      const { password: fresh } = await ok(
+        recover({ ...child, code: childs.match(/^\d{6}/)[0] }, '/finish'),
+      )
+      await ok(signIn(school, 'kinolder', fresh))
+      await ok(signIn(school, email, own))
       const { entries } = await ok(call('auth/audit?person=' + login, admin))
       assert.ok(entries.some((e) => e.action === 'Password reset with a code'))
       assert.ok(!JSON.stringify(entries).includes(own))
@@ -273,6 +281,138 @@ export async function familySignInTests({
     )
     await fails(409, call('erp/sign-ins', admin, { login: 'kintwin' }), /member of staff/)
     await fails(403, call('erp/sign-ins', parent, { login: people.maple.login }))
+  })
+
+  await t.test('Slips for a section give each family its own passwords, once', async () => {
+    for (const { school, admin, parent } of Object.values(people)) {
+      const year = (await ok(call('workspace', admin))).sections.find((s) => s.name === 'KIN').year
+      const [branch] = (await ok(call('school/branches', admin))).filter((x) => x.active)
+      const branches = (await ok(call('school/branches', admin))).filter((x) => x.active).length
+      const section = randomUUID()
+      const room = { id: section, year, grade: 9, name: 'SLIP', capacity: 10, branchId: branch.id }
+      await ok(call('erp/sections', admin, room))
+      // Twins and a classmate from a file. None of them has a sign-in, and only the twins' mother is checked.
+      const kids = []
+      for (const [i, name] of ['Isha Pillai', 'Ivan Pillai', 'Omar Sheikh'].entries()) {
+        const row = {
+          student: name,
+          birthDate: `${year - 14}-06-15`,
+          grade: 'Class 9',
+          guardian: i < 2 ? 'Rekha Pillai' : 'Sara Sheikh',
+          relationship: 'Mother',
+          phone: i < 2 ? '9744400061' : '9744400062',
+          email: i < 2 ? '' : 'sara@example.test',
+          ...(branches > 1 && { branch: branch.name }),
+        }
+        const file = { kind: 'students', rows: [row], commit: true, requestId: randomUUID() }
+        await ok(call('imports', admin, file))
+        const { rows } = await ok(call('students?q=' + encodeURIComponent(name), admin))
+        const { id, studentId } = rows[0]
+        const place = { sectionId: section, roll: i + 1, version: 0 }
+        await ok(call(`students/${id}/placement`, admin, place))
+        kids.push({ id: studentId, name })
+      }
+      const [isha, ivan, omar] = kids
+      const record = async (child) => ok(call('erp/students/' + child.id, admin))
+      const { guardians } = await record(isha)
+      const rekha = guardians[0]
+      const verify = (child, g) =>
+        ok(
+          send(admin, child, {
+            action: 'relationship',
+            guardianId: g.id,
+            relationship: 'Mother',
+            linkVersion: g.linkVersion,
+            status: 'Verified',
+          }),
+        )
+      await verify(isha, rekha)
+      const his = await record(ivan)
+      if (!his.guardians.some((g) => g.id === rekha.id))
+        await ok(
+          send(admin, ivan, { action: 'link', guardianId: rekha.id, relationship: 'Mother' }),
+        )
+      await verify(
+        ivan,
+        (await record(ivan)).guardians.find((g) => g.id === rekha.id),
+      )
+
+      const list = () => ok(call('erp/sign-in-slips?section=' + section, admin))
+      const print = (body, token = admin) => call('erp/sign-in-slips', token, body)
+      const first = await list()
+      assert.deepEqual(
+        first.students.map((s) => [s.name, s.roll, s.state, s.email, s.guardian]),
+        [
+          ['Isha Pillai', 1, 'Not printed', false, true],
+          ['Ivan Pillai', 2, 'Not printed', false, true],
+          ['Omar Sheikh', 3, 'Not printed', false, false],
+        ],
+      )
+      const students = kids.map((k) => k.id)
+      await fails(403, call('erp/sign-in-slips?section=' + section, parent))
+      await fails(403, print({ students }, parent))
+      await fails(401, print({ students }, null))
+      await fails(404, print({ students }, people[other(school)].admin))
+      await fails(400, print({ students: [] }))
+
+      const paper = await ok(print({ students, run: first.run }))
+      assert.match(paper.address, new RegExp(`/family/${school}$`))
+      const [a, b, c] = paper.slips
+      // One password for a mother of two. An unchecked guardian gets none.
+      assert.deepEqual(
+        a.people.map((p) => [p.role, p.name]),
+        [
+          ['Parent', 'Rekha Pillai'],
+          ['Student', 'Isha Pillai'],
+        ],
+      )
+      assert.equal(a.people[0].login, '9744400061')
+      assert.deepEqual([b.people.length, b.keep], [1, ['Rekha Pillai']])
+      assert.deepEqual([c.people.length, c.keep], [1, []])
+      const mother = a.people[0].password
+      const all = paper.slips.flatMap((s) => s.people)
+      assert.equal(new Set(all.map((p) => p.password)).size, 4)
+      for (const p of all) {
+        assert.match(p.password, made)
+        if (p.role === 'Student') assert.match(p.login, /^[A-Z][A-Z0-9]*-\d{4}-\d{4,}$/)
+      }
+      assert.deepEqual(
+        (await list()).students.map((s) => s.state),
+        ['Slip printed', 'Slip printed', 'Slip printed'],
+      )
+      assert.equal((await record(isha)).signIn.state, 'Slip printed')
+      const { rows } = await scoped(api, { school, user: 'automation' }, (tx) =>
+        tx.execute(sql`SELECT row_to_json(a)::text AS body FROM campus.account_activations a
+          UNION ALL SELECT row_to_json(m)::text FROM campus.lead_messages m`),
+      )
+      for (const { password } of all) assert.ok(rows.every((r) => !r.body.includes(password)))
+      // Nothing is sent for a sign-in that came on paper.
+      await settle()
+      assert.equal((await record(isha)).signIn.state, 'Slip printed')
+
+      // A second slip for a lost one replaces the student's and an unused parent's password.
+      const second = (await ok(print({ students: [isha.id], run: (await list()).run }))).slips[0]
+      assert.equal(second.people.length, 2)
+      await fails(401, signIn(school, '9744400061', mother))
+      await ok(signIn(school, '9744400061', second.people[0].password))
+      await ok(signIn(school, second.people[1].login.toLowerCase(), second.people[1].password))
+      // A parent who has signed in keeps the password.
+      const third = (await ok(print({ students: [isha.id] }))).slips[0]
+      assert.deepEqual([third.people.length, third.keep], [1, ['Rekha Pillai']])
+      await ok(signIn(school, '9744400061', second.people[0].password))
+      // The office can still give one person a new one.
+      const login = (await record(isha)).guardians.find((g) => g.id === rekha.id).login
+      const alone = (await ok(print({ students: [isha.id], only: login }))).slips[0]
+      assert.deepEqual(
+        alone.people.map((p) => p.name),
+        ['Rekha Pillai'],
+      )
+      await fails(401, signIn(school, '9744400061', second.people[0].password))
+      await ok(signIn(school, '9744400061', alone.people[0].password))
+      await fails(404, print({ students: [omar.id], only: login }))
+      const { entries } = await ok(call('auth/audit', admin))
+      assert.ok(entries.some((e) => e.action === 'Sign-in slip printed' && e.subject === login))
+    }
   })
 
   await t.test('The office follows the sign-in details of every family', async () => {

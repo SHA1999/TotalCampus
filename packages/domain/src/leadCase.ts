@@ -18,11 +18,26 @@ export async function refuseOpenCase(tx: Tx, lead: string) {
 }
 
 // A won lead has applied. It leaves New at once, and becomes Admitted when the case makes the student.
-export async function leadWon(tx: Tx, lead: string) {
+export const leadWon = (tx: Tx, lead: string) => leadApplied(tx, lead, 'deal won')
+export async function leadApplied(tx: Tx, lead: string, why: string) {
   const moved =
     await tx.execute(sql`UPDATE campus.enquiries SET stage='Applied',version=version+1,updated=now()
       WHERE id=${lead} AND stage IN ('New','Contacted','Visit scheduled') AND grade IS NOT NULL`)
-  if (moved.rowCount) await event(tx, lead, 'Stage changed to Applied · deal won')
+  if (moved.rowCount) await event(tx, lead, 'Stage changed to Applied · ' + why)
+}
+// Win: the lead's deal moves to Won, or one is made, so Deals and the case agree.
+// The Won trigger raises lead.won, which opens the admission case.
+export async function winLead(tx: Tx, lead: string) {
+  await tx.execute(sql`SELECT FROM campus.enquiries WHERE id=${lead} FOR UPDATE`)
+  const moved =
+    await tx.execute(sql`UPDATE campus.deals SET stage='Won',probability=100,reason='',revision=revision+1
+    WHERE lead=${lead} AND stage<>'Won'`)
+  if (!moved.rowCount)
+    await tx.execute(sql`INSERT INTO campus.deals(school_id,lead,title,amount,stage,probability,due,reason)
+      SELECT campus.school_ctx(),${lead},'Admission',0,'Won',100,(now() AT TIME ZONE 'Asia/Kolkata')::date,''
+      WHERE NOT EXISTS(SELECT FROM campus.deals WHERE lead=${lead})`)
+  await event(tx, lead, 'Deal · Won')
+  await leadWon(tx, lead)
 }
 // While its case is open, the stage of a lead follows the case.
 const early = ['New', 'Contacted', 'Visit scheduled']

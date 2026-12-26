@@ -25,10 +25,10 @@ export async function thankSender(tx: Tx, provider: MailProvider, m: Mail) {
   // A mailbox that was just connected also brings older mail.
   if (Date.parse(m.received) < Date.now() - 86_400_000 || !(await on(tx))) return
   // Families of the school's own students know the school already.
-  await tx.execute(sql`INSERT INTO campus.enquiry_replies(school_id,sender,sender_name,provider)
+  await tx.execute(sql`INSERT INTO campus.email_thanks(school_id,sender,sender_name,provider)
     SELECT campus.school_ctx(),${m.from},${m.name.slice(0, 80)},${provider}
     WHERE NOT EXISTS(SELECT FROM campus.guardians WHERE lower(email)=${m.from})
-      AND (SELECT count(*) FROM campus.enquiry_replies WHERE created>now()-interval '1 day')<${mostPerDay}
+      AND (SELECT count(*) FROM campus.email_thanks WHERE created>now()-interval '1 day')<${mostPerDay}
     ON CONFLICT DO NOTHING`)
 }
 
@@ -50,13 +50,13 @@ export const applySentence = (link: string) =>
 
 async function claim(tx: Tx, school: string) {
   if (!(await on(tx))) {
-    await tx.execute(sql`UPDATE campus.enquiry_replies SET status='Cancelled',updated=now(),
+    await tx.execute(sql`UPDATE campus.email_thanks SET status='Cancelled',updated=now(),
       detail='The thank-you email was turned off.' WHERE status='Queued'`)
     return
   }
   const [r] = (
-    await tx.execute(sql`UPDATE campus.enquiry_replies SET status='Sending',attempts=attempts+1,updated=now() WHERE sender=(
-      SELECT sender FROM campus.enquiry_replies WHERE status='Queued' AND send_after<=now()
+    await tx.execute(sql`UPDATE campus.email_thanks SET status='Sending',attempts=attempts+1,updated=now() WHERE sender=(
+      SELECT sender FROM campus.email_thanks WHERE status='Queued' AND send_after<=now()
       ORDER BY created LIMIT 1 FOR UPDATE SKIP LOCKED)
       RETURNING sender,sender_name,provider,attempts`)
   ).rows
@@ -79,7 +79,7 @@ async function claim(tx: Tx, school: string) {
   const subject = fillMessage(rule.subject, facts)
   const body = fillMessage(rule.body, facts)
   await tx.execute(
-    sql`UPDATE campus.enquiry_replies SET subject=${subject.slice(0, 160)},body=${body.slice(0, 2000)} WHERE sender=${sender}`,
+    sql`UPDATE campus.email_thanks SET subject=${subject.slice(0, 160)},body=${body.slice(0, 2000)} WHERE sender=${sender}`,
   )
   const page = await design(async () =>
     designedEmail(brand, messageLooks.Enquiry, { subject, body }, facts),
@@ -91,7 +91,7 @@ async function claim(tx: Tx, school: string) {
 export const showThanks = (tx: Tx, sender: string, lead: string) =>
   tx.execute(sql`INSERT INTO campus.interactions(school_id,lead,actor,channel,direction,provider,destination,external_id,subject,body,status,detail,created)
     SELECT school_id,${lead}::uuid,${automationLogin},'Email','Outbound',provider,sender,external_id,subject,body,status,detail,updated
-    FROM campus.enquiry_replies WHERE sender=${sender} AND external_id IS NOT NULL AND status IN ('Sent','Failed')
+    FROM campus.email_thanks WHERE sender=${sender} AND external_id IS NOT NULL AND status IN ('Sent','Failed')
     ON CONFLICT DO NOTHING`)
 
 export async function sendThanks(api: DB, school: string, batch = 5) {
@@ -132,7 +132,7 @@ export async function sendThanks(api: DB, school: string, batch = 5) {
       }
     if (status === 'Review') detail = 'It may not have been sent. Check the mailbox.'
     await asStaff(api, automation(school), async (tx) => {
-      await tx.execute(sql`UPDATE campus.enquiry_replies SET status=${status},detail=${detail.slice(0, 200)},
+      await tx.execute(sql`UPDATE campus.email_thanks SET status=${status},detail=${detail.slice(0, 200)},
         external_id=${external},updated=now(),
         send_after=CASE WHEN ${status}='Queued' THEN now()+make_interval(mins=>power(2,attempts-1)::int) ELSE send_after END
         WHERE sender=${next.sender}`)

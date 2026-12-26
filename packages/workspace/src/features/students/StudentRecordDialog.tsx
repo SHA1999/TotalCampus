@@ -27,6 +27,7 @@ type View =
 
 function GuardianCard({
   guardian,
+  student,
   busy,
   edit,
   editRelationship,
@@ -36,6 +37,7 @@ function GuardianCard({
   invite,
 }: {
   guardian: GuardianRecord
+  student: string
   busy: boolean
   edit: () => void
   editRelationship: () => void
@@ -77,7 +79,9 @@ function GuardianCard({
       <small className="record-link-count">
         Linked to {guardian.studentCount} {guardian.studentCount === 1 ? 'student' : 'students'}
       </small>
-      {guardian.signIn && <SignInDetails signIn={guardian.signIn} busy={busy} send={invite} />}
+      {guardian.signIn && (
+        <SignInDetails student={student} signIn={guardian.signIn} busy={busy} send={invite} />
+      )}
       <div className="record-card-actions">
         <Button variant="secondary" disabled={busy} onClick={edit}>
           Edit guardian
@@ -359,6 +363,7 @@ export function StudentRecordDialog({
                     {record.signIn && (
                       <SignInDetails
                         signIn={record.signIn}
+                        student={record.id}
                         busy={saving}
                         send={() =>
                           void save(
@@ -432,6 +437,7 @@ export function StudentRecordDialog({
                           <GuardianCard
                             key={g.id}
                             guardian={g}
+                            student={record.id}
                             busy={saving}
                             edit={() => open({ kind: 'guardian', id: g.id })}
                             editRelationship={() => open({ kind: 'relationship', id: g.id })}

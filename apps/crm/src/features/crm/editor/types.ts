@@ -20,6 +20,7 @@ export type Modal = {
     | 'visit'
     | 'field'
     | 'template'
+    | 'answer'
     | 'staff'
     | 'preference'
     | 'messaging'
@@ -28,5 +29,7 @@ export type Modal = {
   lead?: string
   // Several leads, for reassigning a selection.
   leads?: string[]
+  // The topic of a new answer.
+  topic?: string
 }
 export type Send = (cmd: Command, msg?: string | ((result: unknown) => string)) => Promise<boolean>

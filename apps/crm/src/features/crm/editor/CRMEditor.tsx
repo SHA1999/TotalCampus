@@ -13,6 +13,7 @@ import { MessagingFields } from './MessagingFields'
 import { MessageEditor } from './MessageEditor'
 import { BulkFields } from './BulkFields'
 import { GrowthFields } from './GrowthFields'
+import { AnswerFields } from './AnswerFields'
 
 const titles = {
   contact: 'contact',
@@ -33,13 +34,14 @@ const titles = {
   visit: 'visit',
   field: 'custom field',
   template: 'template',
+  answer: 'answer',
   staff: 'team member',
   preference: 'connector',
   messaging: 'channels and SMS',
   messageRule: 'message',
 }
 // Editors with more than a screen of fields at the usual width.
-const long = ['contact', 'rule', 'stageTask', 'sequence', 'staff', 'messaging']
+const long = ['contact', 'answer', 'rule', 'stageTask', 'sequence', 'staff', 'messaging']
 
 export function CRMEditor({
   data,
@@ -98,6 +100,7 @@ export function CRMEditor({
             <MessagingFields model={model} />
             <BulkFields model={model} />
             <GrowthFields model={model} />
+            <AnswerFields model={model} />
           </div>
         )}
         {error && <div role="alert">{error}</div>}

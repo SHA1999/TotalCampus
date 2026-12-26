@@ -111,7 +111,7 @@ async function bounced(tx: Tx, provider: MailProvider, m: Mail) {
         AND status='Sent' AND lower(destination)=ANY(${people}) AND ${which}
       ORDER BY created DESC LIMIT 1) RETURNING lead`)
   ).rows
-  await tx.execute(sql`UPDATE campus.enquiry_replies SET status='Failed',detail=${reason},updated=now()
+  await tx.execute(sql`UPDATE campus.email_thanks SET status='Failed',detail=${reason},updated=now()
     WHERE status='Sent' AND sender=ANY(${people}) AND ${m.thread ? which : sql`subject=${subject}`}`)
   if (sent) return event(tx, String(sent.lead), provider + ' · not delivered')
   const [auto] = m.thread
@@ -166,9 +166,7 @@ export async function checkMailbox(run: Run, provider: MailProvider, c: Account)
         sql`DELETE FROM campus.unknown_mail WHERE status<>'Dismissed' AND created<now()-interval '30 days'`,
       )
       // Someone who writes again after a year is thanked again.
-      await tx.execute(
-        sql`DELETE FROM campus.enquiry_replies WHERE created<now()-interval '1 year'`,
-      )
+      await tx.execute(sql`DELETE FROM campus.email_thanks WHERE created<now()-interval '1 year'`)
       await noteCheck(tx, provider, '')
       return { imported, waiting, checked: mail.length }
     })
@@ -224,7 +222,7 @@ export async function unknownMail(tx: Tx): Promise<UnknownMail> {
       (SELECT coalesce(json_agg(json_build_object('id',e.id,'student',e.student) ORDER BY e.student,e.id),'[]')
         FROM campus.contacts c JOIN campus.enquiries e ON (e.school_id,e.id)=(c.school_id,c.lead)
         WHERE lower(c.email)=u.sender) AS leads,
-      (SELECT json_build_object('status',r.status,'detail',r.detail) FROM campus.enquiry_replies r
+      (SELECT json_build_object('status',r.status,'detail',r.detail) FROM campus.email_thanks r
         WHERE r.sender=u.sender AND r.status<>'Cancelled') AS thanks
       FROM campus.unknown_mail u WHERE status='New' ORDER BY received DESC,u.id LIMIT 200`)
   const checks = (
