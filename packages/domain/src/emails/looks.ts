@@ -104,7 +104,7 @@ export const messageLooks: Record<MessageKind, Look> = {
       ['For', 'students'],
       ['Student ID', 'student_id'],
       ['Your username', 'username'],
-      ['Works until', 'until'],
+      ['Link works until', 'until'],
     ],
     link: 'details_link',
     button: () => 'See your sign-in details',

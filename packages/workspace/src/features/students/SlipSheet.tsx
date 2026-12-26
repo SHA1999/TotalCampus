@@ -51,7 +51,10 @@ export function SlipSheet({ slips: s, done }: { slips: Slips; done: () => void }
               ))}
             </div>
             {slip.keep.length > 0 && (
-              <p>{slip.keep.join(' and ')}: keep the sign-in you already have.</p>
+              <p>
+                {slip.keep.join(' and ')}: keep the sign-in you already have. It can be on another
+                child’s slip.
+              </p>
             )}
             <small>
               Type the password with its capital letters and dashes. It works at once and you do not
