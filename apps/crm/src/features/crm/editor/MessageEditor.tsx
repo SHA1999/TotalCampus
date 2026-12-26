@@ -15,7 +15,7 @@ const steps = ['First choice', 'Second choice', 'Third choice']
 // One automatic message: its wording and channels, beside what the family gets.
 export function MessageEditor({ model, rule }: { model: EditorModel; rule: MessageRule }) {
   const { settings } = model.crm.messaging
-  const { needs } = messageCatalogue[rule.kind]
+  const { needs, only } = messageCatalogue[rule.kind]
   const [subject, setSubject] = useState(rule.subject)
   const [body, setBody] = useState(rule.body)
   const [own, setOwn] = useState(rule.channels.length ? 'own' : 'school')
@@ -40,8 +40,8 @@ export function MessageEditor({ model, rule }: { model: EditorModel; rule: Messa
       field.setSelectionRange(from + text.length, from + text.length)
     })
   }
-  const whatsapp = settings.channels.includes('WhatsApp')
-  const msg91 = settings.channels.includes('SMS') && settings.smsProvider === 'MSG91'
+  const whatsapp = !only && settings.channels.includes('WhatsApp')
+  const msg91 = !only && settings.channels.includes('SMS') && settings.smsProvider === 'MSG91'
   return (
     <div className="grid dialog-panes message-panes">
       <div className="dialog-main">
@@ -105,22 +105,31 @@ export function MessageEditor({ model, rule }: { model: EditorModel; rule: Messa
             ))}
           </div>
         </div>
-        <label className="full">
-          Send by
-          <Select
-            label="Send by"
-            value={own}
-            onChange={setOwn}
-            options={[
-              {
-                value: 'school',
-                label: `The school’s channels (${settings.channels.join(', then ') || 'none on'})`,
-              },
-              { value: 'own', label: 'Channels chosen for this message' },
-            ]}
-          />
-        </label>
-        {own === 'own' &&
+        {only ? (
+          <small className="full muted">
+            Goes by {only}, once to each address. Newsletters, automatic emails and people whose
+            address is already on a lead do not get it. The application form link is added only
+            while online applications are open.
+          </small>
+        ) : (
+          <label className="full">
+            Send by
+            <Select
+              label="Send by"
+              value={own}
+              onChange={setOwn}
+              options={[
+                {
+                  value: 'school',
+                  label: `The school’s channels (${settings.channels.join(', then ') || 'none on'})`,
+                },
+                { value: 'own', label: 'Channels chosen for this message' },
+              ]}
+            />
+          </label>
+        )}
+        {!only &&
+          own === 'own' &&
           steps.map((label, i) => (
             <label key={label}>
               {label}

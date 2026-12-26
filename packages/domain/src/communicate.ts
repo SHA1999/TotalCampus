@@ -1,5 +1,5 @@
 import { sql, type Tx } from '@campus/database'
-import { type Provider, type Command } from '@campus/contracts'
+import { automationLogin, type Provider, type Command } from '@campus/contracts'
 import { event, missing, invalid, Problem } from './base'
 import { saveFile, sampleAudio } from './media'
 import { staffOnly, account } from './accounts'
@@ -129,8 +129,8 @@ export async function markReplied(tx: Tx, lead: string) {
   await event(tx, lead, 'First reply marked as sent')
   return { ok: true }
 }
+// Nothing the automation member does is the first reply that staff owe a family.
 export async function markResponse(tx: Tx, lead: string) {
-  await tx.execute(
-    sql`UPDATE campus.contacts SET responded=coalesce(responded,now()) WHERE lead=${lead}`,
-  )
+  await tx.execute(sql`UPDATE campus.contacts SET responded=coalesce(responded,now())
+    WHERE lead=${lead} AND campus.user_ctx()<>${automationLogin}`)
 }

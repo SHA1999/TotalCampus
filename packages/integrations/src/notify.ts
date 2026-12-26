@@ -17,6 +17,8 @@ export type Outgoing = {
   values?: Record<string, string>
   // The designed version of an email.
   page?: MailPage
+  // An answer that no person wrote.
+  automatic?: true
 }
 export type MessageProvider = 'Gmail' | 'Outlook' | 'WhatsApp' | 'MSG91' | 'Twilio'
 
@@ -46,9 +48,9 @@ export async function sendNotification(item: Outgoing, provider: MessageProvider
   } as unknown as Interaction
   switch (provider) {
     case 'Gmail':
-      return sendGmail(shaped, c, item.page)
+      return sendGmail(shaped, c, item.page, item.automatic)
     case 'Outlook':
-      return sendOutlook(shaped, c, item.page)
+      return sendOutlook(shaped, c, item.page, item.automatic)
     case 'MSG91':
       return sendMsg91(item.destination, item.template ?? '', item.values ?? {}, c)
     case 'Twilio':

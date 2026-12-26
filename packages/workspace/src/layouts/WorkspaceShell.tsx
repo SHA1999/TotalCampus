@@ -24,6 +24,7 @@ import { WorkspaceContext } from './workspace'
 import { Logo } from './Logo'
 import { Sidebar } from './Sidebar'
 import { usePreload } from './usePreload'
+import { useFollow } from '../lib/useFollow'
 import { AccountCard, OwnAvatar } from '../features/photos/Photos'
 import dynamic from 'next/dynamic'
 import { LoadingPanel, SavingBar } from './Loading'
@@ -73,6 +74,26 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   const [leaving, setLeaving] = useState<Page>()
   const pending = leaving ?? (navigating ? destination : undefined)
   usePreload(app, section, data?.permissions)
+  // New mail arrives while the CRM is open, so its count is looked up every minute.
+  const mail = app === 'CRM' && data?.permissions.crmRead
+  useFollow(
+    false,
+    async () => {
+      const step = sequence.current
+      const now = await request<{ emails: number; newSenders: number }>('crm/unread', token)
+      if (sequence.current !== step) return
+      setData((d) =>
+        d && (d.waiting.emails !== now.emails || d.crm.newSenders !== now.newSenders)
+          ? {
+              ...d,
+              waiting: { ...d.waiting, emails: now.emails },
+              crm: { ...d.crm, newSenders: now.newSenders },
+            }
+          : d,
+      )
+    },
+    mail ? 60_000 : undefined,
+  )
   function open(page: Page, lead?: string) {
     setInboxLead(lead)
     setDrawer(false)

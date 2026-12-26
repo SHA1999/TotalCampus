@@ -11,6 +11,8 @@ export type Mail = {
   thread?: string
   // Set when this is the notice that an email of ours came back.
   returned?: Returned
+  // The school's own mail, or mail from a system that says it wants no answer.
+  unanswerable?: true
 }
 export type Returned = { to: string[]; subject: string; reason: string }
 // Given message IDs, answers with the ones the school has not stored yet, in the same order.
@@ -24,6 +26,10 @@ export const automatic = (from: string, header: (name: string) => string) =>
   /^([^@]*[-_.+])?(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|newsletter|notifications?)\b/i.test(
     from,
   )
+
+export const wantsNoAnswer = (header: (name: string) => string) =>
+  /auto|bulk/i.test(header('precedence')) ||
+  ['x-autoreply', 'x-autorespond', 'x-auto-response-suppress'].some((name) => header(name))
 
 const addresses = (text: string) => [
   ...new Set((text.match(/[\w.+'-]+@[\w-]+(\.[\w-]+)+/g) ?? []).map((a) => a.toLowerCase())),

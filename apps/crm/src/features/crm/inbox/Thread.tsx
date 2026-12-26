@@ -5,7 +5,7 @@ import { Button, useConfirmation } from '@campus/ui'
 import { EditablePhoto } from '@campus/workspace/features/photos/Photos'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
-import { stamp, operator, firstReply, replyLate } from '../format'
+import { stamp, operator, firstReply, replyLate, isNewEmail } from '../format'
 import { Props } from './types'
 import { FileItem } from './FileItem'
 import { Recording } from './Recording'
@@ -21,7 +21,7 @@ export function Thread({
   initial,
 }: { lead: string; initial?: 'Call' } & Props) {
   const { crm } = data
-  const { open } = useWorkspace()
+  const { open, refresh } = useWorkspace()
   const { ask, confirmation } = useConfirmation()
   const e = data.enquiries.find((x) => x.id === lead)!
   const person = crm.contacts.find((c) => c.lead === lead)!
@@ -46,6 +46,28 @@ export function Thread({
     if (el) el.scrollTop = activity ? 0 : el.scrollHeight
   }, [history.length, activity])
   const editable = crm.role !== 'Viewer'
+  // An email counts as opened once the conversation has been on the screen of someone who can answer it.
+  const unopened = history
+    .filter(isNewEmail)
+    .map((i) => i.id)
+    .join()
+  useEffect(() => {
+    const el = bottom.current
+    if (!el || !unopened || !editable || activity) return
+    const watch = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        watch.disconnect()
+        void request('crm', token, { action: 'seen', lead })
+          .then(refresh)
+          .catch(() => undefined)
+      },
+      { threshold: 0.3 },
+    )
+    watch.observe(el)
+    return () => watch.disconnect()
+    // refresh is new on every render.
+  }, [unopened, editable, activity, lead, token])
   const waiting = !!firstReply(person, e.stage) && !person.responded
   async function markReplied() {
     if (

@@ -8,6 +8,7 @@ import { account, askProvider } from './accounts'
 import { event, missing, Problem } from './base'
 import { receive } from './delivery'
 import { reportDelivery } from './messaging'
+import { showThanks, thankSender } from './thanks'
 
 type MailProvider = 'Gmail' | 'Outlook'
 type Run = <T>(op: (tx: Tx) => Promise<T>) => Promise<T>
@@ -45,18 +46,21 @@ async function keep(tx: Tx, provider: MailProvider, m: Mail, known: boolean) {
     await tx.execute(sql`INSERT INTO campus.unknown_mail(school_id,provider,external_id,sender,sender_name,subject,body,received,status)
       VALUES(campus.school_ctx(),${provider},${m.id},${m.from},${text(m.name, 80)},${text(m.subject, 200)},
         ${text(m.body, 4000)},${m.received},${status}) ON CONFLICT DO NOTHING`)
-  return status === 'New' && !!done.rowCount
+  const stored = status === 'New' && !!done.rowCount
+  if (stored && !known) await thankSender(tx, provider, m)
+  return stored
 }
 
 // Moves a sender's waiting mail into the conversation of their lead.
 async function attach(tx: Tx, sender: string, lead: string, only: string | null = null) {
   const { rows } = await tx.execute(sql`UPDATE campus.unknown_mail SET status='Added',lead=${lead},
     decided_by=campus.user_ctx() WHERE sender=${sender} AND status='New'
-    AND (${only}::uuid IS NULL OR id=${only}::uuid) RETURNING provider,external_id,subject,body,received`)
+    AND (${only}::uuid IS NULL OR id=${only}::uuid) RETURNING provider,external_id,subject,body,received,seen`)
   for (const m of rows)
-    await tx.execute(sql`INSERT INTO campus.interactions(school_id,lead,actor,channel,direction,provider,destination,external_id,subject,body,status,created)
+    await tx.execute(sql`INSERT INTO campus.interactions(school_id,lead,actor,channel,direction,provider,destination,external_id,subject,body,status,created,seen)
       VALUES(campus.school_ctx(),${lead},campus.user_ctx(),'Email','Inbound',${m.provider},${sender},${m.external_id},
-        ${m.subject},${m.body},'Received',${m.received}) ON CONFLICT DO NOTHING`)
+        ${m.subject},${m.body},'Received',${m.received},${m.seen}) ON CONFLICT DO NOTHING`)
+  if (rows.length) await showThanks(tx, sender, lead)
   return rows.length
 }
 
@@ -107,6 +111,8 @@ async function bounced(tx: Tx, provider: MailProvider, m: Mail) {
         AND status='Sent' AND lower(destination)=ANY(${people}) AND ${which}
       ORDER BY created DESC LIMIT 1) RETURNING lead`)
   ).rows
+  await tx.execute(sql`UPDATE campus.enquiry_replies SET status='Failed',detail=${reason},updated=now()
+    WHERE status='Sent' AND sender=ANY(${people}) AND ${m.thread ? which : sql`subject=${subject}`}`)
   if (sent) return event(tx, String(sent.lead), provider + ' · not delivered')
   const [auto] = m.thread
     ? [{ id: m.thread }]
@@ -159,6 +165,10 @@ export async function checkMailbox(run: Run, provider: MailProvider, c: Account)
       await tx.execute(
         sql`DELETE FROM campus.unknown_mail WHERE status<>'Dismissed' AND created<now()-interval '30 days'`,
       )
+      // Someone who writes again after a year is thanked again.
+      await tx.execute(
+        sql`DELETE FROM campus.enquiry_replies WHERE created<now()-interval '1 year'`,
+      )
       await noteCheck(tx, provider, '')
       return { imported, waiting, checked: mail.length }
     })
@@ -210,10 +220,12 @@ export async function checkMailboxes(db: DB, api: DB, now = Date.now()) {
 
 export async function unknownMail(tx: Tx): Promise<UnknownMail> {
   const { rows } =
-    await tx.execute(sql`SELECT u.id,provider,sender,sender_name AS name,subject,body,received,
+    await tx.execute(sql`SELECT u.id,provider,sender,sender_name AS name,subject,body,received,seen IS NOT NULL AS seen,
       (SELECT coalesce(json_agg(json_build_object('id',e.id,'student',e.student) ORDER BY e.student,e.id),'[]')
         FROM campus.contacts c JOIN campus.enquiries e ON (e.school_id,e.id)=(c.school_id,c.lead)
-        WHERE lower(c.email)=u.sender) AS leads
+        WHERE lower(c.email)=u.sender) AS leads,
+      (SELECT json_build_object('status',r.status,'detail',r.detail) FROM campus.enquiry_replies r
+        WHERE r.sender=u.sender AND r.status<>'Cancelled') AS thanks
       FROM campus.unknown_mail u WHERE status='New' ORDER BY received DESC,u.id LIMIT 200`)
   const checks = (
     await tx.execute(sql`SELECT provider,checked,problem FROM campus.mail_checks ORDER BY provider`)
@@ -230,6 +242,17 @@ export const unknownMailCount = async (tx: Tx) =>
     (await tx.execute(sql`SELECT count(*) AS n FROM campus.unknown_mail WHERE status='New'`))
       .rows[0].n,
   )
+
+// An email is new until somebody who can answer it has had it on their screen.
+export async function markSeen(tx: Tx, c: Extract<Command, { action: 'seen' }>) {
+  if (c.lead)
+    await tx.execute(sql`UPDATE campus.interactions SET seen=now() WHERE lead=${c.lead} AND seen IS NULL
+      AND channel='Email' AND direction='Inbound'`)
+  if (c.mail?.length)
+    await tx.execute(sql`UPDATE campus.unknown_mail SET seen=now() WHERE seen IS NULL
+      AND id=ANY(${sql.param(c.mail)}::uuid[])`)
+  return { ok: true }
+}
 
 export async function decideMail(
   tx: Tx,

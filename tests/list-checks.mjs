@@ -52,6 +52,9 @@ export async function listTests({ t, call, read, a, b }) {
       ).length,
       tasks: all.crm.tasks.filter((x) => !x.done && x.due <= today).length,
       late: all.crm.tasks.filter((x) => !x.done && x.due < today).length,
+      emails: all.crm.log.filter(
+        (x) => x.channel === 'Email' && x.direction === 'Inbound' && !x.seen,
+      ).length,
     })
   })
 

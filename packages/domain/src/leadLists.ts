@@ -27,7 +27,7 @@ const leadColumns = sql`e.profile,e.id,e.student,e.guardian,e.phone,c.email,c.re
   e.branch_id AS "branchId",e.follow_up::text AS "followUp",e.note,e.stage,
   EXISTS(SELECT FROM campus.deals w WHERE (w.school_id,w.lead)=(e.school_id,e.id) AND w.stage='Won') AS won,e.lost_reason AS "lostReason",e.utm_source AS "utmSource",
   e.utm_medium AS "utmMedium",e.referred_by AS "referredBy",e.referral_reward AS "referralReward",e.version,e.created,e.updated`
-const callColumns = sql`i.id,i.lead,i.actor,i.channel,i.direction,i.provider,i.destination,i.subject,i.body,i.status,i.detail,i.seconds,i.created`
+const callColumns = sql`i.id,i.lead,i.actor,i.channel,i.direction,i.provider,i.destination,i.subject,i.body,i.status,i.detail,i.seen IS NOT NULL AS seen,i.seconds,i.created`
 const today = sql`(now() AT TIME ZONE 'Asia/Kolkata')::date`
 const values = (column: SQL) =>
   sql`(SELECT string_agg(v,' ') FROM jsonb_each_text(${column}) x(k,v))`
@@ -448,7 +448,15 @@ export async function waitingWork(tx: Tx) {
     await tx.execute(sql`SELECT
       (SELECT count(*)::int FROM campus.enquiries e WHERE ${own} AND stage NOT IN ('Admitted','Lost') AND follow_up IS NOT NULL AND follow_up<=${today}) AS "followUps",
       (SELECT count(*)::int FROM campus.tasks WHERE NOT done AND due<=${today}) AS tasks,
-      (SELECT count(*)::int FROM campus.tasks WHERE NOT done AND due<${today}) AS late`)
+      (SELECT count(*)::int FROM campus.tasks WHERE NOT done AND due<${today}) AS late,
+      (SELECT count(*)::int FROM campus.interactions WHERE seen IS NULL AND channel='Email' AND direction='Inbound')
+        +(SELECT count(*)::int FROM campus.unknown_mail WHERE seen IS NULL AND status='New') AS emails`)
   ).rows
-  return { followUps: Number(row.followUps), tasks: Number(row.tasks), late: Number(row.late) }
+  return {
+    followUps: Number(row.followUps),
+    tasks: Number(row.tasks),
+    late: Number(row.late),
+    // Emails nobody at the school has opened.
+    emails: Number(row.emails),
+  }
 }

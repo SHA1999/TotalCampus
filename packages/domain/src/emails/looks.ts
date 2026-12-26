@@ -36,6 +36,14 @@ const family = 'You get this email because you are listed as a guardian at the s
 const portal = { link: 'portal', button: () => 'Open the parent portal', why: family }
 
 export const messageLooks: Record<MessageKind, Look> = {
+  Enquiry: {
+    art: 'school',
+    deep: true,
+    rows: [],
+    link: 'apply_link',
+    button: () => 'Open the application form',
+    why: 'You get this email because you wrote to the school.',
+  },
   Invitation: {
     art: 'school',
     deep: true,

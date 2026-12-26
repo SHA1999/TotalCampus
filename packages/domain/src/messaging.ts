@@ -293,6 +293,8 @@ export async function saveMessaging(tx: Tx, c: Of<'messaging'>) {
   if (c.closes <= c.opens) throw invalid('The last sending hour must be after the first.')
   if (!c.reviewUrl && (await messageRule(tx, 'Review request')).enabled)
     throw invalid('Turn off the review request before removing the review link.')
+  if (!c.channels.includes('Email') && (await messageRule(tx, 'Enquiry')).enabled)
+    throw invalid('Turn off the thank-you email before removing Email.')
   if (!c.familyPassword && !c.familyCode)
     throw invalid('Keep at least one way for families to sign in.')
   const channels = sql`${sql.param(c.channels)}::text[]`
@@ -320,6 +322,8 @@ export async function saveMessageRule(tx: Tx, c: Of<'messageRule'>) {
   checkWording(c.kind, c)
   if (c.kind === 'Review request' && c.enabled && !(await messageSettings(tx)).reviewUrl)
     throw invalid('Add the review link under Channels and SMS first.')
+  if (c.kind === 'Enquiry' && c.enabled && !(await messageSettings(tx)).channels.includes('Email'))
+    throw invalid('Add Email under Channels and SMS first.')
   const channels = sql`${sql.param(c.channels)}::text[]`
   const done =
     c.version === 0
@@ -354,6 +358,8 @@ const sample: Record<string, string> = {
   receipt: 'Receipt TEST.',
   sign_in: 'Parents sign in with their mobile number.',
   reason: 'This is a test.',
+  apply_online: 'You can also fill in the application form at https://example.org/test .',
+  apply_link: 'https://example.org/test',
 }
 async function sampleFacts(tx: Tx): Promise<Record<string, string>> {
   const [s] = (await tx.execute(sql`SELECT name FROM campus.schools`)).rows
@@ -389,6 +395,8 @@ export async function previewMessage(tx: Tx, input: unknown): Promise<MessagePre
   return { subject, text, sms, parts: Number(parts), html }
 }
 export async function testMessage(tx: Tx, school: string, c: Of<'testMessage'>) {
+  const { only } = messageCatalogue[c.kind]
+  if (only && c.channel !== only) throw invalid(`This message goes only by ${only}.`)
   const route = await messageRoute(tx)
   const to =
     c.channel === 'Email' ? c.to : c.to.replace(/[\s()-]/g, '').replace(/^(\+?91|0)(?=\d{10}$)/, '')

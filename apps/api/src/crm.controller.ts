@@ -8,6 +8,8 @@ import {
   crmReport,
   downloadReport,
   unknownMail,
+  unknownMailCount,
+  waitingWork,
   waitingMessages,
   writable,
   previewMessage,
@@ -48,6 +50,13 @@ export class CRMController {
       await writable(tx)
       return unknownMail(tx)
     })
+  }
+  // Small enough to ask for every minute while the CRM is open.
+  @Get('crm/unread') unread(@Headers('authorization') auth: string) {
+    return run(auth, async (tx) => ({
+      emails: (await waitingWork(tx)).emails,
+      newSenders: await unknownMailCount(tx),
+    }))
   }
   @Post('crm/messages/preview') preview(
     @Headers('authorization') auth: string,

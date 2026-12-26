@@ -387,4 +387,271 @@ export async function mailTests({
       rmSync(temp + '/maple.providers', { force: true })
     }
   })
+  await t.test('A first email is thanked once, and unopened emails are counted', async () => {
+    const native = globalThis.fetch
+    const boxes = { maple: [], cedar: [] }
+    const sent = []
+    let busy = false
+    let clock = Date.now() + 10_000_000
+    let count = 0
+    const mail = (from, subject, headers = {}, { school = 'maple', age = 60_000 } = {}) => {
+      const id = 'first' + ++count
+      boxes[school].unshift({
+        id,
+        threadId: id,
+        internalDate: String(Date.now() - age),
+        payload: {
+          mimeType: 'text/plain',
+          body: { data: Buffer.from('About ' + subject).toString('base64url') },
+          headers: Object.entries({ From: from, Subject: subject, ...headers }).map(
+            ([name, value]) => ({ name, value }),
+          ),
+        },
+      })
+    }
+    globalThis.fetch = async (target, opts) => {
+      if (String(target).startsWith(url)) return native(target, opts)
+      const u = new URL(target)
+      // Each school's token names its mailbox.
+      if (u.hostname === 'oauth2.googleapis.com')
+        return Response.json({ access_token: new URLSearchParams(opts.body).get('refresh_token') })
+      assert.equal(u.hostname, 'gmail.googleapis.com')
+      const school = new Headers(opts.headers).get('authorization').replace('Bearer ', '')
+      if (u.pathname.endsWith('/me/profile'))
+        return Response.json({ emailAddress: school + '@example.test' })
+      const id = u.pathname.split('/messages/')[1]
+      if (id === 'send') {
+        if (busy) return Response.json({}, { status: 429 })
+        const raw = Buffer.from(JSON.parse(opts.body).raw, 'base64url').toString()
+        const text = Buffer.from(
+          raw
+            .split('Content-Type: text/plain; charset=UTF-8')[1]
+            .split('\r\n\r\n')[1]
+            .split('\r\n--')[0],
+          'base64',
+        ).toString()
+        sent.push({ school, raw, text, to: raw.match(/^To: (.*)$/m)[1].trim() })
+        return Response.json({ id: 'thanks' + sent.length })
+      }
+      if (!id) return Response.json({ messages: boxes[school].map((m) => ({ id: m.id })) })
+      return Response.json(boxes[school].find((m) => m.id === id))
+    }
+    const address = process.env.TC_PUBLIC_URL
+    for (const s of ['maple', 'cedar']) rmSync(`${temp}/${s}.providers`, { force: true })
+    try {
+      process.env.TC_STAFF_ONLY = '1'
+      process.env.TC_LIVE = '1'
+      process.env.TC_CONNECTOR_KEY = randomBytes(32).toString('hex')
+      process.env.TC_PUBLIC_URL = 'https://campus.example.test'
+      const accounts = JSON.parse(readFileSync(temp + '/accounts.json', 'utf8'))
+      const tokens = {}
+      for (const school of ['maple', 'cedar']) {
+        const login = await ok(call('login', null, { school, ...accounts[school] }))
+        tokens[school] = login.token
+        await ok(
+          call('crm', login.token, {
+            action: 'preference',
+            provider: 'Gmail',
+            account: { clientId: 'd', clientSecret: 'client', refreshToken: school },
+            enabled: true,
+            retention: 30,
+          }),
+        )
+      }
+      const { maple, cedar } = tokens
+      const crm = (body, token = maple) => call('crm', token, body)
+      const settings = async (token) => (await ok(call('workspace', token))).crm.messaging
+      const channels = async (list, token = maple) =>
+        crm({ action: 'messaging', ...(await settings(token)).settings, channels: list }, token)
+      const thank = async (fields, token = maple) => {
+        const rule = (await settings(token)).rules.find((r) => r.kind === 'Enquiry')
+        return crm({ action: 'messageRule', ...rule, ...fields }, token)
+      }
+      const apply = async (open, token = maple) => {
+        const { settings: now } = await ok(call('applications', token))
+        await ok(
+          call('admission-settings', token, {
+            year: 2027,
+            fee: 0,
+            instructions: '',
+            ...now,
+            open,
+            grades: [3],
+            version: now?.version ?? 0,
+          }),
+        )
+      }
+      const check = async () => {
+        await checkMailboxes(worker, api, (clock += 200_000))
+        for (let i = 0; i < 4; i++) await processEvents(worker, api)
+      }
+      const list = async (token = maple) => (await ok(call('crm/mail', token))).mail
+      const from = async (sender, token) => (await list(token)).find((m) => m.sender === sender)
+      const unopened = async (token = maple) => (await ok(call('crm/unread', token))).emails
+
+      // Nothing goes out until the school turns it on, and it needs email.
+      await ok(channels(['WhatsApp']))
+      mail('Early <early@example.test>', 'Seats')
+      await check()
+      assert.equal(sent.length, 0)
+      assert.equal((await from('early@example.test')).thanks, null)
+      await fails(400, thank({ enabled: true }), /Add Email/)
+      await ok(channels(['WhatsApp', 'Email']))
+      await ok(thank({ enabled: true }))
+      await fails(400, channels(['WhatsApp']), /Turn off the thank-you/)
+      await apply(false)
+
+      // One thank-you, however often they write, marked so that no other system answers it.
+      mail('Leela Rao <Leela.Rao@example.test>', 'Class 3 seats')
+      mail('Leela Rao <leela.rao@example.test>', 'And the fees')
+      await check()
+      mail('Leela Rao <leela.rao@example.test>', 'Anyone there')
+      await check()
+      assert.deepEqual(
+        sent.map((s) => [s.school, s.to]),
+        [['maple', 'leela.rao@example.test']],
+      )
+      const { name } = await ok(call('workspace', maple))
+      assert.match(sent[0].raw, /^Auto-Submitted: auto-replied\r$/m)
+      assert.ok(sent[0].text.startsWith(`Dear Leela Rao, thank you for contacting ${name}.`))
+      assert.match(sent[0].text, /within two working days\.$/)
+      assert.deepEqual((await from('leela.rao@example.test')).thanks, {
+        status: 'Sent',
+        detail: '',
+      })
+
+      // Machines, answers, old mail and people the school already knows are not thanked.
+      const known = {
+        id: randomUUID(),
+        student: 'Known Child',
+        guardian: 'Known Two',
+        source: 'Referral',
+        phone: '9822290041',
+        email: 'known.two@example.test',
+        grade: 3,
+        followUp: null,
+        note: '',
+      }
+      await ok(call('enquiries', maple, known))
+      mail('Shop <deals@shop.test>', 'Sale', { 'List-Unsubscribe': '<https://shop.test>' })
+      mail('Ticket desk <desk@example.test>', 'Your ticket', { 'Auto-Submitted': 'auto-replied' })
+      mail('Away <away@example.test>', 'Hello', { 'X-Autoreply': 'yes' })
+      mail('Office <office2@example.test>', 'Out of office: Class 3')
+      mail('Answer <answer@example.test>', 'Re: Your visit')
+      mail('Older <older@example.test>', 'Seats', {}, { age: 3 * 86_400_000 })
+      mail('Known Two <known.two@example.test>', 'Our visit')
+      await check()
+      assert.equal(sent.length, 1)
+
+      // A made-up name is not repeated. The form is offered only while applications are open.
+      await apply(true)
+      mail('"Win at http://evil.test" <odd@example.test>', 'Hello')
+      await check()
+      assert.ok(sent[1].text.startsWith('Dear Parent, '))
+      assert.ok(sent[1].text.includes('https://campus.example.test/apply/maple'))
+      assert.ok(!sent[1].raw.includes('evil.test'))
+
+      // The other school has its own switch and its own list.
+      mail('Leela Rao <leela.rao@example.test>', 'Seats', {}, { school: 'cedar' })
+      await check()
+      assert.equal(sent.length, 2)
+      await ok(channels(['Email'], cedar))
+      await ok(thank({ enabled: true }, cedar))
+      mail('Leela Rao <leela.rao@example.test>', 'Seats again', {}, { school: 'cedar' })
+      await check()
+      assert.deepEqual([sent[2].school, sent[2].to], ['cedar', 'leela.rao@example.test'])
+      assert.ok(!sent[2].text.includes(name))
+
+      // A busy mail service is tried again. Turning the message off stops what has not left yet.
+      busy = true
+      mail('Busy <busy@example.test>', 'Seats')
+      await check()
+      assert.equal((await from('busy@example.test')).thanks.status, 'Queued')
+      const now = () =>
+        scoped(api, { school: 'maple', user: 'staff-maple' }, (tx) =>
+          tx.execute(sql`UPDATE campus.enquiry_replies SET send_after=now() WHERE status='Queued'`),
+        )
+      await now()
+      busy = false
+      await check()
+      assert.equal((await from('busy@example.test')).thanks.status, 'Sent')
+      busy = true
+      mail('Later <later@example.test>', 'Seats')
+      await check()
+      busy = false
+      await ok(thank({ enabled: false }))
+      await now()
+      await check()
+      assert.equal((await from('later@example.test')).thanks, null)
+      assert.equal(sent.length, 4)
+
+      // Every email nobody opened is counted once, for the whole school.
+      const before = await unopened()
+      const theirs = await unopened(cedar)
+      const leela = (await list()).filter((m) => m.sender === 'leela.rao@example.test')
+      assert.deepEqual(
+        leela.map((m) => m.seen),
+        [false, false, false],
+      )
+      const opened = { action: 'seen', mail: [leela[0].id] }
+      await ok(crm(opened, cedar))
+      assert.equal(await unopened(), before)
+      await ok(crm(opened))
+      await ok(crm(opened))
+      assert.equal(await unopened(), before - 1)
+      assert.equal(await unopened(cedar), theirs)
+      await fails(400, crm({ action: 'seen', mail: ['x'] }))
+      // Adding the sender keeps the count, and their conversation shows the thank-you they got.
+      const { id: lead } = await ok(crm({ action: 'mailLead', id: leela[0].id }))
+      assert.equal(await unopened(), before - 1)
+      const talk = async () => (await read(maple)).crm.log.filter((i) => i.lead === lead)
+      assert.deepEqual(
+        (await talk()).map((i) => [i.direction, i.status, i.actor]).sort(),
+        [
+          ['Inbound', 'Received'],
+          ['Inbound', 'Received'],
+          ['Inbound', 'Received'],
+          ['Outbound', 'Sent'],
+        ].map((x) => [...x, x[0] === 'Outbound' ? 'automation' : accounts.maple.login]),
+      )
+      // The thank-you is not the first reply that staff owe the family.
+      const contact = (await read(maple)).crm.contacts.find((c) => c.lead === lead)
+      assert.ok(!contact.responded)
+      // Nor is any other message the automation member sends. A colleague's message is.
+      const deliver = async (user) => {
+        const id = randomUUID()
+        await scoped(api, { school: 'maple', user }, (tx) =>
+          tx.execute(sql`INSERT INTO campus.interactions(school_id,id,lead,actor,channel,direction,provider,destination,status)
+            VALUES('maple',${id},${lead},${user},'Email','Outbound','Gmail','leela.rao@example.test','Sending')`),
+        )
+        await scoped(worker, { school: 'maple', user }, (tx) =>
+          tx.execute(sql`SELECT campus.finish_delivery(${id},${id})`),
+        )
+        return !!(await read(maple)).crm.contacts.find((c) => c.lead === lead).responded
+      }
+      assert.equal(await deliver('automation'), false)
+      assert.equal(await deliver(accounts.maple.login), true)
+      const viewer = { login: 'mailviewer2', password: randomUUID() }
+      await ok(crm({ action: 'staff', name: 'Reader', active: true, role: 'Viewer', ...viewer }))
+      const reader = (await ok(call('login', null, { school: 'maple', ...viewer }))).token
+      await fails(403, crm({ action: 'seen', lead }, reader))
+      await ok(crm({ action: 'seen', lead }))
+      assert.equal(await unopened(), before - 3)
+      assert.equal((await ok(call('workspace', maple))).waiting.emails, before - 3)
+
+      // Their answer to the thank-you joins the conversation, and is new again.
+      mail('Leela Rao <leela.rao@example.test>', 'Re: Thank you')
+      await check()
+      assert.equal(await unopened(), before - 2)
+      assert.equal(sent.length, 4)
+    } finally {
+      globalThis.fetch = native
+      if (address === undefined) delete process.env.TC_PUBLIC_URL
+      else process.env.TC_PUBLIC_URL = address
+      delete process.env.TC_LIVE
+      delete process.env.TC_STAFF_ONLY
+      delete process.env.TC_CONNECTOR_KEY
+      for (const s of ['maple', 'cedar']) rmSync(`${temp}/${s}.providers`, { force: true })
+    }
+  })
 }

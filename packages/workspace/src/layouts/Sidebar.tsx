@@ -250,6 +250,19 @@ export function Sidebar({
                           </span>
                         </Tooltip>
                       )}
+                      {p === 'Inbox' && waiting.emails > 0 && (
+                        <Tooltip
+                          label={
+                            waiting.emails === 1
+                              ? '1 email nobody has opened'
+                              : `${waiting.emails} emails nobody has opened`
+                          }
+                        >
+                          <span className="pill">
+                            {waiting.emails > 99 ? '99+' : waiting.emails}
+                          </span>
+                        </Tooltip>
+                      )}
                       {p === 'Follow-ups' && waiting.followUps > 0 && (
                         <Tooltip label="Due or overdue">
                           <span className="pill">{waiting.followUps}</span>

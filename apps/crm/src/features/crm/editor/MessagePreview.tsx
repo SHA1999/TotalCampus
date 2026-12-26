@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LoaderCircle, Send } from 'lucide-react'
 import {
+  messageCatalogue,
   messageChannels,
   type MessageChannel,
   type MessageKind,
@@ -28,7 +29,8 @@ export function MessagePreview({
 }) {
   const { token } = useWorkspace()
   const { settings } = crm.messaging
-  const channels = settings.channels.length ? settings.channels : messageChannels
+  const { only } = messageCatalogue[kind]
+  const channels = only ? [only] : settings.channels.length ? settings.channels : messageChannels
   const state = channelState(crm)
   const [channel, setChannel] = useState<MessageChannel>(
     channels.find((c) => state[c].ready) ?? (channels.includes('Email') ? 'Email' : channels[0]),

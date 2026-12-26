@@ -10,9 +10,9 @@ export function MessageList({ model }: { model: CRMModel }) {
   const state = channelState(crm)
   const connected = settings.channels.some((c) => state[c].ready)
   const row = (r: MessageRule) => {
-    const { name, when } = messageCatalogue[r.kind]
-    const channels = (r.channels.length ? r.channels : settings.channels).filter((c) =>
-      settings.channels.includes(c),
+    const { name, when, only } = messageCatalogue[r.kind]
+    const channels = (only ? [only] : r.channels.length ? r.channels : settings.channels).filter(
+      (c) => settings.channels.includes(c),
     )
     const missing = [
       channels.includes('WhatsApp') &&
@@ -33,7 +33,7 @@ export function MessageList({ model }: { model: CRMModel }) {
             {r.kind === 'Review request'
               ? `${r.delayDays} days after the admission is complete`
               : when}{' '}
-            · {channels.join(', then ') || 'Sent by hand'}
+            · {channels.join(', then ') || (only ? only + ' is off' : 'Sent by hand')}
           </small>
           {r.enabled && missing.map((m) => <small key={m}>{m}</small>)}
         </span>
@@ -62,7 +62,7 @@ export function MessageList({ model }: { model: CRMModel }) {
         Messages to families
       </h3>
       <p className="message-lead">
-        Sent on their own as an admission moves along.
+        Sent on their own, from a family’s first email to the end of the admission.
         {admin && ' Open one to see what the family gets, change its wording or turn it off.'}
       </p>
       {!connected && (

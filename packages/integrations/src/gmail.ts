@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { type Interaction } from '@campus/contracts'
 import { type Account, fetchFixed } from './http'
-import { automatic, returnedMail, type Fresh, type Mail } from './mail'
+import { automatic, returnedMail, wantsNoAnswer, type Fresh, type Mail } from './mail'
 import { type MailPage } from './page'
 
 export async function google(c: Account) {
@@ -80,12 +80,14 @@ async function sender(name: string, c: Account, headers: Record<string, string>)
     return []
   }
 }
-export async function sendGmail(item: Interaction, c: Account, page?: MailPage) {
+// `automatic` tells other mail systems that nobody wrote this, so that they do not answer it.
+export async function sendGmail(item: Interaction, c: Account, page?: MailPage, automatic = false) {
   const headers = await google(c)
   const raw = Buffer.from(
     [
       ...(page ? await sender(page.sender, c, headers) : []),
       'To: ' + item.destination,
+      ...(automatic ? ['Auto-Submitted: auto-replied', 'X-Auto-Response-Suppress: All'] : []),
       'Subject: =?UTF-8?B?' + Buffer.from(item.subject).toString('base64') + '?=',
       'MIME-Version: 1.0',
       content(item.body, page),
@@ -151,6 +153,9 @@ export async function pullGmail(c: Account, fresh: Fresh): Promise<Mail[]> {
       automatic: !!returned || automatic(email, header),
       thread: mail.threadId ? String(mail.threadId) : undefined,
       returned,
+      ...(wantsNoAnswer(header) || mail.labelIds?.includes('SENT')
+        ? { unanswerable: true as const }
+        : {}),
     })
   }
   return result

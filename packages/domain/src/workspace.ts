@@ -50,7 +50,7 @@ export async function workspace(tx: Tx): Promise<Workspace> {
     sections,
     branches: await listBranches(tx),
     crm: await dashboard(tx, String(meta.school)),
-    waiting: p.crmRead ? await waitingWork(tx) : { followUps: 0, tasks: 0, late: 0 },
+    waiting: p.crmRead ? await waitingWork(tx) : { followUps: 0, tasks: 0, late: 0, emails: 0 },
     photo: (await photoLinks(tx, ['login:' + login]))['login:' + login],
   } as unknown as Workspace
 }

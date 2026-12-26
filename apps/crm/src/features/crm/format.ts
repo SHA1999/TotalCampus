@@ -12,6 +12,8 @@ export function stamp(d: string) {
 }
 export const leadName = (data: CRMData, id: string) =>
   data.enquiries.find((e) => e.id === id)?.student || 'Unknown'
+export const isNewEmail = (i: Interaction) =>
+  i.channel === 'Email' && i.direction === 'Inbound' && i.seen === false
 export const operator = (data: Pick<Workspace, 'crm'>, login: string) =>
   data.crm.team.find((t) => t.login === login)?.name || login
 type Reply = Pick<Contact, 'deadline' | 'responded'>

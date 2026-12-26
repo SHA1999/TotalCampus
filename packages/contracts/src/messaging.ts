@@ -6,6 +6,7 @@ export type MessageChannel = (typeof messageChannels)[number]
 export const smsProviders = ['None', 'MSG91', 'Twilio'] as const
 export type SmsProvider = (typeof smsProviders)[number]
 export const messageKinds = [
+  'Enquiry',
   'Invitation',
   'Reminder',
   'Corrections',
@@ -28,9 +29,21 @@ type Kind = {
   body: string
   delay?: number
   off?: true
+  // The one channel it can go by. The others follow the school's order.
+  only?: MessageChannel
 }
 // The built-in messages, in the order an admission meets them.
 export const messageCatalogue: Record<MessageKind, Kind> = {
+  Enquiry: {
+    name: 'Thank you for an email',
+    when: 'Someone emails the school for the first time',
+    placeholders: ['guardian', 'school', 'apply_online'],
+    needs: [],
+    subject: 'Thank you for contacting {school}',
+    body: 'Dear {guardian}, thank you for contacting {school}. We have received your email, and our admissions team will reply within two working days. {apply_online}',
+    off: true,
+    only: 'Email',
+  },
   Invitation: {
     name: 'Admission form link',
     when: 'A deal is won',
@@ -119,6 +132,7 @@ export const messageCatalogue: Record<MessageKind, Kind> = {
 }
 // The messages by the step of an admission they belong to.
 export const messageSteps: { title: string; kinds: MessageKind[] }[] = [
+  { title: 'First contact', kinds: ['Enquiry'] },
   { title: 'Admission form', kinds: ['Invitation', 'Reminder', 'Corrections'] },
   { title: 'Fee', kinds: ['Payment', 'Payment failed'] },
   { title: 'Outcome', kinds: ['Confirmation', 'Sign-in details', 'Cancelled', 'Review request'] },
@@ -145,11 +159,12 @@ export const placeholderNames: Record<string, string> = {
   receipt: 'Receipt',
   sign_in: 'How to sign in',
   reason: 'Reason',
+  apply_online: 'Application form link',
 }
-// Every message can also use the student's first name, mostly for subjects.
+// Every message about a student can also use their first name, mostly for subjects.
 export const placeholdersFor = (kind: MessageKind) => [
   ...messageCatalogue[kind].placeholders,
-  'first_name',
+  ...(kind === 'Enquiry' ? [] : ['first_name']),
 ]
 export const placeholdersIn = (text: string) => [
   ...new Set([...text.matchAll(/\{([a-z_]+)\}/g)].map((m) => m[1])),

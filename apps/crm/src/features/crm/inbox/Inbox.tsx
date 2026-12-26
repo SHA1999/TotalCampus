@@ -4,6 +4,7 @@ import { StageBadge } from '@campus/workspace/features/admissions/EnquiryDetails
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { Props } from './types'
 import { Thread } from './Thread'
+import { isNewEmail } from '../format'
 
 const preview = (i: Interaction) =>
   (i.channel === 'Email' && i.direction === 'Inbound' ? mailWords(i.body, i.subject) : i.body) ||
@@ -29,6 +30,7 @@ export function Inbox(
       .reverse()
       .map((i) => [i.lead, i]),
   )
+  const unopened = new Set(data.crm.log.filter(isNewEmail).map((i) => i.lead))
   const leads = new Map(data.enquiries.map((e) => [e.id, e]))
   const list = ids.flatMap((id) => leads.get(id) ?? [])
   const contacts = new Map(data.crm.contacts.map((c) => [c.lead, 'contact:' + c.id]))
@@ -40,6 +42,7 @@ export function Inbox(
             <PersonAvatar name={e.guardian} who={contacts.get(e.id)} />
             <span>
               <b>{e.guardian}</b>
+              {unopened.has(e.id) && <span className="new-email">New email</span>}
               <small>
                 {e.student} · {classLabel(e.grade)}
               </small>

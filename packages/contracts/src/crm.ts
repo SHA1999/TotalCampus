@@ -406,6 +406,12 @@ export const crmCommand = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('deleteFile'), id }),
   // Email from someone who is not a lead yet.
   // `lead` says which child is meant when the address is on several leads.
+  // Emails that are on somebody's screen now: those of a lead, or from new senders.
+  z.strictObject({
+    action: z.literal('seen'),
+    lead: id.optional(),
+    mail: z.array(id).max(200).optional(),
+  }),
   z.strictObject({ action: z.literal('mailLead'), id, lead: id.optional() }),
   z.strictObject({ action: z.literal('dismissMail'), id }),
   ...messagingCommands,
@@ -452,6 +458,8 @@ export type Interaction = {
   status: string
   // Why it was not delivered.
   detail?: string
+  // Whether somebody at the school has opened it.
+  seen?: boolean
   seconds: number
   created: string
 }
@@ -479,8 +487,12 @@ export type UnknownMail = {
     subject: string
     body: string
     received: string
+    // Whether somebody at the school has opened it.
+    seen: boolean
     // The leads that already have this address, when there are several.
     leads: { id: string; student: string }[]
+    // The automatic thank-you to this address, when there is one.
+    thanks?: { status: string; detail: string } | null
   }[]
   checks: { provider: 'Gmail' | 'Outlook'; checked: string; problem: string }[]
   // Newsletters and no-reply mail left out in the last 30 days.

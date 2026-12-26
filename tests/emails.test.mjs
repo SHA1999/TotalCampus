@@ -44,6 +44,7 @@ const facts = {
   receipt: '',
   sign_in: 'Parents sign in with their mobile number.',
   reason: '',
+  apply_online: '',
 }
 const written = (kind, given = facts, body = messageCatalogue[kind].body) => ({
   subject: fillMessage(messageCatalogue[kind].subject, given),

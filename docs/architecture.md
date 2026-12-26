@@ -32,6 +32,7 @@ A screen answers every press at once, also on a slow connection.
 | GET /leads, /leads/summary, /leads/options and POST /leads/twin | A page of leads or the board, totals by stage, the first matches for a form, and a check for a child who is already a lead |
 | GET /crm/records?view= | One CRM screen (inbox, people, organisations, duplicates, deals, tasks, calls) with only the records linked to its rows |
 | GET /crm/mail | Email from people who are not leads yet, and when each mailbox was last read |
+| GET /crm/unread | How many emails nobody has opened, and how many new senders wait |
 | GET /students, /students/summary and /erp/sections/{id}/rolls | A page of current students, totals, and roll numbers in use |
 | GET /erp/certificates, /erp/services/{kind} and /erp/leave | A page of students or certificates, places and leave requests |
 | GET /erp/messages/students, /erp/services/{kind}/students, /erp/leave/students and /erp/portal-logins | The first 20 matches for a form |

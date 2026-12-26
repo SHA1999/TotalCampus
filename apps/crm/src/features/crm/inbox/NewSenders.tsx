@@ -1,18 +1,54 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { UserPlus } from 'lucide-react'
 import { Button } from '@campus/ui'
 import { type UnknownMail } from '@campus/contracts'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
+import { request } from '@campus/api-client'
 import { useReport } from '@campus/workspace/features/forms/shared'
 import { contains, stamp } from '../format'
 import type { CRMModel } from '../useCRM'
 import { MailBody } from './MailBody'
 
+const thanked = ({ status, detail }: { status: string; detail: string }) =>
+  status === 'Sent'
+    ? 'Thank-you email sent'
+    : status === 'Queued' || status === 'Sending'
+      ? 'Thank-you email is on its way'
+      : [status === 'Failed' ? 'Thank-you email not delivered.' : 'Thank-you email.', detail]
+          .filter(Boolean)
+          .join(' ')
+
 // Email from people who are not leads yet. Adding one opens their conversation.
 export function NewSenders({ model }: { model: CRMModel }) {
-  const { write, query, busy, send, setFailure, setFocus, setTab, group } = model
+  const { crm, token, refresh, write, query, busy, send, setFailure, setFocus, setTab, group } =
+    model
   const { data, error, reload } = useReport<UnknownMail>('crm/mail')
   const [added, setAdded] = useState('')
+  // More mail came in while this list was open.
+  const count = useRef(crm.newSenders)
+  useEffect(() => {
+    if (crm.newSenders > count.current) void reload()
+    count.current = crm.newSenders
+  }, [crm.newSenders, reload])
+  // Everything listed here now counts as opened. The mark stays on this screen until the list loads again.
+  const unopened = data?.mail
+    .filter((m) => !m.seen)
+    .map((m) => m.id)
+    .join()
+  useEffect(() => {
+    if (!unopened || !write) return
+    const opened = () => {
+      if (document.visibilityState !== 'visible') return
+      document.removeEventListener('visibilitychange', opened)
+      void request('crm', token, { action: 'seen', mail: unopened.split(',') })
+        .then(refresh)
+        .catch(() => undefined)
+    }
+    document.addEventListener('visibilitychange', opened)
+    opened()
+    return () => document.removeEventListener('visibilitychange', opened)
+    // refresh is new on every render.
+  }, [unopened, write, token])
   if (error)
     return (
       <div role="alert">
@@ -61,8 +97,14 @@ export function NewSenders({ model }: { model: CRMModel }) {
             <article className="entry waiting-message" key={m.id}>
               <div className="cell">
                 <b>{m.subject || 'No subject'}</b>
+                {!m.seen && <span className="new-email">New</span>}
                 <small>{[m.name, m.sender, stamp(m.received)].filter(Boolean).join(' · ')}</small>
                 <MailBody body={m.body} subject={m.subject} most={400} />
+                {m.thanks && (
+                  <small className={m.thanks.status === 'Failed' ? 'late' : ''}>
+                    {thanked(m.thanks)}
+                  </small>
+                )}
               </div>
               {write && (
                 <div className="flex">
