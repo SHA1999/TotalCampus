@@ -4,12 +4,14 @@ import {
   messageCatalogue,
   messageChannels,
   messageKinds,
+  messagePreview,
   messagingDefaults,
   placeholdersFor,
   placeholdersIn,
   type Command,
   type MessageChannel,
   type MessageKind,
+  type MessagePreview,
   type MessageRule,
   type MessageSettings,
   type Messaging,
@@ -28,7 +30,7 @@ import {
 } from '@campus/integrations'
 import { account, mailProvider } from './accounts'
 import { staffOnly } from './accounts'
-import { event, invalid, missing, Problem } from './base'
+import { event, invalid, missing, Problem, writable } from './base'
 import { conflict } from './conflict'
 import { design, designedEmail, emailBrand, messageLooks } from './emails'
 
@@ -273,12 +275,15 @@ export async function saveMessaging(tx: Tx, c: Of<'messaging'>) {
   return { ok: true }
 }
 
-export async function saveMessageRule(tx: Tx, c: Of<'messageRule'>) {
-  const allowed = placeholdersFor(c.kind)
+function checkWording(kind: MessageKind, c: { subject: string; body: string }) {
+  const allowed = placeholdersFor(kind)
   const unknown = placeholdersIn(c.subject + c.body).filter((p) => !allowed.includes(p))
   if (unknown.length) throw invalid(`This message has no {${unknown[0]}} to fill in.`)
-  for (const p of messageCatalogue[c.kind].needs)
+  for (const p of messageCatalogue[kind].needs)
     if (!placeholdersIn(c.body).includes(p)) throw invalid(`Keep {${p}} in the message.`)
+}
+export async function saveMessageRule(tx: Tx, c: Of<'messageRule'>) {
+  checkWording(c.kind, c)
   if (c.kind === 'Review request' && c.enabled && !(await messageSettings(tx)).reviewUrl)
     throw invalid('Add the review link under Channels and SMS first.')
   const channels = sql`${sql.param(c.channels)}::text[]`
@@ -314,6 +319,39 @@ const sample: Record<string, string> = {
   sign_in: 'Parents sign in with their mobile number.',
   reason: 'This is a test.',
 }
+async function sampleFacts(tx: Tx): Promise<Record<string, string>> {
+  const [s] = (await tx.execute(sql`SELECT name FROM campus.schools`)).rows
+  return {
+    ...sample,
+    school: String(s.name),
+    review_link: (await messageSettings(tx)).reviewUrl || sample.link,
+  }
+}
+const sampleEmail = (
+  tx: Tx,
+  kind: MessageKind,
+  message: { subject: string; body: string },
+  facts: Record<string, string>,
+) => design(async () => designedEmail(await emailBrand(tx), messageLooks[kind], message, facts))
+
+// A message as a family would get it, with made-up details. Nothing is saved or sent.
+export async function previewMessage(tx: Tx, input: unknown): Promise<MessagePreview> {
+  await writable(tx, true)
+  const c = messagePreview.parse(input)
+  const facts = await sampleFacts(tx)
+  const subject = fillMessage(c.subject, facts)
+  const text = fillMessage(c.body, facts)
+  const sms = smsText(text)
+  const [{ parts }] = (await tx.execute(sql`SELECT campus.sms_parts(${sms}) AS parts`)).rows
+  const page = await sampleEmail(tx, c.kind, { subject, body: text }, facts)
+  // In the email its pictures are attachments. A page on screen needs them inside it.
+  const html = page?.images.reduce(
+    (all, { name, png }) =>
+      all.replaceAll(`"cid:${name}"`, `"data:image/png;base64,${png.toString('base64')}"`),
+    page.html,
+  )
+  return { subject, text, sms, parts: Number(parts), html }
+}
 export async function testMessage(tx: Tx, school: string, c: Of<'testMessage'>) {
   const route = await messageRoute(tx)
   const to =
@@ -327,25 +365,17 @@ export async function testMessage(tx: Tx, school: string, c: Of<'testMessage'>) 
   const sender = messageSender(school, c.channel, route.smsProvider)
   if (!sender)
     throw new Problem(409, c.channel + ' is not connected. Add the account under Connectors first.')
-  const rule = await messageRule(tx, c.kind)
+  if (c.draft) checkWording(c.kind, c.draft)
+  const rule = c.draft ?? (await messageRule(tx, c.kind))
   const template =
     c.channel === 'SMS' ? rule.smsTemplate : c.channel === 'WhatsApp' ? rule.whatsappTemplate : ''
   if (!template && (c.channel === 'WhatsApp' || sender.provider === 'MSG91'))
     throw new Problem(409, `Add the approved ${sender.provider} template to this message first.`)
-  const [s] = (await tx.execute(sql`SELECT name FROM campus.schools`)).rows
-  const facts = {
-    ...sample,
-    school: String(s.name),
-    review_link: (await messageSettings(tx)).reviewUrl || sample.link,
-  }
+  const facts = await sampleFacts(tx)
   const subject = fillMessage(rule.subject, facts)
   const body = fillMessage(rule.body, facts)
   const page =
-    c.channel === 'Email'
-      ? await design(async () =>
-          designedEmail(await emailBrand(tx), messageLooks[c.kind], { subject, body }, facts),
-        )
-      : undefined
+    c.channel === 'Email' ? await sampleEmail(tx, c.kind, { subject, body }, facts) : undefined
   try {
     const id = await sendNotification(
       {
@@ -364,10 +394,13 @@ export async function testMessage(tx: Tx, school: string, c: Of<'testMessage'>) 
     if (!id) throw Error('No message ID')
   } catch (err) {
     if (err instanceof Refused)
-      throw new Problem(502, `${sender.provider} refused the test: ${err.message}`)
+      throw new Problem(502, `${sender.provider} refused the sample: ${err.message}`)
     if (err instanceof Busy)
       throw new Problem(503, sender.provider + ' is busy. Try again in a minute.')
-    throw new Problem(502, `${sender.provider} did not confirm the test. Check whether it arrived.`)
+    throw new Problem(
+      502,
+      `${sender.provider} did not confirm the sample. Check whether it arrived.`,
+    )
   }
   return { ok: true }
 }

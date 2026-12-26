@@ -23,7 +23,9 @@ A school decides which channels it uses, which service sends its SMS, and what e
 | Admission cancelled | Staff cancel the case |
 | Review request | Days after the admission, off by default |
 
-Each can be turned off, reworded, or given its own channel order. **Send test** sends one with made-up details.
+The list groups them by step. Opening one shows its wording and channels beside **What the family gets**: the designed email, WhatsApp or SMS with made-up details, kept up to date while the wording is edited. Each can be turned off, reworded, or given its own channel order. Details such as the guardian's name are added with a press.
+
+**Send yourself a sample** sends the wording on screen, saved or not, to an address or number the administrator enters. It needs a connected channel. `POST /api/crm/messages/preview` makes the preview for CRM admins and neither saves nor sends anything.
 
 The review request goes once per mobile number. SMS and WhatsApp need the guardian's opt-in on the contact; a new phone number clears the SMS one.
 
@@ -66,7 +68,7 @@ After sending:
 3. In **CRM settings → Connectors → MSG91**, enter the auth key and a delivery report secret of at least 16 characters.
 4. In MSG91, add a webhook that posts JSON to `/api/hooks/<school>/MSG91` with the secret in an `x-report-secret` header.
 5. In **Messaging**, choose MSG91, add the template ID for sign-in codes (one variable, `code`), and paste each message's template ID.
-6. Use **Send test**.
+6. Open a message and use **Send yourself a sample**.
 
 Connectors can be entered in the app when the server runs in staff mode. `TC_LIVE=0` holds back all sending. See [CRM](crm.md).
 

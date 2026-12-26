@@ -8,6 +8,7 @@ import {
   crmReport,
   downloadReport,
   waitingMessages,
+  previewMessage,
   tryAccount,
 } from '@campus/domain'
 import { failure, run } from './session'
@@ -39,6 +40,12 @@ export class CRMController {
   }
   @Get('crm/messages') messages(@Headers('authorization') auth: string) {
     return run(auth, (tx) => waitingMessages(tx))
+  }
+  @Post('crm/messages/preview') preview(
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => previewMessage(tx, body))
   }
   @Get('media/:id') media(@Headers('authorization') auth: string, @Param('id') id: string) {
     return run(auth, (tx) => readFile(tx, id))

@@ -108,6 +108,33 @@ export const messageCatalogue: Record<MessageKind, Kind> = {
     off: true,
   },
 }
+// The messages by the step of an admission they belong to.
+export const messageSteps: { title: string; kinds: MessageKind[] }[] = [
+  { title: 'Admission form', kinds: ['Invitation', 'Reminder', 'Corrections'] },
+  { title: 'Fee', kinds: ['Payment', 'Payment failed'] },
+  { title: 'Outcome', kinds: ['Confirmation', 'Cancelled', 'Review request'] },
+]
+// What staff call each placeholder.
+export const placeholderNames: Record<string, string> = {
+  guardian: 'Guardian’s name',
+  student: 'Student’s name',
+  first_name: 'Student’s first name',
+  class: 'Class',
+  school: 'School’s name',
+  link: 'Link',
+  password_link: 'Password link',
+  review_link: 'Review link',
+  until: 'Link works until',
+  reference: 'Reference number',
+  items: 'What to correct',
+  amount: 'Amount',
+  due: 'Pay by',
+  student_id: 'Student ID',
+  admission_number: 'Admission number',
+  receipt: 'Receipt',
+  sign_in: 'How to sign in',
+  reason: 'Reason',
+}
 // Every message can also use the student's first name, mostly for subjects.
 export const placeholdersFor = (kind: MessageKind) => [
   ...messageCatalogue[kind].placeholders,
@@ -128,6 +155,35 @@ const channelList = z
   .max(3)
   .refine((all) => new Set(all).size === all.length, 'Choose each channel once.')
 const version = z.number().int().min(0)
+const wording = {
+  subject: z.string().trim().min(3).max(120),
+  body: z.string().trim().min(3).max(1000),
+}
+const templates = {
+  smsTemplate: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{0,60}$/, 'Copy only the MSG91 template ID.'),
+  whatsappTemplate: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9_]{0,100}$/, 'Use the approved WhatsApp template name.'),
+}
+// Half-typed wording can be previewed too.
+export const messagePreview = z.strictObject({
+  kind: z.enum(messageKinds),
+  subject: z.string().max(120),
+  body: z.string().max(1000),
+})
+export type MessagePreview = {
+  subject: string
+  text: string
+  sms: string
+  // How many SMS the text is charged as.
+  parts: number
+  // The designed email as a page. Missing when it would go as plain text.
+  html?: string
+}
 export const messagingCommands = [
   z.strictObject({
     action: z.literal('messaging'),
@@ -158,16 +214,8 @@ export const messagingCommands = [
     // Empty follows the school's order.
     channels: channelList,
     delayDays: z.number().int().min(0).max(90),
-    subject: z.string().trim().min(3).max(120),
-    body: z.string().trim().min(3).max(1000),
-    smsTemplate: z
-      .string()
-      .trim()
-      .regex(/^[A-Za-z0-9_-]{0,60}$/, 'Copy only the MSG91 template ID.'),
-    whatsappTemplate: z
-      .string()
-      .trim()
-      .regex(/^[a-z0-9_]{0,100}$/, 'Use the approved WhatsApp template name.'),
+    ...wording,
+    ...templates,
   }),
   // Sends one message with made-up details to a number or address the administrator enters.
   z.strictObject({
@@ -175,6 +223,8 @@ export const messagingCommands = [
     kind: z.enum(messageKinds),
     channel: z.enum(messageChannels),
     to: z.string().trim().min(3).max(200),
+    // The wording on screen, when it is not saved yet.
+    draft: z.strictObject({ ...wording, ...templates }).optional(),
   }),
   z.strictObject({ action: z.literal('messageSent'), id: z.uuid().toLowerCase() }),
 ] as const

@@ -24,7 +24,6 @@ export type Modal = {
     | 'preference'
     | 'messaging'
     | 'messageRule'
-    | 'testMessage'
   key?: string
   lead?: string
   // Several leads, for reassigning a selection.

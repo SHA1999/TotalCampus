@@ -724,7 +724,134 @@ label.check {
   flex-wrap: wrap;
 }
 .crm .message-title {
-  margin: 22px 0 10px;
+  margin: 26px 0 4px;
+}
+.message-lead {
+  margin: 0 0 14px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.info-note .text-action {
+  display: inline;
+  color: inherit;
+  text-decoration: underline;
+}
+/* The whole row opens the message, so no row needs buttons of its own. */
+.message-step {
+  margin: 0;
+  padding: 11px 19px;
+  background: var(--muted);
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 600;
+}
+.stack > * + * > .message-step {
+  border-top: 1px solid var(--edge);
+}
+.crm .message-row {
+  width: 100%;
+  flex-wrap: nowrap;
+  border: 0;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.crm button.message-row {
+  cursor: pointer;
+}
+.crm button.message-row:hover {
+  background: var(--muted);
+}
+.crm button.message-row:focus-visible {
+  outline-offset: -3px;
+}
+.message-row svg {
+  flex: none;
+  color: var(--sub);
+}
+.message-row :is(b, small) {
+  white-space: normal;
+}
+.message-details,
+.message-side,
+.message-preview,
+.message-sample {
+  min-width: 0;
+}
+.message-details > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.message-details button {
+  padding: 5px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.message-details button:hover {
+  background: var(--shade);
+}
+.message-side > .tabs {
+  justify-self: start;
+}
+.message-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  font-size: 13px;
+}
+.message-preview p {
+  margin: 0;
+}
+.message-preview iframe {
+  width: 100%;
+  height: min(46dvh, 430px);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: #fff;
+}
+.message-bubble {
+  padding: 12px 14px;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--shade);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.message-sample {
+  display: grid;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
+}
+.message-sample > div {
+  display: flex;
+  gap: 8px;
+}
+.message-sample input {
+  flex: 1;
+  min-width: 0;
+}
+.message-sample p {
+  margin: 0;
+  font-size: 13px;
+}
+.modal .message-side [role='alert'] {
+  margin: 0;
+}
+@media (min-width: 900px) {
+  .modal.large .message-panes {
+    grid-template-columns: minmax(0, 1fr) 420px;
+  }
 }
 .crm .waiting-message a {
   text-decoration: none;
@@ -777,6 +904,9 @@ label.check {
 @media (max-width: 690px) {
   .rule-test {
     padding: 14px;
+  }
+  .message-step {
+    padding-inline: 14px;
   }
   .rule-test input {
     flex: 1 1 100%;
