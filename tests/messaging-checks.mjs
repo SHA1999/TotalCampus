@@ -169,7 +169,7 @@ export async function messagingTests({
     globalThis.fetch = async (target, opts) => {
       if (String(target).startsWith(url)) return native(target, opts)
       const u = new URL(target)
-      const body = typeof opts?.body === 'string' ? opts.body : ''
+      const body = opts?.body === undefined ? '' : String(opts.body)
       if (u.hostname === 'oauth2.googleapis.com') return Response.json({ access_token: 'test' })
       hits.push({ host: u.hostname, body, headers: opts?.headers })
       if (u.hostname === 'gmail.googleapis.com') return Response.json({ id: 'mail' + hits.length })
@@ -373,6 +373,86 @@ export async function messagingTests({
       await ok(channels({ smsProvider: 'Twilio' }))
       assert.deepEqual(await tried(await won()), [['SMS', 'Sent']])
       assert.equal(to('api.twilio.com').length, 1)
+
+      // Codes go by the first of the school's channels that is SMS or email and works.
+      const post = (path, body) => call('public/onboarding/maple/' + path, null, body)
+      const mails = () =>
+        to('gmail.googleapis.com').map((h) => {
+          const raw = Buffer.from(JSON.parse(h.body).raw, 'base64url').toString()
+          const [head, text] = raw.split('\r\n\r\n')
+          return {
+            to: /^To: (.*)$/m.exec(head)[1].trim(),
+            text: Buffer.from(text, 'base64').toString(),
+          }
+        })
+      const proved = async (lead) =>
+        (
+          await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+            tx.execute(sql`SELECT phone_proved FROM campus.onboardings WHERE lead_id=${lead}`),
+          )
+        ).rows[0].phone_proved
+      await ok(channels({ channels: ['Email', 'SMS'] }))
+      const invited = await won()
+      const link = /onboard\?t=(\S+)/.exec(mails().at(-1).text)[1]
+      const token = decodeURIComponent(link)
+      const texts = to('api.twilio.com').length
+      const opened = await ok(post('open', { token }))
+      assert.equal(opened.maskedEmail, 'm•••@example.test')
+      assert.equal(opened.preview, undefined)
+      assert.equal(opened.codeUnavailable, undefined)
+      const mail = mails().at(-1)
+      assert.equal(mail.to, 'mitali.bose@example.test')
+      const code = /^(\d{6}) is your code/.exec(mail.text)[1]
+      assert.equal(to('api.twilio.com').length, texts)
+      await fails(400, post('verify', { token, code: code === '000000' ? '111111' : '000000' }))
+      assert.ok((await ok(post('verify', { token, code }))).session)
+      // A code by email does not show whose mobile number it is.
+      assert.equal(await proved(invited), null)
+
+      // With SMS first, the same family gets an SMS, which does prove the number.
+      await ok(channels({ channels: ['SMS', 'Email'] }))
+      const mailed = mails().length
+      assert.equal((await ok(post('open', { token }))).maskedEmail, undefined)
+      assert.equal(mails().length, mailed)
+      const bySms = new URLSearchParams(String(to('api.twilio.com').at(-1).body)).get('Body')
+      await ok(post('verify', { token, code: bySms.slice(0, 6) }))
+      assert.ok(await proved(invited))
+
+      // A connector that is turned off is skipped. With nothing left, staff give the code.
+      const google = { clientId: 'd', clientSecret: 'client', refreshToken: 'token' }
+      await ok(channels({ channels: ['Email'] }))
+      await ok(connect('Gmail', google, false))
+      assert.equal((await ok(post('open', { token }))).codeUnavailable, true)
+      await ok(connect('Gmail', google))
+
+      // A parent's sign-in code goes to the email on the guardian record.
+      const [parent] = (
+        await scoped(api, { school: 'maple', user: 'staff-maple' }, (tx) =>
+          tx.execute(sql`SELECT p.login,g.id,g.phone FROM campus.portal_logins p
+            JOIN campus.guardians g ON (g.school_id,g.id)=(p.school_id,p.guardian_id)
+            JOIN campus.memberships m ON (m.school_id,m.user_id)=(p.school_id,p.login)
+            WHERE m.active AND g.phone<>'' ORDER BY p.login LIMIT 1`),
+        )
+      ).rows
+      assert.ok(parent, 'the earlier checks leave a parent sign-in')
+      const address = (email) =>
+        scoped(api, { school: 'maple', user: 'staff-maple' }, (tx) =>
+          tx.execute(sql`UPDATE campus.guardians SET email=${email} WHERE id=${parent.id}`),
+        )
+      const reset = () => call('password/reset', null, { school: 'maple', login: parent.login })
+      const audited = async () =>
+        (await ok(call('auth/audit', staff))).entries.find((e) => /^Code /.test(e.action))
+      await address('parent@example.test')
+      await ok(reset())
+      assert.equal(mails().at(-1).to, 'parent@example.test')
+      assert.match(mails().at(-1).text, /^\d{6} is your CampusWeave password reset code/)
+      assert.equal((await audited()).action, 'Code sent')
+      // Without an address nothing is sent, and the log says so.
+      await address('')
+      const before = hits.length
+      await ok(reset())
+      assert.equal(hits.length, before)
+      assert.equal((await audited()).action, 'Code not sent')
     } finally {
       globalThis.fetch = native
       delete process.env.TC_LIVE

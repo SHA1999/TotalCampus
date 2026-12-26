@@ -95,7 +95,7 @@ export function SecurityPage() {
                 {data.recoveryPhone
                   ? 'Reset codes go to ' + data.recoveryPhone
                   : data.family
-                    ? 'Codes go to the mobile number the school has verified'
+                    ? 'Codes go to the mobile number or email the school has verified'
                     : 'Not set. Add one so you can reset a forgotten password.'}
               </p>
             </div>

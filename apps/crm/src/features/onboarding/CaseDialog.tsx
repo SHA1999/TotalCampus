@@ -648,8 +648,9 @@ export function CaseDialog({
                 )}
                 {c.codeUnavailable && (
                   <p className="finance-copy">
-                    The link asks for a code, and no SMS service is connected to send it. When the
-                    family has the link open, call them on {c.phone} and use Give a code.
+                    The link asks for a code, and no SMS service or email account that reaches this
+                    family is connected to send it. When the family has the link open, call them on{' '}
+                    {c.phone} and use Give a code.
                   </p>
                 )}
                 <div className="onboarding-doc-actions">

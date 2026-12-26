@@ -84,17 +84,37 @@ export function messageSender(
   return provider && saved ? { provider, account: saved } : undefined
 }
 
-// The demo shows codes on the page. A real school needs an SMS service to send them.
-export const canSendCode = async (tx: Tx, school: string) =>
-  !staffOnly() || !!(await codeRoute(tx, school))
-// Sign-in codes use the school's SMS service too, but no rule, sending hours or monthly limit.
-export async function codeRoute(tx: Tx, school: string): Promise<CodeRoute | undefined> {
-  const { smsProvider, codeTemplate } = await messageRoute(tx)
-  const sender = messageSender(school, 'SMS', smsProvider)
-  if (sender?.provider === 'Twilio') return { provider: 'Twilio', account: sender.account }
-  if (sender?.provider === 'MSG91' && codeTemplate)
-    return { provider: 'MSG91', account: sender.account, template: codeTemplate }
+export type CodeReach = { phone: string; email: string }
+// The demo shows codes on the page. A real school needs a live SMS service or email account that
+// reaches this person.
+export const canSendCode = async (tx: Tx, school: string, to: CodeReach) =>
+  !staffOnly() || !!(await codeRoute(tx, school, to))
+export const byEmail = (route?: CodeRoute) =>
+  route?.provider === 'Gmail' || route?.provider === 'Outlook'
+// Codes go by the first of the school's channels that is email or SMS and works for this person. They
+// have no rule, sending hours or monthly limit. WhatsApp allows codes only in its own kind of template.
+export async function codeRoute(
+  tx: Tx,
+  school: string,
+  to: CodeReach,
+): Promise<CodeRoute | undefined> {
+  const { channels, smsProvider, codeTemplate } = await messageRoute(tx)
+  const { off } = await codeDelivery(tx)
+  for (const channel of channels) {
+    if (channel === 'WhatsApp' || !(channel === 'Email' ? to.email : to.phone)) continue
+    const sender = messageSender(school, channel, smsProvider)
+    if (!sender || off.includes(sender.provider)) continue
+    const { provider, account } = sender
+    if (provider === 'MSG91') {
+      if (codeTemplate) return { provider, account, template: codeTemplate }
+    } else if (provider !== 'WhatsApp') return { provider, account }
+  }
   return undefined
+}
+// The email of the parent sign-in in context, if it has one, and the connectors the school turned off.
+export async function codeDelivery(tx: Tx) {
+  const [row] = (await tx.execute(sql`SELECT email,off FROM campus.code_delivery()`)).rows
+  return row as { email: string; off: string[] }
 }
 
 // The rupee sign and curly quotes would double the price of an SMS.

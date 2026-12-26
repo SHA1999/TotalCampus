@@ -294,7 +294,8 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     if (c.state === 'Completed' && c.student_number) actions.push('activation')
     if (row.studentMissing && manager) actions.push('reopen')
   }
-  const codeUnavailable = (await settingsOf(tx)).identityCode && !(await canSendCode(tx, r.school))
+  const codeUnavailable =
+    (await settingsOf(tx)).identityCode && !(await canSendCode(tx, r.school, c))
   if (codeUnavailable && actions.includes('share')) actions.push('give_code')
   if (finance.write && c.state === 'AwaitingPayment' && !c.receipt_id && !formMissing)
     actions.push('record_payment')
@@ -956,10 +957,10 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
         throw new Problem(409, 'The family has nothing to do on this case now.')
       if (new Date(c.link_expires) <= new Date())
         throw new Problem(409, 'The link has expired. Send a new link first.')
-      // With SMS connected, only the family's own phone gets the code.
-      if (!(await settingsOf(tx)).identityCode || (await canSendCode(tx, r.school)))
-        throw new Problem(409, 'The family gets the code by SMS when they open the link.')
-      const code = await newCode(tx, r.school, c)
+      // When a code can be sent, only the family's own phone or mailbox gets it.
+      if (!(await settingsOf(tx)).identityCode || (await canSendCode(tx, r.school, c)))
+        throw new Problem(409, 'The family gets the code by SMS or email when they open the link.')
+      const code = await newCode(tx, r.school, c, 'Staff')
       await tx.execute(sql`UPDATE campus.onboardings SET code_attempts=0 WHERE id=${id}`)
       await recordHistory(tx, instance, 'Manual', 'One-time code given to the family by staff')
       return { code }

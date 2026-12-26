@@ -192,7 +192,8 @@ export class AuthController {
         ? await scoped(db, { school, user }, (tx) => issueCode(tx, school, user, 'Sign in', phone))
         : undefined
       return {
-        message: 'If this number belongs to a parent at this school, a code is on its way.',
+        message:
+          'If this number belongs to a parent at this school, a code is on its way by SMS or email.',
         ...(preview ? { preview } : {}),
       }
     } catch (err) {
@@ -238,7 +239,7 @@ export class AuthController {
       })
       return {
         message:
-          'If this account has a recovery mobile, a reset code is on its way. Otherwise ask a school administrator to set a new password.',
+          'If the school can reach you by SMS or email, a reset code is on its way. Otherwise ask a school administrator to set a new password.',
         ...(preview ? { preview } : {}),
       }
     } catch (err) {

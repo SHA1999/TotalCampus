@@ -556,8 +556,10 @@ export type FamilyCase = {
 export type LinkOpened = {
   school: string
   maskedPhone: string
+  // Set when the code goes by email instead of SMS.
+  maskedEmail?: string
   needsCode: boolean
-  // The school asks for a code but has no SMS service to send it, so none was made.
+  // The school asks for a code but has no SMS service or email account to send it, so none was made.
   codeUnavailable?: boolean
   session?: string
   preview?: string

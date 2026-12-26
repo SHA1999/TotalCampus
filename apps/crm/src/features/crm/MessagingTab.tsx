@@ -29,6 +29,12 @@ export function MessagingTab({ model }: { model: CRMModel }) {
     },
   }
   const twilio = crm.connections.find((c) => c.provider === 'Twilio')
+  const codesBy = settings.channels.find(
+    (c) =>
+      c !== 'WhatsApp' &&
+      state[c].ready &&
+      !(c === 'SMS' && settings.smsProvider === 'MSG91' && !settings.codeTemplate),
+  )
   // What still stops a message from using a channel the school wants.
   const gaps = (r: MessageRule) => {
     const channels = (r.channels.length ? r.channels : settings.channels).filter((c) =>
@@ -106,16 +112,17 @@ export function MessagingTab({ model }: { model: CRMModel }) {
       {settings.smsProvider !== 'Twilio' && twilio?.configured && (
         <p className="crm-hint">Twilio is saved for calls only. It sends no SMS.</p>
       )}
-      {crm.staffOnly &&
-        (settings.smsProvider === 'None' ||
-          (settings.smsProvider === 'MSG91' && !settings.codeTemplate)) && (
-          <p className="crm-hint">
-            Parents who sign in with a mobile number need a code by SMS.{' '}
-            {settings.smsProvider === 'None'
-              ? 'Choose an SMS service to send it.'
-              : 'Add the MSG91 template ID for sign-in codes to send it.'}
-          </p>
-        )}
+      {crm.staffOnly && (
+        <p className="crm-hint">
+          {codesBy
+            ? `Sign-in and admission form codes go by ${codesBy === 'Email' ? 'email' : 'SMS'}, your first channel that can send them.`
+            : settings.smsProvider === 'MSG91' &&
+                state.SMS.ready &&
+                settings.channels.includes('SMS')
+              ? 'Sign-in and admission form codes can’t be sent yet. Add the MSG91 template ID for sign-in codes.'
+              : 'Sign-in and admission form codes can’t be sent yet. Turn on Email or SMS and connect its account.'}
+        </p>
+      )}
       <h3 className="message-title">Messages to families</h3>
       <section className="panel stack">
         {rules.map((r) => {

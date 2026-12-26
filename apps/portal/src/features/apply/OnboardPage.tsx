@@ -139,7 +139,7 @@ export function OnboardPage({ school }: { school: string }) {
         {opened?.needsCode ? (
           <Form
             className="panel"
-            aria-label="Confirm your mobile number"
+            aria-label={opened.maskedEmail ? 'Confirm your email' : 'Confirm your mobile number'}
             onSubmit={(event) => {
               event.preventDefault()
               const code = String(new FormData(event.currentTarget).get('code') ?? '').trim()
@@ -161,8 +161,12 @@ export function OnboardPage({ school }: { school: string }) {
               </p>
             ) : (
               <p className="apply-note onboard-copy">
-                We sent a 6 digit code to the mobile number ending {opened.maskedPhone.slice(-4)}.
-                Enter it to open the form.
+                We sent a 6 digit code to{' '}
+                {opened.maskedEmail
+                  ? `your email ${opened.maskedEmail}`
+                  : `the mobile number ending ${opened.maskedPhone.slice(-4)}`}
+                . Enter it to open the form.
+                {opened.maskedEmail && ' If you can’t find it, look in your spam folder.'}
                 {opened.preview && ` Demo code: ${opened.preview}.`}
               </p>
             )}

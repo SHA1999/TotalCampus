@@ -26,7 +26,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { logDownload } from './downloads'
 import { Problem, denied, invalid } from './base'
-import { codeRoute } from './messaging'
+import { codeDelivery, codeRoute } from './messaging'
 import { staffOnly } from './accounts'
 
 const derive = (password: string, salt: string) =>
@@ -385,7 +385,7 @@ type Purpose = 'Sign in' | 'Password reset'
 const codeDigest = (school: string, login: string, purpose: Purpose, code: string) =>
   createHmac('sha256', secretKey()).update([school, login, purpose, code].join('|')).digest('hex')
 
-// Issues a code for the login in context, at most three per 15 minutes, and sends it.
+// Issues a code for the login in context, at most three per 15 minutes, and sends it by SMS or email.
 export async function issueCode(
   tx: Tx,
   school: string,
@@ -403,6 +403,15 @@ export async function issueCode(
     await audit(tx, 'Sign-in', 'Code limit reached', { purpose })
     return undefined
   }
+  const { email } = await codeDelivery(tx)
+  const route = await codeRoute(tx, school, { phone: to, email })
+  if (staffOnly() && !route) {
+    await audit(tx, 'Sign-in', 'Code not sent', {
+      purpose,
+      reason: 'No SMS service or email account reaches this person',
+    })
+    return undefined
+  }
   const code = String(randomInt(0, 1000000)).padStart(6, '0')
   await tx.execute(
     sql`INSERT INTO campus.sign_in_codes(school_id,login,purpose,destination,code_hash,expires)
@@ -414,11 +423,16 @@ export async function issueCode(
     (purpose === 'Sign in'
       ? ' is your CampusWeave sign-in code. It expires in 10 minutes.'
       : ' is your CampusWeave password reset code. It expires in 10 minutes. Ignore this if you did not ask.')
-  const sent = await sendCode({ to, text, code }, await codeRoute(tx, school))
+  const subject =
+    purpose === 'Sign in' ? 'Your CampusWeave sign-in code' : 'Your CampusWeave password reset code'
+  const sent = await sendCode({ to, email, subject, text, code }, route)
   await audit(tx, 'Sign-in', 'Code sent', {
     purpose,
     channel: sent.channel,
-    to: '••••' + to.slice(-4),
+    to:
+      sent.channel === 'Gmail' || sent.channel === 'Outlook'
+        ? 'Email on file'
+        : '••••' + to.slice(-4),
   })
   return staffOnly() ? undefined : sent.preview
 }

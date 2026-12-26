@@ -6,7 +6,8 @@ A school decides which channels it uses, which service sends its SMS, and what e
 
 - **Order.** Pick up to three channels: WhatsApp, Email, SMS. Each message goes by the first one that works. Choose one to use only that channel. A channel left out is never used.
 - **SMS service.** None, MSG91 or Twilio. The default is None. A Twilio account saved for calls sends no SMS unless the school picks Twilio here.
-- **Monthly SMS limit.** Counts SMS parts sent this month, including ERP alerts. Sign-in codes are not counted or stopped.
+- **Monthly SMS limit.** Counts SMS parts sent this month, including ERP alerts. Codes are not counted or stopped.
+- **Codes.** Sign-in, password reset and admission form codes go by the first of these channels that is SMS or email, is live and reaches the person. WhatsApp is skipped, because it allows codes only in its own kind of template. MSG91 also needs its code template. Put SMS first to have codes prove the mobile number.
 - **Review link.** The address families open to review the school, such as a Google review link.
 - **Hours.** Reminders and review requests wait for these hours, India time. Other messages go at once.
 

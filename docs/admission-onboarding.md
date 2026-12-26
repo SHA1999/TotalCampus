@@ -43,7 +43,7 @@ Policy differences from upstream are listed under 1.12.
 5. **Each job runs in one transaction with its effects.** A job's handler and the job's completion commit together, so a database effect happens exactly once. Handlers are also written to be idempotent (they check what is already done), so a manual retry is safe. Outside calls are made through outboxes: messages are queued and sent by a separate step that never resends an unclear result, like family alerts.
 6. **Automation acts as a named school member.** Each school gets an `automation` membership with the Admin role and no password. Jobs run through the API's database role as that member, so row security, grants and the audit log apply to automated steps exactly as to staff. History shows "Automation" as the actor.
 7. **Secure links carry no stored secret.** A link token is an HMAC of the school, case, link version and expiry under a key kept in `TC_HOME` (`onboarding.key`). The database keeps only the version and expiry. Messages are stored with a `{link}` placeholder and the link is rendered at send time, so the database, the history and the delivery log never contain a usable link. Revoking a link bumps the version.
-8. **Identity is confirmed before any personal data is shown.** Opening a link sends a 6 digit code to the mobile number on the lead (the number CRM staff already spoke to). Only the code's hash is stored; five wrong tries lock the link. The family then gets a two-hour signed session for that one case.
+8. **Identity is confirmed before any personal data is shown.** Opening a link sends a 6 digit code to the mobile number or email on the lead, whichever comes first in **CRM settings → Messaging** and can be sent. The link itself often goes by email too, so a code by email protects less than one by SMS. Only the code's hash is stored; five wrong tries lock the link. The family then gets a two-hour signed session for that one case.
 9. **Payment state comes only from the gateway.** A browser return never moves the workflow. The checkout result is checked against the gateway's signature on the server, and the Razorpay webhook is handled by the existing handler. Either one settles the order once; a trigger on `payment_orders` raises `payment.captured` for the onboarding case. In the sandbox, the "pay" button asks the server to produce a signed webhook, so the sandbox follows the same path.
 10. **Admission money is an advance until the student exists.** Paying posts a receipt to Fee advances (2300). Creating the student bills the admission fee plan and applies the advance to that bill in one transaction, so the student's ledger shows both, and a refund before admission refunds the advance.
 11. **Student IDs come from a locked counter.** `student_id_counters` has one row per school, prefix and year. Taking a number is `UPDATE … SET last=last+1 RETURNING last`, which serialises concurrent admissions without gaps from rolled-back transactions being reused incorrectly (a rolled-back number is simply not used, and the unique constraint on `students.student_number` is the final guard). The number is written once; a trigger refuses later changes. The internal `students.id` UUID remains the key every table uses.
@@ -180,7 +180,7 @@ One fact alone asks nothing. Ravi Verma, Ravi Reddy and Ravi Naidu are three chi
 - **Another parent of this family**: for example a mother who gives the father's number. He is linked to the child too, and she is added without a number.
 - **Not related**: the number has to be corrected before the admission can be approved.
 
-Nothing is asked when the name matches and the family confirmed that number with a code from an SMS, or when staff chose the parent while entering the number. An answer counts only for what was compared. If the name, birth date or number changes, the question is asked again.
+Nothing is asked when the name matches and the family confirmed that number with a code from an SMS (a code by email does not count), or when staff chose the parent while entering the number. An answer counts only for what was compared. If the name, birth date or number changes, the question is asked again.
 
 A family is compared under a lock for the school, so two children admitted at the same moment still get one parent.
 
@@ -224,7 +224,7 @@ Family (public, school from the URL, rate limited per address). These routes run
 
 | Endpoint | What |
 | --- | --- |
-| POST /public/onboarding/:school/open | `{ token }` → the masked mobile number; sends a code when identity checks are on |
+| POST /public/onboarding/:school/open | `{ token }` → the masked mobile number, and the masked email when the code goes there; sends a code when identity checks are on |
 | POST /public/onboarding/:school/verify | `{ token, code }` → a two-hour case session |
 | GET /public/onboarding/:school/case | Header `x-onboarding-session` → the case for the family: prefilled data, draft, requirements, uploads and their status, consent text, stage, fee and Student ID when done |
 | POST /public/onboarding/:school/draft | Save the draft with the version last seen |
@@ -255,7 +255,7 @@ Gateway: the existing `POST /hooks/:school/Razorpay` webhook settles onboarding 
 - **Consent**: the family must tick the consent text before submitting. The version, time and the guardian's name are stored. A changed consent text needs new consent.
 - **Audit**: every onboarding table has the audit trigger; workflow history is append-only.
 - **Retention**: cases that ended without admission are anonymised after the retention period (default 180 days): the draft, the submitted form, the prefill and the sealed identity number are cleared and the document files removed. The row stays because payment orders and the ledger point to it. Admitted students' documents are kept with the student record and their payload is removed after the retention period for documents (default 365 days), keeping the hash and the verification outcome.
-- **Children's data**: the case shows the child's data only after the guardian's mobile code. Messages never include the birth date, identity number or document details. Logs and history do not contain personal data beyond names.
+- **Children's data**: the case shows the child's data only after the guardian enters their code. Messages never include the birth date, identity number or document details. Logs and history do not contain personal data beyond names.
 - **Duplicates**: one case per lead, one student per lead, possible matches answered by staff before approval, one counted submission per round, one payment order open per case at a time, payment events deduplicated by gateway event ID and order.
 
 ## 1.12 Failure handling and edge cases
@@ -267,7 +267,7 @@ Gateway: the existing `POST /hooks/:school/Razorpay` webhook settles onboarding 
 | Two people decide one case | The first decision counts. The second person gets 409 and sees the new state. |
 | Deal saved as Won twice, or Won → Lost → Won | One case. A deal cannot leave Won while its case is open. Won again after the case was cancelled or rejected opens the same case again, with a new link. |
 | Lead edited after the case started | The case keeps its copy. The consistency check compares with the lead at verification time. |
-| Link expired or forwarded | Expired links show "ask the school for a new link". A forwarded link still needs the code sent to the lead's mobile. |
+| Link expired or forwarded | Expired links show "ask the school for a new link". A forwarded link still needs the code sent to the lead's mobile or email. |
 | Family closes the browser | The draft is saved on each step and when uploading. |
 | Same document uploaded twice | The later upload supersedes the earlier; the earlier stays in history. |
 | Upload of a renamed file (`.exe` as `.pdf`) | Refused by type sniffing. |
@@ -325,12 +325,12 @@ For a family at the counter, open the case and choose **Fill in with the family*
 
 Use the same button when the family can't fill in the form online, or sent its documents by email or a message: save the files, open the form with **Fill in with the family**, add the details and the files, and send it. Ask the parent for their consent before you tick it, because it is recorded in their name.
 
-The family's link asks for a code by SMS. While no SMS service is connected, choose **Give a code** on the case and tell the code to the guardian by phone, on the number on the case. It works once, for 10 minutes, and the timeline shows who gave it. Never send it together with the link: anyone who has both can open the child's form. Once SMS is connected the button goes away and the code goes to the family's phone.
+The family's link asks for a code by SMS or email. While no SMS service or email account that reaches the family is connected, choose **Give a code** on the case and tell the code to the guardian by phone, on the number on the case. It works once, for 10 minutes, and the timeline shows who gave it. Never send it together with the link: anyone who has both can open the child's form. Once SMS or email is connected the button goes away and the code goes to the family's phone or mailbox.
 
 ## 2.3 What happens after a deal is won
 
 1. A counsellor moves a lead's deal to **Won**. Within seconds the case appears with a reference such as `ADM-2027-000014`, and the family receives the link by the first working channel in the school's [messaging rules](messaging.md). Without a connector (or with **Send the form link** turned off) the case shows **Link not sent yet** under **Needs action**. Open it and press **Copy link**, then paste the link into WhatsApp or an SMS from the office phone. **Send link** sends a fresh link through the connected channels; the old link stops working.
-2. The guardian opens the link, enters the code sent to their mobile, checks the prefilled details, adds the rest, uploads the documents and gives consent.
+2. The guardian opens the link, enters the code sent to their mobile or email, checks the prefilled details, adds the rest, uploads the documents and gives consent.
 3. The checks run, and the case waits under **Needs action** for staff to verify the documents and approve (unless **Staff review every case** is off and every check passed).
 4. The family can pay online from the same link, or at the school office. For an office payment, Accounts or Admin opens the case under **Payment** and chooses **Record a payment received at the office**: the method, the UPI, cheque or transfer reference, the date and the amount (the full fee). This posts a fee receipt in Accounts.
 5. After the gateway confirms payment, or the office payment is recorded, the student is created with a Student ID, the advance is applied to the admission bill, the lead becomes **Admitted**, and the family receives the confirmation with the receipt number, Student ID, how the parent signs in with their mobile, and the student's activation link.

@@ -195,7 +195,7 @@ export function StaffLogin({
         <div className="grid">
           <p className="full sign-copy">
             We send a reset code to the recovery mobile on your account. Parents receive it on the
-            mobile number the school has verified.
+            mobile number or email the school has verified.
           </p>
           {schoolField}
           <label className="full">

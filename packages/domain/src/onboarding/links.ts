@@ -71,8 +71,13 @@ export function readSession(school: string, token: string) {
     return undefined
   return { id, version }
 }
-export const codeHash = (school: string, id: string, version: number, code: string) =>
-  createHmac('sha256', key()).update(['code', school, id, version, code].join('|')).digest('hex')
+// How the family got a code. Only a code by SMS shows that the mobile number is theirs.
+export const codeWays = ['SMS', 'Email', 'Staff'] as const
+export type CodeWay = (typeof codeWays)[number]
+export const codeHash = (school: string, id: string, version: number, way: CodeWay, code: string) =>
+  createHmac('sha256', key())
+    .update(['code', school, id, version, way, code].join('|'))
+    .digest('hex')
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex')
 export const newToken = () => randomBytes(24).toString('base64url')
 // A student's activation link. Derived from the login and when it was issued, so only its hash is stored.

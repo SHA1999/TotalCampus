@@ -16,7 +16,7 @@ import { sql, type Tx } from '@campus/database'
 import { sendCode } from '@campus/integrations'
 import { staffOnly } from '../accounts'
 import { invalid, Problem } from '../base'
-import { canSendCode, codeRoute } from '../messaging'
+import { byEmail, canSendCode, codeRoute } from '../messaging'
 import { seal } from '../cipher'
 import { conflict } from '../conflict'
 import { formatOf } from '../media'
@@ -33,7 +33,16 @@ import {
   type CaseRow,
 } from './common'
 import { onboardingWorkflow } from './definition'
-import { codeHash, familySession, linkToken, readLink, readSession, tokenHash } from './links'
+import {
+  codeHash,
+  codeWays,
+  familySession,
+  linkToken,
+  readLink,
+  readSession,
+  tokenHash,
+  type CodeWay,
+} from './links'
 
 const publicBase = () => (process.env.TC_PUBLIC_URL || 'http://127.0.0.1:3000').replace(/\/$/, '')
 export const linkUrl = (school: string, c: Pick<CaseRow, 'id' | 'link_version' | 'link_expires'>) =>
@@ -44,6 +53,8 @@ export const activationUrl = (school: string, token: string) =>
 const gone = () =>
   new Problem(410, 'This link no longer works. Ask the school office for a new link.')
 const masked = (phone: string) => '••••••' + phone.slice(-4)
+const maskedEmail = (email: string) =>
+  email.slice(0, 1) + '•••' + email.slice(email.lastIndexOf('@'))
 
 async function raise(
   tx: Tx,
@@ -61,14 +72,14 @@ async function familyNote(tx: Tx, id: string, summary: string) {
 }
 
 // Works once, for ten minutes. Only its hash is kept.
-export async function newCode(tx: Tx, school: string, c: CaseRow) {
+export async function newCode(tx: Tx, school: string, c: CaseRow, way: CodeWay) {
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
-  await tx.execute(sql`UPDATE campus.onboardings SET code_hash=${codeHash(school, c.id, c.link_version, code)},
+  await tx.execute(sql`UPDATE campus.onboardings SET code_hash=${codeHash(school, c.id, c.link_version, way, code)},
     code_expires=now()+interval '10 minutes' WHERE id=${c.id}`)
   return code
 }
 
-// Opening a link sends a code to the mobile number on the lead, unless the school turned that off.
+// Opening a link sends a code to the email or mobile number on the lead, unless the school turned that off.
 export async function openLink(tx: Tx, school: string, input: unknown): Promise<LinkOpened> {
   const { token } = linkOpen.parse(input)
   const link = readLink(school, token)
@@ -85,13 +96,19 @@ export async function openLink(tx: Tx, school: string, input: unknown): Promise<
     throw gone()
   const s = await settingsOf(tx)
   const [schoolRow] = (await tx.execute(sql`SELECT name FROM campus.schools`)).rows
-  const base = { school: String(schoolRow.name), maskedPhone: masked(c.phone) }
+  const route = await codeRoute(tx, school, c)
+  const base = {
+    school: String(schoolRow.name),
+    maskedPhone: masked(c.phone),
+    ...(byEmail(route) ? { maskedEmail: maskedEmail(c.email) } : {}),
+  }
   if (!s.identityCode) {
     await opened(tx, c)
     return { ...base, needsCode: false, session: familySession(school, c.id, c.link_version) }
   }
   // Staff give the family a code from the case instead.
-  if (!(await canSendCode(tx, school))) return { ...base, needsCode: true, codeUnavailable: true }
+  if (!(await canSendCode(tx, school, c)))
+    return { ...base, needsCode: true, codeUnavailable: true }
   if (c.code_attempts >= 5)
     throw new Problem(429, 'Too many wrong codes. Ask the school office for a new link.')
   // A fresh code at most once a minute and five times per link. A used code does not hold back the next.
@@ -99,17 +116,30 @@ export async function openLink(tx: Tx, school: string, input: unknown): Promise<
     return { ...base, needsCode: true }
   if (c.codes_sent >= 5)
     throw new Problem(429, 'Too many codes were sent. Ask the school office for a new link.')
-  const code = await newCode(tx, school, c)
+  const code = await newCode(tx, school, c, byEmail(route) ? 'Email' : 'SMS')
   await tx.execute(sql`UPDATE campus.onboardings SET codes_sent=codes_sent+1 WHERE id=${c.id}`)
   const sent = await sendCode(
     {
       to: c.phone,
+      email: c.email,
       code,
+      subject: 'Your code for the admission form',
       text: `${code} is your code to open the admission form. It expires in 10 minutes.`,
     },
-    await codeRoute(tx, school),
+    route,
+  ).catch(() => {
+    throw new Problem(
+      502,
+      'The code could not be sent. Try again in a few minutes, or ask the school office for help.',
+    )
+  })
+  await familyNote(
+    tx,
+    c.id,
+    byEmail(route)
+      ? 'Identity code sent to the email on file'
+      : 'Identity code sent to the mobile on file',
   )
-  await familyNote(tx, c.id, 'Identity code sent to the mobile on file')
   return {
     ...base,
     needsCode: true,
@@ -137,22 +167,25 @@ export async function verifyLink(tx: Tx, school: string, input: unknown) {
     throw new Problem(429, 'Too many wrong codes. Ask the school office for a new link.')
   if (!c.code_hash || !c.code_expires || new Date(c.code_expires) <= new Date())
     throw new Problem(400, 'The code has expired. Ask for a new code.')
-  if (codeHash(school, c.id, c.link_version, code) !== c.code_hash) {
+  const way = codeWays.find((w) => codeHash(school, c.id, c.link_version, w, code) === c.code_hash)
+  if (!way) {
     await tx.execute(
       sql`UPDATE campus.onboardings SET code_attempts=code_attempts+1 WHERE id=${c.id}`,
     )
     return { wrong: true as const }
   }
   await opened(tx, c)
-  // A code that staff read out proves the family, but not whose phone it is.
-  const sent = await canSendCode(tx, school)
-  if (sent) await tx.execute(sql`UPDATE campus.onboardings SET phone_proved=phone WHERE id=${c.id}`)
+  // A code by email, or one that staff read out, proves the family but not whose phone it is.
+  if (way === 'SMS')
+    await tx.execute(sql`UPDATE campus.onboardings SET phone_proved=phone WHERE id=${c.id}`)
   await familyNote(
     tx,
     c.id,
-    sent
-      ? 'Family confirmed the mobile number and opened the form'
-      : 'Family opened the form with the code from the school',
+    {
+      SMS: 'Family confirmed the mobile number and opened the form',
+      Email: 'Family confirmed the email address and opened the form',
+      Staff: 'Family opened the form with the code from the school',
+    }[way],
   )
   return { session: familySession(school, c.id, c.link_version) }
 }
