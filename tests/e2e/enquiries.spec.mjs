@@ -172,8 +172,17 @@ export default function enquiryUseCases(useCase) {
       assert.ok(await dialog.getByRole('checkbox', { name: 'Fee quotation' }).isDisabled())
       await choose(dialog, 'Class', 'Class 5')
       await mail.getByText('Fees for Class 5').waitFor()
-      const [file] = await Promise.all([page.context().waitForEvent('page'), press('Open the PDF')])
-      await file.waitForURL(/^blob:/)
+      // Some browsers show the file in the new tab and others download it, so the file itself is checked.
+      const [file, made] = await Promise.all([
+        page.context().waitForEvent('page'),
+        page.waitForResponse(
+          (r) =>
+            r.url().endsWith('/crm/replies/preview') && r.request().postDataJSON()?.pdf === true,
+        ),
+        press('Open the PDF'),
+      ])
+      const { pdf } = await made.json()
+      assert.match(Buffer.from(pdf, 'base64').toString('latin1'), /^%PDF-/)
       await file.close()
       await press('Send reply')
       await closed()
