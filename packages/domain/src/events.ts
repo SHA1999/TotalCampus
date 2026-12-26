@@ -17,12 +17,12 @@ const escalated = new Map<string, number>()
 export async function processEvents(db: DB, api?: DB, workflows = true) {
   const schools = (await db.execute(sql`SELECT id FROM campus.schools ORDER BY id`)).rows
   for (const { id } of schools) {
-    await dispatch(db, String(id))
+    await dispatch(db, String(id), api)
     if (api) {
       if (workflows) await runWorkflows(api, String(id))
       await sendCaseMessages(api, String(id))
     }
-    await deliverNotifications(db, String(id))
+    await deliverNotifications(db, String(id), api)
     if (Date.now() - (escalated.get(String(id)) ?? 0) > 60000) {
       await escalateOverdue(db, String(id))
       await runSequences(db, String(id))

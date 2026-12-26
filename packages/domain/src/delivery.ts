@@ -4,11 +4,12 @@ import { account } from './accounts'
 import { deliver, recording, type Account } from '@campus/integrations'
 import { markResponse } from './communicate'
 import { missing, event } from './base'
+import { designAs, letterEmail } from './emails'
 import { formatOf, saveFile } from './media'
 import { reportDelivery } from './messaging'
 import { unknownNumber } from './capture'
 
-export async function dispatch(db: DB, school: string) {
+export async function dispatch(db: DB, school: string, api?: DB) {
   const actor = { school, user: 'worker' }
   const item = (await scoped(
     db,
@@ -20,7 +21,13 @@ export async function dispatch(db: DB, school: string) {
   try {
     const cfg = account(school, item.provider as Provider)
     if (cfg) {
-      const external = await deliver(item, cfg)
+      const external = await deliver(
+        item,
+        cfg,
+        item.channel === 'Email'
+          ? await designAs(api, school, (brand) => letterEmail(brand, item))
+          : undefined,
+      )
       if (typeof external === 'string' && external.length) receipt = external
     }
   } catch {

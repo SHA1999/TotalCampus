@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { type Interaction } from '@campus/contracts'
 import { type Account, fetchFixed } from './http'
+import { type MailPage } from './page'
 
 // Microsoft 365 mail through Microsoft Graph, with a delegated refresh token for the school mailbox.
 export async function microsoft(c: Account) {
@@ -23,15 +24,26 @@ export async function microsoft(c: Account) {
   return { Authorization: 'Bearer ' + access_token }
 }
 const graph = 'https://graph.microsoft.com/v1.0/me'
-export async function sendOutlook(item: Interaction, c: Account) {
+export async function sendOutlook(item: Interaction, c: Account, page?: MailPage) {
   await fetchFixed(graph + '/sendMail', {
     method: 'POST',
     headers: { ...(await microsoft(c)), 'Content-Type': 'application/json' },
     body: JSON.stringify({
       message: {
         subject: item.subject,
-        body: { contentType: 'Text', content: item.body },
+        // Outlook makes its own plain text copy of a designed email.
+        body: page
+          ? { contentType: 'HTML', content: page.html }
+          : { contentType: 'Text', content: item.body },
         toRecipients: [{ emailAddress: { address: item.destination } }],
+        attachments: page?.images.map(({ name, png }) => ({
+          '@odata.type': '#microsoft.graph.fileAttachment',
+          name: name + '.png',
+          contentType: 'image/png',
+          contentId: name,
+          isInline: true,
+          contentBytes: png.toString('base64'),
+        })),
       },
       saveToSentItems: true,
     }),
