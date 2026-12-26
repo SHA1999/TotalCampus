@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Query, Req } from '@nestjs/common'
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Req } from '@nestjs/common'
 import { crmCommand } from '@campus/contracts'
 import {
   readFile,
@@ -11,6 +11,9 @@ import {
   waitingMessages,
   writable,
   previewMessage,
+  previewReply,
+  replyDraft,
+  replyLink,
   tryAccount,
 } from '@campus/domain'
 import { failure, run } from './session'
@@ -54,6 +57,22 @@ export class CRMController {
     @Body() body: unknown,
   ) {
     return run(auth, (tx) => previewMessage(tx, body))
+  }
+  // What a reply to an enquiry can say about a class and year.
+  @Get('crm/replies/draft') draft(@Headers('authorization') auth: string, @Query() query: unknown) {
+    return run(auth, (tx) => replyDraft(tx, query))
+  }
+  @Post('crm/replies/preview') @HttpCode(200) reply(
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => previewReply(tx, body))
+  }
+  @Get('crm/replies/:id/link') link(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+  ) {
+    return run(auth, (tx) => replyLink(tx, id))
   }
   @Get('media/:id') media(@Headers('authorization') auth: string, @Param('id') id: string) {
     return run(auth, (tx) => readFile(tx, id))

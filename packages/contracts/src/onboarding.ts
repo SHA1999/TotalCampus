@@ -328,8 +328,8 @@ export type CaseMatch = {
 
 export type OnboardingRow = {
   id: string
-  // Where the family came from: a lead, or the admissions desk.
-  origin: 'Lead' | 'Desk'
+  // Where the family came from: a won lead, the admissions desk, or the reply to their enquiry.
+  origin: 'Lead' | 'Desk' | 'Enquiry'
   reference: string
   student: string
   guardian: string

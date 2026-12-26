@@ -24,7 +24,9 @@ import {
   onboardingCase,
   onboardingDashboard,
   onboardingSettings,
+  openEnquiryLink,
   openLink,
+  startApplication,
   sandboxPayment,
   saveFamilyDraft,
   saveOnboardingSettings,
@@ -122,6 +124,23 @@ export class OnboardingController {
     res.send(f.bytes)
   }
 
+  // The button in the reply to an enquiry.
+  @HttpCode(200) @Post('public/enquiry/:school/open') enquiry(
+    @Req() req: Visitor,
+    @Param('school') school: string,
+    @Body() body: unknown,
+  ) {
+    spend(req, 'enquiry-open', 30)
+    return runAs(asSchool(school), (tx) => openEnquiryLink(tx, school, body))
+  }
+  @HttpCode(200) @Post('public/enquiry/:school/start') begin(
+    @Req() req: Visitor,
+    @Param('school') school: string,
+    @Body() body: unknown,
+  ) {
+    spend(req, 'enquiry-start', 10)
+    return runAs(asSchool(school), (tx) => startApplication(tx, school, body))
+  }
   @HttpCode(200) @Post('public/onboarding/:school/open') open(
     @Req() req: Visitor,
     @Param('school') school: string,

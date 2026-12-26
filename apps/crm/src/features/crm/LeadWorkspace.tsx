@@ -162,7 +162,9 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
   const deals = crm.deals.filter((x) => x.lead === lead),
     tasks = crm.tasks.filter((x) => x.lead === lead)
   const admitted = e.stage === 'Admitted'
-  const pending = !admitted && deals.some((d) => d.stage === 'Won')
+  const won = deals.some((d) => d.stage === 'Won')
+  // An admission case is under way. It can start before the deal is won, from the link in a reply.
+  const pending = !admitted && (won || !!e.caseOpen)
   // Win opens the admission case; the student is created there, never from Edit lead.
   const win = async () => {
     const yes = await ask({
@@ -198,6 +200,8 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
   const steps: [string, () => void][] = []
   if (write && !closed && !pending) {
     if (!e.followUp) steps.push(['Set a follow-up date', () => setEditing(e)])
+    if (/^(child of |name not given)/i.test(e.student))
+      steps.push(['Add the child’s name', () => setEditing(e)])
     if (!e.phone) steps.push(['Add a mobile number', () => setEditing(e)])
     if (!person.email) steps.push(['Add an email address', () => setEditing(e)])
     if ((profile?.temperature ?? 'Unrated') === 'Unrated')
@@ -255,7 +259,7 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
             edit={write && (!admitted || data.permissions.manageAcademics)}
           />
           <h1>{e.student}</h1>
-          <StageBadge stage={e.stage} won={pending} />
+          <StageBadge stage={e.stage} won={pending && won} />
         </div>
         <div className="lead-actions">
           {write && !admitted && (
@@ -263,7 +267,7 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
               Edit lead
             </Button>
           )}
-          {write && !admitted && !deals.length && (
+          {write && !admitted && !pending && !deals.length && (
             <Button variant="secondary" onClick={() => setModal({ kind: 'deal', lead })}>
               Convert to deal
             </Button>
@@ -291,7 +295,9 @@ function LeadRecord({ lead, section }: { lead: string; section: string }) {
       {winError && <div role="alert">{winError}</div>}
       {pending && (
         <p className="crm-hint">
-          Won. The admission case collects the form, documents and fee, then creates the student.
+          {won
+            ? 'Won. The admission case collects the form, documents and fee, then creates the student.'
+            : 'The family is applying online. Check the form and documents in the admission case and approve them there.'}
         </p>
       )}
       <div className="lead-layout">

@@ -21,6 +21,7 @@ import { assignmentTests } from './assignment-checks.mjs'
 import { captureTests } from './capture-checks.mjs'
 import { growthTests } from './growth-checks.mjs'
 import { onboardingTests } from './onboarding-checks.mjs'
+import { enquiryTests } from './enquiry-checks.mjs'
 import { twoPeopleTests } from './two-people-checks.mjs'
 import { leadImportTests } from './lead-import-checks.mjs'
 import { messagingTests } from './messaging-checks.mjs'
@@ -386,6 +387,19 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await onboardingTests({
     t,
     book,
+    call,
+    read,
+    a,
+    b,
+    url,
+    worker,
+    api: api.db,
+    processEvents,
+    scoped,
+    sql,
+  })
+  await enquiryTests({
+    t,
     call,
     read,
     a,

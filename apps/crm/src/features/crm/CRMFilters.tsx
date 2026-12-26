@@ -47,6 +47,7 @@ export function CRMFilters({ model }: { model: CRMModel }) {
                 'Connectors',
                 'Messaging',
                 'Templates',
+                'Answers',
                 'Rules',
                 'Automation',
                 'Lead capture',

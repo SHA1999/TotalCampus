@@ -61,7 +61,7 @@ export type CaseRow = {
   reference: string
   lead_id: string
   receipt_id: string | null
-  origin: 'Lead' | 'Desk'
+  origin: 'Lead' | 'Desk' | 'Enquiry'
   section_id: string | null
   link_shared: string | null
   application_id: string | null

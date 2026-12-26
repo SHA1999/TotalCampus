@@ -1,9 +1,11 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
+import dynamic from 'next/dynamic'
 import { Plus, Phone, MessageCircle, SquarePen, Mail, NotebookText, History } from 'lucide-react'
 import { classLabel, type LeadEvent } from '@campus/contracts'
 import { Button, useConfirmation } from '@campus/ui'
 import { EditablePhoto } from '@campus/workspace/features/photos/Photos'
 import { request } from '@campus/api-client'
+import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { stamp, operator, firstReply, replyLate } from '../format'
 import { Props } from './types'
@@ -12,6 +14,16 @@ import { Recording } from './Recording'
 import { Composer } from './Composer'
 import { useComposer } from './useComposer'
 import { MailBody } from './MailBody'
+import { ReplyLink } from './ReplyLink'
+import { askedIn } from '../replies/enquiry'
+import { EnquiryStrip } from '../replies/EnquiryStrip'
+import type { ReplyKind } from '../replies/useReply'
+
+const ReplyDialog = dynamic(() => import('../replies/ReplyDialog').then((m) => m.ReplyDialog), {
+  loading: LoadingOverlay,
+})
+const isClosed = (stage: string) => stage === 'Admitted' || stage === 'Lost'
+
 export function Thread({
   data,
   token,
@@ -66,6 +78,12 @@ export function Thread({
       setError((err as Error).message)
     }
   }
+  const asked = useMemo(() => askedIn(crm, lead), [crm, lead])
+  const [replying, setReplying] = useState<ReplyKind>()
+  // Replies go out as email, so they need an address and a mailbox that is set up.
+  const reply = composer.email && person.email ? (kind: ReplyKind) => setReplying(kind) : undefined
+  const unanswered =
+    reply && asked && !asked.answered && asked.topics.length > 0 && !isClosed(e.stage)
   const onlyNotes = composer.channels.length === 1
   return (
     <div className="thread">
@@ -200,6 +218,7 @@ export function Thread({
                   {item.channel === 'Call' ? ' · ' + item.seconds + 's' : ''} ·{' '}
                   {item.direction === 'Inbound' ? 'From ' + e.guardian : operator(data, item.actor)}
                 </small>
+                {item.applyLink && editable && <ReplyLink item={item} token={token} />}
                 {item.detail && <p role="note">{item.detail}</p>}
                 {item.channel === 'Call' && (
                   <Recording item={item} data={data} token={token} send={send} />
@@ -229,7 +248,22 @@ export function Thread({
         </p>
       )}
       {activityError && <div role="alert">{activityError}</div>}
-      {editable && !activity && <Composer model={composer} />}
+      {editable && !activity && unanswered && (
+        <EnquiryStrip
+          guardian={e.guardian}
+          asked={asked}
+          grade={e.grade ?? asked.grade ?? null}
+          prepare={() => reply('answer')}
+        />
+      )}
+      {editable && !activity && <Composer model={composer} reply={reply} />}
+      {replying && (
+        <ReplyDialog
+          {...{ data, lead, asked, token, send, edit }}
+          kind={replying}
+          close={() => setReplying(undefined)}
+        />
+      )}
     </div>
   )
 }

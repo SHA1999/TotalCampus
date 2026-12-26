@@ -9,6 +9,7 @@ import { ConnectorsTab } from './ConnectorsTab'
 import { MessagingTab } from './MessagingTab'
 import { RulesTab } from './RulesTab'
 import { CaptureTab } from './CaptureTab'
+import { AnswersTab } from './AnswersTab'
 
 export function SettingsView({ model }: { model: CRMModel }) {
   const { data, crm, admin, tab, edit, remove, group } = model
@@ -40,6 +41,7 @@ export function SettingsView({ model }: { model: CRMModel }) {
           )),
           'No templates yet.',
         )}
+      {tab === 'Answers' && <AnswersTab model={model} />}
       {tab === 'Fields' &&
         group(
           crm.fields.map((f) => (

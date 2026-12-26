@@ -180,11 +180,13 @@ export function useCRM(page: (typeof crmPages)[number], team = false, record?: s
             ? 'template'
             : cmd.action === 'removeStageTask'
               ? 'stage automation'
-              : cmd.action === 'removeCampaign'
-                ? 'campaign'
-                : cmd.action === 'removeSequence'
-                  ? 'sequence'
-                  : 'assignment rule'
+              : cmd.action === 'removeEnquiryAnswer'
+                ? 'answer'
+                : cmd.action === 'removeCampaign'
+                  ? 'campaign'
+                  : cmd.action === 'removeSequence'
+                    ? 'sequence'
+                    : 'assignment rule'
         if (
           await ask({
             title: 'Remove ' + item + '?',

@@ -5,6 +5,7 @@ import { deliver, recording, type Account } from '@campus/integrations'
 import { markResponse } from './communicate'
 import { missing, event } from './base'
 import { designAs, letterEmail } from './emails'
+import { replyMail } from './enquiryReplies'
 import { formatOf, saveFile } from './media'
 import { reportDelivery } from './messaging'
 import { unknownNumber } from './capture'
@@ -21,12 +22,17 @@ export async function dispatch(db: DB, school: string, api?: DB) {
   try {
     const cfg = account(school, item.provider as Provider)
     if (cfg) {
+      // The reply to an enquiry has its own design, the family's link and the quotation as a file.
+      const reply = item.channel === 'Email' && api ? await replyMail(api, school, item) : undefined
       const external = await deliver(
-        item,
+        reply ? { ...item, body: reply.body } : item,
         cfg,
-        item.channel === 'Email'
-          ? await designAs(api, school, (brand) => letterEmail(brand, item))
-          : undefined,
+        reply
+          ? reply.page
+          : item.channel === 'Email'
+            ? await designAs(api, school, (brand) => letterEmail(brand, item))
+            : undefined,
+        reply?.files,
       )
       if (typeof external === 'string' && external.length) receipt = external
     }

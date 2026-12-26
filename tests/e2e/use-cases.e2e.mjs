@@ -23,6 +23,7 @@ import phone from './phone.spec.mjs'
 import children from './children.spec.mjs'
 import admissions from './admissions.spec.mjs'
 import onboarding from './onboarding.spec.mjs'
+import enquiries from './enquiries.spec.mjs'
 import access from './access.spec.mjs'
 import siblings from './siblings.spec.mjs'
 
@@ -82,6 +83,7 @@ for (const area of [
   children,
   admissions,
   onboarding,
+  enquiries,
   access,
   siblings,
 ])
