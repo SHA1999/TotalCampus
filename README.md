@@ -83,6 +83,7 @@ pnpm verify
 - [Object storage: settings, moving existing files, production on OCI and limits](docs/object-storage.md)
 - [Keycloak sign-in: design, settings, production deployment and limits](docs/keycloak.md)
 - [Target architecture and production controls](docs/architecture.md)
+- [Load tests: how to run them, limits and first numbers](docs/load-tests.md)
 - [Frappe reference inventory with source links](docs/reference-inventory.md)
 - [Repository conventions](AGENTS.md) and [project skills](.agents/skills)
 
