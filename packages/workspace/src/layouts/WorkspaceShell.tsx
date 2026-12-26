@@ -32,10 +32,10 @@ const StaffLogin = dynamic(() => import('../features/auth/StaffLogin').then((m) 
   loading: () => <LoadingPanel />,
 })
 
-// Families apply without signing in. Their pages skip the staff session entirely.
+// Families apply and sign in on pages of their own. These pages skip the staff session entirely.
 export function WorkspaceShell({ children, app }: { children: ReactNode; app?: App }) {
   const pathname = usePathname()
-  if (pathname?.startsWith('/apply/') || pathname === '/signed-out')
+  if (/^\/(apply\/|family(\/|$))/.test(pathname ?? '') || pathname === '/signed-out')
     return <div className="public-page">{children}</div>
   return <StaffShell app={app}>{children}</StaffShell>
 }

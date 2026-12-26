@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Select } from '@campus/ui'
+import { Checkbox, Select } from '@campus/ui'
 import { messageChannels, smsProviders } from '@campus/contracts'
 import type { EditorModel } from './useEditor'
 
@@ -20,6 +20,12 @@ export function MessagingFields({ model }: { model: EditorModel }) {
         required
         defaultValue={settings[name]}
       />
+    </label>
+  )
+  const check = (name: string, label: string, on: boolean) => (
+    <label className="check full">
+      <Checkbox name={name} defaultChecked={on} />
+      {label}
     </label>
   )
   return (
@@ -81,6 +87,13 @@ export function MessagingFields({ model }: { model: EditorModel }) {
           ) : (
             <input type="hidden" name="codeTemplate" value={settings.codeTemplate} />
           )}
+          <strong className="full">How parents and students sign in</strong>
+          {check('familyPassword', 'With a password', settings.familyPassword)}
+          {check('familyCode', 'With a one-time code by SMS or email', settings.familyCode)}
+          <small className="full muted">
+            Both work with a mobile number, an email or the username. Keep at least one on. Staff
+            always use a password.
+          </small>
           <strong className="full">Reviews and timing</strong>
           <label className="full">
             Review link

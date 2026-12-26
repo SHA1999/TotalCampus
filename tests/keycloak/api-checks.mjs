@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createHmac } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { globSync, readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import pg from 'pg'
@@ -17,6 +17,9 @@ const openRoutes = [
   /^(GET|POST) \/hooks\//,
   /^GET \/auth\/oidc\/(login|callback)$/,
   /^POST \/auth\/oidc\/(logout|backchannel)$/,
+  // Keycloak asks our page for families, with a secret of its own.
+  /^GET \/auth\/family\/(authorize|staff|keys)$/,
+  /^POST \/auth\/family\/token$/,
   /^GET \/learning\/media\//,
   // The phone app: a sealed cookie and a one-time code with its proof.
   /^GET \/auth\/app\/(login|callback)$/,
@@ -49,9 +52,16 @@ const staff = (login, name, roles, extra = {}) => ({
 })
 // Creates a member in Team access and finishes their first sign-in.
 export async function addMember(stack, admin, login, name, roles, school = 'maple') {
-  const saved = await admin.call('crm', staff(login, name, roles, { password: temporary }))
+  // Families keep the password they are given. Everyone else chooses their own.
+  const family = roles.every((r) => r === 'Parent' || r === 'Student')
+  const given = family ? password : temporary
+  const saved = await admin.call('crm', staff(login, name, roles, { password: given }))
   assert.equal(saved.status, 201, JSON.stringify(saved.data))
   const username = login + '@' + school
+  if (family) {
+    assert.match((await visitor(stack).signIn(username, password)).location ?? '', /\/$/)
+    return username
+  }
   assert.deepEqual(await visitor(stack).signIn(username, temporary), { mustChange: true })
   const opened = await visitor(stack).signIn(username, temporary, { next: password })
   assert.match(opened.location ?? '', /\/$/)
@@ -70,6 +80,32 @@ export async function addMembers(stack, admin) {
     parent: await addMember(stack, admin, 'charu', 'Charu Parent', ['Parent']),
     hr: await addMember(stack, admin, 'dev', 'Dev People', ['HR Manager', 'Employee']),
   }
+}
+
+async function created(promise) {
+  const { status, data } = await promise
+  assert.ok([200, 201].includes(status), JSON.stringify(data))
+  return data
+}
+// A student and a parent with new sign-ins. Returns the parent's, and the link to the details of both.
+export async function addFamily(admin, { student, guardian, phone, email, login }) {
+  const row = { student, birthDate: '2016-06-15', grade: 'Class 5', guardian, phone, email }
+  const { data: branches } = await admin.call('school/branches')
+  const [branch, second] = branches.filter((x) => x.active)
+  const rows = [{ ...row, relationship: 'Mother', ...(second && { branch: branch.name }) }]
+  const batch = { kind: 'students', rows, commit: true, requestId: randomUUID() }
+  await created(admin.call('imports', batch))
+  const found = await created(admin.call('students?q=' + encodeURIComponent(student)))
+  const path = 'erp/students/' + found.rows[0].studentId
+  const change = (body) => created(admin.call(path, { requestId: randomUUID(), ...body }))
+  const [{ id: guardianId, linkVersion, status }] = (await created(admin.call(path))).guardians
+  const link = { guardianId, relationship: 'Mother', linkVersion, status: 'Verified' }
+  if (status !== 'Verified') await change({ action: 'relationship', ...link })
+  await created(admin.call('crm', staff(login, student, ['Student'], { password })))
+  await change({ action: 'portal', guardianId: null, login, current: null })
+  await change({ action: 'invite', guardianId: null })
+  const { guardians } = await change({ action: 'invite', guardianId })
+  return { login: guardians[0].login, link: guardians[0].signIn.link }
 }
 
 export async function apiChecks(t, stack) {
@@ -381,60 +417,136 @@ export async function apiChecks(t, stack) {
     assert.equal((await call('workspace', access_token)).status, 403)
   })
 
-  await t.test('A new student and parent choose a password once, from their own link', async () => {
-    const { connection, scoped, sql } = await import('../../packages/database/dist/index.js')
-    const { activationToken } = await import('../../packages/domain/dist/onboarding/links.js')
-    const db = connection('api')
-    const links = []
-    try {
-      for (const [login, role] of [
-        ['mgs-2027-000777', 'Student'],
-        ['parent-adm-2027-000777', 'Parent'],
-      ]) {
-        const created = Math.floor(Date.now() / 1000)
-        const { token, hash } = activationToken('maple', login, created)
-        // What the activation step of the onboarding workflow writes.
-        await scoped(db, { school: 'maple', user: 'automation' }, async (tx) => {
-          await tx.execute(
-            sql`SELECT campus.save_staff(${login},'Anaya Example',ARRAY[${role}]::text[],true,NULL)`,
-          )
-          await tx.execute(sql`INSERT INTO campus.account_activations(school_id,login,token_hash,expires,created)
-            VALUES ('maple',${login},${hash},now()+interval '1 day',to_timestamp(${created}))`)
-        })
-        links.push({ login, role, token })
-      }
-    } finally {
-      await db.$client.end()
-    }
-    const activate = async (school, body) => {
-      const response = await fetch(stack.api + '/public/activate/' + school, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      return { status: response.status, data: await response.json() }
-    }
-    for (const { login, role, token } of links) {
-      const username = login + '@maple'
-      assert.equal(await find(username), undefined)
-      assert.equal((await activate('cedar', { token, password })).status, 410)
-      assert.equal((await activate('maple', { token, password: 'short' })).status, 400)
-      // Keycloak refuses a password equal to the username, and the link stays usable.
-      assert.equal((await activate('maple', { token, password: username })).status, 422)
-      const done = await activate('maple', { token, password })
-      assert.equal(done.status, 200, JSON.stringify(done.data))
-      assert.equal(done.data.login, username)
-      assert.equal(
-        (await activate('maple', { token, password: 'Another-' + password })).status,
-        410,
-      )
-      await signsIn(username)
-      const roles = await stack.admin('GET', held((await find(username)).id))
+  const open = async (path, body) => {
+    const response = await fetch(stack.api + path, {
+      method: body ? 'POST' : 'GET',
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body && JSON.stringify(body),
+    })
+    return { status: response.status, data: await response.json().catch(() => null) }
+  }
+  const phone = '9744411101'
+  const email = 'farah.example@example.test'
+  let parent, pupil
+  await t.test('A new parent and student get passwords that work at once', async () => {
+    const family = { student: 'Anaya Example', guardian: 'Farah Example', phone, email }
+    pupil = 'mgs-2027-000777'
+    const made = await addFamily(admin, { ...family, login: pupil })
+    parent = made.login
+    assert.equal(await find(parent + '@maple'), undefined, 'no account before the link is opened')
+
+    const token = new URL(made.link).searchParams.get('t')
+    const see = (school, digits) => open(`/public/family/${school}/details`, { token, digits })
+    assert.equal((await see('cedar', '1101')).status, 410)
+    assert.equal((await see('maple', '0000')).status, 400)
+    const { people } = await created(see('maple', '1101'))
+    assert.equal((await see('maple', '1101')).status, 410)
+    assert.deepEqual(
+      people.map((p) => p.login),
+      [parent + '@maple', pupil + '@maple'],
+    )
+    for (const p of people) {
+      await signsIn(p.login, p.password)
+      const { id } = await find(p.login)
+      const roles = await stack.admin('GET', held(id))
       assert.deepEqual(
         roles.map((r) => r.name),
-        [role],
+        [p.role],
       )
+      const [identity] = await stack.admin('GET', `/users/${id}/federated-identity`)
+      assert.equal(identity.identityProvider, 'family')
     }
+    // The password staff typed for the student no longer works.
+    assert.ok((await visitor(stack).signIn(pupil + '@maple', password)).refused)
+    accounts[parent] = people[0].password
+  })
+
+  await t.test('Families sign in on our page, with a password or a code', async () => {
+    const page = (step, body) => (request) =>
+      open('/public/family/maple' + step, { request, ...body })
+    const secret = accounts[parent]
+    for (const who of [phone, email, parent, parent + '@maple']) {
+      const guest = visitor(stack)
+      const back = '/portal'
+      const done = await guest.familySignIn('maple', page('/password', { who, password: secret }), {
+        back,
+      })
+      assert.equal(done.location, settings.apps.web.origin + back, JSON.stringify(done))
+      const { data } = await guest.call('auth/session')
+      assert.deepEqual([data.school, data.login], ['maple', parent])
+      assert.deepEqual((await guest.call('workspace')).data.permissions.apps, ['LMS', 'Portal'])
+    }
+    const refused = await visitor(stack).familySignIn(
+      'maple',
+      page('/password', { who: phone, password: 'not-the-password' }),
+    )
+    assert.equal(refused.status, 401)
+    const staffHere = page('/password', {
+      who: 'staff-maple',
+      password: accounts['staff-maple@maple'],
+    })
+    assert.equal((await visitor(stack).familySignIn('maple', staffHere)).status, 401)
+    // The number means nothing at the other school.
+    const elsewhere = (request) =>
+      open('/public/family/cedar/password', { request, who: phone, password: secret })
+    assert.equal((await visitor(stack).familySignIn('cedar', elsewhere)).status, 401)
+
+    const sent = await open('/public/family/maple/code', { who: phone })
+    const code = sent.data.preview.match(/^\d{6}/)[0]
+    const coded = await visitor(stack).familySignIn('maple', page('/verify', { who: email, code }))
+    assert.ok(coded.location, JSON.stringify(coded))
+    const again = await visitor(stack).familySignIn('maple', page('/verify', { who: email, code }))
+    assert.equal(again.status, 401)
+    const request = 'x'.repeat(40)
+    assert.equal((await page('/password', { who: phone, password: secret })(request)).status, 410)
+  })
+
+  await t.test('Our page answers only Keycloak, and staff go back to its form', async () => {
+    const guest = visitor(stack)
+    const start = await guest.visit('/auth/oidc/login?family=maple')
+    const { url } = await guest.follow(start.headers.get('location'))
+    const request = new URL(url).searchParams.get('request')
+    const leave = await guest.visit('/auth/family/staff?' + new URLSearchParams({ request }))
+    const { html } = await guest.follow(leave.headers.get('location'))
+    assert.match(html, /name="password"/)
+    const { family } = settings
+    const query = {
+      client_id: family.clientId,
+      redirect_uri: 'https://evil.example/callback',
+      response_type: 'code',
+      state: 's',
+      code_challenge: 'c',
+      code_challenge_method: 'S256',
+    }
+    const forged = await guest.visit('/auth/family/authorize?' + new URLSearchParams(query))
+    assert.equal(forged.status, 400)
+    const redeem = (fields) =>
+      fetch(stack.api + '/auth/family/token', { method: 'POST', body: new URLSearchParams(fields) })
+    const client = { client_id: family.clientId, client_secret: family.secret }
+    const grant = {
+      grant_type: 'authorization_code',
+      code: 'made-up',
+      redirect_uri: family.redirect,
+    }
+    assert.equal((await redeem({ ...grant, ...client, client_secret: 'guess' })).status, 401)
+    assert.equal((await redeem({ ...grant, ...client })).status, 400)
+    const { keys } = (await open('/auth/family/keys')).data
+    assert.ok(keys.length && keys.every((k) => !('d' in k)), 'only public keys')
+  })
+
+  await t.test('A parent recovers the password, which ends earlier sign-ins', async () => {
+    const guest = visitor(stack)
+    await guest.signIn(parent + '@maple', accounts[parent])
+    assert.equal((await guest.call('auth/session')).status, 200)
+    const { data: sent } = await open('/public/family/maple/recover', { who: email })
+    const code = sent.preview.match(/^\d{6}/)[0]
+    const { status, data } = await open('/public/family/maple/recover/finish', { who: phone, code })
+    assert.equal(status, 200, JSON.stringify(data))
+    assert.equal(data.login, parent + '@maple')
+    assert.equal((await guest.call('auth/session')).status, 401)
+    assert.ok((await visitor(stack).signIn(parent + '@maple', accounts[parent])).refused)
+    await signsIn(parent + '@maple', data.password)
+    accounts[parent] = data.password
   })
 
   await t.test('The phone app signs in with a school code and stays signed in', async () => {
@@ -446,11 +558,11 @@ export async function apiChecks(t, stack) {
       })
       return { status: response.status, token: (await response.json()).token }
     }
-    const phone = visitor(stack)
-    assert.equal((await phone.appSignIn('NOSUCH')).error, 'unknown-school')
+    const app = visitor(stack)
+    assert.equal((await app.appSignIn('NOSUCH')).error, 'unknown-school')
     const wrong = await visitor(stack).appSignIn('CEDAR', users.parent, password)
     assert.deepEqual([wrong.error, wrong.code], ['other-school', undefined])
-    const { code, verifier, ours, error } = await phone.appSignIn('MAPLE', users.parent, password)
+    const { code, verifier, ours, error } = await app.appSignIn('MAPLE', users.parent, password)
     assert.deepEqual([error, ours], [undefined, true])
     // Another app that caught the address cannot use it, and it works once.
     const other = 'x'.repeat(43)

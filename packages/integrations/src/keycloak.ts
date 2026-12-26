@@ -9,12 +9,23 @@ export type KeycloakSettings = {
   adminUrl: string
   apps: Partial<Record<KeycloakApp, { origin: string; clientId: string; secret: string }>>
   service: { clientId: string; secret: string }
+  // Families sign in on a page of ours. Keycloak then asks the API who came in, as an identity provider.
+  family?: {
+    issuer: string
+    // Where Keycloak takes the answer.
+    redirect: string
+    clientId: string
+    secret: string
+    // A client that can only check a password.
+    check: { clientId: string; secret: string }
+  }
   // The Keycloak id of the campus-api client, which holds the school roles.
   apiClient: string
   // Clients whose own access tokens the API accepts in an Authorization header.
   tokenClients: string[]
 }
 export const apiAudience = 'campus-api'
+export const familyProvider = 'family'
 
 // Keycloak refused: the credentials, the grant or the token are not good. Retrying will not help.
 export class KeycloakRefused extends Error {}
@@ -135,7 +146,7 @@ export function keycloak(settings: KeycloakSettings) {
     callback,
     async begin(
       name: KeycloakApp,
-      options: { action?: string; switchAccount?: boolean; hint?: string } = {},
+      options: { action?: string; switchAccount?: boolean; hint?: string; family?: boolean } = {},
     ) {
       const verifier = oidc.randomPKCECodeVerifier()
       const state = oidc.randomState()
@@ -151,6 +162,7 @@ export function keycloak(settings: KeycloakSettings) {
         ...(options.action ? { kc_action: options.action } : {}),
         ...(options.switchAccount ? { prompt: 'login' } : {}),
         ...(options.hint ? { login_hint: options.hint } : {}),
+        ...(options.family ? { kc_idp_hint: familyProvider } : {}),
       })
       return { url: url.href, verifier, state, nonce }
     },
@@ -181,6 +193,34 @@ export function keycloak(settings: KeycloakSettings) {
       } catch (err) {
         throw refusal(err)
       }
+    },
+    // Whether a password is right. Keycloak counts wrong ones and locks the account as on its own page.
+    // 'unfinished' is a right password for an account that Keycloak wants something else from first.
+    async checkPassword(
+      username: string,
+      password: string,
+    ): Promise<'right' | 'wrong' | 'unfinished'> {
+      if (!settings.family) throw new KeycloakRefused('unknown_client')
+      const { clientId, secret } = settings.family.check
+      const post = (path: string, body: Record<string, string>) =>
+        fetch(settings.issuer + '/protocol/openid-connect/' + path, {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(timeout * 1000),
+          body: new URLSearchParams({ client_id: clientId, client_secret: secret, ...body }),
+        }).catch((err) => {
+          throw refusal(err)
+        })
+      const response = await post('token', { grant_type: 'password', username, password })
+      if (response.status >= 500) throw new KeycloakUnavailable('password')
+      const answer = (await response.json().catch(() => ({}))) as Record<string, string>
+      if (response.ok) {
+        // Only the answer mattered. The session it opened ends again.
+        await post('logout', { refresh_token: answer.refresh_token })
+        return 'right'
+      }
+      if (answer.error !== 'invalid_grant') throw new KeycloakRefused(answer.error)
+      return /not fully set up/i.test(answer.error_description ?? '') ? 'unfinished' : 'wrong'
     },
     // Ends the single sign-on session. Keycloak then tells every other app that shares it.
     async logout(name: KeycloakApp, refreshToken: string) {

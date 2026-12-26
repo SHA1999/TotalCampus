@@ -124,7 +124,8 @@ export const credentials = z
     school: schoolId.optional(),
     // The phone app knows its school only by the code.
     code: schoolCode.optional(),
-    login,
+    // A username. Families can also type their mobile number or email.
+    login: z.string().trim().toLowerCase().min(2).max(200),
     password: z.string().min(12).max(128),
     // The phone app stays signed in for longer.
     app: z.literal(true).optional(),

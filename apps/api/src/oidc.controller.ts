@@ -11,7 +11,7 @@ import {
   Res,
 } from '@nestjs/common'
 import type { FastifyReply, FastifyRequest } from 'fastify'
-import type { CurrentSession } from '@campus/contracts'
+import { schoolId, type CurrentSession } from '@campus/contracts'
 import {
   admit,
   endKeycloakSessions,
@@ -89,6 +89,7 @@ export class OidcController {
     @Query('return') back?: string,
     @Query('action') action?: string,
     @Query('switch') switchAccount?: string,
+    @Query('family') family?: string,
   ) {
     requireKeycloak()
     const app = appOf(request)
@@ -98,7 +99,7 @@ export class OidcController {
       return reply.redirect(
         settings.apps[app]!.origin +
           '/api/auth/oidc/login?' +
-          new URLSearchParams({ return: localPath(back) }),
+          new URLSearchParams({ return: localPath(back), ...(family ? { family } : {}) }),
         302,
       )
     let begun
@@ -106,6 +107,9 @@ export class OidcController {
       begun = await oidc.begin(app, {
         action: await this.action(request, app, action),
         switchAccount: switchAccount === '1',
+        // Straight to the family page, for this school when it is named.
+        family: family !== undefined,
+        hint: family && schoolId.safeParse(family).success ? '@' + family : undefined,
       })
     } catch (err) {
       console.error('Could not start sign-in', (err as Error).name)

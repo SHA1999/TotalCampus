@@ -24,7 +24,7 @@ pnpm dev
 
 The admin console is at http://127.0.0.1:8180/admin. Its generated administrator is in `.local/keycloak/keycloak.env`.
 
-A username is `login@school`, so both schools can have an `asha`. New people are added in **Team access**, as before. They must choose their own password at the first sign-in.
+A username is `login@school`, so both schools can have an `asha`. New people are added in **Team access**, as before. Staff must choose their own password at the first sign-in. Students and parents keep the one they are given, and can also use a mobile number, an email or a one-time code. See [sign-in for students and parents](family-sign-in.md).
 
 ## How it works
 
@@ -100,6 +100,7 @@ In development, scripts can send `Authorization: Bearer` with an access token of
 | `infra/keycloak/compose.yml` | Keycloak and its PostgreSQL, with one overlay for development and one for production |
 | `infra/keycloak/Dockerfile`, `themes/campus` | Optimised image with the CampusWeave sign-in page |
 | `infra/keycloak/realm.mjs`, `roles.mjs` | Realm, clients, scopes and roles as code |
+| `apps/api/src/family.controller.ts`, `family.ts` | The identity provider `family`, for students and parents |
 | `infra/keycloak/apply.mjs`, `tools/keycloak.mjs` | Apply the realm, link members, write `oidc.json` |
 | `packages/integrations/src/keycloak.ts`, `keycloakAdmin.ts` | OpenID Connect and admin API calls |
 | `packages/domain/src/identity.ts` | Linking, the two-lock rule, sealed tokens and renewal |
@@ -165,13 +166,13 @@ One Keycloak instance is enough for a school. For high availability, run two or 
 
 ## Admission onboarding
 
-The [onboarding workflow](admission-onboarding.md) creates student and parent memberships without a password. The one-time link in the admission confirmation creates the Keycloak account, sets its roles and stores the password the family chose. The link is used up only after Keycloak accepts the password. The worker needs the same `TC_AUTH` value as the API, because the confirmation text differs.
+The [onboarding workflow](admission-onboarding.md) creates student and parent memberships without a password. The one-time link in their message creates the Keycloak account, sets its roles and a ready-made password, and shows it once. If Keycloak does not accept it, the link can be used again. See [sign-in for students and parents](family-sign-in.md).
 
 Workflows act as each school's `automation` member, which is an administrator. It never gets a Keycloak account: `auth:sync` skips it, Team access refuses it and migration 041 forbids the link in the database.
 
 ## Not covered
 
-- Parent sign-in with a mobile code and password reset by SMS belong to the built-in sign-in. In Keycloak mode parents use a username and password, and an administrator resets forgotten ones. A parent created by admission onboarding chooses the first password from a one-time link.
+- Staff who forget a password ask an administrator. Students and parents recover theirs with a code.
 - Recovery codes for two-step sign-in. An administrator turns two-step sign-in off for someone who lost their phone.
 - Google Workspace or Microsoft Entra sign-in. Keycloak supports both as identity providers, but none is configured.
 - `tools/database.mjs` manages a local PostgreSQL only. Hosting the school database and the app servers in production is not packaged yet.
@@ -187,5 +188,5 @@ pnpm test:keycloak
 
 The suite starts its own Keycloak, PostgreSQL, API and app servers, uses real accounts and tokens, and removes everything afterwards. Set `TC_KEYCLOAK_PART` to `api` or `browser` to run one half, and `TC_SCREENSHOTS` to a folder to keep pictures.
 
-- [API checks](../tests/keycloak/api-checks.mjs): the phone app's sign-in, every route without a session, cross-site requests, forged and foreign tokens, roles, school separation, renewal under load, expiry, single sign-on and sign-out, back-channel logout, changes made in Keycloak, deactivation, lockout, unknown accounts, what the database stores, an outage with restart, and applying the realm twice.
-- [Browser checks](../tests/keycloak/browser-checks.mjs): sign-in on every app address, denied pages, an ended session in an open tab, password change, two-step sign-in, an administrator reset, a phone-sized screen and keyboard use.
+- [API checks](../tests/keycloak/api-checks.mjs): the phone app's sign-in, every route without a session, cross-site requests, forged and foreign tokens, roles, school separation, renewal under load, expiry, single sign-on and sign-out, back-channel logout, changes made in Keycloak, deactivation, lockout, unknown accounts, ready-made passwords, family sign-in by number, email and code, what the database stores, an outage with restart, and applying the realm twice.
+- [Browser checks](../tests/keycloak/browser-checks.mjs): sign-in on every app address, denied pages, an ended session in an open tab, password change, two-step sign-in, an administrator reset, the family pages, a phone-sized screen and keyboard use.

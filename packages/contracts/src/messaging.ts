@@ -12,6 +12,7 @@ export const messageKinds = [
   'Payment',
   'Payment failed',
   'Confirmation',
+  'Sign-in details',
   'Cancelled',
   'Review request',
 ] as const
@@ -85,9 +86,17 @@ export const messageCatalogue: Record<MessageKind, Kind> = {
       'password_link',
       'reference',
     ],
-    needs: ['password_link'],
+    needs: [],
     subject: '{first_name} is admitted to {school}',
-    body: 'Dear {guardian}, {student} is admitted to Class {class} at {school}. Student ID {student_id}, admission number {admission_number}. {receipt} {sign_in} {student} can set a password at {password_link} . Reference {reference}.',
+    body: 'Dear {guardian}, {student} is admitted to Class {class} at {school}. Student ID {student_id}, admission number {admission_number}. {receipt} {sign_in} Reference {reference}.',
+  },
+  'Sign-in details': {
+    name: 'Sign-in details',
+    when: 'A student or parent gets a sign-in',
+    placeholders: ['guardian', 'students', 'school', 'sign_in', 'details_link', 'until'],
+    needs: ['details_link'],
+    subject: 'Your sign-in for {school}',
+    body: 'Dear {guardian}, your sign-in for {school} is ready to use, to follow {students} at school. See your username and password at {details_link} . The link shows them once and works until {until}. {sign_in}',
   },
   Cancelled: {
     name: 'Admission cancelled',
@@ -112,17 +121,19 @@ export const messageCatalogue: Record<MessageKind, Kind> = {
 export const messageSteps: { title: string; kinds: MessageKind[] }[] = [
   { title: 'Admission form', kinds: ['Invitation', 'Reminder', 'Corrections'] },
   { title: 'Fee', kinds: ['Payment', 'Payment failed'] },
-  { title: 'Outcome', kinds: ['Confirmation', 'Cancelled', 'Review request'] },
+  { title: 'Outcome', kinds: ['Confirmation', 'Sign-in details', 'Cancelled', 'Review request'] },
 ]
 // What staff call each placeholder.
 export const placeholderNames: Record<string, string> = {
   guardian: 'Guardian’s name',
   student: 'Student’s name',
+  students: 'Children’s names',
   first_name: 'Student’s first name',
   class: 'Class',
   school: 'School’s name',
   link: 'Link',
-  password_link: 'Password link',
+  password_link: 'Sign-in details link',
+  details_link: 'Sign-in details link',
   review_link: 'Review link',
   until: 'Link works until',
   reference: 'Reference number',
@@ -205,6 +216,9 @@ export const messagingCommands = [
       ),
     opens: z.number().int().min(0).max(23),
     closes: z.number().int().min(1).max(24),
+    // How parents and students sign in. At least one stays on.
+    familyPassword: z.boolean(),
+    familyCode: z.boolean(),
   }),
   z.strictObject({
     action: z.literal('messageRule'),
@@ -249,6 +263,8 @@ export const messagingDefaults: MessageSettings = {
   reviewUrl: '',
   opens: 9,
   closes: 20,
+  familyPassword: true,
+  familyCode: true,
 }
 export const defaultRule = (kind: MessageKind): MessageRule => {
   const k = messageCatalogue[kind]

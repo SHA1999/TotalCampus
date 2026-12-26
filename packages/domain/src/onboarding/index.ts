@@ -16,8 +16,6 @@ export {
   submitFamilyApplication,
   familyPayment,
   sandboxPayment,
-  readActivation,
-  finishActivation,
 } from './family'
 export { useKycProvider } from './checks'
 export { lookUpFamily } from './matches'

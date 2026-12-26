@@ -1,4 +1,5 @@
 // Brings a Keycloak server in line with realm.mjs through its admin API. Safe to run again.
+import { randomBytes } from 'node:crypto'
 import {
   apiClientUuid,
   appClients,
@@ -6,6 +7,10 @@ import {
   cliClient,
   clientId,
   clients,
+  familyAlias,
+  familyCheckClient,
+  familyClient,
+  familyProvider,
   realmSettings,
   rolesScope,
   serviceClient,
@@ -49,7 +54,7 @@ function connect(url, username, password) {
 }
 
 export async function applyRealm(options) {
-  const { url, username, password, issuer, origins, backchannel, production, roles } = options
+  const { url, username, password, issuer, origins, backchannel, api, production, roles } = options
   const call = connect(url, username, password)
   const base = '/' + realm
   const settings = { realm, ...realmSettings(options) }
@@ -111,6 +116,14 @@ export async function applyRealm(options) {
     if (found) await call('DELETE', `${base}/clients/${found.id}`)
   }
 
+  // The family sign-in page. Keycloak hides the secret it holds, so the one in use comes from oidc.json.
+  const familySecret = options.familySecret || randomBytes(32).toString('base64url')
+  const providers = base + '/identity-provider/instances'
+  const family = familyProvider({ web: origins.web, api, secret: familySecret })
+  if (await call('GET', providers + '/' + familyAlias, undefined, true))
+    await call('PUT', providers + '/' + familyAlias, family)
+  else await call('POST', providers, family)
+
   // Every documented school role is a role of the API client.
   const rolePath = `${base}/clients/${apiClientUuid}/roles`
   let held = await call('GET', rolePath)
@@ -165,6 +178,13 @@ export async function applyRealm(options) {
     adminUrl: url + '/admin/realms/' + realm,
     apps,
     service: { clientId: serviceClient, secret: await secretOf(serviceClient) },
+    family: {
+      issuer: family.config.issuer,
+      redirect: `${issuer}/broker/${familyAlias}/endpoint`,
+      clientId: familyClient,
+      secret: familySecret,
+      check: { clientId: familyCheckClient, secret: await secretOf(familyCheckClient) },
+    },
     apiClient: apiClientUuid,
     tokenClients: production ? [] : [cliClient],
   }

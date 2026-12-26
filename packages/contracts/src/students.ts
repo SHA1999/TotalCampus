@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { KnownChild } from './onboarding'
+import type { SignInStatus } from './familySignIn'
 import { contactEmail, contactPhone, login } from './crm'
 
 const recordId = z.uuid().toLowerCase()
@@ -69,10 +70,14 @@ export const studentRecordCommand = z.discriminatedUnion('action', [
     // The sign-in shown before this change.
     current: login.nullable(),
   }),
-  // Makes a sign-in for a verified parent who has none, or a new link for one who never used theirs.
-  z.strictObject({ ...command, action: z.literal('invite'), guardianId: recordId }),
+  // Sends sign-in details to a verified parent, or to the family for the student when there is no
+  // guardian. A parent without a sign-in gets one first.
+  z.strictObject({ ...command, action: z.literal('invite'), guardianId: recordId.nullable() }),
 ])
 export type StudentRecordCommand = z.infer<typeof studentRecordCommand>
+
+/** The one-time link shows the password. Null once the family opened it. */
+export type LinkedSignIn = SignInStatus & { link: string | null }
 
 export type GuardianRecord = {
   id: string
@@ -85,8 +90,7 @@ export type GuardianRecord = {
   linkVersion: number
   studentCount: number
   login: string | null
-  /** The parent chooses a password from this link. Null once they did. */
-  invite: { link: string; ends: string } | null
+  signIn: LinkedSignIn | null
 }
 
 export type StudentRecord = {
@@ -95,6 +99,7 @@ export type StudentRecord = {
   birthDate: string
   version: number
   login: string | null
+  signIn: LinkedSignIn | null
   details: StudentDetails
   admissionNo: string
   ownAdmissionNo: string | null

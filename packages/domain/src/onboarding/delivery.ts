@@ -25,23 +25,25 @@ import {
 } from '../messaging'
 import { automation } from '../workflow'
 import { settingsOf } from './common'
-import { activationUrl, linkUrl } from './family'
+import { placeSignIns } from '../familySignIn'
+import { detailsUrl, linkUrl } from './family'
 import { activationToken } from './links'
 
 // Links are rendered here, at send time, from the case's current link version. They are never stored.
 async function linkFiller(tx: Tx, school: string, onboarding: string | null, texts: string[]) {
   const links: Record<string, string> = {}
-  if (!onboarding) return (text: string) => text
-  const [c] = (
-    await tx.execute(
-      sql`SELECT id,link_version,link_expires FROM campus.onboardings WHERE id=${onboarding}`,
-    )
-  ).rows
-  links['{link}'] = linkUrl(school, {
-    id: String(c.id),
-    link_version: Number(c.link_version),
-    link_expires: String(c.link_expires),
-  })
+  if (onboarding) {
+    const [c] = (
+      await tx.execute(
+        sql`SELECT id,link_version,link_expires FROM campus.onboardings WHERE id=${onboarding}`,
+      )
+    ).rows
+    links['{link}'] = linkUrl(school, {
+      id: String(c.id),
+      link_version: Number(c.link_version),
+      link_expires: String(c.link_expires),
+    })
+  }
   for (const [token, login] of texts.join('\n').matchAll(/\{activation:([a-z0-9_-]+)\}/g)) {
     if (links[token]) continue
     const [a] = (
@@ -49,7 +51,7 @@ async function linkFiller(tx: Tx, school: string, onboarding: string | null, tex
         WHERE login=${login} AND used IS NULL`)
     ).rows
     links[token] = a
-      ? activationUrl(school, activationToken(school, login, Number(a.at)).token)
+      ? detailsUrl(school, activationToken(school, login, Number(a.at)).token)
       : 'the school office'
   }
   return (text: string) =>
@@ -175,7 +177,10 @@ async function claim(tx: Tx, school: string): Promise<Claimed | undefined> {
 }
 
 export async function deliverOnboardingMessages(db: DB, school: string, batch = 5) {
-  await asStaff(db, automation(school), (tx) => placeScheduled(tx, school))
+  await asStaff(db, automation(school), async (tx) => {
+    await placeScheduled(tx, school)
+    await placeSignIns(tx, school)
+  })
   for (let i = 0; i < batch; i++) {
     const next = await asStaff(db, automation(school), async (tx) => {
       const c = await claim(tx, school)
@@ -227,8 +232,8 @@ export async function waitingMessages(tx: Tx): Promise<{ messages: WaitingMessag
   await writable(tx)
   const { rows } =
     await tx.execute(sql`SELECT m.id,m.lead_id AS lead,m.onboarding_id,m.purpose AS kind,m.subject,m.body,m.detail,
-      m.created,e.student,coalesce(o.guardian,e.guardian) AS guardian,coalesce(o.phone,e.phone) AS phone,
-      coalesce(nullif(o.email,''),k.email,'') AS email,campus.school_ctx() AS school
+      m.created,e.student,coalesce(m.facts->>'guardian',o.guardian,e.guardian) AS guardian,
+      coalesce(m.phone,o.phone,e.phone) AS phone,coalesce(m.email,nullif(o.email,''),k.email,'') AS email,campus.school_ctx() AS school
     FROM campus.lead_messages m JOIN campus.enquiries e ON (e.school_id,e.id)=(m.school_id,m.lead_id)
     LEFT JOIN campus.contacts k ON (k.school_id,k.lead)=(m.school_id,m.lead_id)
     LEFT JOIN campus.onboardings o ON (o.school_id,o.id)=(m.school_id,m.onboarding_id)

@@ -67,8 +67,9 @@ import {
   siblingsOf,
 } from './matches'
 import { completeness } from './checks'
-import { activationUrl, linkUrl, newCode, saveDocument } from './family'
-import { activationToken, familySession } from './links'
+import { linkUrl, newCode, saveDocument } from './family'
+import { familySession } from './links'
+import { issueSignIn } from '../familySignIn'
 
 async function role(tx: Tx) {
   const [r] = (
@@ -968,19 +969,20 @@ export async function actOnCase(tx: Tx, key: string, input: unknown) {
     case 'activation': {
       if (c.state !== 'Completed' || !c.student_number)
         throw new Problem(409, 'The student has no sign-in yet.')
-      const login = c.student_number.toLowerCase()
-      const created = Math.floor(Date.now() / 1000)
-      const renewed =
-        await tx.execute(sql`UPDATE campus.account_activations SET token_hash=${activationToken(r.school, login, created).hash},
-        created=to_timestamp(${created}),expires=now()+interval '14 days' WHERE login=${login} AND used IS NULL`)
-      if (!renewed.rowCount) throw new Problem(409, 'The student has already chosen a password.')
+      // A parent who has not opened their own link yet gets both sign-ins behind one.
+      const [parent] = (
+        await tx.execute(sql`SELECT login FROM campus.sign_ins(${c.student_id}::uuid)
+          WHERE role='Parent' AND issued IS NOT NULL AND opened IS NULL ORDER BY login LIMIT 1`)
+      ).rows
+      const login = parent ? String(parent.login) : c.student_number.toLowerCase()
+      const link = await issueSignIn(tx, r.school, login, true)
       await recordHistory(
         tx,
         instance,
         'Manual',
-        'New activation link issued by staff. Earlier ones no longer work.',
+        'New sign-in details issued. Earlier links no longer work.',
       )
-      return { link: activationUrl(r.school, activationToken(r.school, login, created).token) }
+      return { link }
     }
     case 'retry':
       await retryInstance(tx, instance)

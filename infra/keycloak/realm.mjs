@@ -8,6 +8,45 @@ export const appClients = ['web', 'crm', 'erp', 'lms', 'hrms', 'portal', 'mobile
 export const clientId = (app) => 'campus-' + app
 export const serviceClient = 'campus-provisioner'
 export const cliClient = 'campus-cli'
+// Checks a family's password for the family sign-in page. Nobody signs in as this client.
+export const familyCheckClient = 'campus-family-check'
+
+// Students and parents sign in on a page of CampusWeave, with a mobile number, email or Student ID and a
+// password or one-time code. The API then tells Keycloak who came in. Accounts are linked beforehand, so
+// this never creates or matches one.
+export const familyAlias = 'family'
+export const familyClient = 'campus-family'
+export function familyProvider({ web, api, secret }) {
+  return {
+    alias: familyAlias,
+    displayName: 'Parents and students',
+    providerId: 'oidc',
+    enabled: true,
+    trustEmail: false,
+    storeToken: false,
+    linkOnly: false,
+    hideOnLogin: false,
+    firstBrokerLoginFlowAlias: 'first broker login',
+    config: {
+      issuer: web + '/api/auth/family',
+      // The browser opens this one. Keycloak calls the others itself.
+      authorizationUrl: web + '/api/auth/family/authorize',
+      tokenUrl: api + '/auth/family/token',
+      jwksUrl: api + '/auth/family/keys',
+      useJwksUrl: 'true',
+      validateSignature: 'true',
+      clientId: familyClient,
+      clientSecret: secret,
+      clientAuthMethod: 'client_secret_post',
+      defaultScope: 'openid',
+      pkceEnabled: 'true',
+      pkceMethod: 'S256',
+      loginHint: 'true',
+      disableUserInfo: 'true',
+      syncMode: 'IMPORT',
+    },
+  }
+}
 
 // What the API's own service account may do. It cannot read clients or change realm settings.
 export const serviceRoles = ['manage-users', 'view-users', 'query-users', 'view-events']
@@ -219,6 +258,21 @@ export function clients({ origins, backchannel, production }) {
       webOrigins: [],
       // kc-admin-api adds the audience that the admin API asks for.
       defaultClientScopes: ['basic', 'roles', 'kc-admin-api'],
+      optionalClientScopes: [],
+    },
+    {
+      ...common,
+      clientId: familyCheckClient,
+      name: 'CampusWeave family password check',
+      publicClient: false,
+      clientAuthenticatorType: 'client-secret',
+      standardFlowEnabled: false,
+      directAccessGrantsEnabled: true,
+      serviceAccountsEnabled: false,
+      redirectUris: [],
+      webOrigins: [],
+      // Its tokens open nothing: they name neither the API nor a role.
+      defaultClientScopes: ['basic'],
       optionalClientScopes: [],
     },
     // Scripts and API tests on a developer's computer. Production has no such client.

@@ -26,7 +26,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { logDownload } from './downloads'
 import { Problem, denied, invalid } from './base'
-import { byEmail, codeDelivery, codeRoute } from './messaging'
+import { byEmail, codeRoute, type CodeReach } from './messaging'
 import { designCode } from './emails'
 import { staffOnly } from './accounts'
 
@@ -373,15 +373,14 @@ export async function disableTwoStep(tx: Tx, current: string) {
   return { twoStep: false }
 }
 
-// Mobile codes. Lookups run with only the school in context and return a login or nothing.
-export async function mobileLogin(tx: Tx, phone: string) {
-  const [row] = (await tx.execute(sql`SELECT campus.mobile_login(${phone}) AS login`)).rows
-  return row?.login ? String(row.login) : undefined
+// Where codes for the sign-in in context go: its recovery mobile, else the guardian on file.
+export async function codeTarget(tx: Tx): Promise<CodeReach | undefined> {
+  const [row] = (await tx.execute(sql`SELECT phone,email FROM campus.code_target()`)).rows
+  return row && (row.phone || row.email)
+    ? { phone: String(row.phone), email: String(row.email) }
+    : undefined
 }
-export async function recoveryDestination(tx: Tx) {
-  const [row] = (await tx.execute(sql`SELECT campus.recovery_destination() AS phone`)).rows
-  return row?.phone ? String(row.phone) : undefined
-}
+const place = (to: CodeReach) => to.phone || to.email
 type Purpose = 'Sign in' | 'Password reset'
 const codeDigest = (school: string, login: string, purpose: Purpose, code: string) =>
   createHmac('sha256', secretKey()).update([school, login, purpose, code].join('|')).digest('hex')
@@ -392,7 +391,7 @@ export async function issueCode(
   school: string,
   login: string,
   purpose: Purpose,
-  to: string,
+  reach: CodeReach,
 ) {
   const [recent] = (
     await tx.execute(
@@ -404,8 +403,8 @@ export async function issueCode(
     await audit(tx, 'Sign-in', 'Code limit reached', { purpose })
     return undefined
   }
-  const { email } = await codeDelivery(tx)
-  const route = await codeRoute(tx, school, { phone: to, email })
+  const { phone: to, email } = reach
+  const route = await codeRoute(tx, school, reach)
   if (staffOnly() && !route) {
     await audit(tx, 'Sign-in', 'Code not sent', {
       purpose,
@@ -416,7 +415,7 @@ export async function issueCode(
   const code = String(randomInt(0, 1000000)).padStart(6, '0')
   await tx.execute(
     sql`INSERT INTO campus.sign_in_codes(school_id,login,purpose,destination,code_hash,expires)
-     VALUES (campus.school_ctx(),campus.user_ctx(),${purpose},${to},${codeDigest(school, login, purpose, code)},
+     VALUES (campus.school_ctx(),campus.user_ctx(),${purpose},${place(reach)},${codeDigest(school, login, purpose, code)},
       now()+interval '10 minutes')`,
   )
   const text =
@@ -441,7 +440,7 @@ export async function issueCode(
     purpose,
     channel: sent.channel,
     to:
-      sent.channel === 'Gmail' || sent.channel === 'Outlook'
+      !to || sent.channel === 'Gmail' || sent.channel === 'Outlook'
         ? 'Email on file'
         : '••••' + to.slice(-4),
   })
@@ -454,12 +453,12 @@ export async function consumeCode(
   school: string,
   login: string,
   purpose: Purpose,
-  to: string,
+  reach: CodeReach,
   code: string,
 ) {
   const [row] = (
     await tx.execute(
-      sql`SELECT id,code_hash FROM campus.sign_in_codes WHERE purpose=${purpose} AND destination=${to}
+      sql`SELECT id,code_hash FROM campus.sign_in_codes WHERE purpose=${purpose} AND destination=${place(reach)}
        AND used IS NULL AND expires>now() AND attempts<5 ORDER BY created DESC LIMIT 1 FOR UPDATE`,
     )
   ).rows
@@ -472,13 +471,14 @@ export async function consumeCode(
   if (row)
     await tx.execute(sql`UPDATE campus.sign_in_codes SET attempts=attempts+1 WHERE id=${row.id}`)
   await audit(tx, 'Sign-in', 'Sign-in failed', {
-    reason: purpose === 'Sign in' ? 'Mobile code' : 'Reset code',
+    reason: purpose === 'Sign in' ? 'One-time code' : 'Reset code',
   })
   return false
 }
-export async function resetPassword(tx: Tx, password: string) {
-  await tx.execute(sql`SELECT campus.set_own_password(${await hashPassword(password)})`)
-  await audit(tx, 'Account', 'Password reset with a mobile code')
+// Takes the password already hashed. Ready-made ones are not a reset, so they are not logged as one.
+export async function resetPassword(tx: Tx, hashed: string, reset = true) {
+  await tx.execute(sql`SELECT campus.set_own_password(${hashed})`)
+  if (reset) await audit(tx, 'Account', 'Password reset with a code')
 }
 
 // Administrators.

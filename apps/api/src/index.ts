@@ -8,6 +8,7 @@ import { checkIdentity, installGate } from './gate'
 import { installBodyLimits, installLimits, trustedProxies } from './limits'
 import { AppController } from './app.controller'
 import { OidcController } from './oidc.controller'
+import { FamilyController } from './family.controller'
 import { AuthController } from './auth.controller'
 import { CRMController } from './crm.controller'
 import { IntegrationsController } from './integrations.controller'
@@ -38,6 +39,7 @@ import { AiController } from './ai.controller'
 @Module({
   controllers: [
     AuthController,
+    FamilyController,
     OidcController,
     AppController,
     CRMController,

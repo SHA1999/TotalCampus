@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { contactPhone, credentials, login } from './crm'
+import { familyWho } from './familySignIn'
 import type { Permissions, School } from './index'
 import { schoolId } from './schools'
 
@@ -21,8 +22,9 @@ export const twoStepLogin = z.strictObject({
   challenge: z.string().min(20).max(400),
   code: twoStepCode,
 })
-export const mobileStart = z.strictObject({ school, phone: mobile })
-export const mobileFinish = z.strictObject({ school, phone: mobile, code })
+// A parent's mobile number or email, or a Student ID.
+export const mobileStart = z.strictObject({ school, who: familyWho })
+export const mobileFinish = z.strictObject({ school, who: familyWho, code })
 export const resetStart = z.strictObject({ school, login })
 export const resetFinish = z.strictObject({ school, login, code, password })
 export const passwordChange = z.strictObject({ current: z.string().min(1).max(128), password })

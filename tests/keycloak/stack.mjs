@@ -175,8 +175,38 @@ export function visitor(stack, app = 'web') {
     }
     throw Error('Keycloak did not finish')
   }
+  const web = stack.settings.apps.web.origin
+  // Follows Keycloak to our page for families, or back to the app. Returns the last answer.
+  async function follow(url) {
+    for (let step = 0; step < 10; step++) {
+      if (url.includes('/callback') || url.startsWith(web + '/family')) return { url }
+      const ours = url.startsWith(web + '/api/')
+      const response = ours
+        ? await visit('app', stack.api + url.slice((web + '/api').length))
+        : await visit('keycloak', url)
+      const next = response.headers.get('location')
+      if (!next) return { status: response.status, html: await response.text() }
+      url = next
+    }
+    throw Error('Keycloak did not finish')
+  }
   return {
     jars,
+    follow,
+    // Signs a student or parent in on our own page. `answer` posts what the page would.
+    async familySignIn(school, answer, { back = '/' } = {}) {
+      const query = new URLSearchParams({ family: school, return: back })
+      const start = await visit('app', stack.api + '/auth/oidc/login?' + query)
+      const { url: page } = await follow(start.headers.get('location'))
+      const { pathname, searchParams } = new URL(page)
+      if (pathname !== '/family/' + school) throw Error('Unexpected page ' + pathname)
+      const result = await answer(searchParams.get('request'))
+      if (result.status !== 200) return result
+      const { url, html } = await follow(result.data.next)
+      if (!url) throw Error('Keycloak refused: ' + html.slice(0, 2000))
+      const done = await visit('app', stack.api + '/auth/oidc/callback' + new URL(url).search)
+      return { location: done.headers.get('location') }
+    },
     visit: (path, init) => visit('app', stack.api + path, init),
     async signIn(username, password, { next, back = '/' } = {}) {
       const start = await visit(

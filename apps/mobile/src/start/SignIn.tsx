@@ -78,7 +78,7 @@ export function SignIn({
           <>
             <Field
               start
-              label="Username"
+              label="Username, mobile number or email"
               value={login}
               onChangeText={setLogin}
               onSubmitEditing={() => second.current?.focus()}
@@ -120,7 +120,9 @@ export function SignIn({
       </Card>
       <OtherSchools {...{ others, openSchool }} />
       <Note style={[styles.center, { paddingHorizontal: 14 }]}>
-        Forgot your password or have no username? Ask the school office.
+        {settings.signIn === 'local'
+          ? 'Forgot your password or have no sign-in? Ask the school office.'
+          : 'Students and parents can sign in with a mobile number, email or Student ID. No sign-in yet? Ask the school office.'}
       </Note>
     </Welcome>
   )

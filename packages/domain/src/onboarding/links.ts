@@ -80,7 +80,7 @@ export const codeHash = (school: string, id: string, version: number, way: CodeW
     .digest('hex')
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex')
 export const newToken = () => randomBytes(24).toString('base64url')
-// A student's activation link. Derived from the login and when it was issued, so only its hash is stored.
+// The link to a family's sign-in details. Derived from the login and when it was issued, so only its hash is stored.
 export function activationToken(school: string, login: string, created: number) {
   const token = [login, created, sign('activate', [school, login, created])].join('.')
   return { token, hash: tokenHash(token) }

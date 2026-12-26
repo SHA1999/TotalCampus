@@ -660,10 +660,20 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** Any member with a password. **Where:** My apps → **Security** → **Turn on**.
 **Example:** The administrator confirms their password (a wrong one is refused), scans the setup key into an authenticator app, enters its code and saves the eight recovery codes. Signing in on another tab now asks for a fresh code after the password. They then turn two-step sign-in off again.
 
-### SEC-04 Sign in as a parent with a code sent to a mobile
+### SEC-04 Sign in as a parent with a one-time code
 
-**Who:** Parent. **Where:** **Security** → **Add mobile**, then sign-in → **Parent mobile**.
-**Example:** Lina adds +91 98123 45678 as her recovery mobile (a 5-digit number is refused). After signing out she chooses Parent mobile, asks for a code, and signs in with the six-digit code. The demo shows the text message on screen instead of sending it.
+**Who:** Parent. **Where:** **Security** → **Add mobile**, then sign-in → **One-time code**.
+**Example:** Lina adds +91 98123 45678 as her recovery mobile (a 5-digit number is refused). After signing out she chooses **One-time code**, types her mobile number and signs in with the six-digit code. Her email or username works too. The demo shows the message on screen instead of sending it.
+
+### SEC-05 Recover a forgotten password as a parent
+
+**Who:** Parent or student. **Where:** `/family/maple` → **Forgot password?**.
+**Example:** Lina forgot her password. She types her mobile number, enters the six-digit code (a wrong one is refused) and gets a new ready-made password, shown once. She would rather have her own, so she does it again with **Choose my own password**. Earlier sign-ins end.
+
+### SEC-06 Choose how families sign in
+
+**Who:** Admin or CRM Admin. **Where:** CRM → **CRM settings** → **Messaging** → **Channels and SMS** → **Change**.
+**Example:** The school turns one-time codes off, so parents and students use a password only, and asking for a code is refused. Turning both ways off is refused. The office then turns codes on again.
 
 ## LMS: teaching and learning
 
@@ -930,7 +940,7 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 ### FAM-09 Invite the other parent
 
 **Who:** Administrator, then parent. **Where:** ERP → **Students** → the student record → **Invite parent**.
-**Example:** Rohan's father Mahesh has no sign-in. The office adds him as a guardian, verifies him and presses **Invite parent**. It sends the message with the link from its own WhatsApp. Mahesh chooses a password and signs in to the app. He sees only the children he is linked to, and marks alerts as read for himself. **New link** ends the one before.
+**Example:** Rohan's father Mahesh has no sign-in. The office adds him as a guardian, verifies him and presses **Invite parent**. The message goes out by itself, and the office can also copy it. Mahesh opens the link, types the last four digits of his number and signs in to the app with the password it shows. He sees only the children he is linked to, and marks alerts as read for himself. His record then says **Signed in**.
 
 ### FAM-10 Switch between my children and my work
 
@@ -941,6 +951,11 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 
 **Who:** Parent with children at two schools. **Where:** `/m` → **Profile** → **My schools**.
 **Example:** Lakshmi presses **Add another school**, enters `CEDAR` and signs in there too. She goes back to Maple Grove without signing in again. The two are never on one page. When she signs out of Maple Grove, Cedar Heights opens.
+
+### FAM-12 Follow the sign-in details of every family
+
+**Who:** ERP Admin or Admin. **Where:** ERP → **Students** → **Sign-ins**.
+**Example:** The office looks up Mahesh and sees that he has signed in. He lost his password, so it presses **Send new details**. The old password works until he opens the new link. **Needs attention** lists families whose message did not arrive or whose link ended.
 
 ## Online admissions and certificates
 
@@ -1011,10 +1026,10 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 **Who:** The family. **Where:** the same link.
 **Example:** A declined test payment changes nothing and a new payment link is prepared. The next payment succeeds; once the gateway confirms it, the student is created and the page shows the Student ID, the admission number and a digital ID card.
 
-### ONB-06 Activate the new student's sign-in
+### ONB-06 Open the new sign-in details as a family
 
-**Who:** Admissions counsellor, then the student. **Where:** **Admissions** → **Admitted** → the case → **Copy the student’s activation link**.
-**Example:** Kiara chooses a password once. The page names her sign-in, which is her Student ID in lower case, and the link stops working after use. Later the office opens Kiara's papers from her student record in ERP, with **Admission form and documents**.
+**Who:** Admissions counsellor, then a parent. **Where:** **Admissions** → **Admitted** → the case → **Send new sign-in details**, then the link in the message.
+**Example:** The school makes sign-ins for Kiara and her mother when she is admitted, and one message tells the family. Her mother lost it, so the counsellor sends it again. She opens the link, types the last four digits of her mobile number and sees a username and a ready-made password for each of them. They work at once. The link shows them once and then stops working. Later the office opens Kiara's papers from her student record in ERP, with **Admission form and documents**.
 
 ### ONB-07 Record a fee paid at the office
 

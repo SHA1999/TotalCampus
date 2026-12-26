@@ -5,7 +5,7 @@ export const zones = {
   erp: { port: webPort + 2, paths: ['erp'] },
   lms: { port: webPort + 3, paths: ['lms'] },
   hrms: { port: webPort + 4, paths: ['hrms'] },
-  portal: { port: webPort + 5, paths: ['portal', 'apply'] },
+  portal: { port: webPort + 5, paths: ['portal', 'apply', 'family'] },
 }
 const apiPort = Number(process.env.TC_API_PORT || 4010)
 const api = { source: '/api/:path*', destination: 'http://127.0.0.1:' + apiPort + '/:path*' }
@@ -62,6 +62,15 @@ export function productConfig(name) {
       // Admission fees moved into Fee billing with every other bill.
       if (name === 'erp')
         return [{ source: '/erp/fees', destination: '/erp/billing', permanent: false }]
+      // Links in messages sent before the sign-in details had a page of their own.
+      if (name === 'portal')
+        return [
+          {
+            source: '/apply/:school/activate',
+            destination: '/family/:school/details',
+            permanent: false,
+          },
+        ]
       if (name !== 'lms') return []
       return [{ source: '/lms/learning', destination: '/lms/library', permanent: false }]
     },

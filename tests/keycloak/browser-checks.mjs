@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
-import { password } from './api-checks.mjs'
+import { addFamily, password, signInAdmin } from './api-checks.mjs'
 import { appOrigin, chromiumPath, shell } from './stack.mjs'
 
 const homes = { crm: '/crm', erp: '/erp', lms: '/lms', hrms: '/hrms' }
@@ -154,6 +154,76 @@ export async function browserChecks(t, stack, users) {
       const back = page.waitForRequest((r) => r.url().includes('/api/auth/app/callback'))
       await enter(page, users.parent.split('@')[0])
       assert.ok(new URL((await back).url()).searchParams.get('code'), 'Keycloak knew the school')
+      await context.close()
+    })
+
+    await t.test('A family opens its details and signs in on our page', async () => {
+      const phone = '9744411102'
+      const { link } = await addFamily(await signInAdmin(stack), {
+        student: 'Vihaan Example',
+        guardian: 'Sana Example',
+        phone,
+        email: 'sana.example@example.test',
+        login: 'mgs-2027-000778',
+      })
+      const { context, page } = await person({ viewport: { width: 390, height: 844 } })
+      const press = (name) => page.getByRole('button', { name, exact: true }).click()
+      const { pathname, search } = new URL(link)
+      await page.goto(shell + pathname + search)
+      await page.getByLabel('Last four digits of your mobile number').fill('1102')
+      await shot(page, 'family-details-check')
+      await press('Show my sign-in details')
+      const mine = page.getByRole('region', { name: 'Sign-in for Sana Example' })
+      const secret = await mine.locator('dd').nth(1).innerText()
+      assert.match(await mine.locator('dd').first().innerText(), /^parent-\d{6}@maple$/)
+      await page.getByRole('region', { name: 'Sign-in for Vihaan Example' }).waitFor()
+      await shot(page, 'family-details')
+      await page.reload()
+      await page.getByRole('alert').filter({ hasText: 'no longer works' }).waitFor()
+
+      // From the shared sign-in page, with the school this browser remembers.
+      await page.goto(shell)
+      await shot(page, 'family-start')
+      await page.getByRole('link', { name: 'Sign in as a student or parent' }).click()
+      await page.getByLabel('Mobile number, email or Student ID').fill(phone)
+      await page.getByLabel('Password').fill('not-the-password')
+      await press('Sign in')
+      await page.getByRole('alert').filter({ hasText: 'does not match' }).waitFor()
+      await page.getByLabel('Password').fill(secret)
+      await shot(page, 'family-password')
+      await press('Sign in')
+      await page.waitForURL(shell + '/')
+      await page.getByRole('button', { name: 'Open Portal', exact: true }).waitFor()
+      await shot(page, 'family-home')
+      await signOut(page)
+
+      // A code works as well, and somebody who works at the school gets the other form.
+      await page.goto(shell + '/family/maple')
+      await page.getByRole('link', { name: 'I work at the school' }).click()
+      await page.getByRole('textbox', { name: 'Password' }).waitFor()
+      await page.goto(shell + '/family/maple')
+      await press('One-time code')
+      await page.getByLabel('Mobile number, email or Student ID').fill('sana.example@example.test')
+      await press('Send code')
+      const message = await page.getByText('Sandbox message').locator('..').innerText()
+      await page.getByLabel('Code', { exact: true }).fill(message.match(/\d{6}/)[0])
+      await shot(page, 'family-code')
+      await press('Sign in')
+      await page.waitForURL(shell + '/')
+      await signOut(page)
+
+      await page.goto(shell + '/family/maple?forgot')
+      await page.getByLabel('Mobile number, email or Student ID').fill(phone)
+      await press('Send code')
+      const reset = await page.getByText('Sandbox message').locator('..').innerText()
+      await page.getByLabel('Code', { exact: true }).fill(reset.match(/\d{6}/)[0])
+      await shot(page, 'family-recover')
+      await press('Change password')
+      await page.getByRole('heading', { name: 'Your password is changed' }).waitFor()
+      assert.notEqual(await page.locator('dd').nth(1).innerText(), secret)
+      await shot(page, 'family-recovered')
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth)
+      assert.ok(wide <= 390, 'fits a phone')
       await context.close()
     })
 

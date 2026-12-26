@@ -8,6 +8,7 @@ A school decides which channels it uses, which service sends its SMS, and what e
 - **SMS service.** None, MSG91 or Twilio. The default is None. A Twilio account saved for calls sends no SMS unless the school picks Twilio here.
 - **Monthly SMS limit.** Counts SMS parts sent this month, including ERP alerts. Codes are not counted or stopped.
 - **Codes.** Sign-in, password reset and admission form codes go by the first of these channels that is SMS or email, is live and reaches the person. WhatsApp is skipped, because it allows codes only in its own kind of template. MSG91 also needs its code template. Put SMS first to have codes prove the mobile number.
+- **How parents and students sign in.** With a password, a one-time code, or both. At least one stays on.
 - **Review link.** The address families open to review the school, such as a Google review link.
 - **Hours.** Reminders and review requests wait for these hours, India time. Other messages go at once.
 
@@ -21,6 +22,7 @@ A school decides which channels it uses, which service sends its SMS, and what e
 | Fee payment link | The documents are approved |
 | Payment failed | An online payment does not go through |
 | Welcome | The admission is complete |
+| Sign-in details | A student or parent gets a sign-in, or staff send new details. It carries a link, never a password. See [family sign-in](family-sign-in.md) |
 | Admission cancelled | Staff cancel the case |
 | Review request | Days after the admission, off by default |
 

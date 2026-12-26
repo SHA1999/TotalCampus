@@ -517,6 +517,53 @@
   text-underline-offset: 3px;
 }
 
+.record-invite p .badge {
+  margin-right: 4px;
+}
+
+.sign-ins {
+  display: grid;
+  gap: 14px;
+  padding: 16px 24px 20px;
+}
+
+.sign-ins .tabs {
+  justify-self: start;
+}
+
+.sign-ins ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sign-ins li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) auto;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--edge);
+}
+
+.sign-ins li small {
+  display: block;
+  margin-top: 3px;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .sign-ins li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sign-ins li button {
+    justify-self: start;
+  }
+}
+
 .record-guardian-list {
   display: grid;
   gap: 10px;

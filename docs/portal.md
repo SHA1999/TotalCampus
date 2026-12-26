@@ -10,7 +10,7 @@ Open **Portal** from My apps after signing in with a Parent or Student role. Use
 
 A guardian linked to several children sees each child whose link is verified. One sign-in belongs to one guardian or one student. Nothing is matched by name, phone or email.
 
-If the guardian has no sign-in yet, choose **Invite parent** instead of steps 1 and 3. This makes a sign-in such as `parent-482913` with the Parent role only, and a message with a link to send by WhatsApp or email. The parent chooses their own password from the link. It works once, for 14 days. **New link** makes another and ends the one before. Only the hash of a link is stored.
+If the guardian has no sign-in yet, choose **Invite parent** instead of steps 1 and 3. This makes a sign-in such as `parent-482913` with the Parent role only and sends the parent a link to a ready-made password. The record then shows how far it has come, and **Send new sign-in details** makes another link and ends the one before. See [sign-in for students and parents](family-sign-in.md).
 
 Access ends on the next request when someone revokes the guardian, unlinks the sign-in, removes the role or disables the account. Revoking keeps the sign-in linked, so verifying the guardian again restores access. Linking and unlinking are kept in the student's change history.
 
@@ -63,7 +63,7 @@ Covered by [portal checks](../tests/portal-checks.mjs) and [family checks](../te
 
 ## Not included
 
-Password reset by the family, and consent records. The demo sign-in is not secure enough for real families. See [app access](app-access.md).
+Consent records. The demo sign-in is not secure enough for real families. See [app access](app-access.md).
 
 ## Phone app
 

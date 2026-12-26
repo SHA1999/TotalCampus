@@ -90,12 +90,23 @@ export const messageLooks: Record<MessageKind, Look> = {
       reference,
     ],
     link: 'password_link',
-    button: () => 'Set a password',
+    button: () => 'See your sign-in details',
     repeats: (f) => [
       ...referred(f),
       `Student ID ${f.student_id}, admission number ${f.admission_number}.`,
     ],
     why: admission,
+  },
+  'Sign-in details': {
+    art: 'form',
+    deep: true,
+    rows: [
+      ['For', 'students'],
+      ['Works until', 'until'],
+    ],
+    link: 'details_link',
+    button: () => 'See your sign-in details',
+    why: family,
   },
   Cancelled: { rows: [student, reference], repeats: referred, why: admission },
   'Review request': {

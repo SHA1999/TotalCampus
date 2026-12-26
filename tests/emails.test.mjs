@@ -31,6 +31,8 @@ const facts = {
   school: 'St. Mary',
   link,
   password_link: link,
+  details_link: link,
+  students: 'Asha <b>Kumar',
   review_link: link,
   until: '9 January 2027',
   reference: 'ADM-2026-000042',

@@ -54,7 +54,8 @@ export async function messageRoute(tx: Tx): Promise<Route> {
 export async function messageSettings(tx: Tx): Promise<MessageSettings> {
   const [s] = (
     await tx.execute(sql`SELECT version,channels,sms_provider AS "smsProvider",code_template AS "codeTemplate",
-      sms_limit AS "smsLimit",review_url AS "reviewUrl",opens,closes FROM campus.message_settings`)
+      sms_limit AS "smsLimit",review_url AS "reviewUrl",opens,closes,
+      family_password AS "familyPassword",family_code AS "familyCode" FROM campus.message_settings`)
   ).rows
   return (s as unknown as MessageSettings) ?? messagingDefaults
 }
@@ -132,7 +133,14 @@ export const templateValues = (body: string, facts: Record<string, string>) =>
       .map((k) => [k, facts[k].replace(/\s+/g, ' ').trim() || '-']),
   )
 
-export type Target = { kind: MessageKind; lead: string; phone: string; email: string }
+// `login` is the family sign-in a message is about. The message then stays with that person.
+export type Target = {
+  kind: MessageKind
+  lead: string
+  phone: string
+  email: string
+  login?: string
+}
 type Pick = { channel?: MessageChannel; why: string }
 // Goes through the rule's channels in order and stops at the first that can carry this message now.
 export async function pickChannel(
@@ -208,13 +216,14 @@ export async function placeMessage(
   if (!channel)
     // A newer message for staff to send replaces an older one of the same kind.
     await tx.execute(sql`UPDATE campus.lead_messages SET status='Cancelled',detail='A newer message replaced it.',
-      updated=now() WHERE lead_id=${t.lead} AND purpose=${t.kind} AND status='Needs sending' AND key<>${m.key}`)
+      updated=now() WHERE lead_id=${t.lead} AND purpose=${t.kind} AND status='Needs sending' AND key<>${m.key}
+      AND login IS NOT DISTINCT FROM ${t.login ?? null}`)
   await tx.execute(sql`INSERT INTO campus.lead_messages(school_id,lead_id,onboarding_id,key,purpose,channel,destination,
-      subject,body,facts,status)
+      subject,body,facts,status,login,phone,email)
     VALUES(campus.school_ctx(),${t.lead},${m.onboarding},${m.key},${t.kind},${channel ?? 'By hand'},
       ${channel === 'Email' ? t.email : t.phone || t.email || 'No contact details'},${m.subject.slice(0, 160)},
       ${(channel === 'SMS' ? smsText(m.body) : m.body).slice(0, 2000)},${JSON.stringify(m.facts)}::jsonb,
-      ${channel ? 'Queued' : 'Needs sending'})
+      ${channel ? 'Queued' : 'Needs sending'},${t.login ?? null},${t.login ? t.phone : null},${t.login ? t.email : null})
     ON CONFLICT DO NOTHING`)
   if (!channel)
     await tx.execute(sql`UPDATE campus.lead_messages SET detail=${why.slice(0, 200)}
@@ -226,7 +235,8 @@ export async function placeMessage(
 export async function tryNextChannel(tx: Tx, school: string, id: string) {
   const [m] = (
     await tx.execute(sql`SELECT m.lead_id,m.onboarding_id,m.key,m.purpose,m.subject,m.body,m.facts,
-        coalesce(o.phone,e.phone) AS phone,coalesce(nullif(o.email,''),k.email,'') AS email,
+        m.login,coalesce(m.phone,o.phone,e.phone) AS phone,
+        coalesce(m.email,nullif(o.email,''),k.email,'') AS email,
         ARRAY(SELECT x.channel FROM campus.lead_messages x WHERE x.lead_id=m.lead_id AND x.key=m.key) AS tried
       FROM campus.lead_messages m JOIN campus.enquiries e ON (e.school_id,e.id)=(m.school_id,m.lead_id)
       LEFT JOIN campus.contacts k ON (k.school_id,k.lead)=(m.school_id,m.lead_id)
@@ -241,6 +251,7 @@ export async function tryNextChannel(tx: Tx, school: string, id: string) {
       lead: String(m.lead_id),
       phone: String(m.phone),
       email: String(m.email),
+      login: m.login ? String(m.login) : undefined,
     },
     {
       key: String(m.key),
@@ -282,15 +293,18 @@ export async function saveMessaging(tx: Tx, c: Of<'messaging'>) {
   if (c.closes <= c.opens) throw invalid('The last sending hour must be after the first.')
   if (!c.reviewUrl && (await messageRule(tx, 'Review request')).enabled)
     throw invalid('Turn off the review request before removing the review link.')
+  if (!c.familyPassword && !c.familyCode)
+    throw invalid('Keep at least one way for families to sign in.')
   const channels = sql`${sql.param(c.channels)}::text[]`
   const done =
     c.version === 0
       ? await tx.execute(sql`INSERT INTO campus.message_settings(school_id,channels,sms_provider,code_template,sms_limit,
-          review_url,opens,closes,actor) VALUES(campus.school_ctx(),${channels},${c.smsProvider},${c.codeTemplate},
-          ${c.smsLimit},${c.reviewUrl},${c.opens},${c.closes},campus.user_ctx()) ON CONFLICT DO NOTHING`)
+          review_url,opens,closes,family_password,family_code,actor) VALUES(campus.school_ctx(),${channels},${c.smsProvider},${c.codeTemplate},
+          ${c.smsLimit},${c.reviewUrl},${c.opens},${c.closes},${c.familyPassword},${c.familyCode},
+          campus.user_ctx()) ON CONFLICT DO NOTHING`)
       : await tx.execute(sql`UPDATE campus.message_settings SET channels=${channels},sms_provider=${c.smsProvider},
           code_template=${c.codeTemplate},sms_limit=${c.smsLimit},review_url=${c.reviewUrl},opens=${c.opens},
-          closes=${c.closes},version=version+1,actor=campus.user_ctx() WHERE version=${c.version}`)
+          closes=${c.closes},family_password=${c.familyPassword},family_code=${c.familyCode},version=version+1,actor=campus.user_ctx() WHERE version=${c.version}`)
   if (!done.rowCount) throw conflict()
   return { ok: true }
 }
@@ -328,6 +342,8 @@ const sample: Record<string, string> = {
   class: '5',
   link: 'https://example.org/test',
   password_link: 'https://example.org/test',
+  details_link: 'https://example.org/test',
+  students: 'Test Student',
   until: '31 March 2027',
   reference: 'ADM-2027-000000',
   items: 'Birth certificate',

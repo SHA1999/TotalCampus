@@ -4,7 +4,7 @@ import { sendMsg91 } from './msg91'
 import { sendNotification } from './notify'
 import { type MailPage } from './page'
 
-// A one-time sign-in or reset code. `to` is an Indian mobile number and `email` is only needed for email.
+// A one-time sign-in or reset code. `to` is an Indian mobile number, or empty when only `email` is known.
 export type CodeMessage = {
   to: string
   email?: string
@@ -46,7 +46,7 @@ export async function sendCode(message: CodeMessage, route?: CodeRoute): Promise
     )
     return { channel: route.provider }
   }
-  if (!/^[6-9]\d{9}$/.test(message.to)) throw Error('Invalid mobile number')
+  if (route && !/^[6-9]\d{9}$/.test(message.to)) throw Error('Invalid mobile number')
   if (route?.provider === 'MSG91') {
     await sendMsg91(message.to, route.template, { code: message.code }, route.account)
     return { channel: 'MSG91 SMS' }

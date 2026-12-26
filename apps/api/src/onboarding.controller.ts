@@ -20,15 +20,11 @@ import {
   documentFile,
   familyCase,
   familyPayment,
-  finishActivation,
   lookUpFamily,
-  hashPassword,
-  identityMode,
   onboardingCase,
   onboardingDashboard,
   onboardingSettings,
   openLink,
-  readActivation,
   sandboxPayment,
   saveFamilyDraft,
   saveOnboardingSettings,
@@ -39,12 +35,8 @@ import {
   uploadFamilyDocument,
   verifyLink,
 } from '@campus/domain'
-import { sql } from '@campus/database'
 import { run, runAs } from './session'
-import { activateMember } from './accounts'
 import { spend, type Visitor } from './limits'
-
-const sqlSetPassword = (hashed: string) => sql`SELECT campus.set_own_password(${hashed})`
 
 // The family's link or session is checked in the domain step, which then acts only on that case
 // as the school's automation member.
@@ -195,21 +187,5 @@ export class OnboardingController {
     spend(req, 'onboarding-pay', 20)
     const outcome = body?.outcome === 'failure' ? 'failure' : 'success'
     return runAs(asSchool(school), (tx) => sandboxPayment(tx, school, session, outcome))
-  }
-  @HttpCode(200) @Post('public/activate/:school') async activate(
-    @Req() req: Visitor,
-    @Param('school') school: string,
-    @Body() body: unknown,
-  ) {
-    spend(req, 'activate', 20)
-    const { login, password } = await runAs(asSchool(school), (tx) => readActivation(tx, body))
-    if (identityMode() === 'keycloak') return activateMember(school, login, password)
-    const hashed = await hashPassword(password)
-    await runAs(
-      () => ({ school, user: login }),
-      (tx) => tx.execute(sqlSetPassword(hashed)),
-    )
-    await runAs(asSchool(school), (tx) => finishActivation(tx, login))
-    return { login }
   }
 }

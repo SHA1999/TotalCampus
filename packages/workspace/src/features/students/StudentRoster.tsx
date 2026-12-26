@@ -4,6 +4,7 @@ import {
   Check,
   Clock3,
   GraduationCap,
+  KeyRound,
   LayoutGrid,
   Pencil,
   Plus,
@@ -34,6 +35,7 @@ import { CreateSection, EditPlacement } from './StudentDialogs'
 import { AcademicSections, academicYear, availableSeats, sectionLabel } from './AcademicSections'
 import { SectionManager } from './SectionManager'
 import { StudentRecordDialog } from './StudentRecordDialog'
+import { SignInsDialog } from './SignInsDialog'
 import { RepeatedParents } from '../families/RepeatedParents'
 import { ImportDialog } from '../forms/ImportDialog'
 import './students.css'
@@ -56,6 +58,7 @@ export function StudentRoster() {
   const [branch, setBranch] = useState(allBranches)
   const [creating, setCreating] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [signIns, setSignIns] = useState(false)
   const [joining, setJoining] = useState(false)
   const [placing, setPlacing] = useState<Enrollment | null>(null)
   const [managingId, setManagingId] = useState<string>()
@@ -172,6 +175,9 @@ export function StudentRoster() {
                 <UsersRound size={17} /> Repeated parents ({repeated.length})
               </Button>
             )}
+            <Button variant="secondary" disabled={busy} onClick={() => setSignIns(true)}>
+              <KeyRound size={17} /> Sign-ins
+            </Button>
             <Button disabled={busy} onClick={() => setCreating(true)}>
               <Plus size={17} /> Create section
             </Button>
@@ -470,6 +476,7 @@ export function StudentRoster() {
           }}
         />
       )}
+      {signIns && <SignInsDialog close={() => setSignIns(false)} />}
       {joining && (
         <RepeatedParents
           groups={repeated ?? []}

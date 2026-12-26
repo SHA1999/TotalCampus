@@ -269,6 +269,8 @@ export function toCommand(
         reviewUrl: v('reviewUrl'),
         opens: Number(v('opens')),
         closes: Number(v('closes')),
+        familyPassword: f.has('familyPassword'),
+        familyCode: f.has('familyCode'),
       }
       break
     case 'messageRule':

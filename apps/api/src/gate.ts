@@ -139,7 +139,8 @@ export function checkOrigin(request: FastifyRequest) {
 }
 
 // A provider signature or a one-time link protects these. They never carry a staff session.
-const open = /^\/(health|public\/|hooks\/|auth\/oidc\/|auth\/app\/|learning\/media\/)/
+const open =
+  /^\/(health|public\/|hooks\/|auth\/oidc\/|auth\/app\/|auth\/family\/|learning\/media\/)/
 
 // Turns a session cookie or a Keycloak access token into the internal ticket the controllers read.
 // The phone app sends its own ticket. Any other ticket in a header is read as a token and refused.

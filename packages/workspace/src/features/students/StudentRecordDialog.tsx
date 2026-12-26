@@ -10,7 +10,8 @@ import { request } from '@campus/api-client'
 import { EditablePhoto } from '../photos/Photos'
 import { pretty } from '../../lib/format'
 import { Children } from '../families/KnownFamily'
-import { Invitation } from './Invitation'
+import { useFollow } from '../../lib/useFollow'
+import { SignInDetails } from './SignInDetails'
 import {
   EditRelationship,
   EditStudentDetails,
@@ -76,7 +77,7 @@ function GuardianCard({
       <small className="record-link-count">
         Linked to {guardian.studentCount} {guardian.studentCount === 1 ? 'student' : 'students'}
       </small>
-      {guardian.invite && <Invitation guardian={guardian} busy={busy} renew={invite} />}
+      {guardian.signIn && <SignInDetails signIn={guardian.signIn} busy={busy} send={invite} />}
       <div className="record-card-actions">
         <Button variant="secondary" disabled={busy} onClick={edit}>
           Edit guardian
@@ -172,6 +173,15 @@ export function StudentRecordDialog({
       current = false
     }
   }, [url, token, reloadKey])
+
+  const sending =
+    !saving &&
+    view.kind === 'overview' &&
+    [record, ...(record?.guardians ?? [])].some((x) => x?.signIn?.state === 'Sending')
+  useFollow(sending, async () => {
+    const now = await request<StudentRecord>(url, token)
+    setRecord((shown) => (shown && shown.version <= now.version ? now : shown))
+  })
 
   useEffect(() => {
     if (error) feedback.current?.focus()
@@ -346,6 +356,18 @@ export function StudentRecordDialog({
                         <dd>{record.login ?? 'Not linked'}</dd>
                       </div>
                     </dl>
+                    {record.signIn && (
+                      <SignInDetails
+                        signIn={record.signIn}
+                        busy={saving}
+                        send={() =>
+                          void save(
+                            { action: 'invite', guardianId: null },
+                            'Sign-in details for ' + record.name + ' are on their way to a parent.',
+                          )
+                        }
+                      />
+                    )}
                     <div>
                       <small className="record-link-count">Brothers and sisters</small>
                       {record.siblings.length ? (
@@ -419,7 +441,7 @@ export function StudentRecordDialog({
                             invite={() =>
                               void save(
                                 { action: 'invite', guardianId: g.id },
-                                'Invitation ready. Send it to ' + g.name + '.',
+                                'Sign-in details are on their way to ' + g.name + '.',
                               )
                             }
                           />

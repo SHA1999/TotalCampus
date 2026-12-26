@@ -41,6 +41,7 @@ import { scoped } from '@campus/database'
 import { actor, db, failure, ticket } from './session'
 import { device } from './device'
 import { spend, type Visitor } from './limits'
+import { takeOnce } from './once'
 import { forget, provider, readCookie, setCookie } from './gate'
 
 type Started = {
@@ -59,17 +60,6 @@ const cookieName = (state: string) => 'tc_app_' + state.slice(0, 16)
 const signInSeconds = 1800
 const codeSeconds = 120
 const wrongCode = 'No school uses that code. Check it with the school office.'
-
-// Codes that were exchanged. Each is also useless without the verifier and ends after two minutes.
-const used = new Map<string, number>()
-function takeOnce(code: string) {
-  const now = Date.now()
-  for (const [key, until] of used) if (until < now) used.delete(key)
-  const key = createHash('sha256').update(code).digest('base64')
-  if (used.has(key)) return false
-  used.set(key, now + codeSeconds * 1000)
-  return true
-}
 
 // The phone app: finding a school by its code, and signing in through the phone's own browser.
 @Controller()
@@ -187,7 +177,7 @@ export class AppController {
         done.challenge,
         createHash('sha256').update(parsed.data.verifier).digest('base64url'),
       ) ||
-      !takeOnce(parsed.data.code)
+      !takeOnce(parsed.data.code, codeSeconds)
     )
       throw new HttpException('This sign-in has expired. Start again.', 400)
     return { token: done.token }

@@ -200,9 +200,9 @@ export async function securityTests({ t, call, read, a, b, db, scoped, sql, totp
     const record = await ok(call('erp/students/' + student.studentId, a))
     const guardian = record.guardians.find((g) => g.name === 'Mobile Guardian')
     const phone = '9876543011'
-    await fails(400, call('login/mobile', null, { school: 'maple', phone: '12345' }))
+    await fails(400, call('login/mobile', null, { school: 'maple', who: '+' }))
     // Not verified yet: the reply looks the same and nothing is sent.
-    const quiet = await ok(call('login/mobile', null, { school: 'maple', phone }))
+    const quiet = await ok(call('login/mobile', null, { school: 'maple', who: phone }))
     assert.equal(quiet.preview, undefined)
     await change({
       action: 'relationship',
@@ -214,28 +214,33 @@ export async function securityTests({ t, call, read, a, b, db, scoped, sql, totp
     await change({ action: 'portal', guardianId: guardian.id, login: 'secparent', current: null })
     // The same number means nothing at the other school.
     assert.equal(
-      await ok(call('login/mobile', null, { school: 'cedar', phone })).preview,
+      await ok(call('login/mobile', null, { school: 'cedar', who: phone })).preview,
       undefined,
     )
-    const sent = await ok(call('login/mobile', null, { school: 'maple', phone: '+91 98765-43011' }))
+    const sent = await ok(call('login/mobile', null, { school: 'maple', who: '+91 98765-43011' }))
     const code = sent.preview.match(/^\d{6}/)[0]
     const wrong = code === '000000' ? '000001' : '000000'
-    await fails(401, call('login/mobile/verify', null, { school: 'cedar', phone, code }))
-    await fails(401, call('login/mobile/verify', null, { school: 'maple', phone, code: wrong }))
-    const { token } = await ok(call('login/mobile/verify', null, { school: 'maple', phone, code }))
+    await fails(401, call('login/mobile/verify', null, { school: 'cedar', who: phone, code }))
+    await fails(
+      401,
+      call('login/mobile/verify', null, { school: 'maple', who: phone, code: wrong }),
+    )
+    const { token } = await ok(
+      call('login/mobile/verify', null, { school: 'maple', who: phone, code }),
+    )
     assert.deepEqual((await read(token)).permissions.apps, ['LMS', 'Portal'])
-    await fails(401, call('login/mobile/verify', null, { school: 'maple', phone, code }))
+    await fails(401, call('login/mobile/verify', null, { school: 'maple', who: phone, code }))
     // Family sign-ins cannot turn on two-step sign-in or read the audit log.
     await fails(403, call('auth/audit', token))
     await fails(403, call('auth/two-step/setup', token, { current: parent.password }))
     // Codes are limited to three in 15 minutes, and the reply does not say so.
     for (let i = 0; i < 2; i++)
-      assert.ok((await ok(call('login/mobile', null, { school: 'maple', phone }))).preview)
+      assert.ok((await ok(call('login/mobile', null, { school: 'maple', who: phone }))).preview)
     assert.equal(
-      (await ok(call('login/mobile', null, { school: 'maple', phone }))).preview,
+      (await ok(call('login/mobile', null, { school: 'maple', who: phone }))).preview,
       undefined,
     )
-    await fails(429, call('login/mobile', null, { school: 'maple', phone }))
+    await fails(429, call('login/mobile', null, { school: 'maple', who: phone }))
     const stored = await scoped(db, { school: 'maple', user: 'secparent' }, (tx) =>
       tx.execute(sql`SELECT code_hash FROM campus.sign_in_codes`),
     )

@@ -109,6 +109,14 @@ async function apply() {
   const values = production ? process.env : developmentEnv().values
   const publicUrl = (production ? need('KC_HOSTNAME') : values.KC_HOSTNAME).replace(/\/$/, '')
   const idle = Number(process.env.TC_SESSION_IDLE_MINUTES)
+  // Where Keycloak reaches the API to say that a session has ended.
+  const backchannel =
+    process.env.TC_BACKCHANNEL_URL ||
+    (production
+      ? origins().web + '/api/auth/oidc/backchannel'
+      : `http://host.docker.internal:${Number(process.env.TC_API_PORT || 4010)}/auth/oidc/backchannel`)
+  const file = join(home, 'oidc.json')
+  const earlier = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined
   const settings = await applyRealm({
     url: (production ? need('TC_KEYCLOAK_ADMIN_URL') : publicUrl).replace(/\/$/, ''),
     username: production ? need('KC_BOOTSTRAP_ADMIN_USERNAME') : values.KC_BOOTSTRAP_ADMIN_USERNAME,
@@ -116,12 +124,10 @@ async function apply() {
     issuer: publicUrl + '/realms/' + realm,
     // The phone app signs in at the shell's address, as a client of its own.
     origins: { ...origins(), mobile: origins().web },
-    // Where Keycloak reaches the API to say that a session has ended.
-    backchannel:
-      process.env.TC_BACKCHANNEL_URL ||
-      (production
-        ? origins().web + '/api/auth/oidc/backchannel'
-        : `http://host.docker.internal:${Number(process.env.TC_API_PORT || 4010)}/auth/oidc/backchannel`),
+    backchannel,
+    // The same way in, for the family sign-in page.
+    api: backchannel.replace(/\/auth\/oidc\/backchannel$/, ''),
+    familySecret: earlier?.family?.secret,
     production,
     idleMinutes: Number.isInteger(idle) && idle >= 5 && idle <= 720 ? idle : 120,
     sessionHours: 12,
@@ -129,7 +135,7 @@ async function apply() {
     roles: Object.entries(roleDescriptions).map(([name, description]) => ({ name, description })),
   })
   mkdirSync(home, { recursive: true, mode: 0o700 })
-  writeFileSync(join(home, 'oidc.json'), JSON.stringify(settings, null, 2), { mode: 0o600 })
+  writeFileSync(file, JSON.stringify(settings, null, 2), { mode: 0o600 })
   console.log('Keycloak realm is up to date: ' + settings.issuer)
 }
 

@@ -318,6 +318,25 @@
   overflow-wrap: anywhere;
 }
 
+/* The way in for students and parents, under the staff form. */
+.campus-family {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--cw-edge);
+  text-align: center;
+}
+.campus-family h2 {
+  font-size: 15px;
+  font-weight: 650;
+}
+.campus-family p {
+  margin: 4px 0 12px;
+  font-size: 13.5px;
+}
+.campus-family a.pf-v5-c-button {
+  text-decoration: none;
+}
+
 @media (max-width: 480px) {
   .campus-card {
     padding: 0 20px 24px;

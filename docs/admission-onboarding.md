@@ -91,7 +91,7 @@ stateDiagram-v2
 | Corrections | Queue a "corrections needed" message listing each document and reason | Reminders | Family |
 | AwaitingPayment | Quote the fee, create a payment order, queue the payment link | Reminders after 1 and 3 days, order expiry (7 days) then a new order | Family, gateway, or Accounts recording an office payment |
 | CreatingStudent | Create the student, guardians, Student ID, bill and apply the advance, place in a section when one has room, mark the lead Admitted | Retries | Automation |
-| Activating | Create the Parent and Student sign-ins, issue the digital ID card, queue the confirmation with receipt, Student ID and activation link | Retries | Automation |
+| Activating | Create the Parent and Student sign-ins, issue the digital ID card, queue the confirmation with receipt and Student ID, and a message with the sign-in details | Retries | Automation |
 | Completed, Cancelled, Rejected | Close open tasks and timers, update the CRM lead | none | none |
 
 Conditional branching is in the transitions: `when: { fact: "fee.net", op: "gt", value: 0 }` sends the case to payment, otherwise straight to student creation. **Always review** (on by default) sends every case through the Review checkpoint even when every check passes; a school that trusts its automated checks can turn it off.
@@ -134,7 +134,7 @@ To reuse it for staff onboarding, transfers or re-enrolment: add a definition, r
 | `onboarding_checks` | Each automated check run: kind (completeness, format, expiry, consistency, provider), result (Pass, Fail, Review), detail. Exceptions on the dashboard come from here. |
 | `lead_messages` | Outbox of messages to the family, one row per channel tried. See [messaging](messaging.md). |
 | `student_id_counters` | `(school_id, prefix, year)` → `last`. |
-| `account_activations` | Hash of a one-time activation token for a new Student sign-in, expiry, used time. |
+| `account_activations` | Hash of the one-time link to a family's sign-in details, expiry, when it was opened, wrong tries, and whether its message still has to go out. |
 
 Columns added: `students.student_number` (unique per school, write-once), `payment_orders.onboarding_id`, and `payment_orders.allocations` may be empty when `onboarding_id` is set (the whole amount is an advance).
 
@@ -214,7 +214,7 @@ Staff (session token, CRM admissions roles):
 | POST /onboarding/start | Admissions staff | `{ lead }`: Win the lead and open its case |
 | POST /families/find | Admissions staff | `{ phone, student }`: the parents who use a number with their children, open cases with it, and a student who may be this child |
 | POST /onboarding/walk-in | Admissions staff | `{ id, student, guardian, phone, email, grade, year, section, knownParent }`: open a case at the desk; answers `{ id, existing }` |
-| POST /onboarding/:id | Admissions staff, managers for some | `{ action, version, ... }`: approve, corrections, resolve, reject, concession, resend, share, fill_in, place (`section` or null), record_payment, activation (re-issues the student's activation link), answer_match (`match`, `answer`, `note`), retry, pause, resume, move, cancel, reopen |
+| POST /onboarding/:id | Admissions staff, managers for some | `{ action, version, ... }`: approve, corrections, resolve, reject, concession, resend, share, fill_in, place (`section` or null), record_payment, activation (sends new sign-in details), answer_match (`match`, `answer`, `note`), retry, pause, resume, move, cancel, reopen |
 | POST /onboarding/:id/documents?requirement=&name=&expires= | Admissions staff | A file added by the school, as `application/octet-stream`, up to 5 MB. After the form is sent, until the case is approved |
 | POST /onboarding/:id/documents/:doc | Admissions staff | `{ decision, reason, version }` |
 | GET /onboarding/:id/documents/:doc/file | Admissions staff | The decrypted file, `Content-Disposition: attachment`, audited |
@@ -232,7 +232,7 @@ Family (public, school from the URL, rate limited per address). These routes run
 | POST /public/onboarding/:school/submit | `{ consent: true, version }` |
 | POST /public/onboarding/:school/pay | The open payment order's checkout details, or `{ preparing: true }` while the worker makes a new order |
 | POST /public/onboarding/:school/sandbox-pay | Sandbox only: the server signs and handles a `payment.captured` webhook |
-| POST /public/activate/:school | `{ token, password }` → sets the password of a new sign-in once. With Keycloak this creates the account, and new parents get a link too |
+| POST /public/family/:school/details/check, /details | The one-time link to new sign-in details. See [family sign-in](family-sign-in.md) |
 
 Gateway: the existing `POST /hooks/:school/Razorpay` webhook settles onboarding orders too.
 
@@ -241,7 +241,7 @@ Gateway: the existing `POST /hooks/:school/Razorpay` webhook settles onboarding 
 - **CRM → Admissions** (`/admissions/onboarding`, tab **Admission cases**; **Online applications** is the other tab, `/admissions/applications`): four totals, a table with the tabs **Needs action**, **Pending documents**, **Payment due**, **Admitted**, **Closed** and **All**, and a **What’s next** column that names the missing documents or the fee to collect. A case shows its progress, its documents (**Check** or **View** opens the file beside **Verify** and **Ask to fix**), the checks, the fee and concession, actions, and a timeline merging transitions, messages, checks, decisions and payment events.
 - **Onboarding settings** dialog on the same page: Student ID format with a preview, link lifetime and reminders, review policy, retention, consent text, and the document requirements.
 - **Family form** (`/apply/<school>/onboard?t=…`, in the portal zone with the other public admission pages): confirm the code, then one form with the child, guardians, address and previous school, the documents and consent. **Save and finish later** keeps a draft; each upload is saved at once. The page shows each document's status and reason, then the payment step and finally the Student ID, admission number and digital ID card. It works on a phone without sideways scrolling and refreshes itself while the school is working on the case.
-- **Activation** (`/apply/<school>/activate?t=…`): the student chooses a password once. With [Keycloak](keycloak.md) a new parent gets a link as well, because parents cannot sign in with a mobile code there. Staff can copy a fresh link from the case with **Copy the student’s activation link**.
+- **Sign-in details** (`/family/<school>/details?t=…`): shows ready-made passwords for the new parent and student, once. Staff send a new link from the case with **Send new sign-in details**. See [family sign-in](family-sign-in.md).
 - **ID card**: the digital ID card with the Student ID is shown on the case and on the family's confirmation page, ready to print.
 
 ## 1.11 Security and compliance
@@ -333,7 +333,7 @@ The family's link asks for a code by SMS or email. While no SMS service or email
 2. The guardian opens the link, enters the code sent to their mobile or email, checks the prefilled details, adds the rest, uploads the documents and gives consent.
 3. The checks run, and the case waits under **Needs action** for staff to verify the documents and approve (unless **Staff review every case** is off and every check passed).
 4. The family can pay online from the same link, or at the school office. For an office payment, Accounts or Admin opens the case under **Payment** and chooses **Record a payment received at the office**: the method, the UPI, cheque or transfer reference, the date and the amount (the full fee). This posts a fee receipt in Accounts.
-5. After the gateway confirms payment, or the office payment is recorded, the student is created with a Student ID, the advance is applied to the admission bill, the lead becomes **Admitted**, and the family receives the confirmation with the receipt number, Student ID, how the parent signs in with their mobile, and the student's activation link.
+5. After the gateway confirms payment, or the office payment is recorded, the student is created with a Student ID, the advance is applied to the admission bill, the lead becomes **Admitted**, and the family receives the confirmation with the receipt number, Student ID, and a second message with a link to the sign-in details of the parent and student.
 
 ## 2.4 Review a case
 

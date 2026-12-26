@@ -576,27 +576,33 @@ export async function onboardingTests({
     assert.notEqual(again.orderId, view.payment.orderId)
     const paid = await ok(as('sandbox-pay', { outcome: 'success' }))
     assert.equal(paid.outcome, 'Recorded with an advance')
-    // Only the worker runs in this mode here. tests/keycloak covers the links themselves.
-    process.env.TC_AUTH = 'keycloak'
-    try {
-      await settle()
-    } finally {
-      process.env.TC_AUTH = 'local'
-    }
-    // Keycloak has no sign-in by mobile code, so a new parent also gets a link to choose a password.
+    await settle()
+    // A new parent and a new student each get a sign-in. One message to the parent covers both.
     const { rows: invited } = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
-      tx.execute(sql`SELECT login FROM campus.account_activations ORDER BY login`),
+      tx.execute(sql`SELECT login,used,send FROM campus.account_activations ORDER BY login`),
     )
-    assert.equal(invited.length, 2)
-    const { rows: told } = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
-      tx.execute(sql`SELECT body FROM campus.lead_messages WHERE purpose='Confirmation'`),
+    assert.deepEqual(
+      invited.map((r) => [r.used, r.send]),
+      [
+        [null, false],
+        [null, false],
+      ],
     )
-    assert.ok(told.length)
-    for (const { login } of invited)
-      assert.ok(
-        told.every((m) => m.body.includes('{activation:' + login + '}')),
-        login,
-      )
+    const [pupil, parent] = invited.map((r) => r.login)
+    const told = async (purpose) =>
+      (
+        await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+          tx.execute(sql`SELECT body FROM campus.lead_messages WHERE purpose=${purpose}`),
+        )
+      ).rows.map((r) => r.body)
+    const details = await told('Sign-in details')
+    assert.ok(details.length)
+    for (const body of details) {
+      assert.ok(body.includes('{activation:' + parent + '}'), body)
+      assert.ok(!body.includes(pupil), body)
+    }
+    for (const body of await told('Confirmation'))
+      assert.match(body, /sign-in details follow in a separate message/)
     c = await caseOf(anaya.id)
     assert.equal(c.state, 'Completed', JSON.stringify(c.timeline.slice(-5)))
     assert.match(c.studentNumber, new RegExp('^MGS-' + year + '-000001$'))
@@ -661,7 +667,7 @@ export async function onboardingTests({
   })
 
   await t.test(
-    'The Student ID never changes and the student activates a sign-in once',
+    'The Student ID never changes and the family sees its sign-in details once',
     async () => {
       const c = await caseOf(anaya.id)
       await assert.rejects(
@@ -684,16 +690,21 @@ export async function onboardingTests({
         Array.from({ length: 20 }, (_, i) => i + 1),
       )
       const { link } = await ok(act(anaya.id, { action: 'activation', version: c.version }))
-      const token = new URL(link).searchParams.get('t')
-      await fails(
-        400,
-        call('public/activate/maple', null, { token, password: 'short' }),
-        /12 characters/,
+      const { pathname, searchParams } = new URL(link)
+      assert.equal(pathname, '/family/maple/details')
+      const token = searchParams.get('t')
+      const see = (body) => call('public/family/maple/details', null, { token, ...body })
+      const digits = c.idCard.guardianPhone.slice(-4)
+      await fails(400, see({}), /last four digits/)
+      const details = await ok(see({ digits }))
+      assert.deepEqual(
+        details.people.map((p) => p.role),
+        ['Parent', 'Student'],
       )
-      const password = 'Anaya-' + randomUUID()
-      const done = await ok(call('public/activate/maple', null, { token, password }))
+      const done = details.people[1]
+      const { password } = done
       assert.equal(done.login, c.studentNumber.toLowerCase())
-      await fails(410, call('public/activate/maple', null, { token, password }), /no longer works/)
+      await fails(410, see({ digits }), /no longer works/)
       const session = await ok(
         call('login', null, { school: 'maple', login: done.login, password }),
       )

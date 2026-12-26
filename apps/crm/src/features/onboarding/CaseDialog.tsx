@@ -43,7 +43,7 @@ const labels: Record<Step, string> = {
   fill_in: 'Fill in with the family',
   resend: 'Send a new link',
   give_code: 'Give a code',
-  activation: 'Copy the student’s activation link',
+  activation: 'Send new sign-in details',
   retry: 'Retry the failed step',
   reopen: 'Open this admission again',
   cancel: 'Cancel this admission',
@@ -186,23 +186,25 @@ export function CaseDialog({
       }
       if (body.action === 'record_payment') setRequestId(crypto.randomUUID())
       changed(
-        result.link
-          ? 'Link copied. Send it to the family on WhatsApp, SMS or email.'
-          : body.action === 'record_payment'
-            ? 'Payment recorded'
-            : body.action === 'approve'
-              ? 'Approved'
-              : body.action === 'corrections'
-                ? 'Sent back to the family'
-                : body.action === 'give_code'
-                  ? 'Code ready'
-                  : body.action === 'resend'
-                    ? 'New link sent'
-                    : body.action === 'place'
-                      ? 'Section saved'
-                      : body.action === 'answer_match'
-                        ? 'Answer saved'
-                        : 'Case updated',
+        body.action === 'activation'
+          ? 'New sign-in details are on their way to the family. The link is copied too.'
+          : result.link
+            ? 'Link copied. Send it to the family on WhatsApp, SMS or email.'
+            : body.action === 'record_payment'
+              ? 'Payment recorded'
+              : body.action === 'approve'
+                ? 'Approved'
+                : body.action === 'corrections'
+                  ? 'Sent back to the family'
+                  : body.action === 'give_code'
+                    ? 'Code ready'
+                    : body.action === 'resend'
+                      ? 'New link sent'
+                      : body.action === 'place'
+                        ? 'Section saved'
+                        : body.action === 'answer_match'
+                          ? 'Answer saved'
+                          : 'Case updated',
       )
       await load()
       return true

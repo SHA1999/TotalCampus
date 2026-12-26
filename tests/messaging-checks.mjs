@@ -575,6 +575,35 @@ export async function messagingTests({
       await ok(reset())
       assert.equal(hits.length, before)
       assert.equal((await audited()).action, 'Code not sent')
+
+      // New sign-in details go to the parent they belong to, through the school's Gmail.
+      await address('parent@example.test')
+      const details = async () => {
+        const { guardians } = await record({ action: 'invite', guardianId })
+        await settle()
+        const { signIn } = (await ok(call('erp/students/' + pupil, staff))).guardians.find(
+          (g) => g.id === guardianId,
+        )
+        return { link: guardians.find((g) => g.id === guardianId).signIn.link, ...signIn }
+      }
+      const mailedDetails = await details()
+      assert.deepEqual([mailedDetails.state, mailedDetails.channel], ['Sent', 'Email'])
+      const welcome = mail()
+      assert.equal(letters().at(-1).to, 'parent@example.test')
+      assert.match(welcome.text, /Dear Code Guardian, your sign-in for Maple Grove/)
+      assert.ok(welcome.text.includes(mailedDetails.link))
+      assert.ok(welcome.html.includes(`href="${mailedDetails.link}"`))
+      assert.doesNotMatch(welcome.text, /[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}/)
+      // A refused SMS moves on to the same parent's email, not to the main contact of the admission.
+      await new Promise((resolve) => setTimeout(resolve, 1100))
+      await ok(channels({ channels: ['SMS', 'Email'], smsProvider: 'MSG91' }))
+      await ok(rule('Sign-in details', { smsTemplate: 'details_1' }))
+      sms = () => Response.json({ type: 'error', message: 'Template not approved' })
+      const moved = await details()
+      assert.deepEqual([moved.state, moved.channel], ['Sent', 'Email'])
+      const asked = JSON.parse(to('control.msg91.com').at(-1).body).recipients[0]
+      assert.equal(asked.mobiles, '919822277001')
+      assert.equal(letters().at(-1).to, 'parent@example.test')
     } finally {
       globalThis.fetch = native
       delete process.env.TC_LIVE

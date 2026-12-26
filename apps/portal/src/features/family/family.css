@@ -1,0 +1,136 @@
+.family {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+}
+.family > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px clamp(14px, 4vw, 40px);
+}
+.family-card {
+  align-self: start;
+  justify-self: center;
+  width: min(440px, calc(100% - 24px));
+  margin: clamp(8px, 6vh, 72px) 0 32px;
+  overflow: hidden;
+}
+.family-title {
+  padding: 24px 24px 4px;
+}
+.family-title p {
+  margin: 0 0 4px;
+  color: var(--sub);
+  font-weight: 560;
+}
+.family-title h1 {
+  margin: 0;
+  font-size: 23px;
+  letter-spacing: -0.4px;
+}
+.family-card > .tabs {
+  margin: 14px 24px 0;
+}
+.family-card > [role='alert'],
+.family-card form > [role='alert'] {
+  margin: 0 24px 16px;
+}
+.family-card .family-title + [role='alert'] {
+  margin-top: 16px;
+}
+.family-fields {
+  display: grid;
+  gap: 16px;
+  padding: 16px 24px 20px;
+}
+.family-fields p {
+  margin: 0;
+  color: var(--secondary-ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.family-fields small {
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.family-fields > .text-action {
+  justify-self: start;
+}
+/* 16px keeps a phone from zooming in on the field. */
+.family-fields input:not([type='checkbox']) {
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+}
+.family-fields h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.family-card footer > * {
+  min-height: 44px;
+  text-decoration: none;
+}
+.family-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 14px 24px 18px;
+  font-size: 13px;
+}
+.family-foot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sub);
+}
+.family-credential {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 14px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--muted);
+}
+.family-credential dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.family-credential dt {
+  color: var(--sub);
+  font-size: 12.5px;
+}
+.family-credential dd {
+  margin: 2px 0 0;
+  font:
+    600 17px/1.4 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.family-credential small:empty {
+  display: none;
+}
+.family-sandbox {
+  padding: 10px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--muted);
+}
+.family-fields > .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

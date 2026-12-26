@@ -24,6 +24,7 @@ import {
   twoStepEnable,
   accountChange,
   login as loginName,
+  familyWho,
   type CodeSent,
   type SignInResult,
 } from '@campus/contracts'
@@ -37,10 +38,11 @@ import {
   passwordSignIn,
   twoStepSignIn,
   openSession,
-  mobileLogin,
   issueCode,
   consumeCode,
-  recoveryDestination,
+  codeTarget,
+  hashPassword,
+  passwordAllowed,
   resetPassword,
   securityOverview,
   endSession,
@@ -61,6 +63,7 @@ import { db, ticket, actor, run, challenge, readChallenge, failure } from './ses
 import { device } from './device'
 import { Budget, senderOf, type Visitor } from './limits'
 import { LocalOnly } from './localOnly'
+import { familyCodeRight, findFamily, sendFamilyCode } from './family'
 import {
   accountList,
   auditWithKeycloak,
@@ -88,7 +91,8 @@ async function confirming<T>(auth: string, work: () => Promise<T>) {
 
 const invalidLogin = () => new HttpException('Invalid login or password.', 401)
 const wrongCode = () => new HttpException('That code is not correct or has expired.', 401)
-const nobody = (school: string) => ({ school, user: '' })
+const whoMessage = 'Enter a mobile number, email or Student ID.'
+const codesOff = () => new HttpException('This school does not use codes for families.', 403)
 
 @Controller()
 export class AuthController {
@@ -129,9 +133,17 @@ export class AuthController {
   ): Promise<SignInResult> {
     const parsed = credentials.safeParse(body)
     if (!parsed.success) throw invalidLogin()
-    const { code, login: user, password, app } = parsed.data
+    const { code, login: typed, password, app } = parsed.data
     const school = parsed.data.school ?? (await findSchool(db, code!))?.school
     if (!school) throw invalidLogin()
+    // A family can type a mobile number or email. Everyone else types a username.
+    const user = loginName.safeParse(typed).success
+      ? typed
+      : (await findFamily(school, familyWho.safeParse(typed).data ?? '')).login
+    if (!user) {
+      brake('login:' + school + ':' + typed)
+      throw invalidLogin()
+    }
     const key = 'login:' + school + ':' + user
     brake(key)
     let result
@@ -139,6 +151,7 @@ export class AuthController {
       result = await scoped(db, { school, user }, async (tx) => {
         const check = await passwordSignIn(tx, password)
         if (!check.ok) return check
+        if (!(await passwordAllowed(tx))) return { ok: false as const, locked: false }
         if (check.twoStep)
           return { ok: true as const, challenge: challenge(school, user, check.revision) }
         return {
@@ -183,21 +196,16 @@ export class AuthController {
   @Post('login/mobile')
   async mobile(@Body() body: unknown): Promise<CodeSent> {
     const parsed = mobileStart.safeParse(body)
-    if (!parsed.success) throw new HttpException('Enter a 10-digit Indian mobile number.', 400)
-    const { school, phone } = parsed.data
-    brake('mobile:' + school + ':' + phone)
-    try {
-      const user = await scoped(db, nobody(school), (tx) => mobileLogin(tx, phone))
-      const preview = user
-        ? await scoped(db, { school, user }, (tx) => issueCode(tx, school, user, 'Sign in', phone))
-        : undefined
-      return {
-        message:
-          'If this number belongs to a parent at this school, a code is on its way by SMS or email.',
-        ...(preview ? { preview } : {}),
-      }
-    } catch (err) {
-      failure(err)
+    if (!parsed.success) throw new HttpException(whoMessage, 400)
+    const { school, who } = parsed.data
+    brake('mobile:' + school + ':' + who)
+    const { ways, login } = await findFamily(school, who)
+    if (!ways.code) throw codesOff()
+    const preview = login && (await sendFamilyCode(school, login, 'Sign in'))
+    return {
+      message:
+        'If the school has this for a parent or student, a code is on its way by SMS or email.',
+      ...(preview ? { preview } : {}),
     }
   }
   @UseGuards(LocalOnly)
@@ -205,21 +213,21 @@ export class AuthController {
   async verify(@Body() body: unknown, @Headers('user-agent') agent?: string) {
     const parsed = mobileFinish.safeParse(body)
     if (!parsed.success) throw new HttpException('Enter the six-digit code.', 400)
-    const { school, phone, code } = parsed.data
-    const key = 'mobile-code:' + school + ':' + phone
+    const { school, who, code } = parsed.data
+    const { ways, login: user } = await findFamily(school, who)
+    if (!ways.code) throw codesOff()
+    const key = 'mobile-code:' + school + ':' + (user ?? who)
     brake(key)
     let found
-    try {
-      const user = await scoped(db, nobody(school), (tx) => mobileLogin(tx, phone))
-      if (user)
-        found = await scoped(db, { school, user }, async (tx) =>
-          (await consumeCode(tx, school, user, 'Sign in', phone, code))
-            ? { user, opened: await openSession(tx, 'Mobile code', device(agent)) }
-            : undefined,
+    if (user && (await familyCodeRight(school, user, 'Sign in', code)))
+      try {
+        const opened = await scoped(db, { school, user }, (tx) =>
+          openSession(tx, 'Mobile code', device(agent)),
         )
-    } catch (err) {
-      failure(err)
-    }
+        found = { user, opened }
+      } catch (err) {
+        failure(err)
+      }
     if (!found) throw wrongCode()
     release(key)
     return ticket(school, found.user, found.opened)
@@ -233,7 +241,7 @@ export class AuthController {
     brake('reset:' + school + ':' + user)
     try {
       const preview = await scoped(db, { school, user }, async (tx) => {
-        const to = await recoveryDestination(tx)
+        const to = await codeTarget(tx)
         if (to) return issueCode(tx, school, user, 'Password reset', to)
         await audit(tx, 'Sign-in', 'Reset not sent', { reason: 'No recovery mobile' })
       })
@@ -258,9 +266,9 @@ export class AuthController {
     let done
     try {
       done = await scoped(db, { school, user }, async (tx) => {
-        const to = await recoveryDestination(tx)
+        const to = await codeTarget(tx)
         if (!to || !(await consumeCode(tx, school, user, 'Password reset', to, code))) return false
-        await resetPassword(tx, password)
+        await resetPassword(tx, await hashPassword(password))
         return true
       })
     } catch (err) {

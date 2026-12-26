@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { password } from './harness.mjs'
+import { origin, password } from './harness.mjs'
 
 const step = () => Math.floor(Date.now() / 30000)
 // The school administrator's own sign-in, made when the demo database is seeded.
@@ -103,7 +103,7 @@ export default function securityUseCases(useCase) {
     await page.locator('.badge').filter({ hasText: 'Off' }).waitFor()
   })
 
-  useCase('SEC-04', 'Sign in as a parent with a code sent to a mobile', async ({ openTab }) => {
+  useCase('SEC-04', 'Sign in as a parent with a one-time code', async ({ openTab }) => {
     const { page, press, signIn, alert, fits } = await openTab()
     await signIn('portalparent')
     await press('Security')
@@ -119,8 +119,8 @@ export default function securityUseCases(useCase) {
     await page.getByText('Reset codes go to ••••••5678').waitFor()
     await press('Switch schools')
     await press('Sign out')
-    await press('Parent mobile')
-    await page.getByLabel('Mobile number').fill('98123 45678')
+    await press('One-time code')
+    await page.getByLabel('Mobile number, email or Student ID').fill('98123 45678')
     await press('Send code')
     // The demo shows the text message on the page instead of sending it.
     const message = await page.locator('.sign-sandbox').textContent()
@@ -129,5 +129,65 @@ export default function securityUseCases(useCase) {
     await page.getByLabel('Code').fill(message.match(/\d{6}/)[0])
     await press('Sign in')
     await page.getByRole('button', { name: 'Open Portal', exact: true }).waitFor()
+  })
+
+  useCase('SEC-05', 'Recover a forgotten password as a parent', async ({ openTab }) => {
+    const { page, press, alert, fits } = await openTab({ width: 390, height: 844 })
+    const who = page.getByLabel('Mobile number, email or Student ID')
+    const ask = async () => {
+      await page.goto(origin + '/family/maple?forgot')
+      await page.getByRole('heading', { name: 'Forgot password' }).waitFor()
+      await who.fill('98123 45678')
+      await press('Send code')
+      return (await page.locator('.family-sandbox').innerText()).match(/\d{6}/)[0]
+    }
+    const code = await ask()
+    await page.getByLabel('Code', { exact: true }).fill(code === '000000' ? '111111' : '000000')
+    await press('Change password')
+    await alert(/not correct or has expired/, page)
+    await page.getByLabel('Code', { exact: true }).fill(code)
+    await fits('Forgot password')
+    await press('Change password')
+    await page.getByRole('heading', { name: 'Your password is changed' }).waitFor()
+    const made = await page.locator('dd').nth(1).innerText()
+    assert.match(made, /^([a-z2-9]{4}-){2}[a-z2-9]{4}$/)
+    await fits('New password')
+    // Lina prefers one of her own, which later use cases sign in with.
+    const again = await ask()
+    await page.getByLabel('Code', { exact: true }).fill(again)
+    await page.getByLabel('Choose my own password').click()
+    await page.getByLabel('New password').fill(password)
+    await press('Change password')
+    await page.getByText(/and the password you chose/).waitFor()
+  })
+
+  useCase('SEC-06', 'Choose how families sign in', async ({ openTab, call }) => {
+    const { app, open, page, press, dialog, closed, alert } = await openTab()
+    await app('CRM')
+    await open('CRM settings')
+    await press('Messaging')
+    const change = async (labels) => {
+      await page
+        .locator('.entry')
+        .filter({ hasText: 'Channels and SMS' })
+        .getByRole('button', { name: 'Change' })
+        .click()
+      for (const label of labels) await dialog.getByLabel(label).click()
+      await press('Save channels and SMS')
+    }
+    const password = 'With a password'
+    const codes = 'With a one-time code by SMS or email'
+    await change([password, codes])
+    await alert(/at least one/i)
+    await dialog.getByLabel(password).click()
+    await press('Save channels and SMS')
+    await closed()
+    const ways = async () => (await call('public/family/maple')).data
+    assert.deepEqual([(await ways()).password, (await ways()).code], [true, false])
+    const refused = await call('login/mobile', null, { school: 'maple', who: '9812345678' })
+    assert.equal(refused.status, 403)
+    await change([codes])
+    await closed()
+    assert.equal((await ways()).code, true)
   })
 }

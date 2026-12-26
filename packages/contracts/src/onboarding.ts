@@ -177,11 +177,6 @@ export const uploadQuery = z.strictObject({
   name: z.string().trim().min(1).max(160),
   expires: z.union([z.literal(''), day]).optional(),
 })
-export const activationCommand = z.strictObject({
-  token: z.string().min(20).max(200),
-  password: z.string().min(12, 'Use at least 12 characters.').max(128),
-})
-
 // Staff steps on a case.
 export const onboardingAction = z.discriminatedUnion('action', [
   z.strictObject({

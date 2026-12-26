@@ -26,7 +26,7 @@ async function step(tab, view, name) {
   if (name !== 'Copy link') await choose(dialog, 'Next step', name)
   await press(name)
   const link = dialog.locator('.onboarding-link span')
-  if (/link/.test(name)) {
+  if (/link|sign-in details/.test(name)) {
     await link.waitFor()
     return new URL(await link.innerText())
   }
@@ -271,18 +271,30 @@ export default function onboardingUseCases(useCase) {
     await page.getByLabel('Digital ID card').getByText(student).waitFor()
   })
 
-  useCase('ONB-06', 'Activate the new student’s sign-in', async ({ openTab }) => {
+  useCase('ONB-06', 'Open the new sign-in details as a family', async ({ openTab }) => {
     const tab = await desk(openTab)
     await tab.page.getByRole('button', { name: 'Admitted', exact: true }).click()
     await tab.page.getByText(shared.studentNumber).waitFor()
-    const link = await step(tab, 'Admitted', 'Copy the student’s activation link')
-    const { page } = await openTab()
+    const link = await step(tab, 'Admitted', 'Send new sign-in details')
+    const { page, press, alert, fits } = await openTab({ width: 390, height: 844 })
     await page.goto(local(page, link))
-    await page.getByLabel('New password').fill('kiara-first-pass')
-    await page.getByLabel('Type it again').fill('kiara-first-pass')
-    await page.getByRole('button', { name: 'Activate' }).click()
-    await page.getByText(shared.studentNumber.toLowerCase()).waitFor()
-    await page.getByRole('button', { name: 'Activate' }).waitFor({ state: 'detached' })
+    const digits = page.getByLabel('Last four digits of your mobile number')
+    await digits.fill('0000')
+    await press('Show my sign-in details')
+    await alert(/4 tries left/, page)
+    await digits.fill('0021')
+    await press('Show my sign-in details')
+    await page.getByRole('heading', { name: 'Your sign-in is ready' }).waitFor()
+    await fits('Sign-in details')
+    const child = page.getByRole('region', { name: 'Sign-in for ' + student })
+    const [login, password] = await child.locator('dd').allInnerTexts()
+    assert.equal(login, shared.studentNumber.toLowerCase())
+    // The link shows them once, and the password works at once.
+    await page.reload()
+    await alert(/no longer works/, page)
+    const pupil = await openTab()
+    await pupil.signIn(login, password)
+    await pupil.page.getByRole('button', { name: 'Open Portal', exact: true }).waitFor()
     // The office finds the family's papers again from the student's record.
     const erp = await openTab()
     await erp.app('ERP')

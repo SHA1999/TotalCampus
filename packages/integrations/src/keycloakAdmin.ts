@@ -1,4 +1,9 @@
-import { KeycloakRefused, KeycloakUnavailable, type KeycloakSettings } from './keycloak'
+import {
+  familyProvider,
+  KeycloakRefused,
+  KeycloakUnavailable,
+  type KeycloakSettings,
+} from './keycloak'
 
 type User = { id: string; username: string; enabled: boolean; totp?: boolean }
 type Role = { id: string; name: string }
@@ -111,6 +116,20 @@ export function keycloakAdmin(settings: KeycloakSettings) {
       const found = await get<User & { requiredActions?: string[] }>(user(id))
       const requiredActions = [...new Set([...(found.requiredActions ?? []), action])]
       await call('PUT', user(id), { ...found, requiredActions })
+    },
+    // Lets this account come in through the family page.
+    async linkFamily(id: string, username: string) {
+      const path = user(id) + '/federated-identity'
+      const held = await get<{ identityProvider: string; userId: string }[]>(path)
+      const found = held.find((x) => x.identityProvider === familyProvider)
+      if (found?.userId === username) return
+      const link = path + '/' + familyProvider
+      if (found) await call('DELETE', link)
+      await call('POST', link, { userId: username, userName: username })
+    },
+    // Families keep the password they have, so nothing stands between it and the account.
+    async clearActions(id: string) {
+      await call('PUT', user(id), { ...(await get<User>(user(id))), requiredActions: [] })
     },
     async signOut(id: string) {
       await call('POST', user(id) + '/logout', undefined, true)

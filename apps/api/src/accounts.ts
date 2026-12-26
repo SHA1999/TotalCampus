@@ -6,7 +6,6 @@ import {
   endKeycloakSessions,
   endOtherSessions,
   endSession,
-  finishActivation,
   importedEvents,
   importEvents,
   KeycloakRefused,
@@ -46,6 +45,9 @@ const unlinked = () =>
   new HttpException('This person has no sign-in account yet. Save them in Team access.', 404)
 const twoStepTypes = ['otp', 'recovery-authn-codes']
 
+const isFamily = (profiles: string[]) =>
+  !!profiles.length && profiles.every((p) => p === 'Parent' || p === 'Student')
+
 type Within = <T>(work: (tx: Tx) => Promise<T>) => Promise<T>
 // The Keycloak account of one member, in line with the membership. Its subject is recorded last.
 async function provision(
@@ -66,6 +68,8 @@ async function provision(
     active: member.active,
   })
   await admin.setRoles(id, member.profiles)
+  if (settings.family && isFamily(member.profiles))
+    await admin.linkFamily(id, keycloakUsername(school, login))
   await before(id, member.profiles)
   await within(async (tx) => {
     await linkIdentity(tx, login, settings.issuer, id)
@@ -82,8 +86,8 @@ export async function saveMember(auth: string, login: string, password: string) 
       login,
       (work) => run(auth, work),
       async (id, profiles) => {
-        // Someone else chose this password, so its owner replaces it at the next sign-in.
-        if (password) await admin.setPassword(id, password, true)
+        // Someone else chose this password, so staff replace it at the next sign-in. Families need not.
+        if (password) await admin.setPassword(id, password, !isFamily(profiles))
         if (
           process.env.TC_REQUIRE_ADMIN_TWO_STEP === '1' &&
           profiles.includes('Admin') &&
@@ -100,20 +104,64 @@ export async function saveMember(auth: string, login: string, password: string) 
   }, 'Saved in CampusWeave, but this person cannot sign in until you save again. ')
 }
 
-// A new student or parent chooses their own password from a one-time link. The caller has checked
-// the link. It is used up only once Keycloak has accepted the password.
-export async function activateMember(school: string, login: string, password: string) {
-  const { admin } = provider()
-  await inKeycloak(() =>
-    provision(
+const asAutomation =
+  (school: string): Within =>
+  (work) =>
+    runAs(() => automation(school), work)
+// Gives a student or parent the Keycloak account and password that belong to their sign-in, and ends
+// what was open under the earlier password.
+export async function setFamilyPassword(school: string, login: string, password: string | null) {
+  const { admin, settings } = provider()
+  await inKeycloak(async () => {
+    const id = await provision(
       school,
       login,
-      (work) => runAs(() => automation(school), work),
-      (id) => admin.setPassword(id, password, false),
-      (tx) => finishActivation(tx, login),
-    ),
-  )
-  return { login: keycloakUsername(school, login) }
+      asAutomation(school),
+      async (id) => {
+        if (password) await admin.setPassword(id, password, false)
+        await admin.unlock(id)
+      },
+      async () => undefined,
+    )
+    await admin.signOut(id)
+    await endKeycloakSessions(db, settings.issuer, id)
+  })
+}
+// Before a family comes in, their account must exist and be linked to the family page.
+export async function readyFamily(school: string, login: string) {
+  const { admin, settings } = provider()
+  const within = asAutomation(school)
+  await inKeycloak(async () => {
+    const subject = await within((tx) => subjectOf(tx, settings.issuer, login))
+    if (subject) await admin.linkFamily(subject, keycloakUsername(school, login))
+    else
+      await provision(
+        school,
+        login,
+        within,
+        async () => undefined,
+        async () => undefined,
+      )
+  })
+}
+export async function familyPasswordRight(
+  school: string,
+  login: string | undefined,
+  password: string,
+) {
+  const { admin, oidc, settings } = provider()
+  return inKeycloak(async () => {
+    // An unknown name takes as long as a wrong password.
+    const username = keycloakUsername(school, login ?? 'nobody')
+    const answer = await oidc.checkPassword(username, password)
+    if (!login || answer === 'wrong') return false
+    if (answer === 'right') return true
+    // An administrator set this password before families could keep theirs.
+    const subject = await asAutomation(school)((tx) => subjectOf(tx, settings.issuer, login))
+    if (!subject) return false
+    await admin.clearActions(subject)
+    return (await oidc.checkPassword(username, password)) === 'right'
+  })
 }
 
 export async function keycloakOverview(auth: string) {

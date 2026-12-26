@@ -2,7 +2,6 @@
 // member, limited to that one case. Nothing here trusts a case ID from the request body.
 import { randomInt, randomUUID } from 'node:crypto'
 import {
-  activationCommand,
   draftCommand,
   familyApplication,
   linkOpen,
@@ -48,8 +47,8 @@ import {
 const publicBase = () => (process.env.TC_PUBLIC_URL || 'http://127.0.0.1:3000').replace(/\/$/, '')
 export const linkUrl = (school: string, c: Pick<CaseRow, 'id' | 'link_version' | 'link_expires'>) =>
   `${publicBase()}/apply/${school}/onboard?t=${linkToken(school, c.id, c.link_version, new Date(c.link_expires))}`
-export const activationUrl = (school: string, token: string) =>
-  `${publicBase()}/apply/${school}/activate?t=${encodeURIComponent(token)}`
+export const detailsUrl = (school: string, token: string) =>
+  `${publicBase()}/family/${school}/details?t=${encodeURIComponent(token)}`
 
 const gone = () =>
   new Problem(410, 'This link no longer works. Ask the school office for a new link.')
@@ -511,24 +510,4 @@ export async function sandboxPayment(
           },
         }
   return handleGatewayEvent(tx, 'Sandbox', event, body)
-}
-
-// A new student chooses a password once. Returns the login to set it for.
-export async function readActivation(tx: Tx, input: unknown) {
-  const { token, password } = activationCommand.parse(input)
-  const [a] = (
-    await tx.execute(sql`SELECT login,used,expires<=now() AS expired FROM campus.account_activations
-      WHERE token_hash=${tokenHash(token)}`)
-  ).rows
-  if (!a || a.used || a.expired)
-    throw new Problem(
-      410,
-      'This activation link no longer works. Ask the school office for a new one.',
-    )
-  return { login: String(a.login), password }
-}
-export async function finishActivation(tx: Tx, login: string) {
-  await tx.execute(
-    sql`UPDATE campus.account_activations SET used=now() WHERE login=${login} AND used IS NULL`,
-  )
 }

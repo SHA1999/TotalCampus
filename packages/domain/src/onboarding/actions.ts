@@ -23,7 +23,6 @@ import { runChecks, recordChecks } from './checks'
 import { linkParents, mainGuardian, questions, refreshMatches } from './matches'
 import { admissionNumber, caseOf, leadEvent, pad, rupees, settingsOf, type CaseRow } from './common'
 import { onboardingDefinition } from './definition'
-import { identityMode, keycloakUsername } from '../identity'
 import { activationToken } from './links'
 import { account } from '../accounts'
 import { addStudentDetails } from '../studentRecords'
@@ -724,14 +723,14 @@ async function activate(ctx: JobContext) {
       throw new Problem(409, `The sign-in ${login} is already used by someone else.`)
     return !!m
   }
-  const keycloak = identityMode() === 'keycloak'
   const created = Math.floor(Date.now() / 1000)
-  // The family chooses the password of a new sign-in from a one-time link.
-  const invite = (login: string) =>
-    tx.execute(sql`INSERT INTO campus.account_activations(school_id,login,token_hash,onboarding_id,expires,created)
+  // The family sees the ready-made password of a new sign-in behind a one-time link.
+  const invite = (login: string, send: boolean) =>
+    tx.execute(sql`INSERT INTO campus.account_activations(school_id,login,token_hash,onboarding_id,expires,created,send)
     VALUES(campus.school_ctx(),${login},${activationToken(school, login, created).hash},${c.id},
-      now()+interval '14 days',to_timestamp(${created}))
-    ON CONFLICT(school_id,login) DO UPDATE SET token_hash=excluded.token_hash,expires=excluded.expires,created=excluded.created,used=NULL
+      now()+interval '14 days',to_timestamp(${created}),${send})
+    ON CONFLICT(school_id,login) DO UPDATE SET token_hash=excluded.token_hash,expires=excluded.expires,created=excluded.created,used=NULL,
+      send=excluded.send,tries=0
       WHERE ${!!c.returning_student}`)
   let newParent = false
   let parentLogin = ''
@@ -758,9 +757,11 @@ async function activate(ctx: JobContext) {
     )
   await tx.execute(sql`INSERT INTO campus.portal_logins(school_id,login,student_id,actor)
     VALUES(campus.school_ctx(),${studentLogin},${c.student_id},campus.user_ctx()) ON CONFLICT DO NOTHING`)
-  await invite(studentLogin)
-  // Keycloak has no sign-in by mobile code, so a new parent also chooses a password.
-  if (keycloak && newParent) await invite(parentLogin)
+  // One message to a new parent covers the child. A parent who signs in already gets the child's alone.
+  await invite(studentLogin, !newParent)
+  if (newParent) await invite(parentLogin, true)
+  const detailsLink = `{activation:${newParent ? parentLogin : studentLogin}}`
+  const separate = (await messageRule(tx, 'Sign-in details')).enabled
   const today = await schoolToday(tx)
   const idCard = {
     school: await schoolName(tx),
@@ -778,14 +779,11 @@ async function activate(ctx: JobContext) {
     student_id: c.student_number,
     admission_number: idCard.admissionNo,
     receipt: ctx.instance.facts.receipt ? `Receipt ${String(ctx.instance.facts.receipt)}.` : '',
-    sign_in: !keycloak
-      ? `Parents sign in to the portal with mobile ${idCard.guardianPhone} and a one-time code.`
-      : newParent
-        ? `Parents can set a password at {activation:${parentLogin}} .`
-        : parentLogin
-          ? `Parents sign in to the portal as ${keycloakUsername(school, parentLogin)}.`
-          : '',
-    password_link: `{activation:${studentLogin}}`,
+    // The sign-in details have a message of their own, unless the school turned it off.
+    sign_in: separate
+      ? 'Your sign-in details follow in a separate message.'
+      : `See your sign-in details at ${detailsLink} .`,
+    password_link: detailsLink,
   })
   await ctx.raise(
     'accounts.activated',

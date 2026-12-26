@@ -43,7 +43,7 @@ export async function moreFamilyTests({ t, call, families }) {
       const parent = await member(admin, school, 'kinparent', 'Parent')
       const father = await addGuardian(admin, younger, 'Imran Sultan', '9744400009')
       const invite = { action: 'invite', guardianId: father.id }
-      assert.equal(father.invite, null)
+      assert.equal(father.signIn, null)
       await fails(409, send(admin, younger, invite), /Verify this guardian/)
       await verify(admin, younger, father)
       // Not through the record of a child who is not his.
@@ -56,32 +56,36 @@ export async function moreFamilyTests({ t, call, families }) {
       const find = (record) => record.guardians.find((x) => x.id === father.id)
       const first = find(await ok(send(admin, younger, { ...invite, requestId })))
       assert.match(first.login, /^parent-\d{6}$/)
-      assert.ok(first.invite.link.includes(`/apply/${school}/activate?t=`))
-      assert.ok(Date.parse(first.invite.ends) - Date.now() > 13 * 86400000)
+      assert.ok(first.signIn.link.includes(`/family/${school}/details?t=`))
+      assert.ok(Date.parse(first.signIn.ends) - Date.now() > 13 * 86400000)
       // The same request again changes nothing.
       const again = find(await ok(send(admin, younger, { ...invite, requestId })))
-      assert.deepEqual(again.invite, first.invite)
-      // Nobody can sign in before choosing a password.
-      const password = 'a long password of his own'
-      const signIn = { school, login: first.login, password }
-      await fails(401, call('login', null, signIn))
+      assert.deepEqual(again.signIn, first.signIn)
 
       // A new link has another second in it, and ends the one before.
       await new Promise((resolve) => setTimeout(resolve, 1100))
       const second = find(await ok(send(admin, younger, invite)))
       assert.equal(second.login, first.login)
-      assert.notEqual(second.invite.link, first.invite.link)
-      const activate = (at, invited) =>
-        call('public/activate/' + at, null, { token: tokenOf(invited), password })
-      await fails(410, activate(school, first.invite))
-      await fails(410, activate(school === 'maple' ? 'cedar' : 'maple', second.invite))
-      assert.deepEqual(await ok(activate(school, second.invite)), { login: first.login })
-      await fails(410, activate(school, second.invite))
-      await fails(409, send(admin, younger, invite), /already has a sign-in/)
+      assert.notEqual(second.signIn.link, first.signIn.link)
+      const open = (at, { signIn }) =>
+        call(`public/family/${at}/details`, null, { token: tokenOf(signIn), digits: '0009' })
+      await fails(410, open(school, first))
+      await fails(410, open(school === 'maple' ? 'cedar' : 'maple', second))
+      const { people } = await ok(open(school, second))
+      assert.deepEqual(
+        people.map((p) => [p.name, p.role, p.login]),
+        [['Imran Sultan', 'Parent', first.login]],
+      )
+      await fails(410, open(school, second))
       const record = await ok(call('erp/students/' + younger.id, admin))
-      assert.equal(find(record).invite, null)
-      // The mother signs in as before and never had an invitation.
-      assert.equal(record.guardians.find((x) => x.login === 'kinparent').invite, null)
+      assert.deepEqual(
+        [find(record).signIn.state, find(record).signIn.link],
+        ['Details opened', null],
+      )
+      // The mother signs in as before and was never sent details.
+      const mother = record.guardians.find((x) => x.login === 'kinparent')
+      assert.deepEqual([mother.signIn.state, mother.signIn.link], ['Signed in', null])
+      const signIn = { school, login: first.login, password: people[0].password }
 
       // He sees his own child only, and each parent reads their own alerts.
       const { token } = await ok(call('login', null, signIn))

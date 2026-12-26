@@ -50,7 +50,7 @@ To try it on one computer, open `/m` in two browsers: `demodriver` in one, which
 
 1. The app sends the code, and only the code, to the school directory: `GET /public/schools/MAPLE`. It gets the school's name and server. The directory holds no usernames, passwords or school records. See [schools](schools.md).
 2. From then on the app talks to that school's server. Schools on the shared server all have the same one.
-3. With Keycloak the app opens `/api/auth/app/login` in the phone's own browser, so it never sees the password. The sign-in page adds the school's ending to the username, so people type `asha`, not `asha@maple`.
+3. With Keycloak the app opens `/api/auth/app/login` in the phone's own browser, so it never sees the password. The sign-in page adds the school's ending to the username, so people type `asha`, not `asha@maple`. **Sign in as a student or parent** on that page takes a mobile number, an email or a one-time code.
 4. The browser returns to `campusweave://signed-in` with a code that lasts two minutes, works once and needs a proof that only the app that started has (PKCE).
 5. The app exchanges it for a token and keeps it in the phone's secure storage. The server keeps the Keycloak tokens, as it does for the website.
 

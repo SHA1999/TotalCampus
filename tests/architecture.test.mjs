@@ -97,8 +97,8 @@ test('The shell owns only the launcher and proxies each product to a distinct se
       const route = relative(root, dirname(file)).replaceAll('\\', '/')
       if (!route || route === open) continue
       assert.ok(paths.includes(route.split('/')[0]))
-      // Families open the application pages without a session, so they are not in the sidebar.
-      if (route.startsWith('apply/')) {
+      // Families open these pages without a session, so they are not in the sidebar.
+      if (/^(apply|family)(\/|$)/.test(route)) {
         assert.equal(app, 'portal')
         publicPages.push('/' + route)
         continue
@@ -109,10 +109,12 @@ test('The shell owns only the launcher and proxies each product to a distinct se
   assert.deepEqual(pages.sort(), expected)
   assert.deepEqual(publicPages.sort(), [
     '/apply/[school]',
-    '/apply/[school]/activate',
     '/apply/[school]/enquire',
     '/apply/[school]/onboard',
     '/apply/[school]/status',
+    '/family',
+    '/family/[school]',
+    '/family/[school]/details',
   ])
 })
 test('Default dev starts shell, every product, API and worker', () => {
@@ -124,12 +126,12 @@ test('Every server checks the sign-in before it serves a page', () => {
   for (const app of ['web', ...Object.keys(zones)]) {
     const source = readFileSync('apps/' + app + '/src/proxy.ts', 'utf8')
     assert.match(source, /guard as proxy/, app)
-    // Only the API, static files and the two kinds of public page are left out.
+    // Only the API, static files and the three kinds of public page are left out.
     const matcher = /matcher: \[?['"]([^'"]+)['"]/.exec(source)?.[1]
     const covered = new RegExp('^' + matcher.replaceAll('\\\\', '\\') + '$')
     // The product servers guard their own pages, also when a request comes through the shell.
     const paths = app === 'web' ? ['/'] : zones[app].paths.map((p) => '/' + p)
-    for (const path of paths.filter((p) => p !== '/apply'))
+    for (const path of paths.filter((p) => p !== '/apply' && p !== '/family'))
       assert.ok(covered.test(path), app + ' ' + path)
     assert.ok(!covered.test('/signed-out'), app)
   }

@@ -5,9 +5,9 @@ import type { CodeSent, LocalSchool, School, SignInResult } from '@campus/contra
 import './auth.css'
 
 type Step = 'password' | 'code' | 'mobile' | 'reset'
-const modes = ['Username', 'Parent mobile'] as const
+const modes = ['Username', 'One-time code'] as const
 
-// Signs in with a password (and a two-step code when it is on), or a parent's mobile code.
+// Signs in with a password (and a two-step code when it is on), or a parent's or student's one-time code.
 export function StaffLogin({
   submit,
   close,
@@ -194,8 +194,8 @@ export function StaffLogin({
       >
         <div className="grid">
           <p className="full sign-copy">
-            We send a reset code to the recovery mobile on your account. Parents receive it on the
-            mobile number or email the school has verified.
+            We send a reset code to the recovery mobile on your account. Students and parents:{' '}
+            <a href={`/family/${school}?forgot`}>get a new password here</a>.
           </p>
           {schoolField}
           <label className="full">
@@ -211,8 +211,8 @@ export function StaffLogin({
   const tabs = (
     <Tabs
       values={modes}
-      value={step === 'mobile' ? 'Parent mobile' : 'Username'}
-      select={(v) => go(v === 'Parent mobile' ? 'mobile' : 'password')}
+      value={step === 'mobile' ? 'One-time code' : 'Username'}
+      select={(v) => go(v === 'One-time code' ? 'mobile' : 'password')}
     />
   )
 
@@ -223,7 +223,7 @@ export function StaffLogin({
         onSubmit={handle(async ({ code }) => {
           const result = await request<{ token: string }>('login/mobile/verify', undefined, {
             school,
-            phone: sent.to,
+            who: sent.to,
             code,
           })
           submit(result.token)
@@ -247,30 +247,28 @@ export function StaffLogin({
           </label>
         </div>
         {feedback}
-        {footer('Sign in', { label: 'Change number', to: 'mobile' })}
+        {footer('Sign in', { label: 'Back', to: 'mobile' })}
       </Form>
     ) : (
       <Form
         key="mobile"
-        onSubmit={handle(async ({ phone }) => {
-          const result = await request<CodeSent>('login/mobile', undefined, { school, phone })
-          setSent({ ...result, to: phone })
+        onSubmit={handle(async ({ who }) => {
+          const result = await request<CodeSent>('login/mobile', undefined, { school, who })
+          setSent({ ...result, to: who })
         })}
       >
         {tabs}
         <div className="grid">
           {schoolField}
           <label className="full">
-            Mobile number
+            Mobile number, email or Student ID
             <input
-              type="tel"
-              name="phone"
+              name="who"
               required
-              autoComplete="tel-national"
-              inputMode="tel"
-              placeholder="98765 43210"
-              pattern="(\+?91)?[\s\-]*[6-9]([\s\-]?\d){9}"
-              data-pattern-message="Enter the 10-digit mobile number the school has for you."
+              minLength={2}
+              maxLength={200}
+              autoComplete="username"
+              autoCapitalize="none"
             />
           </label>
         </div>
@@ -295,7 +293,7 @@ export function StaffLogin({
       <div className="grid">
         {schoolField}
         <label className="full">
-          Username
+          Username, mobile number or email
           <input autoComplete="username" required name="login" />
         </label>
         <label className="full">

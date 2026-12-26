@@ -14,7 +14,7 @@ import {
 } from '@campus/contracts'
 import { conflict } from './conflict'
 import { schoolProfile } from './schoolProfile'
-import { activationUrl } from './onboarding/family'
+import { issueSignIn, studentSignIns } from './familySignIn'
 import { activationToken } from './onboarding/links'
 import { lockMatching, siblingsOf } from './onboarding/matches'
 import { invalid, missing, Problem, requireAccess } from './base'
@@ -54,20 +54,15 @@ async function readRecord(tx: Tx, id: string): Promise<StudentRecord> {
     (SELECT login FROM campus.portal_logins p WHERE p.guardian_id=g.id) AS login
     FROM campus.student_guardians l JOIN campus.guardians g ON (g.school_id,g.id)=(l.school_id,l.guardian_id)
     WHERE l.student_id=${id} AND g.merged_into IS NULL ORDER BY g.name,g.id`)
-  // Links are made again from when they were issued, so none is stored.
-  const { rows: open } =
-    await tx.execute(sql`SELECT campus.school_ctx() AS school,guardian_id,login,issued::float8,ends::text
-      FROM campus.open_invites(${id})`)
-  const invites = new Map(
-    open.map((x) => {
-      const { token } = activationToken(String(x.school), String(x.login), Number(x.issued))
-      return [x.guardian_id, { link: activationUrl(String(x.school), token), ends: String(x.ends) }]
-    }),
-  )
+  const signIns = await studentSignIns(tx, id)
   return {
     ...student,
     details,
-    guardians: guardians.map((x) => ({ ...x, invite: invites.get(x.id) ?? null })),
+    signIn: signIns.find((s) => s.studentId === id) ?? null,
+    guardians: guardians.map((g) => ({
+      ...g,
+      signIn: signIns.find((s) => s.guardianId === g.id) ?? null,
+    })),
     siblings: await siblingsOf(tx, id),
   } as unknown as StudentRecord
 }
@@ -105,31 +100,28 @@ async function linkPortal(
   return { guardianId: c.guardianId, version: guardian?.linkVersion ?? record.version }
 }
 
-// The other parent gets a sign-in of their own. Nobody at the school sees or chooses the password.
-async function inviteParent(tx: Tx, id: string, guardianId: string) {
+// Sends sign-in details. A verified parent without a sign-in gets one of their own first.
+async function invite(tx: Tx, id: string, guardianId: string | null) {
   const record = await readRecord(tx, id)
   const guardian: GuardianRecord | undefined = record.guardians.find((g) => g.id === guardianId)
-  if (!guardian) throw missing()
-  if (guardian.status !== 'Verified')
-    throw new Problem(409, 'Verify this guardian before inviting them.')
+  if (guardianId && !guardian) throw missing()
+  if (guardian && guardian.status !== 'Verified')
+    throw new Problem(409, 'Verify this guardian before sending sign-in details.')
   const [{ school }] = (await tx.execute(sql`SELECT campus.school_ctx() AS school`)).rows
-  const issued = Math.floor(Date.now() / 1000)
-  const done = { guardianId, version: guardian.linkVersion }
-  const hash = (login: string) => activationToken(String(school), login, issued).hash
-  if (guardian.login) {
-    const [{ ok }] = (
-      await tx.execute(
-        sql`SELECT campus.renew_invite(${guardianId},${hash(guardian.login)},to_timestamp(${issued})) AS ok`,
-      )
-    ).rows
-    if (!ok) throw new Problem(409, 'This guardian already has a sign-in.')
+  const done = { guardianId, version: guardian?.linkVersion ?? record.version }
+  const existing = (guardian ?? record).login
+  if (existing) {
+    await issueSignIn(tx, String(school), existing, true)
     return done
   }
+  if (!guardian) throw new Problem(409, 'Link a sign-in to the student first.')
+  const issued = Math.floor(Date.now() / 1000)
+  const hash = (login: string) => activationToken(String(school), login, issued).hash
   for (let attempt = 0; attempt < 10; attempt++) {
     const login = 'parent-' + randomInt(100000, 1000000)
     const [{ ok }] = (
       await tx.execute(
-        sql`SELECT campus.invite_parent(${guardianId},${login},${hash(login)},to_timestamp(${issued})) AS ok`,
+        sql`SELECT campus.invite_parent(${guardian.id},${login},${hash(login)},to_timestamp(${issued})) AS ok`,
       )
     ).rows
     if (ok) return done
@@ -217,7 +209,7 @@ async function applyRecordCommand(tx: Tx, id: string, c: StudentRecordCommand) {
     case 'portal':
       return linkPortal(tx, id, c)
     case 'invite':
-      return inviteParent(tx, id, c.guardianId)
+      return invite(tx, id, c.guardianId)
   }
 }
 
