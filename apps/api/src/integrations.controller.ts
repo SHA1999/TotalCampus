@@ -29,7 +29,7 @@ import {
   asStaff,
   facebookLeads,
 } from '@campus/domain'
-import { db, actor, run } from './session'
+import { db, actor, failure, run } from './session'
 
 function config(
   school: string,
@@ -75,7 +75,7 @@ export class IntegrationsController {
         throw new HttpException('Access denied', 403)
       return config(actor(auth).school, provider)
     })
-    return checkMailbox((op) => run(auth, op), provider, c)
+    return checkMailbox((op) => run(auth, op), provider, c).catch(failure)
   }
   @Get('hooks/:school/WhatsApp') challenge(@Param('school') school: string, @Query() q: Account) {
     const c = config(school, 'WhatsApp')
