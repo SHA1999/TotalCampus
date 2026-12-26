@@ -26,23 +26,27 @@ import {
   type DetailsCheck,
   type FamilyWays,
   type SignInDetails,
+  type Slips,
 } from '@campus/contracts'
 import {
   automation,
   checkDetails,
   familyIdToken,
   familyKeys,
+  familyAddress,
   findSchool,
   identityMode,
+  makeSlips,
   newPassword,
   openDetails,
   returnDetails,
   sendSignInDetails,
   signInList,
+  slipList,
   staffOnly,
   tooMany,
 } from '@campus/domain'
-import { db, failure, run, runAs } from './session'
+import { actor, db, failure, run, runAs } from './session'
 import { Budget, spend, type Visitor } from './limits'
 import { familyPasswordRight, readyFamily } from './accounts'
 import {
@@ -243,6 +247,37 @@ export class FamilyController {
     @Body() body: unknown,
   ) {
     return run(auth, (tx) => sendSignInDetails(tx, sendSignIn.parse(body).login))
+  }
+
+  @Get('erp/sign-in-slips') slips(@Headers('authorization') auth: string, @Query() query: unknown) {
+    return run(auth, (tx) => slipList(tx, query))
+  }
+  // The passwords are in this answer only.
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @Post('erp/sign-in-slips')
+  async print(@Headers('authorization') auth: string, @Body() body: unknown): Promise<Slips> {
+    const { school } = actor(auth)
+    const { passwords, ...made } = await run(auth, (tx) => makeSlips(tx, school, body))
+    try {
+      // A few at a time. Each one takes the sign-in server a moment.
+      const waiting = [...passwords]
+      const work = async () => {
+        for (let next = waiting.pop(); next; next = waiting.pop())
+          await givePassword(school, next.login, next.password)
+      }
+      await Promise.all([work(), work(), work(), work()])
+    } catch (err) {
+      // Nobody has seen these slips, so all of them can be printed again.
+      await runAs(asSchool(school), (tx) =>
+        returnDetails(
+          tx,
+          passwords.map((p) => p.login),
+        ),
+      )
+      throw err
+    }
+    return { ...made, address: familyAddress(school) }
   }
 
   // For Keycloak.

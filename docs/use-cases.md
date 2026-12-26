@@ -957,6 +957,11 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 **Who:** ERP Admin or Admin. **Where:** ERP → **Students** → **Sign-ins**.
 **Example:** The office looks up Mahesh and sees that he has signed in. He lost his password, so it presses **Send new details**. The old password works until he opens the new link. **Needs attention** lists families whose message did not arrive or whose link ended.
 
+### FAM-13 Print sign-in slips for a class
+
+**Who:** ERP Admin or Admin, then a student. **Where:** ERP → **Students** → **Sign-ins** → **Print slips for a class**.
+**Example:** Aarav and Diya Menon came from the old system without an email address. The office picks their section, Class 12 SLIP, and prints a slip for each. The printer jams, so it presses **Print again** and gets the same slips. Each folds shut with only the name outside. Aarav signs in with the Student ID and the password on his slip.
+
 ## Online admissions and certificates
 
 ### ADM-01 Open online applications with a fee and interview slots

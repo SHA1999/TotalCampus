@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Search, Send } from 'lucide-react'
+import { Printer, Search, Send } from 'lucide-react'
 import { signInFilters, toQuery, type SignInPage, type SignInStatus } from '@campus/contracts'
 import { Button, Dialog, Pagination, Tabs } from '@campus/ui'
 import { request } from '@campus/api-client'
@@ -12,7 +12,7 @@ import { SignInBadge, told } from './SignInDetails'
 const size = 10
 
 // Every student and parent sign-in, and whether its details reached the family.
-export function SignInsDialog({ close }: { close: () => void }) {
+export function SignInsDialog({ slips, close }: { slips: () => void; close: () => void }) {
   const { token } = useWorkspace()
   const [show, setShow] = useState<string>(signInFilters[0])
   const [q, setQ] = useState('')
@@ -119,6 +119,9 @@ export function SignInsDialog({ close }: { close: () => void }) {
       </div>
       {(failed || error) && <div role="alert">{failed || error}</div>}
       <footer>
+        <Button variant="secondary" onClick={slips}>
+          <Printer size={15} /> Print slips for a class
+        </Button>
         <Button variant="secondary" onClick={close}>
           Done
         </Button>

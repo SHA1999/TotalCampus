@@ -1,0 +1,97 @@
+.slip-list {
+  display: grid;
+  gap: 14px;
+  padding: 16px 24px 20px;
+}
+.slip-list .tabs {
+  justify-self: start;
+}
+.slip-list .section-row .badge {
+  flex-shrink: 0;
+}
+@page slips {
+  size: A4;
+  margin: 0;
+}
+@media print {
+  .receipt-sheet.slip-sheet {
+    display: block;
+    padding: 0;
+    page: slips;
+  }
+  .slip {
+    display: grid;
+    grid-template-rows: 38mm 55mm 55mm;
+    height: 148mm;
+    padding: 0 16mm;
+    overflow: hidden;
+    break-inside: avoid;
+    font-size: 12px;
+  }
+  .slip:nth-child(even) {
+    break-after: page;
+  }
+  .slip:nth-child(odd) {
+    border-bottom: 1px solid #000;
+  }
+  .slip > * {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .slip > :not(:first-child) {
+    border-top: 1px dashed #777;
+  }
+  .slip header {
+    display: grid;
+    align-content: center;
+    gap: 4px;
+  }
+  .slip h2,
+  .slip p {
+    margin: 0;
+  }
+  .slip h2 {
+    font-size: 17px;
+  }
+  .slip small,
+  .slip dd span,
+  .slip footer {
+    color: #444;
+    font-size: 10.5px;
+  }
+  .slip-inside {
+    display: grid;
+    align-content: center;
+    gap: 7px;
+  }
+  .slip-people {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px 10mm;
+  }
+  .slip .slip-people dl {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .slip dt {
+    font-weight: 600;
+  }
+  .slip dd {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr);
+    align-items: baseline;
+  }
+  .slip code {
+    font-family: ui-monospace, Consolas, 'Courier New', monospace;
+    font-size: 13.5px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .slip footer {
+    display: grid;
+    align-content: end;
+    justify-content: center;
+    padding-bottom: 6mm;
+  }
+}

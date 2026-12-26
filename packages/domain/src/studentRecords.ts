@@ -1,4 +1,4 @@
-import { createHash, randomInt, randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { sql, type Tx } from '@campus/database'
 import {
   findQuery,
@@ -15,7 +15,7 @@ import {
 import { conflict } from './conflict'
 import { schoolProfile } from './schoolProfile'
 import { issueSignIn, studentSignIns } from './familySignIn'
-import { activationToken } from './onboarding/links'
+import { startParent } from './signInSlips'
 import { lockMatching, siblingsOf } from './onboarding/matches'
 import { invalid, missing, Problem, requireAccess } from './base'
 
@@ -115,18 +115,8 @@ async function invite(tx: Tx, id: string, guardianId: string | null) {
     return done
   }
   if (!guardian) throw new Problem(409, 'Link a sign-in to the student first.')
-  const issued = Math.floor(Date.now() / 1000)
-  const hash = (login: string) => activationToken(String(school), login, issued).hash
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const login = 'parent-' + randomInt(100000, 1000000)
-    const [{ ok }] = (
-      await tx.execute(
-        sql`SELECT campus.invite_parent(${guardian.id},${login},${hash(login)},to_timestamp(${issued})) AS ok`,
-      )
-    ).rows
-    if (ok) return done
-  }
-  throw new Problem(503, 'The invitation could not be made. Try again.')
+  await startParent(tx, String(school), guardian.id, Math.floor(Date.now() / 1000))
+  return done
 }
 
 async function applyRecordCommand(tx: Tx, id: string, c: StudentRecordCommand) {

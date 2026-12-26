@@ -352,6 +352,7 @@ const sample: Record<string, string> = {
   student_id: 'SCH-2027-000000',
   admission_number: 'TC-0000',
   receipt: 'Receipt TEST.',
+  username: '98765XXXXX',
   sign_in: 'Parents sign in with their mobile number.',
   reason: 'This is a test.',
 }

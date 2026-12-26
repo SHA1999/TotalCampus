@@ -102,6 +102,8 @@ export const messageLooks: Record<MessageKind, Look> = {
     deep: true,
     rows: [
       ['For', 'students'],
+      ['Student ID', 'student_id'],
+      ['Your username', 'username'],
       ['Works until', 'until'],
     ],
     link: 'details_link',

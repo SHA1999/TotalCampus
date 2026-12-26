@@ -50,6 +50,8 @@ export const linkUrl = (school: string, c: Pick<CaseRow, 'id' | 'link_version' |
 export const detailsUrl = (school: string, token: string) =>
   `${publicBase()}/family/${school}/details?t=${encodeURIComponent(token)}`
 
+export const familyAddress = (school: string) => `${publicBase()}/family/${school}`
+
 const gone = () =>
   new Problem(410, 'This link no longer works. Ask the school office for a new link.')
 const masked = (phone: string) => '••••••' + phone.slice(-4)

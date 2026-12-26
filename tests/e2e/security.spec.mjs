@@ -150,7 +150,7 @@ export default function securityUseCases(useCase) {
     await press('Change password')
     await page.getByRole('heading', { name: 'Your password is changed' }).waitFor()
     const made = await page.locator('dd').nth(1).innerText()
-    assert.match(made, /^([a-z2-9]{4}-){2}[a-z2-9]{4}$/)
+    assert.match(made, /^([A-Z][a-z]+-){2}\d{4}-[A-Z][a-z]+$/)
     await fits('New password')
     // Lina prefers one of her own, which later use cases sign in with.
     const again = await ask()

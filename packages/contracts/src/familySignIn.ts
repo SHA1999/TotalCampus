@@ -73,6 +73,7 @@ export const signInStates = [
   'Not delivered',
   'Link ended',
   'Details opened',
+  'Slip printed',
   'Signed in',
 ] as const
 export type SignInState = (typeof signInStates)[number]
@@ -101,3 +102,37 @@ export const signInQuery = z.strictObject({
 })
 export type SignInPage = { rows: SignInStatus[]; total: number }
 export const sendSignIn = z.strictObject({ login })
+
+// Printed sign-in slips. The office picks a section and prints a slip for each student.
+export const slipQuery = z.strictObject({ section: z.uuid() })
+// `run` is when the office opened the list. A parent of two children in it gets one password.
+export const slipBatch = 8
+export const printSlips = z.strictObject({
+  students: z.array(z.uuid()).min(1).max(slipBatch),
+  run: z.iso.datetime().optional(),
+  // One person of one student, with a new password whatever they had, such as after a forgotten one.
+  only: login.optional(),
+})
+export const slipStates = ['Not printed', 'Slip printed', 'Details opened', 'Signed in'] as const
+export type SlipStudent = {
+  id: string
+  name: string
+  roll: number
+  state: (typeof slipStates)[number]
+  // The school can reach a verified guardian by email.
+  email: boolean
+  // Whether any guardian is verified. Without one the slip has the student's sign-in only.
+  guardian: boolean
+}
+export type SlipList = { run: string; students: SlipStudent[] }
+export type Slip = {
+  id: string
+  student: string
+  class: string
+  roll: number | null
+  admissionNo: string
+  people: { name: string; role: 'Parent' | 'Student'; login: string; password: string | null }[]
+  // Parents who already have a sign-in, which stays as it is.
+  keep: string[]
+}
+export type Slips = { school: string; address: string; code: boolean; slips: Slip[] }

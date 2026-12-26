@@ -270,6 +270,74 @@ export default function childrenUseCases(useCase) {
     await fits('Sign-ins')
   })
 
+  useCase('FAM-13', 'Print sign-in slips for a class', async ({ openTab, call }) => {
+    // Two students from the old system, in a new section. Neither has a sign-in or an email address.
+    const admin = (await call('demo', null, { school: 'maple' })).data.token
+    const send = async (path, body) => {
+      const { status, data } = await call(path, admin, body)
+      assert.ok([200, 201].includes(status), JSON.stringify(data))
+      return data
+    }
+    const today = new Date(Date.now() + 5.5 * 3600000)
+    const year = today.getUTCFullYear() - (today.getUTCMonth() < 3 ? 1 : 0)
+    const branch = (await call('school/branches', admin)).data.find((b) => b.active)
+    const room = {
+      id: randomUUID(),
+      year,
+      grade: 12,
+      name: 'SLIP',
+      capacity: 10,
+      branchId: branch.id,
+    }
+    await send('erp/sections', room)
+    const student = 'Aarav Menon'
+    for (const [i, name] of [student, 'Diya Menon'].entries()) {
+      const family = {
+        guardian: 'Latha Menon',
+        relationship: 'Mother',
+        phone: '9811100091',
+        email: '',
+      }
+      const row = { student: name, birthDate: `${year - 17}-06-15`, grade: 'Class 12', ...family }
+      await send('imports', {
+        kind: 'students',
+        rows: [row],
+        commit: true,
+        requestId: randomUUID(),
+      })
+      const { rows } = (await call('students?q=' + encodeURIComponent(name), admin)).data
+      const place = { sectionId: room.id, roll: i + 1, version: 0 }
+      await send(`students/${rows[0].id}/placement`, place)
+    }
+
+    const { app, open, press, page, dialog, fits, printed, choose, button } = await openTab()
+    await app('ERP')
+    await open('Students')
+    await press('Sign-ins')
+    await press('Print slips for a class')
+    await dialog.getByRole('heading', { name: 'Print sign-in slips' }).waitFor()
+    await choose(dialog, 'Section', `Class 12 · SLIP · ${year}–${String(year + 1).slice(-2)}`)
+    const row = dialog.getByRole('listitem').filter({ hasText: student })
+    await row.waitFor()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await fits('Sign-in slips')
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    const words = '2 slips'
+    await printed(() => button('Print ' + words).click(), 'For the family of ' + student)
+    const paper = await page.evaluate(() => window.printedText)
+    await dialog.getByText(words + ' made.', { exact: false }).waitFor()
+    await row.getByText('Slip printed', { exact: true }).waitFor()
+    // The printer failed, so the same slips are printed again.
+    await printed(() => button('Print again').click(), 'For the family of ' + student)
+    assert.equal(await page.evaluate(() => window.printedText), paper)
+    const mine = paper.slice(paper.indexOf('For the family of ' + student))
+    const login = mine.match(/[A-Z][A-Z0-9]*-\d{4}-\d{4,}/)[0]
+    const made = mine.match(/([A-Z][a-z]+-){2}\d{4}-[A-Z][a-z]+/)[0]
+    const pupil = await openTab()
+    await pupil.signIn(login, made)
+    await pupil.page.getByRole('button', { name: 'Open Portal', exact: true }).waitFor()
+  })
+
   useCase('FAM-10', 'Switch between my children and my work', async ({ openTab, call }) => {
     const admin = (await call('demo', null, { school: 'maple' })).data.token
     const person = { action: 'staff', login: 'kavyarao', name: 'Kavya Rao', active: true, password }
