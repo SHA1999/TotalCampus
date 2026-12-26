@@ -15,7 +15,12 @@ async function suggests(field, value) {
     await new Promise((done) => setTimeout(done, 100))
   assert.equal(await field.inputValue(), value)
 }
-const record = (tab, name) => tab.button('Open student record for ' + name).press('Enter')
+// The names can't be pressed while the page refreshes, and a key press does not wait for that.
+const record = async (tab, name) => {
+  const student = tab.button('Open student record for ' + name)
+  await student.click({ trial: true })
+  await student.press('Enter')
+}
 
 export default function studentUseCases(useCase) {
   useCase('STU-01', 'Correct a student’s name and date of birth', async ({ openTab }) => {
