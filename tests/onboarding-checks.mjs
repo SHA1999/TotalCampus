@@ -327,6 +327,23 @@ export async function onboardingTests({
         )
         await processEvents(worker, api)
         assert.equal((await caseOf(child.id)).state, 'Cancelled')
+        // With nothing left to do, a pass must not announce work, or the worker would wake itself for ever.
+        const { sendPhoneAlerts } = await import('../packages/domain/dist/index.js')
+        await settle()
+        await sendPhoneAlerts(worker)
+        await new Promise((done) => setTimeout(done, 200))
+        heard.length = 0
+        await processEvents(worker, api)
+        await sendPhoneAlerts(worker)
+        await new Promise((done) => setTimeout(done, 200))
+        assert.deepEqual(heard, [])
+        // The listener was still there to hear it.
+        const again = lead({ student: 'Wake Again', phone: '9822200078', email: '' })
+        await ok(call('enquiries', a, again))
+        await win(again.id)
+        for (let i = 0; i < 50 && !heard.includes('workflows'); i++)
+          await new Promise((done) => setTimeout(done, 20))
+        assert.ok(heard.includes('workflows'))
       } finally {
         await stop()
       }
