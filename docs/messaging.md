@@ -36,7 +36,7 @@ Every email is designed when it is sent and carries the plain text beside it, fo
 
 - **Admission messages and school alerts** each have a look in `packages/domain/src/emails/looks.ts`: the picture, the facts to list and the button. The sentence with the link points at the button instead. A new message or alert needs a look there.
 - **Emails staff write**, bulk messages and sequences go on a plain letterhead (`letterEmail`).
-- **Codes** can use `codeEmail`, which never carries a link.
+- **Codes** use `codeEmail`, which shows the code large and never carries a link.
 - **Pictures** travel inside the email, so mail apps have nothing to block and the server need not be reachable. They are in `packages/domain/email-art`, drawn from the phone app's art by `tools/email-art.mjs`.
 - Alerts show **Open the parent portal** only when `TC_PUBLIC_URL` is set.
 - If designing fails, the email still goes, as plain text.

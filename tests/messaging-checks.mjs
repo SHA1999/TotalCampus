@@ -508,6 +508,11 @@ export async function messagingTests({
       assert.equal(letter.to, 'mitali.bose@example.test')
       const code = /^(\d{6}) is your code/.exec(letter.text)[1]
       assert.equal(to('api.twilio.com').length, texts)
+      assert.match(
+        mail().html,
+        new RegExp('<h1[^>]*>Your code for the admission form<[^]*>' + code + '<'),
+      )
+      assert.ok(!mail().html.includes('/apply/'), 'a code email carries no link')
       await fails(400, post('verify', { token, code: code === '000000' ? '111111' : '000000' }))
       assert.ok((await ok(post('verify', { token, code }))).session)
       // A code by email does not show whose mobile number it is.
@@ -562,6 +567,7 @@ export async function messagingTests({
       await ok(reset())
       assert.equal(letters().at(-1).to, 'parent@example.test')
       assert.match(letters().at(-1).text, /^\d{6} is your CampusWeave password reset code/)
+      assert.match(mail().html, /Enter this code to choose a new password/)
       assert.equal((await audited()).action, 'Code sent')
       // Without an address nothing is sent, and the log says so.
       await address('')

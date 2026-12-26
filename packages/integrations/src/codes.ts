@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { type Account, fetchFixed, basic } from './http'
 import { sendMsg91 } from './msg91'
 import { sendNotification } from './notify'
+import { type MailPage } from './page'
 
 // A one-time sign-in or reset code. `to` is an Indian mobile number and `email` is only needed for email.
 export type CodeMessage = {
@@ -10,6 +11,8 @@ export type CodeMessage = {
   subject: string
   text: string
   code: string
+  // The designed version, for a code that goes by email.
+  page?: MailPage
 }
 export type CodeDelivery = {
   channel: 'Sandbox' | 'Twilio SMS' | 'MSG91 SMS' | 'Gmail' | 'Outlook'
@@ -36,6 +39,7 @@ export async function sendCode(message: CodeMessage, route?: CodeRoute): Promise
         destination: message.email,
         subject: message.subject,
         body: message.text,
+        page: message.page,
       },
       route.provider,
       route.account,

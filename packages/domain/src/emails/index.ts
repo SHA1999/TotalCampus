@@ -3,7 +3,7 @@ import type { MailPage } from '@campus/integrations'
 import { asStaff } from '../access'
 import { logoId, readLogo, schoolProfile } from '../schoolProfile'
 import { automation } from '../workflow'
-import type { EmailBrand } from './render'
+import { codeEmail, type EmailBrand } from './render'
 
 export { alertLooks, messageLooks } from './looks'
 export { codeEmail, designedEmail, letterEmail, type EmailBrand } from './render'
@@ -43,3 +43,6 @@ export const designAs = (
 ) =>
   api &&
   design(() => asStaff(api, automation(school), async (tx) => draw(await emailBrand(tx), tx)))
+// A code email, designed in the caller's own transaction. Everyone in a school may read its profile.
+export const designCode = (tx: Tx, subject: string, body: string, code: string) =>
+  design(async () => codeEmail(await emailBrand(tx), { subject, body }, code))

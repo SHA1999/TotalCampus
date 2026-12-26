@@ -26,7 +26,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { logDownload } from './downloads'
 import { Problem, denied, invalid } from './base'
-import { codeDelivery, codeRoute } from './messaging'
+import { byEmail, codeDelivery, codeRoute } from './messaging'
+import { designCode } from './emails'
 import { staffOnly } from './accounts'
 
 const derive = (password: string, salt: string) =>
@@ -425,7 +426,17 @@ export async function issueCode(
       : ' is your CampusWeave password reset code. It expires in 10 minutes. Ignore this if you did not ask.')
   const subject =
     purpose === 'Sign in' ? 'Your CampusWeave sign-in code' : 'Your CampusWeave password reset code'
-  const sent = await sendCode({ to, email, subject, text, code }, route)
+  const page = byEmail(route)
+    ? await designCode(
+        tx,
+        subject,
+        purpose === 'Sign in'
+          ? 'Enter this code to sign in. It works for 10 minutes.'
+          : 'Enter this code to choose a new password. It works for 10 minutes. Ignore this email if you did not ask for it.',
+        code,
+      )
+    : undefined
+  const sent = await sendCode({ to, email, subject, text, code, page }, route)
   await audit(tx, 'Sign-in', 'Code sent', {
     purpose,
     channel: sent.channel,

@@ -18,6 +18,7 @@ import { staffOnly } from '../accounts'
 import { invalid, Problem } from '../base'
 import { byEmail, canSendCode, codeRoute } from '../messaging'
 import { seal } from '../cipher'
+import { designCode } from '../emails'
 import { conflict } from '../conflict'
 import { formatOf } from '../media'
 import { saveObject } from '../objects'
@@ -118,13 +119,22 @@ export async function openLink(tx: Tx, school: string, input: unknown): Promise<
     throw new Problem(429, 'Too many codes were sent. Ask the school office for a new link.')
   const code = await newCode(tx, school, c, byEmail(route) ? 'Email' : 'SMS')
   await tx.execute(sql`UPDATE campus.onboardings SET codes_sent=codes_sent+1 WHERE id=${c.id}`)
+  const subject = 'Your code for the admission form'
   const sent = await sendCode(
     {
       to: c.phone,
       email: c.email,
       code,
-      subject: 'Your code for the admission form',
+      subject,
       text: `${code} is your code to open the admission form. It expires in 10 minutes.`,
+      page: byEmail(route)
+        ? await designCode(
+            tx,
+            subject,
+            'Enter this code to open the admission form. It works for 10 minutes.',
+            code,
+          )
+        : undefined,
     },
     route,
   ).catch(() => {
