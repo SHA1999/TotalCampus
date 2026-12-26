@@ -51,6 +51,25 @@ export function readLink(school: string, token: string) {
     return undefined
   return { id, version, expired: expires * 1000 <= Date.now() }
 }
+// The button in the reply to an enquiry. It names the reply, so it always belongs to the lead that got it.
+export function replyToken(school: string, id: string, expires: Date) {
+  const until = Math.floor(expires.getTime() / 1000)
+  return [compact(id), until, sign('reply', [school, id, until])].join('.')
+}
+export function readReplyToken(school: string, token: string) {
+  const [c, until, sig, ...extra] = token.split('.')
+  const id = expand(c ?? '')
+  const expires = Number(until)
+  if (
+    extra.length ||
+    !id ||
+    !sig ||
+    !Number.isInteger(expires) ||
+    !equal(sig, sign('reply', [school, id, expires]))
+  )
+    return undefined
+  return { id, expired: expires * 1000 <= Date.now() }
+}
 // A family session lasts two hours and covers one case and one link version.
 export function familySession(school: string, id: string, version: number) {
   const until = Math.floor(Date.now() / 1000) + 7200

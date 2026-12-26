@@ -111,6 +111,7 @@ test('The shell owns only the launcher and proxies each product to a distinct se
     '/apply/[school]',
     '/apply/[school]/enquire',
     '/apply/[school]/onboard',
+    '/apply/[school]/start',
     '/apply/[school]/status',
     '/family',
     '/family/[school]',

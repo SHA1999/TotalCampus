@@ -3,6 +3,7 @@ import { automationLogin, providers, type CRM } from '@campus/contracts'
 import { member } from './base'
 import { messagingOverview, noMessaging } from './messaging'
 import { staffOnly, accounts, connectorReady, mayGoLive } from './accounts'
+import { answersOverview, enquiryAnswers } from './enquiryReplies'
 import { unknownMailCount } from './mail'
 
 export async function dashboard(tx: Tx, school: string): Promise<CRM> {
@@ -28,6 +29,8 @@ export async function dashboard(tx: Tx, school: string): Promise<CRM> {
       sequences: [],
       views: [],
       templates: [],
+      answers: [],
+      answering: { year: 0, unpriced: [] },
     }
   const get = async (query: ReturnType<typeof sql>) => (await tx.execute(query)).rows
   const preferences = await get(sql`SELECT * FROM campus.preferences`)
@@ -97,5 +100,7 @@ export async function dashboard(tx: Tx, school: string): Promise<CRM> {
       sql`SELECT id,page,name,filters FROM campus.saved_views WHERE login=campus.user_ctx() ORDER BY name`,
     ),
     templates: await get(sql`SELECT * FROM campus.templates ORDER BY name`),
+    answers: await enquiryAnswers(tx),
+    answering: await answersOverview(tx),
   } as unknown as CRM
 }

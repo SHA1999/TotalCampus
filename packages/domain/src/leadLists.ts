@@ -25,7 +25,9 @@ const leads = sql`campus.enquiries e JOIN campus.contacts c ON (c.school_id,c.le
 const own = sql`(NOT (SELECT campus.own_contacts_only()) OR EXISTS(SELECT FROM campus.contacts k WHERE (k.school_id,k.lead)=(e.school_id,e.id)))`
 const leadColumns = sql`e.profile,e.id,e.student,e.guardian,e.phone,c.email,c.revision AS "contactRevision",e.grade,e.source,
   e.branch_id AS "branchId",e.follow_up::text AS "followUp",e.note,e.stage,
-  EXISTS(SELECT FROM campus.deals w WHERE (w.school_id,w.lead)=(e.school_id,e.id) AND w.stage='Won') AS won,e.lost_reason AS "lostReason",e.utm_source AS "utmSource",
+  EXISTS(SELECT FROM campus.deals w WHERE (w.school_id,w.lead)=(e.school_id,e.id) AND w.stage='Won') AS won,
+  EXISTS(SELECT FROM campus.onboardings o WHERE (o.school_id,o.lead_id)=(e.school_id,e.id)
+    AND o.state NOT IN ('Completed','Cancelled','Rejected')) AS "caseOpen",e.lost_reason AS "lostReason",e.utm_source AS "utmSource",
   e.utm_medium AS "utmMedium",e.referred_by AS "referredBy",e.referral_reward AS "referralReward",e.version,e.created,e.updated`
 const callColumns = sql`i.id,i.lead,i.actor,i.channel,i.direction,i.provider,i.destination,i.subject,i.body,i.status,i.detail,i.seconds,i.created`
 const today = sql`(now() AT TIME ZONE 'Asia/Kolkata')::date`
@@ -198,7 +200,9 @@ export async function crmRecords(tx: Tx, input: unknown): Promise<CRMRecords> {
       FROM campus.deals WHERE lead=ANY(${list}) ORDER BY due,id`)) as never[]
     out.tasks = (await get(sql`SELECT id,lead,title,owner,priority,due::text,done,revision
       FROM campus.tasks WHERE lead=ANY(${list}) ORDER BY done,due,id LIMIT 2000`)) as never[]
-    out.log = (await get(sql`SELECT ${callColumns} FROM campus.interactions i
+    out.log =
+      (await get(sql`SELECT ${callColumns},r.link_until>now() AS "applyLink",r.opened AS "linkOpened" FROM campus.interactions i
+      LEFT JOIN campus.enquiry_replies r ON (r.school_id,r.id)=(i.school_id,i.id)
       WHERE i.lead=ANY(${list}) ORDER BY i.created DESC LIMIT 2000`)) as never[]
     out.media = await files(sql`lead=ANY(${list})`)
     out.visits = (await get(sql`SELECT id,version,lead,kind,starts,host,status,note

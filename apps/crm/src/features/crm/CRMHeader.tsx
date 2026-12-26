@@ -135,6 +135,7 @@ export function CRMHeader({ model }: { model: CRMModel }) {
               </Button>
             ))}
         {extra && tab === 'Templates' && add('template', 'New template')}
+        {extra && tab === 'Answers' && add('answer', 'New answer')}
         {extra && tab === 'Rules' && add('rule', 'New rule')}
         {extra && tab === 'Campaigns' && add('campaign', 'New campaign')}
         {extra && tab === 'Fields' && add('field', 'New field')}

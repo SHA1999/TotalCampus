@@ -40,7 +40,7 @@ import {
   type Instance,
 } from '../workflow'
 import { create as createLead, findTwin } from '../admissions'
-import { closeLead, leadWon } from '../leadCase'
+import { closeLead, leadWon, winLead } from '../leadCase'
 import { reopenCase } from './reopen'
 import { connectedChannels, createCase, queueMessage } from './actions'
 import { changeLeadBranch, chosenBranch, joiningBranch, listBranches } from '../branches'
@@ -476,7 +476,10 @@ async function bringBack(tx: Tx, lead: string) {
     await tx.execute(sql`UPDATE campus.enquiries SET stage='Applied',lost_reason='',version=version+1,updated=now()
       WHERE id=${lead} AND stage='Lost'`)
   if (revived.rowCount) await event(tx, lead, 'Stage changed to Applied · admission case reopened')
-  await winLead(tx, lead)
+  // A case that the family started from a reply is won when it is approved.
+  const [c] = (await tx.execute(sql`SELECT origin FROM campus.onboardings WHERE lead_id=${lead}`))
+    .rows
+  if (c?.origin !== 'Enquiry') await winLead(tx, lead)
   await reopenCase(tx, lead)
 }
 
@@ -513,20 +516,6 @@ async function chooseSection(tx: Tx, id: string, section: string | null) {
 }
 
 // Starts onboarding for a lead with a won deal, for example one won before onboarding existed.
-// Win: the lead's deal moves to Won, or one is made, so Deals and the case agree.
-// The Won trigger raises lead.won, which opens the admission case.
-export async function winLead(tx: Tx, lead: string) {
-  await tx.execute(sql`SELECT FROM campus.enquiries WHERE id=${lead} FOR UPDATE`)
-  const moved =
-    await tx.execute(sql`UPDATE campus.deals SET stage='Won',probability=100,reason='',revision=revision+1
-    WHERE lead=${lead} AND stage<>'Won'`)
-  if (!moved.rowCount)
-    await tx.execute(sql`INSERT INTO campus.deals(school_id,lead,title,amount,stage,probability,due,reason)
-      SELECT campus.school_ctx(),${lead},'Admission',0,'Won',100,(now() AT TIME ZONE 'Asia/Kolkata')::date,''
-      WHERE NOT EXISTS(SELECT FROM campus.deals WHERE lead=${lead})`)
-  await event(tx, lead, 'Deal · Won')
-  await leadWon(tx, lead)
-}
 export async function startOnboardingFor(tx: Tx, input: unknown) {
   await need(tx, 'staff')
   const { lead } = startOnboarding.parse(input)

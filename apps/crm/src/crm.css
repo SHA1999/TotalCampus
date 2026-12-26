@@ -952,3 +952,175 @@ label.check {
 .hook-address {
   overflow-wrap: anywhere;
 }
+
+/* What the family's email asks, above the box for writing by hand. */
+.enquiry-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin: 14px 18px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--info-edge);
+  border-radius: 12px;
+  background: var(--info-bg);
+}
+.enquiry-strip ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.enquiry-strip li {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 12px;
+}
+.reply-link {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 6px;
+}
+.reply-link input {
+  width: 100%;
+}
+.answer-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 190px) minmax(0, 1fr) minmax(90px, 170px) minmax(110px, auto);
+}
+.answer-row .answer-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.answer-row .badge {
+  justify-self: start;
+  white-space: normal;
+}
+.answer-row .entry-actions {
+  justify-content: flex-end;
+}
+@media (max-width: 760px) {
+  .answer-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .answer-row :is(small, div, .entry-actions):empty {
+    display: none;
+  }
+  .answer-row .entry-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* The reply to an enquiry: the email on the left, what goes into it on the right. */
+.reply-to {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.reply-to span {
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.reply-panes iframe {
+  width: 100%;
+  height: 60dvh;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: #fff;
+}
+.reply-class {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.reply-topics {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.reply-topics legend {
+  padding: 0;
+  font-weight: 620;
+}
+.reply-topics > small {
+  margin-bottom: 4px;
+}
+.reply-topics > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-height: 40px;
+  padding: 6px 0;
+}
+.reply-topics > div + div {
+  border-top: 1px solid var(--edge);
+}
+.reply-topics .check {
+  flex: 1;
+}
+.reply-quotation {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.reply-quotation h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.reply-quotation dl {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  font-size: 13px;
+}
+.reply-quotation dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.reply-quotation dd {
+  margin: 0;
+  white-space: nowrap;
+}
+.reply-quotation .reply-total {
+  padding-top: 10px;
+  border-top: 1px solid var(--edge);
+  font-weight: 650;
+}
+.modal footer .reply-remind {
+  margin-right: auto;
+}
+@media (min-width: 900px) {
+  .modal.large .reply-panes {
+    grid-template-columns: minmax(0, 1fr) 400px;
+  }
+  .modal.large .reply-panes .dialog-main {
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+  }
+  .modal.large .reply-panes .dialog-main:has(label) {
+    grid-template-rows: none;
+    align-content: start;
+  }
+  .modal.large .reply-panes iframe {
+    height: 100%;
+    min-height: 380px;
+  }
+}

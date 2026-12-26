@@ -1,16 +1,16 @@
 import { type Interaction } from '@campus/contracts'
 import { type Account } from './http'
-import { type MailPage } from './page'
+import { type MailFile, type MailPage } from './page'
 import { sendGmail } from './gmail'
 import { sendWhatsApp } from './whatsapp'
 import { sendTwilio } from './twilio'
 import { sendExotel } from './exotel'
 import { sendOutlook } from './outlook'
 
-export async function deliver(item: Interaction, c: Account, page?: MailPage) {
+export async function deliver(item: Interaction, c: Account, page?: MailPage, files?: MailFile[]) {
   switch (item.provider) {
     case 'Gmail':
-      return sendGmail(item, c, page)
+      return sendGmail(item, c, page, files)
     case 'WhatsApp':
       return sendWhatsApp(item, c)
     case 'Twilio':
@@ -18,7 +18,7 @@ export async function deliver(item: Interaction, c: Account, page?: MailPage) {
     case 'Exotel':
       return sendExotel(item, c)
     case 'Outlook':
-      return sendOutlook(item, c, page)
+      return sendOutlook(item, c, page, files)
     default:
       throw Error('Unknown provider')
   }
@@ -39,7 +39,7 @@ export {
   type CodeDelivery,
 } from './codes'
 export { razorpay, sandbox, sandboxCheckout, signSandbox, type Gateway } from './razorpay'
-export { type MailPage } from './page'
+export { type MailFile, type MailPage } from './page'
 export { sendNotification, type MessageProvider, type Outgoing } from './notify'
 export { facebookLead } from './leads'
 export {

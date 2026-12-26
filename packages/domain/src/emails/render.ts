@@ -17,15 +17,15 @@ export type EmailBrand = {
 }
 type Message = { subject: string; body: string }
 
-const green = '#0F6B4D'
-const tint = '#E2F5EB'
-const ink = '#0F1B33'
-const soft = '#55607A'
-const line = '#E4E9F0'
+export const green = '#0F6B4D'
+export const tint = '#E2F5EB'
+export const ink = '#0F1B33'
+export const soft = '#55607A'
+export const line = '#E4E9F0'
 const ground = '#F3F5FA'
-const font = "font-family:Figtree,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
+export const font = "font-family:Figtree,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
 
-const safe = (text: string) =>
+export const safe = (text: string) =>
   text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -35,7 +35,7 @@ const safe = (text: string) =>
 const webLink = (text = '') => /^https?:\/\/\S+$/.test(text) && URL.canParse(text)
 
 const pictures = new Map<Art, Buffer>()
-function picture(art: Art) {
+export function picture(art: Art) {
   let png = pictures.get(art)
   if (!png) {
     // Both src/emails and dist/emails sit two folders below the package.
@@ -46,7 +46,7 @@ function picture(art: Art) {
 }
 
 // Text with its web addresses made clickable. Punctuation after an address is not part of it.
-const linked = (text: string) =>
+export const linked = (text: string) =>
   text
     .split(/(https?:\/\/[^\s<>"]+)/)
     .map((part, i) => {
@@ -57,7 +57,7 @@ const linked = (text: string) =>
         : safe(part)
     })
     .join('')
-const paragraph = (html: string) =>
+export const paragraph = (html: string) =>
   `<p style="margin:0 0 16px;${font}font-size:16px;line-height:25px;color:${ink}">${html}</p>`
 
 // One long paragraph is hard to read in an email, so the greeting stands alone and sentences go in pairs.
@@ -102,13 +102,14 @@ const row = (label: string, value: string, last: boolean) => {
   const edge = last ? '' : `border-bottom:1px solid ${line};`
   return `<tr><td style="${edge}padding:12px 12px 12px 0;${font}font-size:14px;line-height:20px;color:${soft};vertical-align:top" width="38%">${safe(label)}</td><td style="${edge}padding:12px 0;${font}font-size:15px;line-height:20px;font-weight:600;color:${ink};vertical-align:top;word-break:break-word">${safe(value)}</td></tr>`
 }
-const button = (label: string, url: string) =>
+export const button = (label: string, url: string) =>
   `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td bgcolor="${green}" style="border-radius:999px"><a href="${safe(url)}" style="display:inline-block;padding:14px 28px;${font}font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px">${safe(label)}</a></td></tr></table>`
 
-function header(title: string, look: Pick<Look, 'art' | 'deep'>) {
+export function header(title: string, look: Pick<Look, 'art' | 'deep'>) {
   const deep = look.deep
   const back = deep ? green : tint
-  const heading = `<h1 class="title" style="margin:0;${font}font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.4px;color:${deep ? '#FFFFFF' : ink}">${safe(title)}</h1>`
+  // A school year stays on one line.
+  const heading = `<h1 class="title" style="margin:0;${font}font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.4px;color:${deep ? '#FFFFFF' : ink}">${safe(title).replace(/\d{4}–\d{2}/, '<span style="white-space:nowrap">$&</span>')}</h1>`
   // The school scene runs across the whole header. The smaller pictures stand beside the title.
   if (look.art === 'school')
     return `<tr><td bgcolor="${back}" class="pad" style="padding:36px 40px 8px">${heading}</td></tr><tr><td bgcolor="${back}" style="font-size:0;line-height:0"><img src="cid:school" width="600" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>`
@@ -118,7 +119,13 @@ function header(title: string, look: Pick<Look, 'art' | 'deep'>) {
   return `<tr><td bgcolor="${back}" class="pad" style="padding:28px 40px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="vertical-align:middle">${heading}</td>${art}</tr></table></td></tr>`
 }
 
-function page(b: EmailBrand, title: string, top: string, body: string, why: string): MailPage {
+export function page(
+  b: EmailBrand,
+  title: string,
+  top: string,
+  body: string,
+  why: string,
+): MailPage {
   const images: MailPage['images'] = b.logo ? [{ name: 'logo', png: b.logo }] : []
   const mark = b.logo
     ? `<img src="cid:logo" height="44" alt="" style="display:block;height:44px;width:auto;max-width:160px;border:0">`

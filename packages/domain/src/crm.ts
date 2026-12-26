@@ -12,6 +12,7 @@ import { saveAccount } from './accounts'
 import { identityMode } from './identity'
 import { manageSettings } from './manageSettings'
 import { communicate, markReplied } from './communicate'
+import { answerEnquiry, manageAnswers } from './enquiryReplies'
 import { manageRules, setAway, reassign } from './assignment'
 import { mergeLeads, readAlerts, saveHours } from './followUp'
 import { saveCapture, newCaptureKey } from './capture'
@@ -58,6 +59,8 @@ export async function command(tx: Tx, input: unknown) {
     'messaging',
     'messageRule',
     'testMessage',
+    'enquiryAnswer',
+    'removeEnquiryAnswer',
   ]
   const me = await writable(tx, admin.includes(c.action))
   const [scope] = (await tx.execute(sql`SELECT campus.school_ctx() AS school`)).rows
@@ -159,6 +162,11 @@ export async function command(tx: Tx, input: unknown) {
     case 'mailLead':
     case 'dismissMail':
       return decideMail(tx, c)
+    case 'answerEnquiry':
+      return answerEnquiry(tx, c, school)
+    case 'enquiryAnswer':
+    case 'removeEnquiryAnswer':
+      return manageAnswers(tx, c)
     case 'broadcast':
       return broadcast(tx, c, school)
     case 'template':

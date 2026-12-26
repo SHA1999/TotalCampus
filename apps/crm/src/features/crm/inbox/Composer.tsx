@@ -2,7 +2,15 @@ import { Phone, Send as SendIcon } from 'lucide-react'
 import { Button, Select, Form, Checkbox } from '@campus/ui'
 import { Upload } from './Upload'
 import type { useComposer } from './useComposer'
-export function Composer({ model }: { model: ReturnType<typeof useComposer> }) {
+import type { ReplyKind } from '../replies/useReply'
+export function Composer({
+  model,
+  reply,
+}: {
+  model: ReturnType<typeof useComposer>
+  // Opens the prepared reply. Missing where this family cannot get an email.
+  reply?: (kind: ReplyKind) => void
+}) {
   const {
     send,
     lead,
@@ -62,6 +70,16 @@ export function Composer({ model }: { model: ReturnType<typeof useComposer> }) {
               }}
             />
           )
+        )}
+        {reply && (
+          <>
+            <Button type="button" variant="secondary" onClick={() => reply('answer')}>
+              Answer enquiry
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => reply('quotation')}>
+              Send quotation
+            </Button>
+          </>
         )}
         {!live && !note && (
           <label className="check">
