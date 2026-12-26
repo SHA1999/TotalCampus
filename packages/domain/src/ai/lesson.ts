@@ -2,14 +2,9 @@ import { aiLessonCommand, classRange, type AiLesson } from '@campus/contracts'
 import { sql } from '@campus/database'
 import { requireAccess } from '../base'
 import { authorUnit } from '../teaching'
-import { askAi, classForAi, plainRules } from './ask'
+import { askAi, classForAi } from './ask'
+import { instructions } from './instructions'
 import type { Run } from './settings'
-
-const system = `You draft short lessons for a school in India. A teacher edits every draft before students see it.
-Start with why the idea matters, in one or two sentences. Then explain it in short paragraphs, from simple to harder, with one worked example from daily life in India.
-End with a line "Remember" and 3 short points, then a line "Try this" and one question to think about.
-Leave an empty line between paragraphs. Write 250 to 450 words.
-${plainRules}`
 
 // Nothing is saved. The text goes into the lesson form for the teacher to edit.
 export async function writeLesson(run: Run, school: string, input: unknown): Promise<AiLesson> {
@@ -40,7 +35,7 @@ export async function writeLesson(run: Run, school: string, input: unknown): Pro
           required: ['body'],
           additionalProperties: false,
         },
-        system,
+        system: instructions.Lesson,
         prompt: [
           `Draft a lesson for ${place}. Unit: ${unit.title}. Lesson title: ${c.title}.`,
           c.notes && `What the teacher wants: ${c.notes}`,

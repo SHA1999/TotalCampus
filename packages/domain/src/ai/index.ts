@@ -1,5 +1,5 @@
 export { writeLesson } from './lesson'
-export { adviseClass, toQuestions, writeQuiz } from './quiz'
+export { adviseClass, toQuestions, tryAi, writeQuiz } from './quiz'
 export {
   aiModels,
   aiSettings,

@@ -46,6 +46,7 @@ export function QuizWriter({
         <Sparkles size={15} aria-hidden /> {aiOff}
       </p>
     )
+  if (!ai.features.includes('Quiz')) return null
   async function write() {
     if (busy) return
     setMessage('')

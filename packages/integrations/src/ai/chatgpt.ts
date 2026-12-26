@@ -14,8 +14,8 @@ export const chatgpt: AiAdapter = {
       .sort((a, b) => (b.created ?? 0) - (a.created ?? 0))
       .map((x) => ({ id: x.id, name: x.id }))
   },
-  async ask({ key }, { model, system, prompt, name, schema }) {
-    const reply = await callAi(base + 'responses', headers(key), {
+  async ask({ key }, { model, system, prompt, name, schema, patience }) {
+    const body = {
       model,
       instructions: system,
       input: prompt,
@@ -23,7 +23,8 @@ export const chatgpt: AiAdapter = {
       // The provider does not keep the request for later use.
       store: false,
       text: { format: { type: 'json_schema', name, schema, strict: true } },
-    })
+    }
+    const reply = await callAi(base + 'responses', headers(key), body, patience)
     if (reply.status === 'incomplete')
       throw new AiFailed(
         reply.incomplete_details?.reason === 'content_filter' ? 'Declined' : 'Long',

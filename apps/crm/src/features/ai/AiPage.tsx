@@ -9,7 +9,9 @@ import { useWork } from '@campus/workspace/lib/useWork'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { AiUse } from './AiUse'
+import { BackupPanel } from './BackupPanel'
 import { ConnectDialog } from './ConnectDialog'
+import { FeaturesPanel } from './FeaturesPanel'
 import { ModelDialog } from './ModelDialog'
 import { ProviderCard } from './ProviderCard'
 import { ProviderIcon } from './ProviderIcon'
@@ -19,6 +21,7 @@ import './ai.css'
 type Open =
   | { kind: 'key'; provider: LiveProvider }
   | { kind: 'model'; provider: LiveProvider; models?: AiModel[] }
+  | { kind: 'backup' }
 
 export function AiPage() {
   const { token } = useWorkspace()
@@ -36,11 +39,44 @@ export function AiPage() {
     ) : (
       <LoadingPanel label="AI settings" />
     )
-  const ready = data.canConnect && data.live
+  const { ready } = data
+  const used =
+    data.provider && data.provider !== 'Sample'
+      ? { provider: data.provider, model: data.model }
+      : undefined
+  const connected = providers
+    .map((x) => x.name)
+    .filter((name) => data.accounts.some((a) => a.provider === name))
+  // The choice is saved apart from the keys, so a key can go missing while its provider is still chosen.
+  const lost = ready && used && !connected.includes(used.provider)
+  const state = used
+    ? lost
+      ? {
+          title: `Add the ${titleOf(used.provider)} key again`,
+          text: data.backup
+            ? 'The saved key can no longer be used, so only the backup is asked.'
+            : 'The saved key can no longer be used, so teachers cannot use AI.',
+        }
+      : ready
+        ? { title: `${titleOf(used.provider)} is on for teachers`, text: `Model: ${data.model}` }
+        : { title: 'AI is paused', text: 'Your choices are kept, but no provider is asked.' }
+    : data.provider
+      ? {
+          title: 'Teachers see sample text',
+          text: 'The buttons work, but no AI is asked and nothing is charged.',
+        }
+      : { title: 'AI is off', text: 'Add a key below and choose a model to turn it on.' }
   async function save(fields: Partial<AiSettingsCommand>, message: string) {
     if (!data) return
-    const { provider, model, dailyLimit, version } = data
-    await request('ai/settings', token, { provider, model, dailyLimit, version, ...fields })
+    const { provider, model, backup, features, guidance, dailyLimit, version } = data
+    const next = { provider, model, backup, features, guidance, dailyLimit, version, ...fields }
+    // The backup moves up when it is chosen as the first model, and goes when AI is turned off.
+    if (
+      !next.provider ||
+      (next.backup?.provider === next.provider && next.backup.model === next.model)
+    )
+      next.backup = null
+    await request('ai/settings', token, next)
     setOpen(undefined)
     setNotice(message)
     await reload()
@@ -60,7 +96,9 @@ export function AiPage() {
       description:
         data?.provider === provider
           ? 'AI turns off for every teacher until you choose another provider.'
-          : 'You can add the key again later.',
+          : data?.backup?.provider === provider
+            ? 'The backup is removed too. You can add the key again later.'
+            : 'You can add the key again later.',
       action: 'Remove key',
       destructive: true,
     })
@@ -80,27 +118,15 @@ export function AiPage() {
         </div>
       </header>
       {(error || problem) && <div role="alert">{error || problem}</div>}
-      <section className="panel ai-state" aria-label="AI in use" data-on={!!data.provider}>
-        {data.provider && data.provider !== 'Sample' ? (
-          <ProviderIcon name={data.provider} />
-        ) : (
-          <Sparkles size={22} aria-hidden />
-        )}
+      <section
+        className="panel ai-state"
+        aria-label="AI in use"
+        data-on={(!!used && ready && !lost) || data.provider === 'Sample'}
+      >
+        {used ? <ProviderIcon name={used.provider} /> : <Sparkles size={22} aria-hidden />}
         <div>
-          <h2>
-            {data.provider === 'Sample'
-              ? 'Teachers see sample text'
-              : data.provider
-                ? `${titleOf(data.provider)} is on for teachers`
-                : 'AI is off'}
-          </h2>
-          <p>
-            {data.provider === 'Sample'
-              ? 'The buttons work, but no AI is asked and nothing is charged.'
-              : data.provider
-                ? `Model: ${data.model}`
-                : 'Add a key below and choose a model to turn it on.'}
-          </p>
+          <h2>{state.title}</h2>
+          <p>{state.text}</p>
         </div>
         {data.provider ? (
           <Button
@@ -113,7 +139,7 @@ export function AiPage() {
             {working ? <Working>Saving…</Working> : 'Turn AI off'}
           </Button>
         ) : (
-          !ready && (
+          data.demo && (
             <Button
               variant="secondary"
               disabled={!!working}
@@ -129,9 +155,9 @@ export function AiPage() {
       {!ready && (
         <p className="banner" role="note">
           <span>
-            {data.canConnect
-              ? 'Outside services are switched off on this server, so keys cannot be added. The person who runs it can turn them on.'
-              : 'Keys cannot be added in the demo. In a real school, an administrator adds them here.'}
+            {data.demo
+              ? 'Keys cannot be added in the demo. In a real school, an administrator adds them here.'
+              : 'AI cannot be set up right now. Contact the team that looks after your system.'}
           </span>
         </p>
       )}
@@ -152,6 +178,19 @@ export function AiPage() {
           ))}
         </div>
       </section>
+      {used && connected.length > 0 && (
+        <BackupPanel
+          data={data}
+          disabled={!ready || !!working}
+          choose={() => setOpen({ kind: 'backup' })}
+          remove={() => void attempt(() => save({ backup: null }, 'Backup removed'))}
+        />
+      )}
+      <FeaturesPanel
+        data={data}
+        disabled={!!working}
+        save={(fields) => void attempt(() => save(fields, 'Changes saved'))}
+      />
       <section className="panel" aria-label="Daily limit">
         <div className="finance-heading">
           <div>
@@ -198,13 +237,23 @@ export function AiPage() {
       )}
       {open?.kind === 'model' && (
         <ModelDialog
-          provider={open.provider}
+          providers={[open.provider]}
           models={open.models}
-          current={data.provider === open.provider ? data.model : ''}
+          current={used?.provider === open.provider ? used : undefined}
           close={() => setOpen(undefined)}
-          save={(model) =>
-            save({ provider: open.provider, model }, `${titleOf(open.provider)} is on for teachers`)
-          }
+          save={(route) => save(route, `${titleOf(route.provider)} is on for teachers`)}
+        />
+      )}
+      {open?.kind === 'backup' && used && (
+        <ModelDialog
+          // Another provider comes first, because it rarely stops at the same time as the one in use.
+          providers={[...connected].sort(
+            (a, b) => Number(a === used.provider) - Number(b === used.provider),
+          )}
+          current={data.backup ?? undefined}
+          backupFor={used}
+          close={() => setOpen(undefined)}
+          save={(backup) => save({ backup }, 'Backup saved')}
         />
       )}
       {confirmation}

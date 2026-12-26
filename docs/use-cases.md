@@ -1100,7 +1100,7 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 ### ACC-07 Choose the AI provider for teachers
 
 **Who:** Administrator. **Where:** **School settings** → **AI**.
-**Example:** The administrator sees Claude, ChatGPT, Gemini and a custom provider. On a live server they add an API key, choose a model and teachers can use it at once. The demo contacts no outside service, so it shows sample text and the key buttons are off. They set a limit of 40 requests a day, turn AI off and turn the sample text on again.
+**Example:** The administrator sees Claude, ChatGPT, Gemini and a custom provider. On a live server they add an API key, choose a model and teachers can use it at once. The demo contacts no outside service, so it shows sample text and the key buttons are off. They read the instructions AI follows, switch **Draft lessons** off and on, set a limit of 40 requests a day, turn AI off and turn the sample text on again.
 **Checks:** a limit of 0 is refused, and while AI is off teachers are told that it is not set up.
 
 ### ACC-08 Put the school’s address on everything it prints

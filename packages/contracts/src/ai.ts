@@ -8,6 +8,18 @@ export const aiProviders = ['Claude', 'ChatGPT', 'Gemini', 'Custom', 'Sample'] a
 export type AiProvider = (typeof aiProviders)[number]
 export const aiFeatures = ['Quiz', 'Lesson', 'Class advice'] as const
 export type AiFeature = (typeof aiFeatures)[number]
+// Why a request failed. Adapters use the same words, and the request log keeps them.
+export const aiTroubles = [
+  'Key',
+  'Model',
+  'Busy',
+  'Crowded',
+  'Declined',
+  'Long',
+  'Unreadable',
+  'Down',
+] as const
+export type AiTrouble = (typeof aiTroubles)[number]
 
 const address = z
   .string()
@@ -32,12 +44,27 @@ export const aiSettingsCommand = z
   .strictObject({
     provider: z.enum(aiProviders).nullable(),
     model,
+    // Asked when the first provider does not answer.
+    backup: z
+      .strictObject({ provider: aiProviderCommand.shape.provider, model: model.min(1) })
+      .nullable(),
+    features: z.array(z.enum(aiFeatures)).max(aiFeatures.length),
+    guidance: z.string().trim().max(1000),
     dailyLimit: z.number().int().min(1).max(5000),
     version: z.number().int().nonnegative(),
   })
   .refine((c) => !c.provider || c.provider === 'Sample' || c.model, {
     message: 'Choose a model.',
   })
+  .refine((c) => !c.backup || c.backup.provider !== c.provider || c.backup.model !== c.model, {
+    message: 'Choose a backup that is different from the model in use.',
+  })
+// Asks one model for a real question before teachers get it.
+export const aiTryCommand = z.strictObject({
+  id,
+  provider: aiProviderCommand.shape.provider,
+  model: model.min(1, 'Choose a model.'),
+})
 
 export const quizLevels = ['Easy', 'Medium', 'Hard', 'Mixed'] as const
 export const aiQuizLimit = 20
@@ -65,6 +92,7 @@ export const aiAdviceCommand = z.strictObject({ id })
 export type AiConnectCommand = z.input<typeof aiConnectCommand>
 export type AiProviderCommand = z.input<typeof aiProviderCommand>
 export type AiSettingsCommand = z.input<typeof aiSettingsCommand>
+export type AiTryCommand = z.input<typeof aiTryCommand>
 export type AiQuizCommand = z.input<typeof aiQuizCommand>
 export type AiLessonCommand = z.input<typeof aiLessonCommand>
 export type AiAdviceCommand = z.input<typeof aiAdviceCommand>
@@ -73,26 +101,38 @@ export type AiModel = { id: string; name: string }
 export type AiSettings = {
   provider: AiProvider | null
   model: string
+  backup: { provider: Exclude<AiProvider, 'Sample'>; model: string } | null
+  features: AiFeature[]
+  guidance: string
   dailyLimit: number
   version: number
-  // The server has a place to keep keys, and may contact providers.
-  canConnect: boolean
-  live: boolean
+  demo: boolean
+  // Keys can be saved, and providers can be asked.
+  ready: boolean
+  // What each feature tells the model.
+  instructions: Record<AiFeature, string>
   // Each saved key shows only its last four characters.
   accounts: { provider: AiProvider; hint: string; address: string }[]
   used: { today: number; month: number; tokensIn: number; tokensOut: number }
   recent: {
     id: string
     name: string
-    feature: AiFeature
+    feature: AiFeature | 'Try-out'
     provider: string
     model: string
     status: string
+    trouble: AiTrouble | null
     created: string
   }[]
 }
 // What a teacher needs to know before asking.
-export type AiStatus = { ready: boolean; sample: boolean; provider: AiProvider | null }
+export type AiStatus = {
+  ready: boolean
+  sample: boolean
+  provider: AiProvider | null
+  features: AiFeature[]
+}
+export type AiTry = { question: QuizQuestion; seconds: number }
 export type AiQuiz = { questions: QuizQuestion[] }
 export type AiLesson = { body: string }
 export type AiAdvice = {

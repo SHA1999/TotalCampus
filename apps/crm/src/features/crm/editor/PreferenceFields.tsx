@@ -72,7 +72,7 @@ export function PreferenceFields({ model }: { model: EditorModel }) {
           <p className="full muted">
             {data.crm.staffOnly
               ? data.permissions.schoolAdmin
-                ? 'Accounts cannot be saved because the connector key on this server is not valid.'
+                ? 'Accounts cannot be saved right now. Contact the team that looks after your system.'
                 : 'Only a school administrator can add or replace the account.'
               : 'The demo sends nothing and keeps no account. A real school adds its own here.'}
           </p>

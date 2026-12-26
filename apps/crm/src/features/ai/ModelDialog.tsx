@@ -5,33 +5,42 @@ import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
 import { titleOf, type LiveProvider } from './providers'
+import { TryModel } from './TryModel'
 
-// Lists the models this key can use. A custom provider may not have a list, so its model can be typed.
+type Route = { provider: LiveProvider; model: string }
+
+// Chooses the model for teachers, or the backup when `backupFor` names the model already in use.
+// A custom provider may not have a list, so its model can be typed.
 export function ModelDialog({
-  provider,
+  providers,
   models: known,
   current,
+  backupFor,
   close,
   save,
 }: {
-  provider: LiveProvider
+  providers: LiveProvider[]
   models?: AiModel[]
-  current: string
+  current?: Route
+  backupFor?: Route
   close: () => void
-  save: (model: string) => Promise<void>
+  save: (route: Route) => Promise<void>
 }) {
   const { token } = useWorkspace()
+  const [provider, setProvider] = useState(current?.provider ?? providers[0])
   const [models, setModels] = useState(known)
   const [problem, setProblem] = useState('')
-  const [model, setModel] = useState(current || known?.[0]?.id || '')
+  const [model, setModel] = useState(current?.model || known?.[0]?.id || '')
+  const taken = backupFor?.provider === provider ? backupFor.model : ''
   useEffect(() => {
     if (known) return
     let open = true
     request<{ models: AiModel[] }>('ai/models', token, { provider })
       .then((x) => {
         if (!open) return
-        setModels(x.models)
-        setModel((old) => old || x.models[0]?.id || '')
+        const free = x.models.filter((m) => m.id !== taken)
+        setModels(free)
+        setModel((old) => old || free[0]?.id || '')
       })
       .catch((err: Error) => {
         if (!open) return
@@ -41,19 +50,35 @@ export function ModelDialog({
     return () => {
       open = false
     }
-  }, [known, provider, token])
+  }, [known, provider, taken, token])
   // The saved model stays in the list after the provider stops listing it.
   const options = (models ?? []).map((x) => ({ value: x.id, label: x.name }))
   if (options.length && model && !options.some((x) => x.value === model))
     options.unshift({ value: model, label: model })
   return (
     <ActionDialog
-      title={`Choose a ${titleOf(provider)} model`}
-      action="Turn on for teachers"
+      title={backupFor ? 'Choose a backup' : `Choose a ${titleOf(provider)} model`}
+      action={backupFor ? 'Save backup' : 'Turn on for teachers'}
       close={close}
       disabled={!models || !model.trim()}
-      submit={() => save(model.trim())}
+      submit={() => save({ provider, model: model.trim() })}
     >
+      {providers.length > 1 && (
+        <label className="full">
+          Provider
+          <Select
+            label="Provider"
+            value={provider}
+            onChange={(x) => {
+              setProvider(x as LiveProvider)
+              setModels(undefined)
+              setModel('')
+              setProblem('')
+            }}
+            options={providers.map((x) => ({ value: x, label: titleOf(x) }))}
+          />
+        </label>
+      )}
       {problem && (
         <div className="full" role="alert">
           {problem}
@@ -82,8 +107,11 @@ export function ModelDialog({
         </label>
       )}
       <p className="full finance-copy">
-        Larger models write better questions and cost more. A smaller one is enough to start with.
+        {backupFor
+          ? 'A model from another provider is the safest backup, because both rarely stop at the same time.'
+          : 'Larger models write better questions and cost more. A smaller one is enough to start with.'}
       </p>
+      {models && <TryModel key={provider + model} provider={provider} model={model.trim()} />}
     </ActionDialog>
   )
 }

@@ -1,18 +1,21 @@
 import {
   aiAdviceCommand,
   aiQuizCommand,
+  aiTryCommand,
   quizQuestion,
   type AiAdvice,
   type AiQuiz,
+  type AiTry,
   type QuizQuestion,
 } from '@campus/contracts'
 import { sql } from '@campus/database'
 import { randomInt } from 'node:crypto'
-import { denied, Problem } from '../base'
+import { denied, Problem, requireAccess } from '../base'
 import { workDetail } from '../classwork'
 import { classLesson, classRights } from '../teaching'
-import { askAi, classForAi, plainRules, source } from './ask'
-import type { Run } from './settings'
+import { askAi, classForAi, source } from './ask'
+import { instructions } from './instructions'
+import { keyFor, type Run } from './settings'
 import { sampleQuiz } from './sample'
 
 const text = (description: string) => ({ type: 'string', description })
@@ -34,14 +37,6 @@ const quizSchema = object({
     }),
   ),
 })
-const quizSystem = `You write multiple-choice quizzes for a school in India. A teacher checks every question before students see it.
-Each question has exactly 4 different options and exactly one right answer. Work out the answer before you give its position.
-The wrong options are mistakes that a student could really make, and are about as long as the right one.
-Do not use "all of the above", "none of the above" or options that name other options.
-A question must make sense on its own. Never refer to "the text" or "the lesson".
-Ask about different ideas, and test understanding as well as memory.
-${plainRules}`
-
 const levels = {
   Easy: 'Easy: recall and simple use of one idea.',
   Medium: 'Medium: use an idea in a familiar situation.',
@@ -101,7 +96,7 @@ export async function writeQuiz(run: Run, school: string, input: unknown): Promi
       return {
         name: 'quiz',
         schema: quizSchema,
-        system: quizSystem,
+        system: instructions.Quiz,
         prompt: [
           `Write ${c.count} questions for ${classForAi(at.grade)}, subject: ${subject.name}.`,
           levels[c.level],
@@ -120,6 +115,28 @@ export async function writeQuiz(run: Run, school: string, input: unknown): Promi
   )
 }
 
+// Lets an administrator read a real answer from one model before teachers get it.
+export async function tryAi(run: Run, school: string, input: unknown): Promise<AiTry> {
+  const c = aiTryCommand.parse(input)
+  await run((tx) => requireAccess(tx, 'schoolAdmin'))
+  const account = keyFor(school, c.provider)
+  const started = Date.now()
+  const { questions } = await askAi(
+    run,
+    school,
+    { id: c.id, feature: 'Try-out', route: { provider: c.provider, model: c.model, account } },
+    async () => ({
+      name: 'quiz',
+      schema: quizSchema,
+      system: instructions.Quiz,
+      prompt: `Write 1 question for ${classForAi(5)}, subject: Science.\n\n${levels.Medium}\n\nTopic from the teacher: The water cycle`,
+      sample: sampleQuiz(1, 'The water cycle', '', 0),
+    }),
+    (answer) => toQuestions(answer, 1),
+  )
+  return { question: questions[0], seconds: Math.round((Date.now() - started) / 1000) }
+}
+
 const adviceSchema = object({
   summary: text('How the class did, in at most two short sentences'),
   steps: list(
@@ -129,12 +146,6 @@ const adviceSchema = object({
     }),
   ),
 })
-const adviceSystem = `You help a teacher in India decide what to teach again after a quiz.
-You get each question with the number of students who chose each option. You do not know who the students are.
-Name the misunderstanding behind the wrong options that several students chose. Do not guess when the numbers are small: say that few students answered.
-Give at most 3 steps, the most useful first. Each step is something a teacher can do in 10 minutes with a blackboard.
-${plainRules}`
-
 // Only counts leave the school. No student's name, marks or answers are sent.
 export async function adviseClass(
   run: Run,
@@ -170,7 +181,7 @@ export async function adviseClass(
       return {
         name: 'class_advice',
         schema: adviceSchema,
-        system: adviceSystem,
+        system: instructions['Class advice'],
         prompt: `${classForAi(grade)}, subject: ${subject}. ${results.taken} students took the quiz "${title}". The average was ${results.average}%.\n\n${source(lines.join('\n\n'))}`,
         sample: {
           summary: `Sample advice. ${results.taken} of ${results.students} students took this quiz and the average was ${results.average}%.`,
