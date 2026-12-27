@@ -752,7 +752,7 @@ export default function learningUseCases(useCase) {
       await dialog.getByRole('radio', { name: 'Only some sections' }).check()
       await press('Publish course')
       await alert('Choose at least one section')
-      await dialog.getByRole('checkbox', { name: '7 LMS' }).click()
+      await dialog.getByRole('checkbox', { name: /7 LMS, \d{4}–\d{2}$/ }).click()
       await press('Publish course')
       await closed()
       await page.getByText('Course published').waitFor()

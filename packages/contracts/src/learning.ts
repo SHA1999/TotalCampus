@@ -497,8 +497,8 @@ export type OpenCourse = CourseCard & {
   outcomes: string[]
   coverId: string | null
   sectionIds: string[] | null
-  // This year's sections, to choose who the course is for.
-  sections: { id: string; grade: number; name: string }[]
+  // Sections of this year and later ones, to choose who the course is for.
+  sections: { id: string; year: number; grade: number; name: string }[]
   units: CourseUnit[]
 }
 export type CourseLearner = {

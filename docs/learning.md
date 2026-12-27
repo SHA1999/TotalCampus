@@ -82,7 +82,7 @@ The library holds what students can open at any time, outside a subject's lesson
 - A lesson with questions is finished only after each one is answered correctly. In a mandatory course the student must also go through at least 90% of an uploaded video or the slides, and the player does not skip ahead. A linked video may not report how far it got, so only its questions are enforced.
 - The place in a video or slides is reported by the student's browser, so it guides honest students and is not proof. The questions are checked on the server, which sends an answer only once the student has it right.
 - **Open lessons one after another** locks a lesson until the ones before it are finished. A locked lesson shows its title only.
-- A course limited to sections stays limited when those sections are deleted or the year ends. Choose the new sections under **Change who takes it**.
+- A course limited to sections stays limited when those sections are deleted or the year ends. Choose the new sections under **Change who takes it**. The list has the sections of this school year and later ones, with the year beside each name, because students admitted for next year are already in next year's sections.
 - A course ends with a certificate after every lesson is finished and the final test is passed. Without a test, the lessons are enough. The test can be repeated.
 
 ## Who can do what

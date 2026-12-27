@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, Plus, ShieldCheck, Sparkles, X } from 'lucide-react'
-import { className, classOptions, type CourseCommand, type OpenCourse } from '@campus/contracts'
+import { classOptions, type CourseCommand, type OpenCourse } from '@campus/contracts'
 import { Button, Checkbox, DatePicker, Select } from '@campus/ui'
 import { request, upload } from '@campus/api-client'
 import { day } from '@campus/workspace/lib/format'
@@ -8,7 +8,7 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
 import { makeCover } from '../library/makeCover'
 import { QuizBuilder, useQuestions } from '../work/QuizBuilder'
-import { classRange } from './labels'
+import { classRange, sectionLabel } from './labels'
 
 export const fields = (x: OpenCourse): CourseCommand => ({
   id: x.id,
@@ -332,7 +332,7 @@ export function PublishDialog({
                     )
                   }
                 />
-                {className(x.grade)} {x.name}
+                {sectionLabel(x)}
               </label>
             ))}
           </div>

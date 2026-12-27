@@ -1,15 +1,21 @@
 import { useState } from 'react'
 import { BookOpenText, CirclePlay, Presentation, ShieldCheck, Sparkles } from 'lucide-react'
 import {
+  className,
   classRange as rangeOf,
   type CourseCard,
   type LearnerCourseCard,
   type LessonKind,
+  type OpenCourse,
 } from '@campus/contracts'
-import { day, pretty } from '@campus/workspace/lib/format'
+import { academicLabel, day, pretty } from '@campus/workspace/lib/format'
 
 export const classRange = (x: Pick<CourseCard, 'firstGrade' | 'lastGrade'>) =>
   rangeOf(x.firstGrade, x.lastGrade)
+
+// Two years can have a section with the same class and name.
+export const sectionLabel = (x: OpenCourse['sections'][number]) =>
+  `${className(x.grade)} ${x.name}, ${academicLabel(x.year)}`
 
 export const lessonIcons: Record<LessonKind, typeof BookOpenText> = {
   Page: BookOpenText,

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import NextLink from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Megaphone } from 'lucide-react'
-import { className, type CourseCommand, type OpenCourse } from '@campus/contracts'
+import { type CourseCommand, type OpenCourse } from '@campus/contracts'
 import { Button, Tabs, useConfirmation, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { LoadingOverlay } from '@campus/workspace/layouts/Loading'
@@ -14,7 +14,7 @@ import { LessonsTab } from '../classes/LessonsTab'
 import { link, Pending } from '../shared/Frame'
 import { Questions } from '../shared/Questions'
 import { count } from '../shared/time'
-import { classRange, CourseCover, dueLabel, duration, KindTag } from './labels'
+import { classRange, CourseCover, dueLabel, duration, KindTag, sectionLabel } from './labels'
 import { Learners } from './Learners'
 
 const loading = () => <LoadingOverlay />
@@ -96,8 +96,8 @@ export function CourseView({ id }: { id: string }) {
       ? classRange(data)
       : data.sections
           .filter((x) => data.sectionIds!.includes(x.id))
-          .map((x) => `${className(x.grade)} ${x.name}`)
-          .join(', ') || 'No section'
+          .map(sectionLabel)
+          .join('; ') || 'No section'
   return (
     <>
       <div className="lms-banner">

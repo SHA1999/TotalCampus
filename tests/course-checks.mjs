@@ -287,6 +287,59 @@ export async function courseTests({
       }
     })
 
+    await t.test('A course can be for a section of next year', async () => {
+      for (const s of schools) {
+        const { year, grade, name } = s.section
+        // Next year's section has the same class and name as the one of this year.
+        const next = { id: randomUUID(), year: year + 1, grade, name, capacity: 5 }
+        const past = { ...next, id: randomUUID(), year: year - 1 }
+        for (const x of [next, past]) await ok(call('erp/sections', s.token, x))
+        const path = 'learning/courses/' + ids.course
+        const course = await ok(call(path, s.teacher))
+        const listed = course.sections.filter((x) => x.grade === grade && x.name === name)
+        assert.deepEqual(
+          listed.map((x) => [x.id, x.year]),
+          [
+            [s.section.id, year],
+            [next.id, year + 1],
+          ],
+        )
+        assert.ok(!course.sections.some((x) => x.id === past.id))
+        const save = (sectionIds, version) =>
+          call('learning/courses', s.teacher, { ...s.training, due: null, sectionIds, version })
+        await ok(save([next.id], course.version))
+        const saved = await ok(call(path, s.teacher))
+        assert.deepEqual(saved.sectionIds, [next.id])
+
+        // `other` never opened the course, so only the class and section decide.
+        const takes = async () => {
+          const { rows } = await owner.query('SELECT campus.takes_course($1,$2,$3) AS ok', [
+            s.other.studentId,
+            grade,
+            ids.course,
+          ])
+          return rows[0].ok
+        }
+        await owner.query('BEGIN')
+        try {
+          await owner.query("SELECT set_config('tc.school_id',$1,true)", [s.school])
+          assert.equal(await takes(), false)
+          // The same student, admitted to next year's section. Undone below.
+          await owner.query('SET LOCAL session_replication_role=replica')
+          const moved = await owner.query(
+            `WITH e AS (UPDATE campus.annual_enrolments SET year=$3 WHERE school_id=$1 AND student_id=$2 AND active RETURNING id)
+            UPDATE campus.placements p SET section_id=$4 FROM e WHERE p.school_id=$1 AND p.enrolment_id=e.id`,
+            [s.school, s.other.studentId, year + 1, next.id],
+          )
+          assert.equal(moved.rowCount, 1)
+          assert.equal(await takes(), true)
+        } finally {
+          await owner.query('ROLLBACK')
+        }
+        await ok(save([s.section.id], saved.version))
+      }
+    })
+
     await t.test('Direct queries keep course records private', async () => {
       const as = (user, statement) =>
         scoped(db, { school: 'maple', user }, (tx) => tx.execute(sql.raw(statement)))
