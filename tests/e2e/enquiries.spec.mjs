@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { nameParents } from './data.mjs'
 
 const ravi = {
   guardian: 'Ravi Nandan',
@@ -239,7 +240,7 @@ export default function enquiryUseCases(useCase) {
 
       const form = page.getByRole('form', { name: 'Admission form' })
       await form.getByLabel('Date of birth', { exact: true }).fill(`14/09/${year - 10}`)
-      await form.getByLabel('Relationship').first().fill('Father')
+      await nameParents(parent, form, { mother: 'Usha Nandan', father: ravi.guardian })
       await form.getByLabel('Home address').fill('8 Lake Road, Pune')
       const files = form.locator('input[type=file]')
       for (let n = 0; n < (await files.count()); n++) {
@@ -250,7 +251,7 @@ export default function enquiryUseCases(useCase) {
         })
         await page.getByText('Uploaded', { exact: true }).nth(n).waitFor()
       }
-      await form.getByRole('checkbox').check()
+      await form.getByRole('checkbox', { name: /^I confirm/ }).check()
       await parent.press('Send to the school')
       await page
         .getByText(/Checking|With the school/)

@@ -41,12 +41,13 @@ async function readRecord(tx: Tx, id: string): Promise<StudentRecord> {
       (SELECT login FROM campus.portal_logins p WHERE p.student_id=s.id) AS login,
       (SELECT o.lead_id FROM campus.onboardings o WHERE o.student_id=s.id AND campus.onboarding_staff() ORDER BY o.created DESC LIMIT 1) AS "admissionCase",
       campus.admission_label(x.admission_no,s.own_admission_no) AS "admissionNo",s.own_admission_no AS "ownAdmissionNo",
-      d.gender,d.blood_group AS "bloodGroup",d.address,d.category,d.medical_notes AS "medicalNotes"
+      d.gender,d.blood_group AS "bloodGroup",d.address,d.category,d.medical_notes AS "medicalNotes",n.mother,n.father
       FROM campus.students s JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)
-      CROSS JOIN LATERAL campus.student_record_details(s.id) d WHERE s.id=${id}`)
+      CROSS JOIN LATERAL campus.student_record_details(s.id) d
+      LEFT JOIN LATERAL campus.student_parents(s.id) n ON true WHERE s.id=${id}`)
   ).rows
   if (!row) throw missing()
-  const { gender, bloodGroup, address, category, medicalNotes, ...student } = row
+  const { gender, bloodGroup, address, category, medicalNotes, mother, father, ...student } = row
   const details = { gender, bloodGroup, address, category, medicalNotes }
   const { rows: guardians } =
     await tx.execute(sql`SELECT g.id,g.name,g.phone,g.email,g.version,l.relationship,l.status,l.version AS "linkVersion",
@@ -58,6 +59,7 @@ async function readRecord(tx: Tx, id: string): Promise<StudentRecord> {
   return {
     ...student,
     details,
+    parents: { mother, father },
     signIn: signIns.find((s) => s.studentId === id) ?? null,
     guardians: guardians.map((g) => ({
       ...g,
@@ -138,9 +140,11 @@ async function applyRecordCommand(tx: Tx, id: string, c: StudentRecordCommand) {
         await checkOwnNumber(tx, own, id)
       }
       const d = c.details
+      const p = c.parents
       const updated =
         await tx.execute(sql`UPDATE campus.students SET name=${c.name},birth_date=${c.birthDate || null}::date,
           ${d ? sql`gender=${d.gender},blood_group=${d.bloodGroup},address=${d.address},category=${d.category},medical_notes=${d.medicalNotes},` : sql``}
+          ${p ? sql`mother_name=${p.mother},father_name=${p.father},` : sql``}
           ${own === undefined ? sql`` : sql`own_admission_no=${own},`}version=version+1
         WHERE id=${id} AND version=${c.version} RETURNING version`)
       if (!updated.rowCount) throw conflict()

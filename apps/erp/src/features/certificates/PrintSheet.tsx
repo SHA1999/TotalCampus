@@ -5,6 +5,7 @@ import { Letterhead } from '@campus/workspace/features/forms/Letterhead'
 import { usePrint } from '@campus/workspace/features/forms/usePrint'
 import { pretty } from '@campus/workspace/lib/format'
 import { IdCard } from './IdCard'
+import { familyLine } from './familyLine'
 
 const long = (date: string) =>
   new Date(date).toLocaleDateString('en-GB', {
@@ -14,17 +15,22 @@ const long = (date: string) =>
     timeZone: 'Asia/Kolkata',
   })
 
+const parentLine = (name: string | null) =>
+  name === '' ? 'Not available' : (name ?? 'Not recorded')
+
 function CertificateText({ c }: { c: Certificate }) {
   const d = c.details
   const klass = d.grade ? classTitle(d.grade) + (d.section ? ', section ' + d.section : '') : ''
-  const guardians = d.guardians.length ? d.guardians.join(', ') : 'not recorded'
+  // Certificates issued earlier keep the names they were issued with.
+  const earlier = d.guardians?.length ? d.guardians.join(', ') : 'not recorded'
+  const family = d.names ? familyLine(d.names, d.gender) : 'child of ' + earlier
   if (c.kind === 'Bonafide')
     return (
       <>
         <h2>Bonafide certificate</h2>
         <p>
           This is to certify that <strong>{d.student}</strong>, admission number {d.admissionNo},
-          child of {guardians}, is a bonafide student of this school
+          {family && ` ${family},`} is a bonafide student of this school
           {klass && <>, studying in {klass}</>}
           {d.year && <> in the academic year {d.year}</>}.
           {d.birthDate && <> The date of birth in our records is {long(d.birthDate)}.</>}
@@ -40,8 +46,35 @@ function CertificateText({ c }: { c: Certificate }) {
         <dd>{d.student}</dd>
         <dt>Admission number</dt>
         <dd>{d.admissionNo}</dd>
-        <dt>Parent or guardian</dt>
-        <dd>{guardians}</dd>
+        {d.names ? (
+          <>
+            {d.names.father !== undefined && (
+              <>
+                <dt>Father’s name</dt>
+                <dd>{parentLine(d.names.father)}</dd>
+              </>
+            )}
+            {d.names.mother !== undefined && (
+              <>
+                <dt>Mother’s name</dt>
+                <dd>{parentLine(d.names.mother)}</dd>
+              </>
+            )}
+            {d.names.guardian && (
+              <>
+                <dt>Guardian</dt>
+                <dd>
+                  {d.names.guardian.name} ({d.names.guardian.relationship})
+                </dd>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <dt>Parent or guardian</dt>
+            <dd>{earlier}</dd>
+          </>
+        )}
         <dt>Date of birth</dt>
         <dd>{d.birthDate ? long(d.birthDate) : 'Not recorded'}</dd>
         <dt>Date of admission</dt>

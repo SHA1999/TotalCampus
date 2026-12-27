@@ -56,7 +56,7 @@ export async function closeLead(tx: Tx, lead: string, reason: string) {
 
 type Details = Pick<Edit, 'student' | 'guardian' | 'phone' | 'grade'> & { email: string }
 type Person = Record<string, unknown>
-type Form = { student?: Person; guardians?: Person[] }
+type Form = { student?: Person; guardians?: Person[]; parents?: Person }
 
 // A correction to the lead reaches its admission case. Contact details do so until the case ends.
 // The names and the class do so until the family sends the form, which then holds the answer.
@@ -85,6 +85,10 @@ export async function correctCase(tx: Tx, lead: string, old: Details, now: Detai
   const follow = (value: unknown): Form => {
     const f = { ...((value ?? {}) as Form) }
     if (f.student && f.student.name === old.student) f.student = { ...f.student, name: now.student }
+    if (f.parents)
+      f.parents = Object.fromEntries(
+        Object.entries(f.parents).map(([k, v]) => [k, v === old.guardian ? now.guardian : v]),
+      )
     f.guardians = f.guardians?.map((g) => ({
       ...g,
       ...(g.name === old.guardian && { name: now.guardian }),

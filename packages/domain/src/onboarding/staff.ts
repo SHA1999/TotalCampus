@@ -61,6 +61,7 @@ import {
   answerMatch,
   caseMatches,
   chooseParent,
+  nameParents,
   parentsByPhone,
   questions,
   refreshMatches,
@@ -425,6 +426,10 @@ export async function admitWalkIn(tx: Tx, input: unknown) {
       if (w.year)
         await tx.execute(sql`UPDATE campus.enquiries
           SET profile=profile||jsonb_build_object('academicYear',${String(w.year)}::text) WHERE id=${lead}`)
+      if (w.relationship)
+        await tx.execute(sql`UPDATE campus.enquiries
+          SET profile=profile||jsonb_build_object('relationship',${w.relationship}::text) WHERE id=${lead}`)
+      if (w.parents) await nameParents(tx, lead, w.parents)
       if (twin.closed) await bringBack(tx, lead)
       else {
         await createCase(tx, lead, 'Desk')
@@ -454,9 +459,14 @@ export async function admitWalkIn(tx: Tx, input: unknown) {
     branchId: branch,
     note: 'Came to the admissions desk.',
     ...(w.email ? { email: w.email } : {}),
-    ...(w.year ? { profile: { ...noDetails, academicYear: String(w.year) } } : {}),
+    profile: {
+      ...noDetails,
+      relationship: w.relationship,
+      academicYear: w.year ? String(w.year) : '',
+    },
   })
   if (w.knownParent) await chooseParent(tx, w.id, w.knownParent)
+  if (w.parents) await nameParents(tx, w.id, w.parents)
   await createCase(tx, w.id, 'Desk')
   if (w.section) await chooseSection(tx, w.id, w.section)
   await winLead(tx, w.id)

@@ -47,7 +47,10 @@ Open **ERP → Certificates** as Admin or ERP Admin. On the **Students** tab cho
 
 - **Bonafide** is for a current student. Add a purpose such as a bank account.
 - **Transfer certificate** is for a student who has left and owes no fees. The dialog shows the outstanding amount and the server refuses while any remains. A student holds one valid transfer certificate at a time.
-- Each kind is numbered separately per school, for example `BC/2026/0004` and `TC/2026/0001`. The certificate stores the name, class, section, birth date, guardians, admission date and leaving details as they were when it was issued. Later record changes do not alter it.
+- Each kind is numbered separately per school, for example `BC/2026/0004` and `TC/2026/0001`. The certificate stores the name, class, section, birth date, parents' names, admission date and leaving details as they were when it was issued. Later record changes do not alter it.
+- **Names of the family** come from the **Mother's name** and **Father's name** on the student record. A name nobody recorded is taken from the one guardian whom the office verified as that parent. Unverified guardians are never printed. A bonafide certificate says "daughter of Ravi Rao and Anita Rao". A transfer certificate has a line for each parent. Another verified guardian is named ("under the guardianship of") only when neither parent is on record. The dialog shows the words before the certificate is issued and says which name is missing.
+- **School profile → Parents named on certificates** prints both parents, or only one. When the chosen name is not on record, the other parent is printed.
+- Certificates issued before migration `096_parent_names.sql` print the guardians they were issued with.
 - **Issued** lists every certificate. **Print** opens the printable page. **Cancel** needs a reason, keeps the number used and marks it cancelled. A new transfer certificate can then be issued.
 
 ## Print ID cards
@@ -56,7 +59,7 @@ The **ID cards** tab picks a class section and previews the cards. **Print** lay
 
 ## Import students and staff from CSV
 
-- **CRM → Applications → Import students** expects `student, birthDate, grade, guardian, relationship, phone, email`. Optional columns: `previousSchool`, `address`. Dates may be `2016-02-14`, `14/02/2016` or `14-02-2016`. `grade` may be `5`, `Class 5`, `Playgroup`, `Nursery`, `LKG` or `UKG`. Phones may carry `+91` or spaces.
+- **CRM → Applications → Import students** expects `student, birthDate, grade, motherName, fatherName, guardian, relationship, phone, email`. `guardian` is the person the school contacts. `motherName` and `fatherName` may be left out: a guardian whose relationship is Mother or Father gives that name. Write `NA` for a parent whose name is not available. Optional columns: `previousSchool`, `address`. Dates may be `2016-02-14`, `14/02/2016` or `14-02-2016`. `grade` may be `5`, `Class 5`, `Playgroup`, `Nursery`, `LKG` or `UKG`. Phones may carry `+91` or spaces.
 - An ERP Admin can add `admissionNo, section, roll, gender, bloodGroup, address, category, medicalNotes`, in any order and with any cell empty. The section must already exist in that class for the current academic year. An empty `roll` takes the next free number. `admissionNo` keeps the number the student already has, unless **School profile** turns this off.
 - **HRMS → Staff → Import staff** expects `code, name, designation, department, joined`. It needs HR Manager.
 - Choosing a file checks every row and lists the line numbers and what to fix. Nothing is saved while any row has an error. Up to 500 rows per file.

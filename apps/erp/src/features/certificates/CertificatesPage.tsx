@@ -17,6 +17,7 @@ import { useSettled } from '@campus/workspace/lib/useQuery'
 import { money, pretty, schoolYear } from '@campus/workspace/lib/format'
 import { ActionDialog, useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { IdCard, classOf } from './IdCard'
+import { familyLine } from './familyLine'
 import './certificates.css'
 
 const PrintSheet = dynamic(() => import('./PrintSheet').then((m) => m.PrintSheet), {
@@ -413,6 +414,9 @@ function IssueDialog({
   done: () => void
 }) {
   const { token } = useWorkspace()
+  const { names } = student
+  const line = familyLine(names, student.gender ?? '')
+  const missing = (['father', 'mother'] as const).filter((side) => names[side] === null)
   return (
     <ActionDialog
       title={kind === 'Transfer' ? 'Issue transfer certificate' : 'Issue bonafide certificate'}
@@ -433,6 +437,15 @@ function IssueDialog({
         {student.name}, {student.admissionNo}, {classOf(student)}. The certificate keeps these
         details as they are today and gets the next number.
       </p>
+      {line && <p className="full finance-copy">It will say “{line}”.</p>}
+      {missing.length > 0 && (
+        <p className="full certificates-warning" role="note">
+          The {missing.map((side) => side + '’s').join(' and ')}{' '}
+          {missing.length > 1 ? 'names are' : 'name is'} not on record. To print{' '}
+          {missing.length > 1 ? 'them' : 'it'}, open this student under Students, choose Edit
+          student details, and issue the certificate after that.
+        </p>
+      )}
       <label className="full">
         {kind === 'Transfer' ? 'School the student is joining (optional)' : 'Purpose (optional)'}
         <input

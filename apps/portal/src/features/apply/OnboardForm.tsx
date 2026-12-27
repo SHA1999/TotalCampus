@@ -3,10 +3,18 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, CircleAlert, FileText, Plus, Upload } from 'lucide-react'
 import { admissionTypes, type FamilyApplication, type FamilyCase } from '@campus/contracts'
 import { Button, Checkbox, DatePicker, Form, Select } from '@campus/ui'
+import {
+  contactKind,
+  contactKinds,
+  ParentFields,
+  useParents,
+  type ContactKind,
+} from '@campus/workspace/features/families/ParentFields'
 import { DocumentBadge } from '@campus/workspace/features/documents/DocumentBadge'
 import { day } from '@campus/workspace/lib/format'
 
 type Draft = Partial<FamilyApplication> & Record<string, unknown>
+const blank = { name: '', relationship: '', phone: '', email: '', occupation: '' }
 const merge = (c: FamilyCase): FamilyApplication => {
   const d = { ...c.prefill, ...c.draft } as Draft
   const g = (d.guardians ?? []) as FamilyApplication['guardians']
@@ -18,9 +26,8 @@ const merge = (c: FamilyCase): FamilyApplication => {
       identityNumber: '',
       ...(d.student ?? {}),
     },
-    guardians: g.length
-      ? g
-      : [{ name: '', relationship: '', phone: '', email: '', occupation: '' }],
+    parents: (d.parents ?? {}) as FamilyApplication['parents'],
+    guardians: g.length ? g : [blank],
     address: d.address ?? '',
     previousSchool: { name: '', lastGrade: '', board: '', ...(d.previousSchool ?? {}) },
     admissionType: d.admissionType ?? 'New',
@@ -33,7 +40,6 @@ const received = (r: Requirement) =>
   !!r.document && ['Submitted', 'Verified'].includes(r.document.status)
 const refused = (r: Requirement) =>
   !!r.document && ['Correction requested', 'Rejected'].includes(r.document.status)
-const blank = { name: '', relationship: '', phone: '', email: '', occupation: '' }
 
 // Scrolls to a part of the form and moves the keyboard there too.
 function goTo(step: string) {
@@ -70,6 +76,13 @@ export function OnboardForm({
   const [second, setSecond] = useState<'none' | 'saved' | 'new'>(
     v.guardians.length > 1 ? 'saved' : 'none',
   )
+  const parents = useParents(v.parents, v.guardians[0])
+  const [secondKind, setSecondKind] = useState<ContactKind | ''>(
+    contactKind(v.guardians[1]?.relationship ?? ''),
+  )
+  // Anyone but the main contact, unless that is a guardian: a child can have two.
+  const secondKinds = parents.kinds.filter((k) => k === 'Guardian' || k !== parents.contact)
+  const other = secondKind && secondKinds.includes(secondKind) ? secondKind : ''
   const [consent, setConsent] = useState(false)
   const [complete, setComplete] = useState<Record<string, boolean>>({})
   const [current, setCurrent] = useState('student')
@@ -80,7 +93,11 @@ export function OnboardForm({
   const missing = required.filter((r) => !received(r))
   const steps = [
     { id: 'student', name: 'Student', done: complete.student },
-    { id: 'guardian', name: 'Guardian', done: complete.guardian },
+    {
+      id: 'guardian',
+      name: 'Parents',
+      done: complete.guardian && !!parents.contact && (second === 'none' || !!other),
+    },
     { id: 'address', name: 'Address', done: complete.address },
     ...(c.requirements.length
       ? [
@@ -112,7 +129,7 @@ export function OnboardForm({
   // Fields that are disabled while something is sent always count as valid, so wait for them.
   useEffect(() => {
     if (!busy) review()
-  }, [busy, c, second, review])
+  }, [busy, c, second, parents.names, parents.contact, other, review])
   useEffect(() => {
     const seen = new IntersectionObserver(
       (entries) => {
@@ -128,14 +145,24 @@ export function OnboardForm({
   const read = (): FamilyApplication => {
     const f = new FormData(formRef.current!)
     const t = (name: string) => String(f.get(name) ?? '').trim()
-    const guardian = (i: number) => ({
-      name: t(`g${i}-name`),
-      relationship: t(`g${i}-relationship`),
+    const contact = (i: number, who: { name: string; relationship: string }) => ({
+      ...who,
       phone: t(`g${i}-phone`),
       email: t(`g${i}-email`),
       occupation: t(`g${i}-occupation`),
     })
-    const other = guardian(1)
+    const guardians = [contact(0, parents.personOf(parents.contact))]
+    if (second !== 'none')
+      guardians.push(
+        contact(
+          1,
+          other === 'Guardian'
+            ? { name: t('g1-guardianName'), relationship: t('g1-relationship') }
+            : other
+              ? parents.personOf(other)
+              : { name: '', relationship: '' },
+        ),
+      )
     return {
       student: {
         name: t('name'),
@@ -143,7 +170,9 @@ export function OnboardForm({
         gender: t('gender') as FamilyApplication['student']['gender'],
         identityNumber: t('identityNumber').toUpperCase(),
       },
-      guardians: Object.values(other).some(Boolean) ? [guardian(0), other] : [guardian(0)],
+      // A name nobody has entered yet stays null, so a saved draft asks for it again.
+      parents: parents.values as FamilyApplication['parents'],
+      guardians,
       address: t('address').replace(/\s*\n\s*/g, ', '),
       previousSchool: { name: t('ps-name'), lastGrade: t('ps-grade'), board: t('ps-board') },
       admissionType: t('admissionType') as FamilyApplication['admissionType'],
@@ -183,35 +212,13 @@ export function OnboardForm({
     })
   }
 
-  const guardianFields = (i: number, g: FamilyApplication['guardians'][number]) => (
-    <div className="grid">
-      <label>
-        Name
-        <input
-          name={`g${i}-name`}
-          required={!i}
-          minLength={2}
-          maxLength={80}
-          autoComplete={i ? 'off' : 'name'}
-          autoFocus={i === 1 && second === 'new'}
-          defaultValue={g.name}
-        />
-      </label>
-      <label>
-        Relationship
-        <input
-          name={`g${i}-relationship`}
-          required={!i}
-          maxLength={40}
-          placeholder="Mother, father or guardian"
-          defaultValue={g.relationship}
-        />
-      </label>
+  const contactFields = (i: number, g: FamilyApplication['guardians'][number]) => (
+    <>
       <label>
         Mobile
         <input
           name={`g${i}-phone`}
-          required={!i}
+          required
           inputMode="tel"
           pattern="[6-9]\d{9}"
           data-pattern-message="Enter a 10 digit mobile number."
@@ -233,8 +240,9 @@ export function OnboardForm({
         Occupation (optional)
         <input name={`g${i}-occupation`} maxLength={80} defaultValue={g.occupation} />
       </label>
-    </div>
+    </>
   )
+  const saved = (second === 'saved' && v.guardians[1]) || blank
   const heading = (id: string, title: string, hint: string) => (
     <header>
       <span className="onboard-number" aria-hidden="true">
@@ -285,12 +293,6 @@ export function OnboardForm({
         onSubmit={(event) => {
           event.preventDefault()
           void run(async () => {
-            // A second guardian is optional, but half of one is a mistake to point out.
-            const other = read().guardians[1]
-            if (other && !(other.name && other.relationship && other.phone))
-              throw Error(
-                'Add the name, relationship and mobile number of the second guardian, or remove them.',
-              )
             await save()
             const fresh = await call<FamilyCase>('case')
             await call('submit', { consent: true, version: fresh.version })
@@ -359,28 +361,92 @@ export function OnboardForm({
           </section>
 
           <section id="step-guardian" className="panel">
-            {heading('guardian', 'Guardian', 'The school calls and writes to this person.')}
-            {guardianFields(0, v.guardians[0] ?? blank)}
+            {heading(
+              'guardian',
+              'Parents',
+              'Write both names as they are on the birth certificate. Certificates print them.',
+            )}
+            <div className="grid">
+              <ParentFields parents={parents} />
+              {contactFields(0, v.guardians[0] ?? blank)}
+            </div>
             {second === 'none' ? (
               <div className="onboard-more">
-                <Button type="button" variant="secondary" onClick={() => setSecond('new')}>
-                  <Plus size={16} /> Add a second guardian
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setSecond('new')
+                    // Most often it is the other parent.
+                    setSecondKind(
+                      contactKinds.find(
+                        (k) => k !== parents.contact && parents.kinds.includes(k),
+                      ) ?? '',
+                    )
+                  }}
+                >
+                  <Plus size={16} /> Add a second contact
                 </Button>
+                <small>Only for someone who wants their own messages and sign-in.</small>
               </div>
             ) : (
               <>
                 <div className="onboard-subheading">
-                  <h3>Second guardian</h3>
+                  <h3>Second contact</h3>
                   <button
                     type="button"
                     className="text-action"
-                    aria-label="Remove the second guardian"
+                    aria-label="Remove the second contact"
                     onClick={() => setSecond('none')}
                   >
                     Remove
                   </button>
                 </div>
-                {guardianFields(1, (second === 'saved' && v.guardians[1]) || blank)}
+                <div className="grid">
+                  <label>
+                    Who is it?
+                    <Select
+                      key={secondKinds.join()}
+                      required
+                      name="contact2"
+                      label="Second contact"
+                      placeholder="Mother, father or guardian"
+                      value={other}
+                      onChange={(kind) => kind && setSecondKind(kind as ContactKind)}
+                      options={secondKinds}
+                    />
+                  </label>
+                  {other === 'Guardian' && (
+                    <>
+                      <label>
+                        Guardian’s name
+                        <input
+                          name="g1-guardianName"
+                          required
+                          minLength={2}
+                          maxLength={80}
+                          autoComplete="off"
+                          defaultValue={
+                            contactKind(saved.relationship) === 'Guardian' ? saved.name : ''
+                          }
+                        />
+                      </label>
+                      <label>
+                        Relationship to the child
+                        <input
+                          name="g1-relationship"
+                          required
+                          maxLength={40}
+                          placeholder="Grandfather, aunt or legal guardian"
+                          defaultValue={
+                            contactKind(saved.relationship) === 'Guardian' ? saved.relationship : ''
+                          }
+                        />
+                      </label>
+                    </>
+                  )}
+                  {contactFields(1, saved)}
+                </div>
               </>
             )}
           </section>

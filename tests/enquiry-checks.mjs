@@ -361,6 +361,7 @@ export async function enquiryTests({
               gender: 'Female',
               identityNumber: 'ID7711223344',
             },
+            parents: { mother: '', father: guardian.name },
             guardians: [guardian],
             address: '8 Lake Road, Pune',
             previousSchool: { name: 'Little Oaks', lastGrade: 'Class 4', board: 'CBSE' },

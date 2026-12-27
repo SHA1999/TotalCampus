@@ -277,8 +277,57 @@ export async function admissionTests({ t, call, read, a, b, db, scoped, sql }) {
       kind: 'Bonafide',
       purpose: 'Bank account',
     }
+    // An official paper names only people whom the office verified, and only a parent as a parent.
+    const record = () => ok(call('erp/students/' + me.id, a))
+    const change = (body) => call('erp/students/' + me.id, a, { requestId: randomUUID(), ...body })
+    const namesNow = async () => (await certs()).students.find((s) => s.id === me.id).names
+    const link = async (relationship, status) => {
+      const [g] = (await record()).guardians
+      const { id: guardianId, linkVersion } = g
+      return change({ action: 'relationship', guardianId, relationship, status, linkVersion })
+    }
+    const name = async (mother, father) => {
+      const { name, birthDate, version } = await record()
+      const parents = { mother, father }
+      return change({ action: 'student', name, birthDate, parents, version })
+    }
+    const wasLinked = (await record()).guardians[0]
+    await ok(link('Grandmother', 'Pending'))
+    assert.deepEqual(await namesNow(), { mother: null, father: null, guardian: null })
+    await ok(link('Grandmother', 'Verified'))
+    const grandmother = { name: wasLinked.name, relationship: 'Grandmother' }
+    assert.deepEqual(await namesNow(), { mother: null, father: null, guardian: grandmother })
+    await ok(link('Mother', 'Pending'))
+    await ok(link('Mother', 'Verified'))
+    assert.deepEqual(await namesNow(), { mother: wasLinked.name, father: null, guardian: null })
+    await fails(400, name('L', null))
+    await ok(name('', ''))
+    assert.deepEqual(await namesNow(), { mother: '', father: '', guardian: null })
+    await ok(name('Leela R Menon', 'Hari Menon'))
+    assert.deepEqual((await record()).parents, { mother: 'Leela R Menon', father: 'Hari Menon' })
+    // The school may name one parent, and then the other is left out.
+    const profile = await ok(call('school/profile', a))
+    const print = async (certificateParents) =>
+      ok(
+        call('school/profile', a, {
+          ...profile,
+          certificateParents,
+          version: (await ok(call('school/profile', a))).version,
+        }),
+      )
+    await print('Father')
+    assert.deepEqual(await namesNow(), { father: 'Hari Menon', guardian: null })
+    await print('Both')
     await ok(call('erp/certificates', a, bonafide))
     await ok(call('erp/certificates', a, bonafide))
+    // It keeps the names it was issued with.
+    await ok(name('Leela Menon', 'Hari Menon'))
+    const [paper] = (await certs()).certificates.filter((c) => c.id === bonafide.id)
+    assert.deepEqual(paper.details.names, {
+      mother: 'Leela R Menon',
+      father: 'Hari Menon',
+      guardian: null,
+    })
     await fails(
       409,
       call('erp/certificates', a, { ...bonafide, purpose: 'Passport' }),
@@ -386,7 +435,8 @@ export async function admissionTests({ t, call, read, a, b, db, scoped, sql }) {
       call('imports', a, { kind: 'students', rows, commit: true, requestId }),
       /Fix the rows/,
     )
-    const fixed = [good, { ...good, student: 'Bela Pillai', birthDate: '2017-03-01' }]
+    const bela = { ...good, student: 'Bela Pillai', birthDate: '2017-03-01' }
+    const fixed = [good, { ...bela, motherName: 'Latha Pillai', fatherName: 'NA' }]
     const done = await ok(
       call('imports', a, { kind: 'students', rows: fixed, commit: true, requestId }),
     )
@@ -397,6 +447,14 @@ export async function admissionTests({ t, call, read, a, b, db, scoped, sql }) {
       2,
     )
     const names = (await read(a)).students.map((s) => s.student)
+    // The guardian of the list is the father, unless the list names the parents itself.
+    for (const [student, parents] of [
+      ['Asha Pillai', { mother: null, father: 'Mohan Pillai' }],
+      ['Bela Pillai', { mother: 'Latha Pillai', father: '' }],
+    ]) {
+      const { studentId } = (await read(a)).students.find((s) => s.student === student)
+      assert.deepEqual((await ok(call('erp/students/' + studentId, a))).parents, parents)
+    }
     assert.equal(names.filter((n) => n === 'Asha Pillai').length, 1)
     assert.equal(
       (await read(b)).students.some((s) => s.student === 'Asha Pillai'),

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { CertificateNames } from './parents'
 import type { PublicBranch } from './branches'
 import { classNumbers, gradeNumber } from './classes'
 import { contactEmail } from './crm'
@@ -225,7 +226,17 @@ export type ImportResult = {
   saved: number
 }
 export const importColumns = {
-  students: ['student', 'birthDate', 'grade', 'guardian', 'relationship', 'phone', 'email'],
+  students: [
+    'student',
+    'birthDate',
+    'grade',
+    'motherName',
+    'fatherName',
+    'guardian',
+    'relationship',
+    'phone',
+    'email',
+  ],
   // Only the school office can fill these, and every one may be left out.
   office: [
     'admissionNo',
@@ -267,7 +278,10 @@ export type CertificateDetails = {
   grade: number | null
   section: string | null
   year: number | null
-  guardians: string[]
+  // Certificates issued before parents had names of their own list every guardian.
+  guardians?: string[]
+  gender?: string
+  names?: CertificateNames
   admitted: string
   leftOn?: string
   reason?: string
@@ -296,8 +310,10 @@ export type CertificateStudent = {
   roll: number | null
   guardianPhone: string
   birthDate: string
+  gender: string | null
   leftOn: string | null
   dues: number
+  names: CertificateNames
 }
 export type CertificateDesk = {
   today: string

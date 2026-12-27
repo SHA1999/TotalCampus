@@ -39,6 +39,7 @@ export async function workspace(tx: Tx): Promise<Workspace> {
     ownAdmissionNumbers,
     sharedClassTeachers,
     parentsHelpTo,
+    certificateParents: _parents,
     ...letterhead
   } = await schoolProfile(tx)
   return {

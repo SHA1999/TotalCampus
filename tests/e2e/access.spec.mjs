@@ -1,4 +1,4 @@
-import { portrait } from './data.mjs'
+import { nameParents, portrait } from './data.mjs'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { origin, password } from './harness.mjs'
@@ -418,7 +418,7 @@ export default function accessUseCases(useCase) {
     await press('Admit a walk-in')
     await dialog.getByLabel('Student name').fill('Ila Banerjee')
     await choose(dialog, 'Class', 'Class 11')
-    await dialog.getByLabel('Parent or guardian').fill('Joy Banerjee')
+    await nameParents(tab, dialog, { father: 'Joy Banerjee' })
     await dialog.getByLabel('Mobile number').fill('9833300177')
     await press('Open admission case')
     await alert('Branch is required')

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { schools } from './data.mjs'
+import { nameParents, schools } from './data.mjs'
 import { origin } from './harness.mjs'
 
 // One child is one student, and one parent is one record. Cedar Heights asks for no documents and
@@ -72,6 +72,10 @@ async function sendForm(ask, id, name, birthDate, guardian) {
     version: (await form('case')).version,
     draft: {
       student: { name, birthDate, gender: 'Female', identityNumber: '' },
+      parents: {
+        mother: guardian.relationship === 'Mother' ? guardian.name : '',
+        father: guardian.relationship === 'Father' ? guardian.name : '',
+      },
       guardians: [{ email: '', occupation: '', ...guardian }],
       address: '12 Lake Road, Pune',
       previousSchool: { name: '', lastGrade: '', board: '' },
@@ -87,7 +91,7 @@ async function walkIn(tab, name, guardian, phone, grade = 'Class 3') {
   await press('Admit a walk-in')
   await dialog.getByLabel('Student name').fill(name)
   await choose(dialog, 'Class', grade)
-  await dialog.getByLabel('Parent or guardian').fill(guardian)
+  await nameParents(tab, dialog, { father: guardian })
   await dialog.getByLabel('Mobile number').fill(phone)
   const known = dialog.getByRole('status')
   return {
@@ -133,7 +137,10 @@ export default function siblingUseCases(useCase) {
       const again = await walkIn(tab, 'Kabir Kapoor', 'Rohit', rohit.phone)
       await press('Use this parent')
       await again.known.getByText('This child joins the children of Rohit Kapoor').waitFor()
-      assert.equal(await dialog.getByLabel('Parent or guardian').inputValue(), rohit.name)
+      assert.equal(
+        await dialog.getByRole('textbox', { name: 'Father’s name' }).inputValue(),
+        rohit.name,
+      )
       const id = await again.open()
       await family(tab).getByText(`${rohit.phone} belongs to Rohit Kapoor`).waitFor()
       // The parent was chosen by staff, so the form raises no question.

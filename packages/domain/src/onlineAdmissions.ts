@@ -12,12 +12,13 @@ import {
   type ApplicationDesk,
   type ApplicationDetail,
   type ApplicationProgress,
+  type ParentNames,
   type SubmittedApplication,
   type Source,
 } from '@campus/contracts'
 import { create, edit } from './admissions'
 import { winLead } from './leadCase'
-import { chooseParent } from './onboarding/matches'
+import { chooseParent, nameParents } from './onboarding/matches'
 import { denied, invalid, member, missing, Problem } from './base'
 import { checkPublicBranch, publicBranches } from './branches'
 import { conflict } from './conflict'
@@ -363,6 +364,7 @@ export type Admission = {
   branchId?: string
   // The parent record the child joins, when the school already has this parent.
   knownParent?: string | null
+  parents?: ParentNames
 }
 // The existing admission flow: an enquiry moved to Admitted creates the enrolment, the
 // student and guardian records.
@@ -398,6 +400,7 @@ export async function admitFamily(tx: Tx, f: Admission) {
   ).rows
   if (existing) {
     await chooseParent(tx, f.id, f.knownParent)
+    if (f.parents) await nameParents(tx, f.id, f.parents)
     await edit(
       tx,
       f.id,
@@ -415,6 +418,7 @@ export async function admitFamily(tx: Tx, f: Admission) {
     )
   } else {
     await create(tx, { ...lead, id: f.id, knownParent: f.knownParent })
+    if (f.parents) await nameParents(tx, f.id, f.parents)
     await edit(tx, f.id, { ...lead, stage: 'Admitted', version: 1 }, true)
   }
   const [student] = (

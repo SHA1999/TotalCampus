@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { gradeNumber } from './classes'
 import { contactEmail } from './crm'
+import { certificateParents } from './parents'
 
 const line = (max: number) => z.string().trim().max(max)
 // What a school prints under its name on receipts, report cards, certificates and payslips.
@@ -25,6 +26,8 @@ export const schoolProfileCommand = z.strictObject({
   sharedClassTeachers: z.boolean(),
   // Up to this class a parent may hand in homework and join online classes for a child. Null means never.
   parentsHelpTo: gradeNumber.nullable().default(5),
+  // The parents named on bonafide and transfer certificates.
+  certificateParents: z.enum(certificateParents).default('Both'),
   version: z.number().int().nonnegative(),
 })
 export type SchoolProfileCommand = z.input<typeof schoolProfileCommand>
@@ -33,7 +36,10 @@ export type SchoolRules = Pick<
   SchoolProfile,
   'ownAdmissionNumbers' | 'sharedClassTeachers' | 'parentsHelpTo'
 >
-export type Letterhead = Omit<SchoolProfile, 'version' | keyof SchoolRules> & {
+export type Letterhead = Omit<
+  SchoolProfile,
+  'version' | 'certificateParents' | keyof SchoolRules
+> & {
   // The saved logo, or nothing.
   logo: string | null
 }

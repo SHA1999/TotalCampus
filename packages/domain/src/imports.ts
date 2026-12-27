@@ -11,6 +11,7 @@ import {
   importCommand,
   nextRoll,
   ownAdmissionNo,
+  parentSide,
   type EmployeeCommand,
   type ImportResult,
   type StudentDetails,
@@ -197,6 +198,17 @@ async function officeReader(
   }
 }
 
+// Empty when the list says that there is no name to give, and null when it says nothing.
+function parentOf(raw: Record<string, string>, side: 'Mother' | 'Father', problems: string[]) {
+  const column = side.toLowerCase()
+  const name = get(raw, column + 'Name') || get(raw, column)
+  if (/^(-|na|n\/a|not available)$/i.test(name)) return ''
+  if (name && (name.length < 2 || name.length > 80))
+    problems.push(`${column}’s name must be 2 to 80 characters`)
+  if (name) return name
+  return parentSide(get(raw, 'relationship')) === side ? get(raw, 'guardian') : null
+}
+
 async function checkStudents(
   tx: Tx,
   input: Record<string, string>[],
@@ -238,6 +250,10 @@ async function checkStudents(
     if (get(raw, 'address').length > 300) problems.push('address must be under 300 characters')
     const branch = findBranch(raw)
     if (!branch) problems.push('branch must be ' + open.map((b) => b.name).join(' or '))
+    const parents = {
+      mother: parentOf(raw, 'Mother', problems),
+      father: parentOf(raw, 'Father', problems),
+    }
     const extra = readOffice(raw, grade || 0, branch, problems)
     const key = `${student.toLowerCase()}|${birthDate}`
     if (!problems.length && seen.has(key))
@@ -259,6 +275,7 @@ async function checkStudents(
         birthDate,
         branchId: branch,
         relationship: get(raw, 'relationship') || 'Guardian',
+        parents,
         previousSchool: get(raw, 'previousSchool'),
         address: get(raw, 'address'),
         academicYear: String(year),

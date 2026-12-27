@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { nameParents } from './data.mjs'
 
 // Admission onboarding: a won deal becomes an active student. See docs/admission-onboarding.md.
 const student = 'Kiara Menon'
@@ -166,20 +167,30 @@ export default function onboardingUseCases(useCase) {
       await fits('Date of birth calendar')
       await calendar.locator('[data-day="2018-09-14"] button').click()
       assert.equal(await born.inputValue(), '14/09/2018')
-      await form.getByLabel('Relationship').first().fill('Mother')
+      // The mother is on the lead. The father's name is asked for, and "Not available" is an answer.
+      const mother = form.getByLabel('Mother’s name', { exact: true })
+      const father = form.getByLabel('Father’s name', { exact: true })
+      assert.equal(await mother.inputValue(), 'Leela Menon')
+      const parts = page.getByRole('navigation', { name: 'Parts of the form' })
+      await parts.getByRole('button', { name: 'Parents', exact: true }).waitFor()
+      await form.getByLabel('Father’s name is not available').check()
+      assert.ok(await father.isDisabled())
+      await parts.getByRole('button', { name: 'Parents, done' }).waitFor()
+      await form.getByLabel('Father’s name is not available').uncheck()
+      await father.fill('Hari Menon')
       await page.getByRole('button', { name: 'Save and finish later' }).click()
       await page.getByText('Saved. You can come back to this link later.').waitFor()
-      // The parts at the top show what is done. A second guardian appears only when it is wanted.
-      const parts = page.getByRole('navigation', { name: 'Parts of the form' })
-      await parts.getByRole('button', { name: 'Guardian, done' }).waitFor()
+      // The parts at the top show what is done. A second contact appears only when it is wanted.
+      await parts.getByRole('button', { name: 'Parents, done' }).waitFor()
       await parts.getByRole('button', { name: 'Documents', exact: true }).waitFor()
-      await page.getByRole('button', { name: 'Add a second guardian' }).click()
-      assert.equal(await form.getByLabel('Relationship').count(), 2)
+      await page.getByRole('button', { name: 'Add a second contact' }).click()
+      const second = form.getByRole('combobox', { name: 'Second contact' })
+      assert.equal(await second.innerText(), 'Father')
       // Typing means the form is no longer as it was saved.
-      await form.getByLabel('Relationship').last().fill('Father')
+      await form.getByLabel('Mobile').last().fill('9833300022')
       await page.getByText('Saved. You can come back').waitFor({ state: 'detached' })
-      await page.getByRole('button', { name: 'Remove the second guardian' }).click()
-      assert.equal(await form.getByLabel('Relationship').count(), 1)
+      await page.getByRole('button', { name: 'Remove the second contact' }).click()
+      await second.waitFor({ state: 'detached' })
       assert.ok(await page.getByRole('button', { name: 'Send to the school' }).isDisabled())
       await form
         .locator('input[type=file]')
@@ -202,7 +213,7 @@ export default function onboardingUseCases(useCase) {
       await parts.getByRole('button', { name: 'Documents, done' }).waitFor()
       await page.getByRole('button', { name: 'Send to the school' }).click()
       await page.getByRole('alert').filter({ hasText: 'Tick the box to continue.' }).waitFor()
-      await form.getByRole('checkbox').check()
+      await form.getByRole('checkbox', { name: /^I confirm/ }).check()
       await parts.getByRole('button', { name: 'Confirm, done' }).waitFor()
       await fits('Onboarding form')
       await page.getByRole('button', { name: 'Send to the school' }).click()
@@ -366,7 +377,7 @@ export default function onboardingUseCases(useCase) {
     await family.getByLabel('Code').fill(code)
     await family.getByRole('button', { name: 'Open the form' }).click()
     const form = family.getByRole('form', { name: 'Admission form' })
-    await form.getByLabel('Relationship').first().fill('Mother')
+    await form.getByLabel('Father’s name is not available').check()
     await form
       .locator('input[type=file]')
       .first()
@@ -376,7 +387,7 @@ export default function onboardingUseCases(useCase) {
         buffer: Buffer.from('%PDF-1.4\nBirth certificate of Arjun Pillai\n%%EOF\n'),
       })
     await family.getByText('Uploaded', { exact: true }).waitFor()
-    await form.getByRole('checkbox').check()
+    await form.getByRole('checkbox', { name: /^I confirm/ }).check()
     await family.getByRole('button', { name: 'Send to the school' }).click()
     // Every case is reviewed by staff, even when the checks pass.
     await open('Needs action')
@@ -455,7 +466,7 @@ export default function onboardingUseCases(useCase) {
       const fields = form.getByRole('form', { name: 'Admission form' })
       await fields.waitFor({ timeout: 20_000 })
       assert.equal(await fields.getByLabel('Full name').first().inputValue(), name)
-      await fields.getByLabel('Relationship').first().fill('Father')
+      await fields.getByLabel('Mother’s name', { exact: true }).fill('Reena Thomas')
       await fields
         .locator('input[type=file]')
         .first()
@@ -465,7 +476,7 @@ export default function onboardingUseCases(useCase) {
           buffer: Buffer.from('%PDF-1.4\nBirth certificate of Sara Thomas\n%%EOF\n'),
         })
       await form.getByText('Uploaded', { exact: true }).waitFor()
-      await fields.getByRole('checkbox').check()
+      await fields.getByRole('checkbox', { name: /^I confirm/ }).check()
       await form.getByRole('button', { name: 'Send to the school' }).click()
       await form
         .getByText(/Checking|With the school|reviewing/)
@@ -499,7 +510,7 @@ export default function onboardingUseCases(useCase) {
       await press('Admit a walk-in')
       await dialog.getByLabel('Student name').fill(name)
       await choose(dialog, 'Class', 'Class 4')
-      await dialog.getByLabel('Parent or guardian').fill('Ritu Malhotra')
+      await nameParents(tab, dialog, { mother: 'Ritu Malhotra', father: 'Arun Malhotra' })
       await dialog.getByLabel('Mobile number').fill('98333')
       await press('Open admission case')
       await dialog.getByText('Enter a 10-digit mobile number that starts with').waitFor()
@@ -526,7 +537,7 @@ export default function onboardingUseCases(useCase) {
       await press('Admit a walk-in')
       await dialog.getByLabel('Student name').fill(name)
       await choose(dialog, 'Class', 'Class 4')
-      await dialog.getByLabel('Parent or guardian').fill('Ritu Malhotra')
+      await nameParents(tab, dialog, { mother: 'Ritu Malhotra', father: 'Arun Malhotra' })
       await dialog.getByLabel('Mobile number').fill('9833300091')
       await press('Open admission case')
       await page.getByText('This family already enquired').first().waitFor({ timeout: 20_000 })
@@ -543,7 +554,7 @@ export default function onboardingUseCases(useCase) {
       await one.press('Admit a walk-in')
       await one.dialog.getByLabel('Student name').fill(name)
       await one.choose(one.dialog, 'Class', 'Class 6')
-      await one.dialog.getByLabel('Parent or guardian').fill('Harsh Nanda')
+      await nameParents(one, one.dialog, { father: 'Harsh Nanda' })
       await one.dialog.getByLabel('Mobile number').fill('9833300101')
       await one.press('Open admission case')
       await one.dialog.getByText(/opened at the desk/).waitFor({ timeout: 20_000 })
@@ -599,7 +610,7 @@ export default function onboardingUseCases(useCase) {
     await press('Admit a walk-in')
     await dialog.getByLabel('Student name').fill(name)
     await choose(dialog, 'Class', 'Class 11')
-    await dialog.getByLabel('Parent or guardian').fill('Mala Bose')
+    await nameParents(tab, dialog, { mother: 'Mala Bose' })
     await dialog.getByLabel('Mobile number').fill('9833300141')
     await press('Open admission case')
     await dialog.getByText(/opened at the desk/).waitFor({ timeout: 20_000 })
@@ -623,12 +634,17 @@ export default function onboardingUseCases(useCase) {
     await form.getByText('Uploaded', { exact: true }).waitFor()
     await fields.getByLabel('Date of birth', { exact: true }).fill(`${year - 17}-02-11`)
 
-    await fields.getByLabel('Relationship').first().fill('Mother')
+    // The desk already said who the parents are.
+    assert.equal(
+      await fields.getByLabel('Mother’s name', { exact: true }).inputValue(),
+      'Mala Bose',
+    )
+    assert.ok(await fields.getByLabel('Father’s name is not available').isChecked())
     await fields
       .getByLabel(/address/i)
       .first()
       .fill('3 Park Street, Kolkata')
-    await fields.getByRole('checkbox').check()
+    await fields.getByRole('checkbox', { name: /^I confirm/ }).check()
     await form.getByRole('button', { name: 'Send to the school' }).click()
     await dialog.getByText('Needs review').first().waitFor({ timeout: 30_000 })
     // The school asks for another document only now.

@@ -25,6 +25,8 @@ type View =
   | { kind: 'overview' | 'student' | 'create' | 'link' | 'portal' }
   | { kind: 'guardian' | 'relationship' | 'guardianPortal'; id: string }
 
+const parentText = (name: string | null) => (name === '' ? 'Not available' : name)
+
 function GuardianCard({
   guardian,
   student,
@@ -343,6 +345,8 @@ export function StudentRecordDialog({
                       </div>
                       {(
                         [
+                          ['Mother’s name', parentText(record.parents.mother)],
+                          ['Father’s name', parentText(record.parents.father)],
                           ['Gender', record.details.gender],
                           ['Blood group', record.details.bloodGroup],
                           ['Category', record.details.category],

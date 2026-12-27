@@ -82,6 +82,10 @@ export async function matchingTests({
       version: (await form('case')).version,
       draft: {
         student: { name: student, birthDate, gender: 'Male', identityNumber: '' },
+        parents: {
+          mother: guardians.find((g) => g.relationship === 'Mother')?.name ?? '',
+          father: guardians.find((g) => g.relationship === 'Father')?.name ?? '',
+        },
         guardians: guardians.map((g) => ({ email: '', occupation: '', ...g })),
         address: '12 Lake Road, Pune',
         previousSchool: { name: '', lastGrade: '', board: '' },

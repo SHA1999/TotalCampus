@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { KnownChild } from './onboarding'
 import type { SignInStatus } from './familySignIn'
 import { contactEmail, contactPhone, login } from './crm'
+import { parentNames, type ParentNames } from './parents'
 
 const recordId = z.uuid().toLowerCase()
 const version = z.number().int().positive()
@@ -40,6 +41,7 @@ export const studentRecordCommand = z.discriminatedUnion('action', [
     birthDate: z.union([z.literal(''), z.iso.date()]),
     // Left out when they do not change.
     details: studentDetails.optional(),
+    parents: parentNames.optional(),
     // Null goes back to the number the app gave.
     ownAdmissionNo: ownAdmissionNo.nullable().optional(),
     version,
@@ -101,6 +103,7 @@ export type StudentRecord = {
   login: string | null
   signIn: LinkedSignIn | null
   details: StudentDetails
+  parents: ParentNames
   admissionNo: string
   ownAdmissionNo: string | null
   /** The lead of the student's admission case, for people who may open its documents. */

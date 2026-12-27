@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   type GuardianOption,
   type GuardianRecord,
@@ -15,6 +15,7 @@ import {
 import { Button, DatePicker, Form, Select } from '@campus/ui'
 import { day } from '../../lib/format'
 import { useWorkspace } from '../../layouts/workspace'
+import { draftParent, ParentName, parentValue } from '../families/ParentFields'
 import { SearchSelect } from '../forms/SearchSelect'
 
 const optional = (list: readonly string[]) => [
@@ -79,6 +80,8 @@ export function EditStudentDetails({
   reportError,
 }: Actions & { student: StudentRecord }) {
   const { details } = student
+  const [mother, setMother] = useState(draftParent(student.parents.mother))
+  const [father, setFather] = useState(draftParent(student.parents.father))
   const { ownAdmissionNumbers } = useWorkspace().data.rules
   // A number given earlier can still be removed after the setting is turned off.
   const numbered = ownAdmissionNumbers || !!student.ownAdmissionNo
@@ -113,6 +116,7 @@ export function EditStudentDetails({
               category: pick('category', categories),
               medicalNotes: value(form, 'medicalNotes'),
             },
+            parents: { mother: parentValue(mother), father: parentValue(father) },
             ...(numbered && { ownAdmissionNo: own?.data ?? null }),
             version: student.version,
           },
@@ -133,6 +137,11 @@ export function EditStudentDetails({
           autoFocus
         />
       </label>
+      <ParentName parent="mother" value={mother} change={setMother} />
+      <ParentName parent="father" value={father} change={setFather} />
+      <p className="full record-section-copy">
+        Write them as they are on the birth certificate. Certificates print these names.
+      </p>
       <DatePicker
         label="Date of birth"
         name="birthDate"

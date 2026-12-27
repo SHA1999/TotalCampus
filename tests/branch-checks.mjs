@@ -310,6 +310,7 @@ export async function branchTests({
             gender: 'Female',
             identityNumber: 'ID99110000',
           },
+          parents: { mother: enquiry.guardian, father: '' },
           guardians: [
             {
               name: enquiry.guardian,

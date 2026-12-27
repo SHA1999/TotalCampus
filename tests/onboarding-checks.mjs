@@ -157,6 +157,7 @@ export async function onboardingTests({
       gender: 'Female',
       identityNumber: 'ID4455667788',
     },
+    parents: { mother: 'Meera Kulkarni', father: 'Rohan Kulkarni' },
     guardians: [
       {
         name: 'Meera Kulkarni',
@@ -449,6 +450,18 @@ export async function onboardingTests({
       view = await ok(as('case'))
       assert.ok(view.requirements.every((r) => r.document?.status === 'Submitted'))
       await fails(400, as('submit', { consent: false, version: view.version }))
+      // Both parents are asked for. "Not available" is an answer, but not for a parent the school calls.
+      for (const [parents, message] of [
+        [{ mother: 'Meera Kulkarni', father: null }, /Enter the father’s name, or choose/],
+        [{ mother: '', father: 'Rohan Kulkarni' }, /Enter the mother’s name, because/],
+      ]) {
+        const { version } = await ok(as('case'))
+        await ok(as('draft', { draft: { ...draft, parents }, version }))
+        const now = (await ok(as('case'))).version
+        await fails(400, as('submit', { consent: true, version: now }), message)
+      }
+      await ok(as('draft', { draft, version: (await ok(as('case'))).version }))
+      view = await ok(as('case'))
       await ok(as('submit', { consent: true, version: view.version }))
       await fails(
         409,
@@ -666,6 +679,11 @@ export async function onboardingTests({
       { name: 'Meera Kulkarni', status: 'Verified' },
       { name: 'Rohan Kulkarni', status: 'Verified' },
     ])
+    const names = await scoped(api, { school: 'maple', user: 'automation' }, (tx) =>
+      tx.execute(sql`SELECT p.mother,p.father FROM campus.students s, campus.student_parents(s.id) p
+        WHERE s.student_number=${c.studentNumber}`),
+    )
+    assert.deepEqual(names.rows, [{ mother: 'Meera Kulkarni', father: 'Rohan Kulkarni' }])
     // A replayed gateway event, a repeated Won and a retried student step change nothing.
     await win(anaya.id).catch(() => {})
     await settle()
@@ -1002,6 +1020,7 @@ export async function onboardingTests({
               gender: 'Male',
               identityNumber: 'ID12340000',
             },
+            parents: { mother: 'Priya Rao', father: '' },
             guardians: [
               {
                 ...draft.guardians[0],
@@ -1204,6 +1223,7 @@ export async function onboardingTests({
               gender: 'Male',
               identityNumber: 'ID55660000',
             },
+            parents: { mother: 'Neha Desai', father: '' },
             guardians: [
               {
                 name: 'Neha Desai',

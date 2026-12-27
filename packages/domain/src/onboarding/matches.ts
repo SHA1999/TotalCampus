@@ -6,6 +6,7 @@ import type {
   FamilyLookup,
   KnownParent,
   OnboardingAction,
+  ParentNames,
 } from '@campus/contracts'
 import { classTitle, findFamily } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
@@ -396,6 +397,11 @@ export async function chooseParent(tx: Tx, lead: string, parent: string | null |
   if (!saved.rowCount)
     throw new Problem(409, 'That parent no longer has this mobile number. Check the number again.')
 }
+// The parents' names wait on the lead until the student is made.
+export const nameParents = (tx: Tx, lead: string, parents: ParentNames) =>
+  tx.execute(
+    sql`UPDATE campus.enquiries SET parents=${JSON.stringify(parents)}::jsonb WHERE id=${lead}`,
+  )
 export async function siblingsOf(tx: Tx, student: string) {
   return (
     await tx.execute(

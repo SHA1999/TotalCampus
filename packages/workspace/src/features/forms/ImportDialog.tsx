@@ -18,9 +18,9 @@ export function parseCsv(text: string) {
 
 const examples = {
   students:
-    'student,birthDate,grade,guardian,relationship,phone,email\nAsha Pillai,2016-02-14,5,Mohan Pillai,Father,9811100003,',
+    'student,birthDate,grade,motherName,fatherName,guardian,relationship,phone,email\nAsha Pillai,2016-02-14,5,Latha Pillai,Mohan Pillai,Mohan Pillai,Father,9811100003,',
   office:
-    'student,birthDate,grade,guardian,phone,admissionNo,section,roll,gender,bloodGroup\nAsha Pillai,2016-02-14,5,Mohan Pillai,9811100003,2021/145,A,12,Female,B+',
+    'student,birthDate,grade,motherName,fatherName,guardian,relationship,phone,admissionNo,section,roll,gender,bloodGroup\nAsha Pillai,2016-02-14,5,Latha Pillai,Mohan Pillai,Mohan Pillai,Father,9811100003,2021/145,A,12,Female,B+',
   staff: 'code,name,designation,department,joined\nT-014,Farah Qureshi,Teacher,Science,2024-06-01',
 }
 
@@ -98,7 +98,7 @@ export function ImportDialog({
           Choose a CSV file with a header row. Columns:{' '}
           <code>{importColumns[kind].join(', ')}</code>.
           {kind === 'students' &&
-            ' Use this for students who are already at the school. No fee is raised for them.'}
+            ' Use this for students who are already at the school. No fee is raised for them. The guardian is the person the school contacts. Certificates print motherName and fatherName; write NA when a name is not available.'}
         </p>
         {office && (
           <p className="finance-copy">

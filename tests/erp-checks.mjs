@@ -136,6 +136,7 @@ export async function erpTests({ t, call, url, read, a, b, db, scoped, sql }) {
       ownAdmissionNumbers: true,
       sharedClassTeachers: false,
       parentsHelpTo: 5,
+      certificateParents: 'Mother',
       version,
     }
     await fails(403, call('school/profile', manager, profile))
@@ -151,6 +152,7 @@ export async function erpTests({ t, call, url, read, a, b, db, scoped, sql }) {
       ownAdmissionNumbers,
       sharedClassTeachers,
       parentsHelpTo,
+      certificateParents: _parents,
       ...lines
     } = profile
     const printed = { ...lines, board: '', logo: null }

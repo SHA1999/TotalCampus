@@ -1003,7 +1003,7 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 ### CERT-01 Issue a certificate and ID cards
 
 **Who:** ERP Admin. **Where:** ERP → **Certificates**.
-**Example:** Rhea's family needs proof of enrolment for a bank. The office issues a bonafide certificate for "Bank account", numbered like BC/2026/0001. Recording that Rhea left is refused because she has no section yet. The **ID cards** tab lists her card ready to print.
+**Example:** Rhea's family needs proof of enrolment for a bank. The office issues a bonafide certificate for "Bank account", numbered like BC/2026/0001. It says that Rhea is the child of Ravi Kapur and Anita Kapur. The father's name was missing at first, and the dialog said so before anything was issued. Recording that Rhea left is refused because she has no section yet. The **ID cards** tab lists her card ready to print.
 
 ## Admission onboarding
 
@@ -1050,8 +1050,8 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 ### ONB-09 Admit a walk-in family at the desk into the section staff choose
 
 **Who:** Admissions counsellor. **Where:** CRM → **Admissions** → **Admit a walk-in**.
-**Example:** Dev Malhotra's mother comes to the office asking for a place in Class 4. With no lead to create first, the counsellor enters the student, class, parent and mobile number and chooses **Open admission case**. **Joining in** starts on the school year being admitted for and can be the next one. The case opens at once (marked as opened at the desk, with nothing sent to the family) and the lead behind it is made as a Walk-in with a won deal. The counsellor picks **Section WB** under Class section, then **Fill in with the family** opens the form already named from the desk.
-**Checks:** a wrong mobile number is refused with what a right one looks like. Entering the same family again opens their case instead of a second one ("This family already enquired"), also when two people do it in the same moment. A second child with the same mobile number gets a case of their own. A second guardian with only some details is pointed out instead of being dropped. A full section, or one of another class, is refused. A family that is already admitted is refused with a pointer to Students. When the student is created they join the section chosen, or the emptiest one with room if it filled up meanwhile.
+**Example:** Dev Malhotra's mother comes to the office asking for a place in Class 4. With no lead to create first, the counsellor enters the student, class, both parents' names, who the main contact is and their mobile number, and chooses **Open admission case**. **Joining in** starts on the school year being admitted for and can be the next one. The case opens at once (marked as opened at the desk, with nothing sent to the family) and the lead behind it is made as a Walk-in with a won deal. The counsellor picks **Section WB** under Class section, then **Fill in with the family** opens the form already named from the desk.
+**Checks:** a wrong mobile number is refused with what a right one looks like. Entering the same family again opens their case instead of a second one ("This family already enquired"), also when two people do it in the same moment. A second child with the same mobile number gets a case of their own. A second contact needs a mobile number, or is removed. A full section, or one of another class, is refused. A family that is already admitted is refused with a pointer to Students. When the student is created they join the section chosen, or the emptiest one with room if it filled up meanwhile.
 
 ### ONB-10 Close an admission, and open it again when the family returns
 

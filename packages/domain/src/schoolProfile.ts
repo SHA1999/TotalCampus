@@ -11,7 +11,7 @@ import { conflict } from './conflict'
 import { formatOf } from './media'
 import { readObject, saveObject } from './objects'
 
-const columns = sql`address,phone,email,website,board,affiliation,gstin,own_admission_numbers,shared_class_teachers,parents_help_to`
+const columns = sql`address,phone,email,website,board,affiliation,gstin,own_admission_numbers,shared_class_teachers,parents_help_to,certificate_parents`
 const none: SchoolProfile = {
   address: '',
   phone: '',
@@ -23,6 +23,7 @@ const none: SchoolProfile = {
   ownAdmissionNumbers: true,
   sharedClassTeachers: false,
   parentsHelpTo: 5,
+  certificateParents: 'Both',
   version: 0,
 }
 
@@ -30,7 +31,7 @@ export async function schoolProfile(tx: Tx): Promise<SchoolProfile> {
   const [row] = (
     await tx.execute(sql`SELECT address,phone,email,website,board,affiliation,gstin,
         own_admission_numbers AS "ownAdmissionNumbers",shared_class_teachers AS "sharedClassTeachers",
-        parents_help_to AS "parentsHelpTo",version
+        parents_help_to AS "parentsHelpTo",certificate_parents AS "certificateParents",version
       FROM campus.school_profiles`)
   ).rows
   return (row as SchoolProfile | undefined) ?? none
@@ -44,7 +45,7 @@ export async function saveSchoolProfile(tx: Tx, input: unknown) {
   const same = (Object.keys(c) as (keyof typeof c)[]).every((key) => c[key] === old[key])
   if (same && [version, version + 1].includes(old.version)) return old
   const values = sql`${c.address},${c.phone},${c.email},${c.website},${c.board},${c.affiliation},
-    ${c.gstin},${c.ownAdmissionNumbers},${c.sharedClassTeachers},${c.parentsHelpTo}::int`
+    ${c.gstin},${c.ownAdmissionNumbers},${c.sharedClassTeachers},${c.parentsHelpTo}::int,${c.certificateParents}`
   const saved = version
     ? await tx.execute(sql`UPDATE campus.school_profiles
         SET (${columns})=(${values}),version=version+1 WHERE version=${version}`)

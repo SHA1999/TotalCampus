@@ -363,7 +363,7 @@ export function CaseDialog({
               </div>
             )}
             <dl className="application-facts">
-              <dt>Guardian</dt>
+              <dt>Main contact</dt>
               <dd>
                 {c.guardian}, {c.phone}
                 {c.email && `, ${c.email}`}
@@ -382,13 +382,22 @@ export function CaseDialog({
                   <dd>
                     {pretty(c.submitted.student.birthDate, true)} · {c.submitted.student.gender}
                   </dd>
+                  {/* Forms sent before both names were asked for have none here. */}
+                  {c.submitted.parents && (
+                    <>
+                      <dt>Mother’s name</dt>
+                      <dd>{c.submitted.parents.mother || 'Not available'}</dd>
+                      <dt>Father’s name</dt>
+                      <dd>{c.submitted.parents.father || 'Not available'}</dd>
+                    </>
+                  )}
                   <dt>Identity number</dt>
                   <dd>{c.identityLast4 ? '••••' + c.identityLast4 : 'Not given'}</dd>
                   <dt>Address</dt>
                   <dd>{c.submitted.address}</dd>
                   {c.submitted.guardians[1] && (
                     <>
-                      <dt>Second guardian</dt>
+                      <dt>Second contact</dt>
                       <dd>
                         {c.submitted.guardians[1].name} ({c.submitted.guardians[1].relationship}),{' '}
                         {c.submitted.guardians[1].phone}

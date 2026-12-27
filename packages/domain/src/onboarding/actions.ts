@@ -5,6 +5,7 @@ import {
   className,
   classTitle,
   fillMessage,
+  namesFrom,
   type FamilyApplication,
   type FeeQuote,
   type MessageKind,
@@ -100,7 +101,7 @@ const academicYear = (value: unknown) => {
 // What a case takes from its lead, and from the online application with the same id, if any.
 export async function caseFacts(tx: Tx, id: string) {
   const [lead] = (
-    await tx.execute(sql`SELECT e.student,e.guardian,e.phone,e.grade,e.profile,e.stage,coalesce(k.email,'') AS email
+    await tx.execute(sql`SELECT e.student,e.guardian,e.phone,e.grade,e.profile,e.parents,e.stage,coalesce(k.email,'') AS email
       FROM campus.enquiries e LEFT JOIN campus.contacts k ON (k.school_id,k.lead)=(e.school_id,e.id)
       WHERE e.id=${id} FOR UPDATE OF e`)
   ).rows
@@ -125,6 +126,13 @@ export async function caseFacts(tx: Tx, id: string) {
     Number(await schoolToday(tx).then((d) => d.slice(0, 4)))
   const email = String(app?.email || lead.email || '')
   const previous = String(app?.previous_school || profile.previousSchool || '')
+  const main = {
+    name: String(lead.guardian),
+    relationship: String(app?.relationship || profile.relationship || 'Parent'),
+    phone: String(lead.phone),
+    email,
+    occupation: '',
+  }
   const prefill: Partial<FamilyApplication> = {
     student: {
       name: String(lead.student),
@@ -132,15 +140,9 @@ export async function caseFacts(tx: Tx, id: string) {
       gender: undefined as never,
       identityNumber: '',
     },
-    guardians: [
-      {
-        name: String(lead.guardian),
-        relationship: String(app?.relationship || profile.relationship || 'Parent'),
-        phone: String(lead.phone),
-        email,
-        occupation: '',
-      },
-    ],
+    // A name nobody has given yet is null, and the form asks for it.
+    parents: (lead.parents ?? namesFrom([main])) as FamilyApplication['parents'],
+    guardians: [main],
     address: String(app?.address || profile.address || ''),
     previousSchool: { name: previous, lastGrade: '', board: '' },
     admissionType: app?.previous_admission ? 'Returning' : previous ? 'Transfer' : 'New',
@@ -546,6 +548,16 @@ async function createStudent(ctx: JobContext) {
     },
     student.details.own,
   )
+  // A form sent before both names were asked for has only what its guardians say.
+  const parents = data.parents ?? namesFrom(data.guardians)
+  if (parents.mother !== null)
+    await tx.execute(
+      sql`UPDATE campus.students SET mother_name=${parents.mother} WHERE id=${student.id}`,
+    )
+  if (parents.father !== null)
+    await tx.execute(
+      sql`UPDATE campus.students SET father_name=${parents.father} WHERE id=${student.id}`,
+    )
   // Staff checked the documents, and each parent joins the record the school has for them.
   for (const name of await linkParents(tx, c, student.id))
     await ctx.note(

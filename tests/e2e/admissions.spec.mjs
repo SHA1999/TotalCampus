@@ -202,11 +202,41 @@ export default function admissionUseCases(useCase) {
   })
 
   useCase('CERT-01', 'Issue a certificate and ID cards', async ({ openTab }) => {
-    const { page, dialog, press, alert, closed, app, open } = await openTab()
+    const { page, dialog, press, alert, closed, app, open, printed } = await openTab()
     await app('ERP')
+    // The office records both parents as they are on the birth certificate.
+    await open('Students')
+    await page.getByLabel('Search', { exact: true }).fill(applicant)
+    await page.getByRole('button', { name: 'Open student record for ' + applicant }).click()
+    await press('Edit student details')
+    await dialog.getByLabel('Mother’s name', { exact: true }).fill('Anita Kapur')
+    await dialog.getByLabel('Father’s name', { exact: true }).fill('')
+    await press('Save student details')
+    await dialog.getByText('Anita Kapur').first().waitFor()
+    await press('Done')
+    await closed()
+    const issue = () =>
+      page.getByRole('button', { name: 'Bonafide certificate for ' + applicant }).click()
     await open('Certificates')
     await page.getByLabel('Search').fill(applicant)
-    await page.getByRole('button', { name: 'Bonafide certificate for ' + applicant }).click()
+    await issue()
+    // A name that is missing is said before the paper is made.
+    await dialog.getByText('The father’s name is not on record').waitFor()
+    await press('Cancel')
+    await closed()
+    await open('Students')
+    await page.getByLabel('Search', { exact: true }).fill(applicant)
+    await page.getByRole('button', { name: 'Open student record for ' + applicant }).click()
+    await press('Edit student details')
+    await dialog.getByLabel('Father’s name', { exact: true }).fill('Ravi Kapur')
+    await press('Save student details')
+    await dialog.getByText('Ravi Kapur').first().waitFor()
+    await press('Done')
+    await closed()
+    await open('Certificates')
+    await page.getByLabel('Search').fill(applicant)
+    await issue()
+    await dialog.getByText('of Ravi Kapur and Anita Kapur').waitFor()
     await dialog.getByLabel('Purpose (optional)').fill('Bank account')
     await press('Issue certificate')
     await closed()
@@ -223,6 +253,14 @@ export default function admissionUseCases(useCase) {
       .getByText(/^BC\/\d{4}\/\d{4}$/)
       .first()
       .waitFor()
+    await printed(
+      () =>
+        page
+          .getByRole('button', { name: /^Print BC/ })
+          .first()
+          .click(),
+      'of Ravi Kapur and Anita Kapur, is a bonafide student',
+    )
     await press('ID cards')
     await page.getByText(applicant).first().waitFor()
   })

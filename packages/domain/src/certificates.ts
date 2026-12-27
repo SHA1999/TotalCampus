@@ -2,14 +2,18 @@ import { sql, type Tx } from '@campus/database'
 import {
   cancelCertificate,
   certificateCommand,
+  certificateNames,
   certificateQuery,
   id as validId,
   withdrawalCommand,
   type CertificateDesk,
+  type CertificateNames,
+  type SchoolProfile,
 } from '@campus/contracts'
 import { invalid, missing, Problem, requireAccess } from './base'
 import { conflict } from './conflict'
 import { schoolToday } from './ledger'
+import { schoolProfile } from './schoolProfile'
 
 // Certificate numbers and withdrawals in one school are written one at a time.
 const lock = (tx: Tx) =>
@@ -18,14 +22,11 @@ const admissionNo = sql`campus.admission_label(x.admission_no,s.own_admission_no
 const studentRows = sql`SELECT s.id,s.name,${admissionNo} AS "admissionNo",a.grade,a.year,campus.section_label(c.name,c.branch_id) AS section,
     c.id AS "sectionId",q.roll,x.enrolled::text AS admitted,
     coalesce(campus.student_record_birth_date(s.id)::text,'') AS "birthDate",
-    (SELECT blood_group FROM campus.student_record_details(s.id)) AS "bloodGroup",
+    d.blood_group AS "bloodGroup",d.gender,n.mother,n.father,n.guardian,n.relationship,
     w.left_on::text AS "leftOn",w.reason,w.conduct,
     coalesce((SELECT g.phone FROM campus.student_guardians l JOIN campus.guardians g ON (g.school_id,g.id)=(l.school_id,l.guardian_id)
       WHERE (l.school_id,l.student_id)=(s.school_id,s.id) AND l.status<>'Revoked' AND g.phone<>''
       ORDER BY l.status='Verified' DESC,g.name LIMIT 1),'') AS "guardianPhone",
-    (SELECT coalesce(array_agg(g.name||' ('||l.relationship||')' ORDER BY g.name),'{}') FROM campus.student_guardians l
-      JOIN campus.guardians g ON (g.school_id,g.id)=(l.school_id,l.guardian_id)
-      WHERE (l.school_id,l.student_id)=(s.school_id,s.id) AND l.status<>'Revoked') AS guardians,
     (SELECT coalesce(sum(b.outstanding),0)::float8 FROM campus.fee_balances b
       WHERE (b.school_id,b.student_id)=(s.school_id,s.id)) AS dues
   FROM campus.students s JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)
@@ -33,7 +34,16 @@ const studentRows = sql`SELECT s.id,s.name,${admissionNo} AS "admissionNo",a.gra
     ORDER BY y.active DESC,y.year DESC NULLS FIRST LIMIT 1) a ON true
   LEFT JOIN campus.placements q ON (q.school_id,q.enrolment_id)=(a.school_id,a.id)
   LEFT JOIN campus.sections c ON (c.school_id,c.id)=(q.school_id,q.section_id)
-  LEFT JOIN campus.student_withdrawals w ON (w.school_id,w.student_id)=(s.school_id,s.id)`
+  LEFT JOIN campus.student_withdrawals w ON (w.school_id,w.student_id)=(s.school_id,s.id)
+  LEFT JOIN LATERAL campus.student_record_details(s.id) d ON true
+  LEFT JOIN LATERAL campus.student_parents(s.id) n ON true`
+// Whom the certificate names, by the school's own rule.
+const namesOf = (s: Record<string, unknown>, { certificateParents }: SchoolProfile) =>
+  certificateNames(
+    { mother: s.mother as string | null, father: s.father as string | null },
+    s.guardian ? { name: String(s.guardian), relationship: String(s.relationship) } : null,
+    certificateParents,
+  ) satisfies CertificateNames
 const serial = sql`CASE c.kind WHEN 'Transfer' THEN 'TC/' ELSE 'BC/' END||extract(year FROM c.issued)||'/'||lpad(c.number::text,4,'0')`
 
 const enrolled = sql`campus.students s JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)
@@ -85,9 +95,11 @@ export async function certificateDesk(tx: Tx, input: unknown): Promise<Certifica
     const rows = await get(
       sql`SELECT * FROM (${studentRows} WHERE s.id=ANY(${sql.param(ids)}::uuid[])) s`,
     )
-    desk.students = ids.map((id) =>
-      rows.find((row) => row.id === id),
-    ) as unknown as CertificateDesk['students']
+    const profile = await schoolProfile(tx)
+    desk.students = ids.map((id) => {
+      const { mother, father, guardian, relationship, ...s } = rows.find((row) => row.id === id)!
+      return { ...s, names: namesOf({ mother, father, guardian, relationship }, profile) }
+    }) as unknown as CertificateDesk['students']
   }
   return { today: await schoolToday(tx), school: String(school?.name ?? ''), ...desk }
 }
@@ -158,7 +170,8 @@ export async function issueCertificate(tx: Tx, input: unknown) {
     grade: s.grade,
     section: s.section,
     year: s.year,
-    guardians: s.guardians,
+    gender: s.gender,
+    names: namesOf(s, await schoolProfile(tx)),
     admitted: s.admitted,
   }
   if (c.kind === 'Bonafide') {

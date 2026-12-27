@@ -33,3 +33,15 @@ export const portrait = async (page, colour) => ({
     'base64',
   ),
 })
+
+// Fills in the names of the parents in a form, and who the school contacts. One left out is not available.
+export async function nameParents({ choose }, form, { mother, father, contact }) {
+  for (const [label, name] of [
+    ['Mother’s name', mother],
+    ['Father’s name', father],
+  ]) {
+    if (name) await form.getByLabel(label, { exact: true }).fill(name)
+    else await form.getByLabel(label + ' is not available').check()
+  }
+  await choose(form, 'Main contact', contact ?? (mother ? 'Mother' : 'Father'))
+}

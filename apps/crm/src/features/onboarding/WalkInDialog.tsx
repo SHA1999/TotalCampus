@@ -1,10 +1,11 @@
 'use client'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { classOptions, type KnownParent } from '@campus/contracts'
 import { Button, Dialog, Form, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { academicLabel } from '@campus/workspace/lib/format'
 import { branchOptions, useBranches } from '@campus/workspace/features/branches/Branches'
+import { ParentFields, useParents } from '@campus/workspace/features/families/ParentFields'
 import { KnownFamily } from '@campus/workspace/features/families/KnownFamily'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 
@@ -30,19 +31,24 @@ export function WalkInDialog({
   const [phone, setPhone] = useState('')
   const [student, setStudent] = useState('')
   const [parent, setParent] = useState<KnownParent | null>(null)
-  const guardian = useRef<HTMLInputElement>(null)
-  const choose = useCallback((p: KnownParent | null) => {
-    setParent(p)
-    if (p && guardian.current) guardian.current.value = p.name
-  }, [])
+  const parents = useParents(undefined)
+  const { recognise } = parents
+  const choose = useCallback(
+    (p: KnownParent | null) => {
+      setParent(p)
+      if (p) recognise(p.name)
+    },
+    [recognise],
+  )
   return (
-    <Dialog title="Admit a walk-in family" close={() => !saving && close()}>
+    <Dialog title="Admit a walk-in family" size="wide" close={() => !saving && close()}>
       <Form
         onSubmit={async (ev) => {
           ev.preventDefault()
           if (saving) return
           const form = new FormData(ev.currentTarget)
           const field = (name: string) => String(form.get(name) ?? '').trim()
+          const main = parents.personOf(parents.contact)
           setSaving(true)
           setError('')
           try {
@@ -52,7 +58,9 @@ export function WalkInDialog({
               {
                 id,
                 student: field('student'),
-                guardian: field('guardian'),
+                guardian: main.name,
+                relationship: main.relationship,
+                parents: parents.values,
                 phone: field('phone'),
                 email: field('email'),
                 grade: Number(field('grade')),
@@ -75,7 +83,7 @@ export function WalkInDialog({
               Opens the admission case now, without a lead to create first. Next, fill in the form
               with the family and add their documents, choose the class section, then take the fee.
             </p>
-            <label>
+            <label className="full">
               Student name
               <input
                 name="student"
@@ -100,19 +108,9 @@ export function WalkInDialog({
                 options={years.map((y) => ({ value: String(y), label: academicLabel(y) }))}
               />
             </label>
+            <ParentFields parents={parents} />
             <label>
-              Parent or guardian
-              <input
-                ref={guardian}
-                name="guardian"
-                required
-                minLength={2}
-                maxLength={80}
-                autoComplete="off"
-              />
-            </label>
-            <label>
-              Mobile number
+              Mobile number of the main contact
               <input
                 name="phone"
                 required

@@ -3,6 +3,7 @@ import { classNumbers, gradeNumber } from './classes'
 import type { HistoryEntry, InstanceStatus, WorkflowTask } from './workflow'
 import { paymentMethods } from './finance'
 import type { PaymentGateway } from './payments'
+import { parentName, parentNames, parentSide } from './parents'
 
 const id = z.uuid().toLowerCase()
 const version = z.number().int().nonnegative()
@@ -139,27 +140,44 @@ const guardian = z.strictObject({
   email,
   occupation: z.string().trim().max(80),
 })
-export const familyApplication = z.strictObject({
-  student: z.strictObject({
-    name,
-    birthDate: day,
-    gender: z.enum(['Female', 'Male', 'Other', 'Prefer not to say']),
-    identityNumber: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^(?:[0-9A-Z]{8,16})?$/, 'Use 8 to 16 letters or digits for the identity number.'),
-  }),
-  guardians: z.array(guardian).min(1).max(2),
-  address: z.string().trim().min(5, 'Enter the home address.').max(300),
-  previousSchool: z.strictObject({
-    name: z.string().trim().max(120),
-    lastGrade: z.string().trim().max(20),
-    board: z.string().trim().max(40),
-  }),
-  admissionType: z.enum(admissionTypes),
-  medical: z.string().trim().max(300),
-})
+const answered = (parent: string) =>
+  parentName.nullish().transform((value, ctx) => {
+    if (typeof value === 'string') return value
+    ctx.addIssue(`Enter the ${parent}’s name, or choose Not available.`)
+    return z.NEVER
+  })
+export const familyApplication = z
+  .strictObject({
+    student: z.strictObject({
+      name,
+      birthDate: day,
+      gender: z.enum(['Female', 'Male', 'Other', 'Prefer not to say']),
+      identityNumber: z
+        .string()
+        .trim()
+        .toUpperCase()
+        .regex(/^(?:[0-9A-Z]{8,16})?$/, 'Use 8 to 16 letters or digits for the identity number.'),
+    }),
+    // As on the birth certificate. Empty when the family chose Not available.
+    parents: z.strictObject({ mother: answered('mother'), father: answered('father') }),
+    // Whom the school contacts, the main contact first.
+    guardians: z.array(guardian).min(1).max(2),
+    address: z.string().trim().min(5, 'Enter the home address.').max(300),
+    previousSchool: z.strictObject({
+      name: z.string().trim().max(120),
+      lastGrade: z.string().trim().max(20),
+      board: z.string().trim().max(40),
+    }),
+    admissionType: z.enum(admissionTypes),
+    medical: z.string().trim().max(300),
+  })
+  .superRefine((form, ctx) => {
+    for (const g of form.guardians) {
+      const side = parentSide(g.relationship)
+      if (side && !form.parents[side === 'Mother' ? 'mother' : 'father'])
+        ctx.addIssue(`Enter the ${side.toLowerCase()}’s name, because the school contacts them.`)
+    }
+  })
 export type FamilyApplication = z.infer<typeof familyApplication>
 export const draftCommand = z.strictObject({
   draft: z
@@ -269,6 +287,8 @@ export const walkInAdmission = z.strictObject({
   id,
   student: name,
   guardian: name,
+  relationship: z.string().trim().max(40).default(''),
+  parents: parentNames.optional(),
   phone: mobile,
   email: email.default(''),
   grade: gradeNumber,

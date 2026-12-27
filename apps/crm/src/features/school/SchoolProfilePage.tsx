@@ -3,6 +3,7 @@ import { useState } from 'react'
 import {
   classNumbers,
   classTitle,
+  type CertificateParents,
   type SchoolProfile,
   type SchoolProfileCommand,
 } from '@campus/contracts'
@@ -108,6 +109,7 @@ export function SchoolProfilePage() {
                 ownAdmissionNumbers: form.has('ownAdmissionNumbers'),
                 sharedClassTeachers: form.has('sharedClassTeachers'),
                 parentsHelpTo: helpTo === never ? null : Number(helpTo),
+                certificateParents: text('certificateParents') as CertificateParents,
                 version: data.version,
               } satisfies SchoolProfileCommand)
               setNotice('School profile saved')
@@ -168,6 +170,23 @@ export function SchoolProfilePage() {
                 <small>
                   They can also open the link of an online class. In higher classes the student does
                   both. Quizzes are always for the student.
+                </small>
+              </label>
+              <label>
+                Parents named on certificates
+                <Select
+                  name="certificateParents"
+                  label="Parents named on certificates"
+                  defaultValue={data.certificateParents}
+                  options={[
+                    { value: 'Both', label: 'Father and mother' },
+                    { value: 'Father', label: 'Father only' },
+                    { value: 'Mother', label: 'Mother only' },
+                  ]}
+                />
+                <small>
+                  On bonafide and transfer certificates. When the chosen name is not on record, the
+                  other parent is printed.
                 </small>
               </label>
             </div>

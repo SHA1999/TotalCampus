@@ -62,3 +62,11 @@
 .family-children + .known-family-actions {
   margin-top: 8px;
 }
+.parent-name {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.parent-name label.check {
+  color: var(--sub);
+}
