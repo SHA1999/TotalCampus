@@ -100,10 +100,13 @@ export const limits = {
   server_busy: ['count<1'],
   dropped_iterations: ['count<1'],
 }
-// New visits start at this rate, however slow the answers are.
+// New visits start at this rate, however slow the answers are. Each kind of visit starts at its own
+// moment. Otherwise rare visits all come in the same instant, which people do not do.
+let kinds = 0
 export const steady = (exec: string, rate: number, time: number, extra = {}) => ({
-  ...{ executor: 'constant-arrival-rate', exec, duration: time + 's', timeUnit: '10s' },
-  ...{ rate: Math.max(1, Math.round(rate * scale * 10)) },
+  ...{ executor: 'constant-arrival-rate', exec, duration: time + 's', rate: 1 },
+  ...{ timeUnit: Math.round(1e6 / (rate * scale)) + 'us' },
+  ...{ startTime: Math.round((((kinds++ * 0.618) % 1) * 1e3) / (rate * scale)) + 'ms' },
   ...{
     preAllocatedVUs: Math.max(5, Math.ceil(rate * scale)),
     maxVUs: Math.max(50, Math.ceil(rate * scale * 10)),

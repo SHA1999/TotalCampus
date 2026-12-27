@@ -58,15 +58,19 @@ async function schoolWeek(tx: Tx): Promise<SchoolWeek> {
 }
 
 type StaffSlot = Slot & { login: string | null }
-async function slotsFor(tx: Tx, year: number) {
+// With `login`, only the classes of that teacher, with every teacher of them.
+async function slotsFor(tx: Tx, year: number, login: string | null) {
   const { rows } =
-    await tx.execute(sql`SELECT l.weekday,l.period,l.section_id AS "sectionId",s.grade,campus.section_label(s.name,s.branch_id) AS section,
+    await tx.execute(sql`SELECT l.weekday,l.period,l.section_id AS "sectionId",s.grade,s.label AS section,
       l.subject_id AS "subjectId",u.name AS subject,l.teacher AS login,t.name AS teacher,r.name AS room
-    FROM campus.timetable_lessons l JOIN campus.sections s ON (s.school_id,s.id)=(l.school_id,l.section_id)
+    FROM campus.timetable_lessons l JOIN (SELECT school_id,id,grade,name,campus.section_label(name,branch_id) AS label
+      FROM campus.sections WHERE year=${year} OFFSET 0) s ON (s.school_id,s.id)=(l.school_id,l.section_id)
     JOIN campus.subjects u ON (u.school_id,u.id)=(l.school_id,l.subject_id)
     LEFT JOIN campus.teachers() t ON t.login=l.teacher
     LEFT JOIN campus.rooms r ON (r.school_id,r.id)=(l.school_id,l.room_id)
-    WHERE l.year=${year} ORDER BY s.grade,s.name,lower(u.name),l.weekday,l.period`)
+    WHERE l.year=${year} AND (${login}::text IS NULL OR (l.section_id,l.subject_id) IN (
+      SELECT section_id,subject_id FROM campus.timetable_lessons WHERE year=${year} AND teacher=${login}))
+    ORDER BY s.grade,s.name,lower(u.name),l.weekday,l.period`)
   return rows as unknown as StaffSlot[]
 }
 const plain = (slots: StaffSlot[]): Slot[] => slots.map(({ login: _, ...slot }) => slot)
@@ -134,10 +138,7 @@ async function classCards(
 async function visibleSlots(tx: Tx, year: number) {
   const { login, permissions: p } = await member(tx)
   if (!p.teach) throw denied()
-  const slots = await slotsFor(tx, year)
-  if (p.manageAcademics || p.lessons) return { login, slots }
-  const mine = new Set(slots.filter((s) => s.login === login).map(classKey))
-  return { login, slots: slots.filter((s) => mine.has(classKey(s))) }
+  return { login, slots: await slotsFor(tx, year, p.manageAcademics || p.lessons ? null : login) }
 }
 
 export async function teaching(tx: Tx): Promise<Teaching> {
