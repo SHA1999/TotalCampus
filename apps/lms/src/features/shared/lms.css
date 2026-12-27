@@ -36,10 +36,6 @@
 .heading p.lms-child {
   display: block;
 }
-/* Shared tables end with actions. These end with a value, which lines up with its heading. */
-.finance-page .finance-table td[data-label]:last-child {
-  text-align: left;
-}
 progress {
   appearance: none;
   display: block;

@@ -54,10 +54,6 @@
 .portal-report {
   border-top: 1px solid var(--edge);
 }
-/* Shared tables end with actions. These end with a value, which lines up with its heading. */
-.finance-page .finance-table td[data-label]:last-child {
-  text-align: left;
-}
 /* Phones hide page descriptions, but a parent must see whose record this is. */
 .heading .portal-person {
   display: flex;
