@@ -56,7 +56,24 @@ if (!existsSync(join(cluster, 'PG_VERSION'))) {
       "\ntimezone = 'Asia/Kolkata'\n",
   )
 }
-if (!running()) ctl('start', '-l', join(home, 'database.log'), '-w')
+// On a server the messages of PostgreSQL go to the journal, which has a size limit and which the collector
+// reads. They start with the error code and leave out the details, because those repeat what was saved.
+const logging =
+  process.env.TC_DB_SYSLOG === '1'
+    ? [
+        '-o',
+        [
+          'log_destination=syslog',
+          'syslog_ident=campus-postgres',
+          'log_error_verbosity=terse',
+          'log_min_error_statement=panic',
+          'log_line_prefix=%e\\ ',
+        ]
+          .map((option) => '-c ' + option)
+          .join(' '),
+      ]
+    : []
+if (!running()) ctl('start', '-l', join(home, 'database.log'), '-w', ...logging)
 const config = { host: '127.0.0.1', port: Number(read('port')), database: 'postgres' }
 const client = new pg.Client({ ...config, user: 'tc_owner', password: read('owner.key') })
 await client.connect()

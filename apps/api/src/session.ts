@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHmac } from 'node:crypto'
 import { sessionChoice, login } from '@campus/contracts'
+import { log, mark } from '@campus/monitoring'
 import { home, connection, undoable, type Tx } from '@campus/database'
 import {
   Problem,
@@ -30,6 +31,7 @@ export function ticket(
   app = false,
 ) {
   const kind = mode() + (app ? '-app' : '')
+  mark(school)
   const data = [school, user, opened.revision, opened.expires, kind, opened.id].join('.')
   return { token: data + '.' + sign(data) }
 }
@@ -48,6 +50,7 @@ export function actor(header?: string) {
     Number(expiry) <= Date.now()
   )
     throw new HttpException('Sign in again to renew your session.', 401)
+  mark(school)
   return { school, user, revision: Number(revision), session, app: kind.endsWith('-app') }
 }
 
@@ -95,12 +98,7 @@ export function failure(err: unknown): never {
   if ((err as { cause?: { code?: string } }).cause?.code === '23505')
     throw new HttpException('That entry already exists.', 409)
   const cause = (err as { cause?: { code?: string; message?: string } }).cause
-  // The code names the kind of failure. The message can hold a family's details, so it is not logged.
-  console.error(
-    'Database operation failed',
-    err instanceof Error ? err.name : 'Unknown error',
-    cause?.code ?? '',
-  )
+  log.error('Database operation failed', { err })
   // Stopped by the time limit, or no database connection became free.
   if (
     cause?.code === '57014' ||
@@ -121,6 +119,7 @@ export function openTicket(ticket: string) {
   const data = [school, user, revision, session, expiry, file].join('.')
   if (extra.length || !sig || !equal(sig, sign('file.' + data)) || Number(expiry) <= Date.now())
     throw new HttpException('This link has expired. Open the file again.', 401)
+  mark(school)
   return { session: { school, user, revision: Number(revision), session }, file }
 }
 export const run = <T>(header: string, fn: (tx: Tx) => Promise<T>) =>
@@ -153,6 +152,7 @@ export async function runPublic<T>(
     return await undoable(db, async (tx) => {
       if (!(await schoolExists(tx, school)))
         throw new Problem(404, 'Record not found for this school.')
+      mark(school)
       if (!webhook && (await schoolPaused(tx, school))) throw paused()
       return fn(tx, school)
     })

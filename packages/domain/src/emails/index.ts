@@ -1,5 +1,6 @@
 import { sql, type DB, type Tx } from '@campus/database'
 import type { MailPage } from '@campus/integrations'
+import { log } from '@campus/monitoring'
 import { asStaff } from '../access'
 import { logoId, readLogo, schoolProfile } from '../schoolProfile'
 import { automation } from '../workflow'
@@ -32,7 +33,7 @@ export async function design(draw: () => Promise<MailPage>): Promise<MailPage | 
   try {
     return await draw()
   } catch (e) {
-    console.error('Email design failed. Sending plain text.', e instanceof Error ? e.name : 'error')
+    log.error('Email design failed. Sending plain text.', { err: e })
     return undefined
   }
 }

@@ -29,6 +29,7 @@ import {
   tokenState,
   type KeycloakApp,
 } from '@campus/domain'
+import { log } from '@campus/monitoring'
 import { scoped, sql } from '@campus/database'
 import { actor, db, run, ticket } from './session'
 import { device } from './device'
@@ -112,7 +113,7 @@ export class OidcController {
         hint: family && schoolId.safeParse(family).success ? '@' + family : undefined,
       })
     } catch (err) {
-      console.error('Could not start sign-in', (err as Error).name)
+      log.error('Could not start sign-in', { err })
       return this.leave(reply, app, 'unavailable')
     }
     const login: Login = {
@@ -161,7 +162,7 @@ export class OidcController {
     try {
       grant = await oidc.finish(app, request.url.split('?')[1] ?? '', login)
     } catch (err) {
-      console.error('Sign-in did not finish', (err as Error).name)
+      log.error('Sign-in did not finish', { err })
       return this.leave(reply, app, err instanceof KeycloakRefused ? 'expired' : 'unavailable')
     }
     try {
@@ -176,7 +177,7 @@ export class OidcController {
       // Do not leave a single sign-on session behind for someone who cannot come in.
       await oidc.logout(app, grant.refreshToken).catch(() => undefined)
       if (err instanceof NotAdmitted) return this.leave(reply, app, err.reason)
-      console.error('Could not open a session', (err as Error).name)
+      log.error('Could not open a session', { err })
       return this.leave(reply, app, 'unavailable')
     }
     const back = new URL(login.back, settings.apps[app]!.origin)

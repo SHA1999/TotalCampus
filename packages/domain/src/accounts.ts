@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { invalid, Problem, requireAccess } from './base'
 import { createDecipheriv, createCipheriv, randomBytes } from 'node:crypto'
 import { type Account, checkConnection, Refused } from '@campus/integrations'
+import { log } from '@campus/monitoring'
 
 export const staffOnly = () => process.env.TC_STAFF_ONLY === '1'
 // A real school contacts outside services once its accounts are saved. TC_LIVE=0 stops the whole server.
@@ -57,7 +58,7 @@ export function openSealed(file: string, owner: string) {
       /* Sealed with another key. */
     }
   // The school sees the accounts as not set up, and its pages keep working.
-  console.error('No key on this server opens ' + file)
+  log.error('No key on this server opens a saved account', { school: owner })
 }
 export function seal(file: string, owner: string, value: object) {
   const path = join(home, file)
@@ -80,7 +81,7 @@ function checkFields(school: string, provider: Provider, c: Account) {
     throw invalid('The demo contacts no outside service, so it cannot save accounts.')
   if (!connectorReady()) {
     // For the person who runs the server. An administrator cannot act on it.
-    console.error('Accounts cannot be saved: TC_CONNECTOR_KEY is not valid')
+    log.error('Accounts cannot be saved: TC_CONNECTOR_KEY is not valid')
     throw invalid(
       'Accounts cannot be saved right now. Contact the team that looks after your system.',
     )

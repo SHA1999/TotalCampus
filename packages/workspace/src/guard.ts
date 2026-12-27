@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import type { CurrentSession } from '@campus/contracts'
+import { log } from '@campus/monitoring'
 import { allowed, paths, type Page } from './layouts/navigation'
 
 const api = () => 'http://127.0.0.1:' + (process.env.TC_API_PORT || 4010)
@@ -63,7 +64,8 @@ export async function guard(request: NextRequest) {
       cache: 'no-store',
       signal: AbortSignal.timeout(15000),
     })
-  } catch {
+  } catch (err) {
+    log.error('The API did not answer', { err })
     answer = new Response(null, { status: 503 })
   }
   if (answer.status === 401 || answer.status === 403) {

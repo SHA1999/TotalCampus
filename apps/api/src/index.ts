@@ -3,8 +3,11 @@ import { Module } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify'
 import { connectStorage } from '@campus/domain'
+import { log, startLogging } from '@campus/monitoring'
+import { serveMetrics } from '@campus/monitoring/metrics'
 import { db } from './session'
 import { checkIdentity, installGate } from './gate'
+import { frameworkLog, installWatch } from './watch'
 import { installBodyLimits, installLimits, trustedProxies } from './limits'
 import { AppController } from './app.controller'
 import { OidcController } from './oidc.controller'
@@ -74,6 +77,7 @@ import { PlatformController } from './platform.controller'
 })
 class ApiModule {}
 export async function start(port = Number(process.env.TC_API_PORT || 4010)) {
+  startLogging('api')
   checkIdentity()
   await connectStorage()
   const server = await NestFactory.create<NestFastifyApplication>(
@@ -84,7 +88,7 @@ export async function start(port = Number(process.env.TC_API_PORT || 4010)) {
       routerOptions: { maxParamLength: 300 },
       trustProxy: trustedProxies(),
     }),
-    { rawBody: true, logger: ['error', 'warn'] },
+    { rawBody: true, logger: frameworkLog },
   )
   // Uploaded files arrive in parts as plain bytes. Nest's own method would replace its JSON parser,
   // which keeps the raw body that provider signatures need.
@@ -96,6 +100,7 @@ export async function start(port = Number(process.env.TC_API_PORT || 4010)) {
       { parseAs: 'buffer', bodyLimit: 5000000 },
       (_req, body, done) => done(null, body),
     )
+  installWatch(server.getHttpAdapter().getInstance())
   installBodyLimits(server.getHttpAdapter().getInstance())
   installLimits(server.getHttpAdapter().getInstance())
   installGate(server.getHttpAdapter().getInstance())
@@ -115,11 +120,14 @@ export async function start(port = Number(process.env.TC_API_PORT || 4010)) {
   )
   // Loopback unless a container or a Linux Docker host needs to reach it.
   await server.listen(port, process.env.TC_API_HOST || '127.0.0.1')
-  console.log('Demo API listening on ' + (await server.getUrl()))
+  serveMetrics(process.env.TC_API_METRICS_PORT)
+  log.info('Started')
   return { server, db }
 }
 if (require.main === module)
   start().catch((err) => {
+    // A fault at the start is about settings, so the person at the server needs the whole message.
     console.error(err instanceof Error ? err.message : err)
+    log.error('Could not start', { err })
     process.exit(1)
   })

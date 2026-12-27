@@ -10,6 +10,7 @@ import {
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { AiFailed, aiAdapters, type Account } from '@campus/integrations'
+import { log } from '@campus/monitoring'
 import { connectorReady, mayGoLive, openSealed, seal, staffOnly } from '../accounts'
 import { invalid, Problem, requireAccess } from '../base'
 import { conflict } from '../conflict'
@@ -42,7 +43,7 @@ const troubles = {
 // A 502 keeps a provider's trouble apart from a mistake in the request.
 export function aiProblem(err: unknown) {
   if (!(err instanceof AiFailed)) return err
-  console.error('AI request failed', err.trouble, err.status || '')
+  log.error('AI request failed', { reason: err.trouble, code: String(err.status || '') })
   return new Problem(502, troubles[err.trouble])
 }
 
@@ -123,7 +124,7 @@ function connectable() {
   if (!staffOnly())
     throw invalid('The demo does not contact AI providers, so it cannot save a key.')
   if (live()) return
-  console.error('AI is off: check TC_LIVE and TC_CONNECTOR_KEY')
+  log.error('AI is off: check TC_LIVE and TC_CONNECTOR_KEY')
   throw invalid('AI cannot be set up right now. Contact the team that looks after your system.')
 }
 // The saved key of one provider, for a request that an administrator makes.

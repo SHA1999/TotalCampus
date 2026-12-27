@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@campus/database": "workspace:*",
-    "@campus/domain": "workspace:*"
+    "@campus/domain": "workspace:*",
+    "@campus/monitoring": "workspace:*"
   }
 }

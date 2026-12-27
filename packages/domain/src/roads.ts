@@ -8,6 +8,7 @@ import {
   simplify,
   type RoadLeg,
 } from '@campus/integrations'
+import { log } from '@campus/monitoring'
 
 // The community server of OpenStreetMap: free, no key, one request a second at most and no guarantee.
 // A school server can name its own OSRM server, or "none" for straight lines.
@@ -48,7 +49,7 @@ export async function drawRoads(db: DB) {
         await scoped(db, scope, (tx) =>
           tx.execute(sql`UPDATE campus.bus_roads SET due='infinity' WHERE ${row}`),
         )
-      else console.error('The way of a bus route was not found. It is asked again later.')
+      else log.warn('The way of a bus route was not found', { err })
     }
     return true
   }

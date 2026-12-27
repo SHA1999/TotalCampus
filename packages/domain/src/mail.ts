@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mailWords, type Command, type UnknownMail } from '@campus/contracts'
 import { sql, type DB, type Tx } from '@campus/database'
 import { pullGmail, pullOutlook, type Account, type Mail } from '@campus/integrations'
+import { log } from '@campus/monitoring'
 import { asStaff } from './access'
 import { account, askProvider } from './accounts'
 import { event, missing, Problem } from './base'
@@ -210,7 +211,7 @@ export async function checkMailboxes(db: DB, api: DB, now = Date.now()) {
         if (!off.rowCount) await checkMailbox(run, provider, c)
       } catch (err) {
         // One school's mailbox never holds up another. The Inbox shows the reason.
-        console.error('Mailbox check failed.', err instanceof Error ? err.name : 'mail error')
+        log.error('Mailbox check failed', { err, school, provider })
       }
     }
   }

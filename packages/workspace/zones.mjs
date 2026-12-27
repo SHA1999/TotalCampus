@@ -55,7 +55,8 @@ export function productConfig(name) {
   return {
     ...common,
     assetPrefix: '/' + name + '-static',
-    env: { NEXT_PUBLIC_PRODUCT_PORT: String(zones[name].port) },
+    // CAMPUS_APP names the app in its log lines.
+    env: { NEXT_PUBLIC_PRODUCT_PORT: String(zones[name].port), CAMPUS_APP: name },
     async rewrites() {
       return [api]
     },
@@ -80,6 +81,7 @@ export function productConfig(name) {
 }
 export const shellConfig = {
   ...common,
+  env: { CAMPUS_APP: 'web' },
   async rewrites() {
     return [
       api,

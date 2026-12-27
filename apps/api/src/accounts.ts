@@ -21,6 +21,7 @@ import {
   subjectOf,
   tokenState,
 } from '@campus/domain'
+import { log } from '@campus/monitoring'
 import type { Tx } from '@campus/database'
 import { actor, db, run, runAs } from './session'
 import { forget, provider } from './gate'
@@ -301,7 +302,7 @@ export async function auditWithKeycloak(auth: string, query: unknown) {
       await importEvents(db, school, events, names)
     } catch (err) {
       // The log itself stays readable while Keycloak is down. The next visit catches up.
-      console.error('Could not read Keycloak events', (err as Error).name)
+      log.error('Could not read Keycloak events', { err })
     }
   }
   return run(auth, (tx) => auditTrail(tx, query))

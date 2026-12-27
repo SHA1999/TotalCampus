@@ -12,6 +12,7 @@ import {
   type TwoStepSetup,
 } from '@campus/contracts'
 import { sendCode } from '@campus/integrations'
+import { log } from '@campus/monitoring'
 import {
   scrypt,
   randomBytes,
@@ -115,9 +116,12 @@ export async function audit(
   detail: Record<string, string | number | boolean> = {},
   subject: string | null = null,
 ) {
-  await tx.execute(
-    sql`SELECT campus.audit_event(${category},${action},${subject},${JSON.stringify(detail)}::jsonb)`,
+  const { rows } = await tx.execute(
+    sql`SELECT campus.audit_event(${category},${action},${subject},${JSON.stringify(detail)}::jsonb),campus.school_ctx() AS school`,
   )
+  // Keycloak writes its own lines about the sign-ins that it refuses.
+  if (action === 'Sign-in failed' || action === 'Account locked')
+    log.warn(action, { school: String(rows[0].school), reason: String(detail.reason ?? '') })
 }
 
 type Me = {

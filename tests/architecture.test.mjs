@@ -15,12 +15,13 @@ const allowed = {
   'apps/platform': ['ui', 'workspace', 'contracts', 'api-client'],
   'apps/portal': ['ui', 'workspace', 'contracts', 'api-client'],
   'apps/mobile': ['workspace', 'contracts', 'api-client'],
-  'packages/workspace': ['ui', 'contracts', 'api-client'],
+  'packages/workspace': ['ui', 'contracts', 'api-client', 'monitoring'],
+  'packages/monitoring': [],
   'packages/ui': [],
   'packages/api-client': ['contracts'],
   'packages/integrations': ['contracts'],
   'packages/storage': [],
-  'packages/domain': ['contracts', 'database', 'integrations', 'storage'],
+  'packages/domain': ['contracts', 'database', 'integrations', 'storage', 'monitoring'],
 }
 
 for (const [root, dependencies] of Object.entries(allowed)) {

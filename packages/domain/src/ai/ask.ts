@@ -1,6 +1,7 @@
 import { classTitle, firstClass, type AiFeature, type AiTrouble } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { AiFailed, aiAdapters, type AiAsk } from '@campus/integrations'
+import { log } from '@campus/monitoring'
 import { denied, Problem } from '../base'
 import { withGuidance } from './instructions'
 import { aiChoice, aiProblem, type AiRoute, type Run } from './settings'
@@ -65,7 +66,7 @@ export async function askAi<T>(
     run((tx) =>
       tx.execute(sql`SELECT campus.finish_ai(${request.id}::uuid,${trouble}::text,${route.provider}::text,
         ${route.model}::text,${used.tokensIn}::int,${used.tokensOut}::int)`),
-    ).catch((err) => console.error('AI request not recorded', err))
+    ).catch((err) => log.error('AI request not recorded', { err }))
   for (const [i, route] of routes.entries()) {
     try {
       const reply =

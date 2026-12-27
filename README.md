@@ -82,6 +82,7 @@ pnpm verify
 - [Profile photos: where they show, who can change and see them](docs/profile-photos.md)
 - [Object storage: settings, moving existing files, production on OCI and limits](docs/object-storage.md)
 - [Keycloak sign-in: design, settings, production deployment and limits](docs/keycloak.md)
+- [Logs, numbers and alerts of a server](docs/monitoring.md)
 - [Target architecture and production controls](docs/architecture.md)
 - [Load tests: how to run them, limits and first numbers](docs/load-tests.md)
 - [Frappe reference inventory with source links](docs/reference-inventory.md)

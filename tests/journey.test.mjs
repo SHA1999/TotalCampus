@@ -41,6 +41,7 @@ import { phoneTests } from './phone-checks.mjs'
 import { moreFamilyTests } from './more-family-checks.mjs'
 import { familySignInTests } from './family-sign-in-checks.mjs'
 import { matchingTests } from './matching-checks.mjs'
+import { monitoringTests } from './monitoring-checks.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -56,6 +57,7 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   process.env.TC_HOME = temp
   // These checks cover the school rules with the built-in sign-in. tests/keycloak covers Keycloak.
   process.env.TC_AUTH = 'local'
+  process.env.TC_LOG ??= 'off'
   // One session sends far more here than a person can. tests/limits.test.mjs covers the limits.
   process.env.TC_REQUESTS_PER_SESSION = '1000000'
   const sock = createServer().listen(0, '127.0.0.1')
@@ -469,5 +471,6 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await phoneTests({ t, call, families, db: api.db, worker, processEvents, scoped, sql })
   await moreFamilyTests({ t, call, families })
   await familySignInTests({ t, call, families, api: api.db, worker, processEvents, scoped, sql })
+  await monitoringTests({ t, call, a, b, api: api.db, worker, sql })
   await platformTests({ t, call, a, b, db: api.db, scoped, sql })
 })

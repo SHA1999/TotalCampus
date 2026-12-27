@@ -20,6 +20,7 @@ import {
   type Account,
   type Gateway,
 } from '@campus/integrations'
+import { log } from '@campus/monitoring'
 import { connectorReady, mayGoLive, openSealed, seal, staffOnly } from './accounts'
 import { invalid, Problem, requireAccess } from './base'
 import { conflict } from './conflict'
@@ -82,7 +83,7 @@ export async function askGateway<T>(ask: () => Promise<T>) {
   try {
     return await ask()
   } catch (err) {
-    console.error('Payment provider failed', (err as Error).name)
+    log.error('Payment provider failed', { err })
     throw new Problem(
       502,
       err instanceof Refused
@@ -125,7 +126,7 @@ function connectable() {
     throw invalid('The demo does not contact payment providers, so it cannot save keys.')
   if (live()) return
   // The reason is for the person who runs the server.
-  console.error('Payments are off: check TC_LIVE and TC_CONNECTOR_KEY')
+  log.error('Payments are off: check TC_LIVE and TC_CONNECTOR_KEY')
   throw invalid(
     'Payments cannot be set up right now. Contact the team that looks after your system.',
   )

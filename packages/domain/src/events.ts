@@ -1,4 +1,5 @@
 import { scoped, sql, type DB } from '@campus/database'
+import { log } from '@campus/monitoring'
 import { dispatch } from './delivery'
 import { deliverNotifications } from './notifications'
 import { escalateOverdue } from './followUp'
@@ -52,7 +53,10 @@ export async function processEvents(db: DB, api?: DB, workflows = true) {
   await Promise.all(
     Array.from({ length: 5 }, async () => {
       for (let id = waiting.shift(); id; id = waiting.shift())
-        await schoolRound(id).catch((err) => problems.push(err))
+        await schoolRound(id).catch((err) => {
+          log.error('Work for a school failed', { err, school: id })
+          problems.push(err)
+        })
     }),
   )
   if (problems.length) throw problems[0]

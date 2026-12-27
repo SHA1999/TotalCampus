@@ -1,0 +1,527 @@
+// The collector on a CampusWeave server. It reads the journal and the numbers of this server and sends
+// them to Grafana Cloud. It only makes outgoing connections. See docs/monitoring.md.
+//
+// The rule for logs is to send what is known to be safe, not to look for what is unsafe. A line of our
+// own programs passes when it has the format of packages/monitoring. From other programs only the kind
+// of event is sent. Everything else stays in the journal of this server.
+
+logging {
+	level  = "warn"
+	format = "logfmt"
+}
+
+// ---- Logs ----
+
+loki.write "grafana" {
+	endpoint {
+		url = sys.env("GRAFANA_LOGS_URL")
+
+		basic_auth {
+			username = sys.env("GRAFANA_LOGS_USER")
+			password = sys.env("GRAFANA_TOKEN")
+		}
+		// While Grafana cannot be reached, reading soon stops and the journal keeps the lines. After this
+		// many tries, about eight hours, the oldest are given up. A restart of the collector in that time
+		// loses the lines it had read already. They stay in the journal.
+		min_backoff_period  = "1s"
+		max_backoff_period  = "1m"
+		max_backoff_retries = 480
+	}
+
+	external_labels = {
+		server = constants.hostname,
+	}
+}
+
+loki.relabel "app" {
+	forward_to = []
+
+	rule {
+		source_labels = ["__journal__systemd_unit"]
+		regex         = "campus-(api|worker|web|crm|erp|lms|hrms|portal|platform)\\.service"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["__journal__systemd_unit"]
+		regex         = "campus-(.+)\\.service"
+		target_label  = "service"
+	}
+}
+
+loki.source.journal "app" {
+	max_age       = "12h"
+	relabel_rules = loki.relabel.app.rules
+	forward_to    = [loki.process.app.receiver]
+	labels        = {source = "app"}
+}
+
+loki.process "app" {
+	forward_to = [loki.process.clean.receiver]
+
+	// A whole error of Node, with its message, is in the journal too. It has no such start.
+	stage.match {
+		selector            = "{source=\"app\"} !~ \"^\\\\{\\\"time\\\":\\\"[0-9TZ:.-]+\\\",\\\"level\\\":\\\"(info|warn|error)\\\",\\\"service\\\":\\\"[a-z]+\\\",\\\"event\\\":\\\".*\\\\}$\""
+		action              = "drop"
+		drop_counter_reason = "not_our_format"
+	}
+
+	stage.json {
+		expressions = {level = "", time = ""}
+	}
+
+	stage.labels {
+		values = {level = ""}
+	}
+
+	stage.timestamp {
+		source = "time"
+		format = "RFC3339Nano"
+	}
+}
+
+// Keycloak and MinIO run in Docker, which writes to the journal as well. See setup.sh.
+loki.relabel "containers" {
+	forward_to = []
+
+	rule {
+		source_labels = ["__journal_container_name"]
+		regex         = ".*(keycloak-keycloak|storage-minio).*"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["__journal_container_name"]
+		regex         = ".*keycloak-keycloak.*"
+		target_label  = "service"
+		replacement   = "keycloak"
+	}
+
+	rule {
+		source_labels = ["__journal_container_name"]
+		regex         = ".*storage-minio.*"
+		target_label  = "service"
+		replacement   = "minio"
+	}
+}
+
+loki.source.journal "containers" {
+	max_age       = "12h"
+	relabel_rules = loki.relabel.containers.rules
+	forward_to    = [loki.process.containers.receiver]
+	labels        = {source = "containers"}
+}
+
+loki.process "containers" {
+	forward_to = [loki.process.clean.receiver]
+
+	stage.match {
+		selector            = "{service=\"keycloak\"} !~ \"type=\\\"LOGIN_ERROR\\\".* error=\\\"(invalid_user_credentials|user_not_found|user_disabled|user_temporarily_disabled)\\\"|^[0-9-]+ [0-9:,]+ +(ERROR|FATAL) \""
+		action              = "drop"
+		drop_counter_reason = "routine"
+	}
+
+	// A refused sign-in. What was typed and the address it came from stay here. The part after @ of a
+	// username is the school, unless it looks like an email address.
+	stage.match {
+		selector = "{service=\"keycloak\"} |~ \"type=\\\"LOGIN_ERROR\\\"\""
+
+		stage.regex {
+			expression = " error=\"(?P<reason>[a-z_]+)\""
+		}
+
+		stage.regex {
+			expression = " username=\"[^\"]*@(?P<school>[a-z][a-z0-9-]{1,39})\""
+		}
+
+		stage.static_labels {
+			values = {level = "warn"}
+		}
+
+		stage.template {
+			source   = "safe"
+			template = "{\"level\":\"warn\",\"service\":\"keycloak\",\"event\":\"Sign-in failed\"{{ if .school }},\"school\":\"{{ .school }}\"{{ end }},\"reason\":\"{{ .reason }}\"}"
+		}
+
+		stage.output {
+			source = "safe"
+		}
+	}
+
+	stage.match {
+		selector = "{service=\"keycloak\"} |~ \"^[0-9-]+ [0-9:,]+ +(ERROR|FATAL) \""
+
+		stage.regex {
+			expression = " \\[(?P<part>[A-Za-z0-9_.]+)\\] "
+		}
+
+		stage.static_labels {
+			values = {level = "error"}
+		}
+
+		stage.template {
+			source   = "safe"
+			template = "{\"level\":\"error\",\"service\":\"keycloak\",\"event\":\"Keycloak error\",\"reason\":\"{{ .part }}\"}"
+		}
+
+		stage.output {
+			source = "safe"
+		}
+	}
+
+	stage.match {
+		selector            = "{service=\"minio\"} !~ \"^ *Error: \""
+		action              = "drop"
+		drop_counter_reason = "routine"
+	}
+
+	stage.match {
+		selector = "{service=\"minio\"}"
+
+		stage.static_labels {
+			values = {level = "error"}
+		}
+
+		stage.template {
+			source   = "safe"
+			template = "{\"level\":\"error\",\"service\":\"minio\",\"event\":\"File storage error\"}"
+		}
+
+		stage.output {
+			source = "safe"
+		}
+	}
+}
+
+// PostgreSQL writes "[1-1] 23505 ERROR:  duplicate key ...". Only the code and the severity are sent.
+loki.relabel "database" {
+	forward_to = []
+
+	rule {
+		source_labels = ["__journal_syslog_identifier"]
+		regex         = "campus-postgres"
+		action        = "keep"
+	}
+}
+
+loki.source.journal "database" {
+	max_age       = "12h"
+	relabel_rules = loki.relabel.database.rules
+	forward_to    = [loki.process.database.receiver]
+	labels        = {source = "database", service = "database"}
+}
+
+loki.process "database" {
+	forward_to = [loki.process.clean.receiver]
+
+	stage.match {
+		selector            = "{source=\"database\"} !~ \"[0-9A-Z]{5} (ERROR|FATAL|PANIC):\""
+		action              = "drop"
+		drop_counter_reason = "routine"
+	}
+
+	stage.regex {
+		expression = "(?P<code>[0-9A-Z]{5}) (?P<severity>ERROR|FATAL|PANIC):"
+	}
+
+	stage.static_labels {
+		values = {level = "error"}
+	}
+
+	stage.template {
+		source   = "safe"
+		template = "{\"level\":\"error\",\"service\":\"database\",\"event\":\"Database {{ .severity }}\",\"code\":\"{{ .code }}\"}"
+	}
+
+	stage.output {
+		source = "safe"
+	}
+}
+
+// What systemd says about our programs, such as "Main process exited, code=killed, status=9/KILL".
+loki.relabel "system" {
+	forward_to = []
+
+	rule {
+		source_labels = ["__journal_syslog_identifier", "__journal_unit"]
+		regex         = "systemd;(campus-[a-z]+|caddy|docker)\\.service"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["__journal_unit"]
+		regex         = "(?:campus-)?(.+)\\.service"
+		target_label  = "service"
+	}
+}
+
+loki.source.journal "system" {
+	max_age       = "12h"
+	relabel_rules = loki.relabel.system.rules
+	forward_to    = [loki.process.system.receiver]
+	labels        = {source = "system"}
+}
+
+loki.process "system" {
+	forward_to = [loki.process.clean.receiver]
+
+	stage.regex {
+		expression = "(?P<what>Main process exited, code=[a-z]+, status=[0-9A-Z/]+|Failed with result '[a-z-]+'|Failed to start|A process of this unit has been killed by the OOM killer|Started|Stopped)"
+	}
+
+	stage.template {
+		source   = "level"
+		template = "{{ if or (eq .what \"Started\") (eq .what \"Stopped\") }}info{{ else }}error{{ end }}"
+	}
+
+	stage.labels {
+		values = {level = "", what = ""}
+	}
+
+	stage.match {
+		selector            = "{what=\"\"}"
+		action              = "drop"
+		drop_counter_reason = "routine"
+	}
+
+	stage.template {
+		source   = "safe"
+		template = "{\"level\":\"{{ .level }}\",\"service\":\"{{ .service }}\",\"event\":\"{{ .what }}\"}"
+	}
+
+	stage.output {
+		source = "safe"
+	}
+
+	stage.label_drop {
+		values = ["what"]
+	}
+}
+
+// The second check of every line, whatever it came from.
+loki.process "clean" {
+	forward_to = [loki.write.grafana.receiver]
+
+	stage.replace {
+		expression = "([^\\s@\"'<>()\\[\\]]+@[^\\s@\"'<>()\\[\\]]+)"
+		replace    = "[address]"
+	}
+
+	// Mobile numbers of India, also with +91, spaces or dashes.
+	stage.replace {
+		expression = "(?:^|[^0-9a-f-])((?:\\+?91[ -]?|0)?[6-9][0-9]{4}[ -]?[0-9]{5})(?:[^0-9a-f-]|$)"
+		replace    = "[number]"
+	}
+
+	stage.replace {
+		expression = "([A-Za-z0-9_-]{20,}(?:\\.[A-Za-z0-9_-]+){2,})"
+		replace    = "[secret]"
+	}
+
+	// What the journal adds is not needed.
+	stage.label_keep {
+		values = ["service", "level", "source"]
+	}
+}
+
+// ---- Numbers ----
+
+prometheus.remote_write "grafana" {
+	endpoint {
+		url = sys.env("GRAFANA_METRICS_URL")
+
+		basic_auth {
+			username = sys.env("GRAFANA_METRICS_USER")
+			password = sys.env("GRAFANA_TOKEN")
+		}
+	}
+	external_labels = {
+		server = constants.hostname,
+	}
+}
+
+prometheus.scrape "app" {
+	targets = [
+		{__address__ = "127.0.0.1:" + coalesce(sys.env("TC_API_METRICS_PORT"), "9464"), job = "campus", instance = "api"},
+		{__address__ = "127.0.0.1:" + coalesce(sys.env("TC_WORKER_METRICS_PORT"), "9465"), job = "campus", instance = "worker"},
+	]
+	scrape_interval = "60s"
+	forward_to      = [prometheus.relabel.app.receiver]
+}
+
+prometheus.relabel "app" {
+	forward_to = [prometheus.remote_write.grafana.receiver]
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "campus_.+|up|process_resident_memory_bytes|process_cpu_seconds_total|nodejs_eventloop_lag_p99_seconds"
+		action        = "keep"
+	}
+}
+
+prometheus.exporter.unix "server" {
+	set_collectors = ["cpu", "diskstats", "filesystem", "loadavg", "meminfo", "netdev", "stat", "systemd", "time", "uname", "vmstat"]
+
+	filesystem {
+		mount_points_exclude = "^/(dev|proc|run|sys|var/lib/docker/.+|var/lib/containerd/.+)($|/)"
+	}
+
+	systemd {
+		unit_include = "(campus-[a-z]+|caddy|docker|alloy)\\.service"
+	}
+}
+
+prometheus.scrape "server" {
+	targets         = prometheus.exporter.unix.server.targets
+	scrape_interval = "60s"
+	forward_to      = [prometheus.relabel.server.receiver]
+}
+
+// The exporter knows about a thousand numbers. The dashboards need these.
+prometheus.relabel "server" {
+	forward_to = [prometheus.remote_write.grafana.receiver]
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "up|node_cpu_seconds_total|node_load1|node_memory_(MemTotal|MemAvailable|SwapTotal|SwapFree)_bytes|node_filesystem_(size|avail)_bytes|node_disk_(read|written)_bytes_total|node_network_(receive|transmit)_bytes_total|node_boot_time_seconds|node_time_seconds|node_vmstat_oom_kill|node_systemd_unit_state|node_uname_info"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["__name__", "mode"]
+		regex         = "node_cpu_seconds_total;(nice|irq|softirq)"
+		action        = "drop"
+	}
+
+	rule {
+		source_labels = ["__name__", "state"]
+		regex         = "node_systemd_unit_state;(activating|deactivating|inactive)"
+		action        = "drop"
+	}
+
+	rule {
+		source_labels = ["__name__", "device"]
+		regex         = "node_network_.+;(lo|veth.*|br-.*|docker.*)"
+		action        = "drop"
+	}
+
+	rule {
+		target_label = "job"
+		replacement  = "server"
+	}
+
+	rule {
+		target_label = "instance"
+		replacement  = constants.hostname
+	}
+}
+
+// Does each part answer? A program can run and still not answer.
+prometheus.exporter.blackbox "parts" {
+	config = "{modules: {http: {prober: http, timeout: 10s, http: {preferred_ip_protocol: ip4, follow_redirects: false, valid_status_codes: [200, 204, 301, 302, 303, 307, 308]}}, tcp: {prober: tcp, timeout: 5s}}}"
+
+	target {
+		name    = "api"
+		address = "http://127.0.0.1:4010/health"
+		module  = "http"
+	}
+
+	target {
+		name    = "web"
+		address = "http://127.0.0.1:3000/signed-out"
+		module  = "http"
+	}
+
+	target {
+		name    = "crm"
+		address = "http://127.0.0.1:3001/signed-out"
+		module  = "http"
+	}
+
+	target {
+		name    = "erp"
+		address = "http://127.0.0.1:3002/signed-out"
+		module  = "http"
+	}
+
+	target {
+		name    = "lms"
+		address = "http://127.0.0.1:3003/signed-out"
+		module  = "http"
+	}
+
+	target {
+		name    = "hrms"
+		address = "http://127.0.0.1:3004/signed-out"
+		module  = "http"
+	}
+
+	target {
+		name    = "portal"
+		address = "http://127.0.0.1:3005/signed-out"
+		module  = "http"
+	}
+
+	target {
+		name    = "platform"
+		address = "http://127.0.0.1:3006/signed-out"
+		module  = "http"
+	}
+
+	target {
+		name    = "database"
+		address = "127.0.0.1:55432"
+		module  = "tcp"
+	}
+
+	target {
+		name    = "keycloak"
+		address = "http://127.0.0.1:8180/realms/totalcampus"
+		module  = "http"
+	}
+
+	target {
+		name    = "file storage"
+		address = "http://127.0.0.1:9000/minio/health/live"
+		module  = "http"
+	}
+
+	// The whole way that a visitor takes, with the front server and its certificate.
+	target {
+		name    = "public address"
+		address = coalesce(sys.env("TC_PUBLIC_URL"), "http://127.0.0.1:3000") + "/signed-out"
+		module  = "http"
+	}
+}
+
+prometheus.scrape "parts" {
+	targets         = prometheus.exporter.blackbox.parts.targets
+	scrape_interval = "60s"
+	forward_to      = [prometheus.relabel.parts.receiver]
+}
+
+prometheus.relabel "parts" {
+	forward_to = [prometheus.remote_write.grafana.receiver]
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "probe_success|probe_duration_seconds|probe_ssl_earliest_cert_expiry"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["job"]
+		regex         = "integrations/blackbox/(.+)"
+		target_label  = "part"
+	}
+
+	rule {
+		target_label = "job"
+		replacement  = "parts"
+	}
+
+	rule {
+		target_label = "instance"
+		replacement  = constants.hostname
+	}
+}

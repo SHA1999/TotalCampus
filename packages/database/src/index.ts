@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { Client, Pool } from 'pg'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { sql } from 'drizzle-orm'
+import { log } from '@campus/monitoring'
 export { sql }
 export const home = resolve(process.env.TC_HOME || resolve(__dirname, '../../../.local/demo'))
 const amount = (name: string, usual: number) => {
@@ -22,7 +23,7 @@ export function connection(kind: 'api' | 'worker') {
     idle_in_transaction_session_timeout: 120000,
   })
   // An idle connection can drop when the database restarts. Unhandled, that would end the process.
-  pool.on('error', (err) => console.error('Database connection lost', err.name))
+  pool.on('error', (err) => log.error('Database connection lost', { err }))
   return drizzle(pool)
 }
 // Hears what the database announces when a change commits. It is only a hint: after a lost connection the

@@ -12,6 +12,7 @@
     "@campus/contracts": "workspace:*",
     "@campus/database": "workspace:*",
     "@campus/domain": "workspace:*",
+    "@campus/monitoring": "workspace:*",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",
     "@nestjs/platform-fastify": "^11.1.0",

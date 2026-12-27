@@ -46,6 +46,7 @@ import {
   staffOnly,
   tooMany,
 } from '@campus/domain'
+import { log } from '@campus/monitoring'
 import { actor, db, failure, run, runAs } from './session'
 import { Budget, spend, type Visitor } from './limits'
 import { familyPasswordRight, readyFamily } from './accounts'
@@ -228,7 +229,7 @@ export class FamilyController {
       // Whoever has no password yet can open a link again.
       await runAs(asSchool(school), (tx) => returnDetails(tx, waiting))
       if (waiting.length === people.length) throw err
-      console.error('Some sign-in details were not made', waiting.length)
+      log.error('Some sign-in details were not made', { count: waiting.length, err })
     }
     return {
       ...rest,
@@ -324,7 +325,7 @@ export class FamilyController {
     const work = login ? sendFamilyCode(school, login, purpose) : Promise.resolve(undefined)
     if (staffOnly()) {
       // Sending takes a moment that a stranger could measure, so nobody waits for it.
-      work.catch((err) => console.error('Could not send a family code', (err as Error).name))
+      work.catch((err) => log.error('Could not send a family code', { err }))
       return { message: sentMessage }
     }
     const preview = await work

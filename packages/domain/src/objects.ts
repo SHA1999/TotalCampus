@@ -10,6 +10,7 @@ import {
   StorageError,
   type ObjectStorage,
 } from '@campus/storage'
+import { log } from '@campus/monitoring'
 import { Problem } from './base'
 import { seal, unseal } from './cipher'
 
@@ -46,7 +47,7 @@ async function attempt<T>(op: () => Promise<T>) {
     return await op()
   } catch (err) {
     if (!(err instanceof StorageError)) throw err
-    console.error('File storage:', err.message)
+    log.error('File storage failed', { err, reason: err.reason })
     throw err.reason === 'missing'
       ? new Problem(404, 'This file is missing from storage. Contact the school office.')
       : new Problem(503, 'File storage is not available. Try again in a few minutes.')

@@ -12,7 +12,8 @@
     "@campus/contracts": "workspace:*",
     "@campus/integrations": "workspace:*",
     "@campus/storage": "workspace:*",
-    "pdfkit": "^0.21.0"
+    "pdfkit": "^0.21.0",
+    "@campus/monitoring": "workspace:*"
   },
   "devDependencies": {
     "@types/pdfkit": "^0.17.7"

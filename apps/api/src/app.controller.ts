@@ -37,6 +37,7 @@ import {
   sealText,
   tokenState,
 } from '@campus/domain'
+import { log } from '@campus/monitoring'
 import { scoped } from '@campus/database'
 import { actor, db, failure, ticket } from './session'
 import { device } from './device'
@@ -114,7 +115,7 @@ export class AppController {
       setCookie(reply, 'mobile', cookieName(begun.state), sealed, signInSeconds, cookiePath)
       return reply.redirect(begun.url, 302)
     } catch (err) {
-      console.error('Could not start app sign-in', (err as Error).name)
+      log.error('Could not start app sign-in', { err })
       return this.leave(reply, state, { error: 'unavailable' })
     }
   }
@@ -136,7 +137,7 @@ export class AppController {
     try {
       grant = await oidc.finish('mobile', request.url.split('?')[1] ?? '', started)
     } catch (err) {
-      console.error('App sign-in did not finish', (err as Error).name)
+      log.error('App sign-in did not finish', { err })
       const error = err instanceof KeycloakRefused ? 'expired' : 'unavailable'
       return this.leave(reply, started.app, { error })
     }
@@ -158,7 +159,7 @@ export class AppController {
       if (err instanceof OtherSchool)
         return this.leave(reply, started.app, { error: 'other-school' })
       if (err instanceof NotAdmitted) return this.leave(reply, started.app, { error: err.reason })
-      console.error('Could not open an app session', (err as Error).name)
+      log.error('Could not open an app session', { err })
       return this.leave(reply, started.app, { error: 'unavailable' })
     }
   }

@@ -18,6 +18,7 @@ import {
   type KeycloakApp,
 } from '@campus/domain'
 import { scoped } from '@campus/database'
+import { log } from '@campus/monitoring'
 import { actor, db, ticket } from './session'
 import { device } from './device'
 
@@ -192,7 +193,7 @@ export function installGate(server: FastifyInstance) {
       await authenticate(request)
     } catch (err) {
       const known = err instanceof HttpException ? err : unavailable()
-      if (known !== err) console.error('Sign-in check failed', (err as Error)?.name)
+      if (known !== err) log.error('Sign-in check failed', { err })
       return reply
         .code(known.getStatus())
         .header('Cache-Control', 'private, no-store')

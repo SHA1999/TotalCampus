@@ -9,6 +9,7 @@
     "db:start": "node tools/database.mjs start",
     "db:stop": "node tools/database.mjs stop",
     "db:seed": "node tools/database.mjs seed",
+    "monitoring:apply": "node tools/monitoring.mjs",
     "platform": "node tools/platform.mjs",
     "school": "node tools/school.mjs",
     "auth:start": "node tools/keycloak.mjs start",
