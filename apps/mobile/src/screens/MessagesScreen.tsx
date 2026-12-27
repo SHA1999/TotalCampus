@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { AppState, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ArrowUp } from './glyphs'
-import type {
-  MessageCommand,
-  MessageContact,
-  Messages,
-  ThreadCommand,
-  ThreadMessage,
+import {
+  requestProgress,
+  type Conversation,
+  type MessageCommand,
+  type MessageContact,
+  type Messages,
+  type ThreadCommand,
 } from '@campus/contracts'
 import { request } from '@campus/api-client'
 import { when } from '@campus/workspace/lib/format'
@@ -53,7 +54,14 @@ export function MessagesScreen() {
                     start={<Initial name={x.staffName} />}
                     title={x.subject}
                     sub={joined(
-                      [joined([x.staffName, several && 'about ' + firstName(x.student)]), x.last],
+                      [
+                        joined([
+                          requestProgress(x),
+                          x.staffName,
+                          several && 'about ' + firstName(x.student),
+                        ]),
+                        x.last,
+                      ],
                       ': ',
                     )}
                     end={
@@ -190,7 +198,7 @@ export function ChatScreen() {
   const token = useToken()
   const path = 'messages/' + encodeURIComponent(threadId ?? '')
   const threads = useData<Messages>('messages')
-  const { data, error, reload } = useData<{ messages: ThreadMessage[] }>(path)
+  const { data, error, reload } = useData<Conversation>(path)
   const [draft, setDraft] = useState('')
   const [id, setId] = useState(() => crypto.randomUUID())
   const { busy, problem, run } = useAction()
@@ -228,7 +236,10 @@ export function ChatScreen() {
   return (
     <Screen
       title={thread?.subject ?? 'Conversation'}
-      sub={thread && `${thread.staffName}, about ${firstName(thread.student)}`}
+      sub={
+        thread &&
+        joined([`${thread.staffName}, about ${firstName(thread.student)}`, requestProgress(thread)])
+      }
       scroller={scroller}
       onGrow={grown}
       foot={

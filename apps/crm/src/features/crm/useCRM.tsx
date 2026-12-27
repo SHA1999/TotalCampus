@@ -14,6 +14,8 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 
 const views = {
   Inbox: 'inbox',
+  // Support has its own page and loads its own list.
+  Support: 'settings',
   Contacts: 'people',
   Deals: 'deals',
   Tasks: 'tasks',

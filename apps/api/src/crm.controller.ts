@@ -10,6 +10,8 @@ import {
   unknownMail,
   unknownMailCount,
   waitingWork,
+  crmToday,
+  supportRequests,
   waitingMessages,
   writable,
   previewMessage,
@@ -56,10 +58,17 @@ export class CRMController {
   }
   // Small enough to ask for every minute while the CRM is open.
   @Get('crm/unread') unread(@Headers('authorization') auth: string) {
-    return run(auth, async (tx) => ({
-      emails: (await waitingWork(tx)).emails,
-      newSenders: await unknownMailCount(tx),
-    }))
+    return run(auth, async (tx) => {
+      const { emails, support, supportLate } = await waitingWork(tx)
+      return { emails, support, supportLate, newSenders: await unknownMailCount(tx) }
+    })
+  }
+  // The home page of the CRM in one call.
+  @Get('crm/today') today(@Headers('authorization') auth: string, @Query() query: unknown) {
+    return run(auth, (tx) => crmToday(tx, query))
+  }
+  @Get('crm/support') support(@Headers('authorization') auth: string, @Query() query: unknown) {
+    return run(auth, (tx) => supportRequests(tx, query))
   }
   @Post('crm/messages/preview') preview(
     @Headers('authorization') auth: string,

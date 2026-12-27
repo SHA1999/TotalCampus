@@ -294,6 +294,36 @@ export function AutomationFields({ model }: { model: EditorModel }) {
           </small>
         </>
       )}
+      {kind === 'support' && (
+        <>
+          <label className="full">
+            Who handles new requests
+            <Select
+              name="owner"
+              defaultValue={crm.support.owner ?? 'none'}
+              options={[
+                { value: 'none', label: 'Any manager' },
+                ...counsellors.map((t) => ({ value: t.login, label: t.name })),
+              ]}
+            />
+          </label>
+          <label className="full">
+            Resolve within
+            <Select
+              name="days"
+              defaultValue={String(crm.support.days)}
+              options={[1, 2, 3, 4, 5].map((n) => ({
+                value: String(n),
+                label: n === 1 ? 'One school day' : n + ' school days',
+              }))}
+            />
+          </label>
+          <small className="full muted">
+            A request is due at the same time on a later school day. Weekly offs and holidays do not
+            count. Applies to new requests, also those written to teachers.
+          </small>
+        </>
+      )}
       {kind === 'merge' && (
         <>
           <p className="full">

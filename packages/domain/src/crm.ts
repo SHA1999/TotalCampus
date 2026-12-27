@@ -14,7 +14,7 @@ import { manageSettings } from './manageSettings'
 import { communicate, markReplied } from './communicate'
 import { answerEnquiry, manageAnswers } from './enquiryReplies'
 import { manageRules, setAway, reassign } from './assignment'
-import { mergeLeads, readAlerts, saveHours } from './followUp'
+import { mergeLeads, readAlerts, saveHours, saveSupport } from './followUp'
 import { saveCapture, newCaptureKey } from './capture'
 import { bulkStage, broadcast } from './bulk'
 import { saveMessaging, saveMessageRule, testMessage, markMessageSent } from './messaging'
@@ -52,6 +52,7 @@ export async function command(tx: Tx, input: unknown) {
     'stageTask',
     'removeStageTask',
     'hours',
+    'support',
     'capture',
     'captureKey',
     'removeTemplate',
@@ -71,7 +72,7 @@ export async function command(tx: Tx, input: unknown) {
     (await tx.execute(sql`SELECT WHERE campus.own_contacts_only()`)).rowCount
   )
     throw denied()
-  if ('owner' in c) await checkAgent(tx, c.owner, c.action === 'task')
+  if ('owner' in c && c.action !== 'support') await checkAgent(tx, c.owner, c.action === 'task')
   if (c.action === 'visit') await checkAgent(tx, c.host, false)
   if (
     'lead' in c &&
@@ -123,6 +124,8 @@ export async function command(tx: Tx, input: unknown) {
       return mergeLeads(tx, c)
     case 'readAlerts':
       return readAlerts(tx, c)
+    case 'support':
+      return saveSupport(tx, c)
     case 'hours':
       return saveHours(tx, c)
     case 'capture':

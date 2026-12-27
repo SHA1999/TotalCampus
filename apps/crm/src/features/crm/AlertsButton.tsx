@@ -49,6 +49,14 @@ export function AlertsButton({ model }: { model: CRMModel }) {
               Open lead
             </a>
           )}
+          {a.thread && (
+            <a
+              className="text-action"
+              href={(a.office ? '/crm/support?request=' : '/erp/messages?thread=') + a.thread}
+            >
+              Open request
+            </a>
+          )}
         </div>
       ))}
     </Popover>

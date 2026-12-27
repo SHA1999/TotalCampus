@@ -25,6 +25,7 @@ const titles = {
   away: 'away dates',
   reassign: 'owner',
   hours: 'response hours',
+  support: 'requests from families',
   merge: 'merge',
   capture: 'enquiry form',
   bulkStage: 'stage',
@@ -73,15 +74,17 @@ export function CRMEditor({
                   ? 'Merge duplicate leads'
                   : kind === 'hours'
                     ? 'Response hours'
-                    : kind === 'capture'
-                      ? 'Enquiry form'
-                      : kind === 'bulkStage'
-                        ? 'Change stage'
-                        : kind === 'broadcast'
-                          ? 'Send a message'
-                          : kind === 'visit' && !key
-                            ? 'Book a visit'
-                            : (key ? 'Edit ' : 'New ') + titles[kind]
+                    : kind === 'support'
+                      ? 'Requests from families'
+                      : kind === 'capture'
+                        ? 'Enquiry form'
+                        : kind === 'bulkStage'
+                          ? 'Change stage'
+                          : kind === 'broadcast'
+                            ? 'Send a message'
+                            : kind === 'visit' && !key
+                              ? 'Book a visit'
+                              : (key ? 'Edit ' : 'New ') + titles[kind]
       }
       close={() => {
         if (!busy) close()

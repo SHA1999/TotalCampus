@@ -132,6 +132,14 @@ export function toCommand(
         escalation: v('escalation') as (typeof escalations)[number],
       }
       break
+    case 'support':
+      cmd = {
+        action: kind,
+        version: crm.hours.version,
+        owner: v('owner') === 'none' ? null : v('owner'),
+        days: Number(v('days')),
+      }
+      break
     case 'hours':
       cmd = {
         action: kind,

@@ -1,0 +1,90 @@
+.support-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 370px) minmax(0, 1fr);
+  min-height: 480px;
+  overflow: hidden;
+}
+.support-list {
+  border-right: 1px solid var(--edge);
+}
+.support-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.support-list li > button {
+  display: grid;
+  justify-content: stretch;
+  gap: 4px;
+  width: 100%;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--edge);
+  color: var(--sub);
+  font-size: 12.5px;
+  text-align: left;
+}
+.support-list li > button:hover {
+  background: var(--muted);
+}
+.support-list li > button[aria-current='true'] {
+  background: var(--shade);
+}
+.support-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.support-top strong {
+  color: var(--ink);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.support-top small {
+  flex-shrink: 0;
+}
+.support-new {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.support-empty {
+  margin: 0;
+  padding: 20px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.support-open {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.support-open > .request-view {
+  flex: 1;
+  min-height: 0;
+}
+.support-back {
+  display: none;
+}
+@media (max-width: 860px) {
+  .support-layout {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .support-back {
+    display: inline-flex;
+    align-self: flex-start;
+    gap: 6px;
+    padding: 14px 20px 0;
+  }
+  .support-list {
+    border-right: 0;
+  }
+  .support-list + .support-empty,
+  .support-layout.reading .support-list {
+    display: none;
+  }
+}

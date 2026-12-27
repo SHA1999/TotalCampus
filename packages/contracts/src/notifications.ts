@@ -161,6 +161,8 @@ export const threadCommand = z.strictObject({
 export type ThreadCommand = z.input<typeof threadCommand>
 export type MessageCommand = z.input<typeof messageCommand>
 
+// Where a request from a family stands. Null while only staff have written.
+export type RequestStatus = 'Open' | 'Waiting' | 'Resolved'
 export type MessageThread = {
   id: string
   studentId: string
@@ -174,6 +176,11 @@ export type MessageThread = {
   unread: boolean
   last: string | null
   side: 'family' | 'staff'
+  status: RequestStatus | null
+  // Whether staff have written since the family asked.
+  answered: boolean
+  // When staff have to be done. Families do not get it.
+  due: string | null
 }
 export type ThreadMessage = {
   id: string
@@ -182,6 +189,92 @@ export type ThreadMessage = {
   mine: boolean
   body: string
   created: string
+}
+// How a family's request is doing, in the words that the family reads.
+export function requestProgress(thread: Pick<MessageThread, 'status' | 'answered'>) {
+  if (!thread.status) return
+  if (thread.status === 'Resolved') return 'Resolved'
+  if (thread.status === 'Waiting') return 'Waiting for your answer'
+  return thread.answered ? 'Being handled' : 'Received'
+}
+export type ThreadNote = {
+  id: string
+  author: string
+  kind: 'Note' | 'Event'
+  body: string
+  created: string
+}
+// What staff see and change about a request. Families never get this part.
+export type FamilyRequest = {
+  status: RequestStatus
+  due: string | null
+  owner: string | null
+  ownerName: string | null
+  opened: string
+  resolved: string | null
+  resolvedBy: string | null
+  version: number
+  // To the school office, so it can be handed over. Otherwise it stays with the teacher.
+  office: boolean
+  // Whether this person sees every request and may leave one without a handler.
+  manager: boolean
+  subject: string
+  student: string
+  grade: number | null
+  guardian: string
+  notes: ThreadNote[]
+  owners: { login: string; name: string }[]
+}
+export type Conversation = { messages: ThreadMessage[]; request?: FamilyRequest }
+
+const version = z.number().int().positive()
+// `version` is the request as this person saw it, so nobody closes it over a message they have not read.
+export const requestCommand = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('note'), id: z.uuid().toLowerCase(), body: messageBody }),
+  z.strictObject({
+    action: z.literal('assign'),
+    version,
+    // Null leaves it for any manager.
+    owner: z.string().trim().min(1).max(80).nullable(),
+  }),
+  // The message goes to the family first, in the same step.
+  z.strictObject({ action: z.literal('wait'), version, message: messageCommand.optional() }),
+  z.strictObject({ action: z.literal('resolve'), version, message: messageCommand.optional() }),
+  z.strictObject({ action: z.literal('reopen'), version }),
+])
+export type RequestCommand = z.input<typeof requestCommand>
+
+export const supportTabs = ['Open', 'Overdue', 'Waiting for family', 'Resolved'] as const
+export type SupportTab = (typeof supportTabs)[number]
+export const supportScopes = ['mine', 'all'] as const
+export type WorkScope = (typeof supportScopes)[number]
+export const supportQuery = z.strictObject({
+  tab: z.enum(supportTabs).default('Open'),
+  q: z.string().trim().max(80).default(''),
+  // A manager's own work includes requests that nobody handles yet.
+  scope: z.enum(supportScopes).default('mine'),
+  page: z.coerce.number().int().min(0).max(1000).default(0),
+})
+export type SupportItem = {
+  id: string
+  subject: string
+  student: string
+  grade: number | null
+  guardian: string
+  status: RequestStatus
+  owner: string | null
+  ownerName: string | null
+  due: string | null
+  resolved: string | null
+  updated: string
+  unread: boolean
+  last: string | null
+}
+export type SupportPage = {
+  items: SupportItem[]
+  total: number
+  size: number
+  counts: { open: number; overdue: number; today: number; waiting: number }
 }
 export type MessageContact = { login: string; name: string; subjects: string }
 export type MessageGuardian = { id: string; name: string; relationship: string; portal: boolean }

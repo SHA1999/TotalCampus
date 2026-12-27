@@ -36,6 +36,8 @@ process.env.TC_ROUTE_SERVER = 'none'
 // On Windows the database server can hold a captured pipe open after pg_ctl exits.
 const db = (cmd) =>
   execFileSync(process.execPath, ['tools/database.mjs', cmd], { stdio: 'inherit' })
+// The CRM home greets the person in place of its own name.
+const homes = { CRM: /^Good (morning|afternoon|evening)/ }
 const errors = []
 const origin = 'http://127.0.0.1:3190'
 // Lists come from the server. Wait until the rows match the search and filters on screen.
@@ -178,7 +180,10 @@ try {
           console.log(product + ' standalone passed')
           continue
         }
-        await tab.getByRole('heading', { name: product.toUpperCase(), exact: true }).waitFor()
+        await tab
+          .getByRole('heading', { name: homes[product.toUpperCase()] ?? product.toUpperCase() })
+          .first()
+          .waitFor()
         assert.equal(new URL(tab.url()).pathname, '/' + product)
         for (const other of products.filter((x) => x !== product)) {
           assert.equal(
@@ -189,8 +194,8 @@ try {
         sidebars.set(product, await tab.locator('aside nav button').allTextContents())
         const section = ['Inbox', 'Students', 'Library'][index]
         if (section) {
-          // The ERP home shows work to do in place of a list of pages.
-          const name = (product === 'erp' ? '' : 'Open ') + section
+          // The CRM and ERP homes show work to do in place of a list of pages.
+          const name = (product === 'lms' ? 'Open ' : '') + section
           await tab.getByRole('button', { name, exact: true }).click()
           await tab.getByRole('heading', { name: section, exact: true }).waitFor()
         } else await tab.getByRole('button', { name: 'Open Staff', exact: true }).waitFor()
@@ -204,7 +209,7 @@ try {
   const switchProduct = async (app) => {
     await button('Apps').click()
     await button('Open ' + app).click()
-    await page.getByRole('heading', { name: app, exact: true }).waitFor()
+    await page.getByRole('heading', { name: homes[app] ?? app, exact: true }).waitFor()
   }
   const choose = async (scope, name, option) => {
     await scope.getByRole('combobox', { name, exact: true }).click()
@@ -287,13 +292,13 @@ try {
   for (const app of ['ERP', 'LMS', 'CRM']) {
     await button('Apps').click()
     await button('Open ' + app).press('Enter')
-    await page.getByRole('heading', { name: app, exact: true }).waitFor()
+    await page.getByRole('heading', { name: homes[app] ?? app, exact: true }).waitFor()
     assert.deepEqual(
       await page.locator('aside nav button').allTextContents(),
       sidebars.get(app.toLowerCase()),
     )
   }
-  await button('Open Leads').click()
+  await button('Leads').click()
   await page.getByText('Aarav Sharma').waitFor()
   // Nobody has opened Reports yet. Its response stays held until a second destination is chosen.
   await early.promise
@@ -595,6 +600,7 @@ try {
       'Leads',
       'Follow-ups',
       'Inbox',
+      'Support',
       'Contacts',
       'Deals',
       'Tasks',

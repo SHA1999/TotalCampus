@@ -30,6 +30,7 @@ import {
   Inbox,
   Landmark,
   LibraryBig,
+  LifeBuoy,
   Truck,
   Package,
   Presentation,
@@ -62,6 +63,7 @@ const icons: Record<Exclude<Page, 'Apps' | App | (typeof settingsPages)[number]>
   Applications: FileText,
   Admissions: BadgeCheck,
   Inbox: MessagesSquare,
+  Support: LifeBuoy,
   Contacts: ContactRound,
   Deals: Handshake,
   Tasks: ListChecks,
@@ -271,6 +273,20 @@ export function Sidebar({
                         >
                           <span className="pill">
                             {waiting.emails > 99 ? '99+' : waiting.emails}
+                          </span>
+                        </Tooltip>
+                      )}
+                      {p === 'Support' && waiting.support > 0 && (
+                        <Tooltip
+                          label={
+                            (waiting.support === 1
+                              ? '1 open request from a family'
+                              : `${waiting.support} open requests from families`) +
+                            (waiting.supportLate ? `, ${waiting.supportLate} overdue` : '')
+                          }
+                        >
+                          <span className={waiting.supportLate ? 'pill overdue' : 'pill'}>
+                            {waiting.supportLate || waiting.support}
                           </span>
                         </Tooltip>
                       )}

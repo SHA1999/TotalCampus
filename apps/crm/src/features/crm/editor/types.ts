@@ -11,6 +11,7 @@ export type Modal = {
     | 'away'
     | 'reassign'
     | 'hours'
+    | 'support'
     | 'merge'
     | 'capture'
     | 'bulkStage'

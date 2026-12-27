@@ -15,10 +15,16 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { ActionDialog, useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { ThreadList, ThreadView } from '@campus/workspace/features/messages/Conversation'
+import { RequestView } from '@campus/workspace/features/messages/RequestView'
 
 export function FamilyMessagesPage() {
   const { data, error, reload } = useReport<Messages>('messages')
   const [chosen, setChosen] = useState<string>()
+  // An alert links to one conversation.
+  useEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get('thread')
+    if (asked) setChosen(asked)
+  }, [])
   const [writing, setWriting] = useState(false)
   const { setNotice, toast } = useNotice()
   if (!data)
@@ -58,7 +64,20 @@ export function FamilyMessagesPage() {
             <button className="text-action mobile" onClick={() => setChosen(undefined)}>
               Back to conversations
             </button>
-            <ThreadView key={thread.id} thread={thread} changed={() => void reload()} />
+            {thread.side === 'staff' && thread.status ? (
+              <RequestView
+                key={thread.id}
+                id={thread.id}
+                changed={() => void reload()}
+                handedOver={(name) => {
+                  setChosen(undefined)
+                  setNotice('Handed over to ' + name)
+                  void reload()
+                }}
+              />
+            ) : (
+              <ThreadView key={thread.id} thread={thread} changed={() => void reload()} />
+            )}
           </div>
         ) : (
           <p className="finance-empty">Choose a conversation to read it.</p>

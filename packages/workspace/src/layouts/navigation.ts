@@ -33,6 +33,7 @@ export const pages = [
 ] as const
 export const crmPages = [
   'Inbox',
+  'Support',
   'Contacts',
   'Deals',
   'Tasks',
@@ -96,6 +97,7 @@ export const paths = {
   Payroll: '/hrms/payroll',
   'My HR': '/hrms/me',
   Inbox: '/crm/inbox',
+  Support: '/crm/support',
   Contacts: '/crm/contacts',
   Deals: '/crm/deals',
   Tasks: '/crm/tasks',
@@ -227,6 +229,9 @@ export function allowed(page: Page, p: Permissions) {
       return !!p.platform
     case 'CRM settings':
       return p.crmAdmin
+    // Someone who only reads the CRM does not read what families write.
+    case 'Support':
+      return p.crmWrite
     default:
       return sections.CRM.includes(page) && p.crmRead
   }

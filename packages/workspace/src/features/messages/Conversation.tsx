@@ -1,12 +1,18 @@
 'use client'
 import { useState } from 'react'
-import type { MessageCommand, MessageThread, ThreadMessage } from '@campus/contracts'
+import {
+  requestProgress,
+  type Conversation,
+  type MessageCommand,
+  type MessageThread,
+} from '@campus/contracts'
 import { Button } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '../../layouts/workspace'
 import { LoadingPanel } from '../../layouts/Loading'
 import { when } from '../../lib/format'
 import { useReport } from '../forms/shared'
+import { DueBadge } from './DueBadge'
 import './messages.css'
 
 // Threads for staff or a family. Each side names the other person.
@@ -39,6 +45,7 @@ export function ThreadList({
               {t.side === 'staff'
                 ? `${t.guardian} · ${t.student}`
                 : `${t.staffName} · ${t.student}`}
+              {t.side === 'staff' && t.due && <DueBadge at={t.due} />}
               {t.unread && (
                 <span className="badge s2">
                   <i />
@@ -46,6 +53,7 @@ export function ThreadList({
                 </span>
               )}
             </span>
+            {t.side === 'family' && <Progress thread={t} />}
             {t.last && <small className="thread-last">{t.last}</small>}
           </button>
         </li>
@@ -54,10 +62,22 @@ export function ThreadList({
   )
 }
 
+const tones = {
+  Received: 's0',
+  'Being handled': 's1',
+  'Waiting for your answer': 's2',
+  Resolved: 's4',
+}
+// Where the family's request stands.
+function Progress({ thread }: { thread: MessageThread }) {
+  const step = requestProgress(thread)
+  return step && <span className={'badge thread-progress ' + tones[step]}>{step}</span>
+}
+
 // Opening a thread marks it read. Replies keep their ID so a retry cannot post twice.
 export function ThreadView({ thread, changed }: { thread: MessageThread; changed: () => void }) {
   const { token } = useWorkspace()
-  const { data, error, reload } = useReport<{ messages: ThreadMessage[] }>('messages/' + thread.id)
+  const { data, error, reload } = useReport<Conversation>('messages/' + thread.id)
   const [draft, setDraft] = useState('')
   const [id, setId] = useState(() => crypto.randomUUID())
   const [sending, setSending] = useState(false)
@@ -79,6 +99,10 @@ export function ThreadView({ thread, changed }: { thread: MessageThread; changed
             ? `With ${thread.guardian}, about ${thread.student}`
             : `With ${thread.staffName}, about ${thread.student}`}
         </p>
+        {thread.side === 'family' && <Progress thread={thread} />}
+        {thread.side === 'family' && thread.status === 'Resolved' && (
+          <p>Write again here if you still need help.</p>
+        )}
       </header>
       <ol className="thread-messages">
         {data.messages.map((m) => (

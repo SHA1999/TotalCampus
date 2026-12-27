@@ -184,7 +184,13 @@ export function ui(page) {
   }
   const app = async (name) => {
     await button('Open ' + name).click()
-    await heading(name)
+    // The CRM home greets the person by name.
+    if (name === 'CRM')
+      await page
+        .getByRole('heading', { level: 1 })
+        .filter({ hasText: /^(CRM$|Good )/ })
+        .waitFor()
+    else await heading(name)
   }
   const switchApp = async (name) => {
     await press('Apps')

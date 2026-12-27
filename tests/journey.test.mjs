@@ -18,6 +18,7 @@ import { onlineFeeTests } from './online-fee-checks.mjs'
 import { paymentTests } from './payment-checks.mjs'
 import { platformTests } from './platform-checks.mjs'
 import { notificationTests } from './notification-checks.mjs'
+import { supportTests } from './support-checks.mjs'
 import { admissionTests } from './admission-checks.mjs'
 import { assignmentTests } from './assignment-checks.mjs'
 import { captureTests } from './capture-checks.mjs'
@@ -390,7 +391,8 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   const parent = await onlineFeeTests({ t, call, read, a, b, url })
   await paymentTests({ t, call, a, b, parent, db: api.db, scoped, sql })
   const book = await shopTests({ t, call, read, a, b, db: api.db, scoped, sql })
-  await notificationTests({ t, call, read, a, b, worker, processEvents })
+  const parents = await notificationTests({ t, call, read, a, b, worker, processEvents })
+  await supportTests({ t, call, families: parents, worker, processEvents })
   await admissionTests({ t, call, read, a, b, db: api.db, scoped, sql })
   await assignmentTests({ t, call, read, a, b, db: api.db, scoped, sql, worker })
   await captureTests({ t, call, read, a, b, url, db: api.db, scoped, sql })

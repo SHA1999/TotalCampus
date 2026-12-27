@@ -46,7 +46,10 @@ export async function listTests({ t, call, read, a, b }) {
       assert.ok(!(key in workspace.crm), key)
     const all = await read(a)
     const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)
+    const { counts } = await get('crm/support')
     assert.deepEqual(workspace.waiting, {
+      support: counts.open,
+      supportLate: counts.overdue,
       followUps: all.enquiries.filter(
         (e) => !['Admitted', 'Lost'].includes(e.stage) && e.followUp && e.followUp <= today,
       ).length,

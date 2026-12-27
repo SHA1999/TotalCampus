@@ -24,6 +24,7 @@ export async function dashboard(tx: Tx, school: string): Promise<CRM> {
       availability: [],
       alerts: [],
       hours: { version: 0, businessHours: false, days: [1, 2, 3, 4, 5, 6], opens: 9, closes: 17 },
+      support: { version: 0, owner: null, days: 1 },
       capture: { version: 0, open: false, grades: [], intro: '', keySet: false },
       campaigns: [],
       sequences: [],
@@ -70,14 +71,19 @@ export async function dashboard(tx: Tx, school: string): Promise<CRM> {
     availability:
       await get(sql`SELECT login,away_until::text AS "awayUntil",open_leads AS "openLeads",
       on_leave AS "onLeave" FROM campus.crm_availability() WHERE login<>${automationLogin}`),
-    alerts:
-      await get(sql`SELECT id,kind,lead,body,created,read_at IS NOT NULL AS read FROM campus.staff_alerts
+    alerts: await get(sql`SELECT id,kind,lead,thread,body,created,read_at IS NOT NULL AS read,
+        coalesce(campus.office_thread(thread),false) AS office FROM campus.staff_alerts
       ORDER BY created DESC,id LIMIT 50`),
     hours: (
       await get(
         sql`SELECT version,business_hours AS "businessHours",days,opens,closes FROM campus.crm_settings`,
       )
     )[0] ?? { version: 0, businessHours: false, days: [1, 2, 3, 4, 5, 6], opens: 9, closes: 17 },
+    support: (
+      await get(
+        sql`SELECT version,support_owner AS owner,support_days AS days FROM campus.crm_settings`,
+      )
+    )[0] ?? { version: 0, owner: null, days: 1 },
     capture: (
       await get(sql`SELECT version,capture_open AS open,capture_grades AS grades,capture_intro AS intro,
         campus.capture_key_set() AS "keySet" FROM campus.crm_settings`)

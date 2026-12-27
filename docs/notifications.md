@@ -77,9 +77,9 @@ Two tabs join the portal.
 
 Open **ERP → Family messages** as Admin, ERP Admin or Education User.
 
-- The list shows each conversation with the guardian, the student and whether it has new messages. Opening one marks it read for you.
+- The list shows each conversation with the guardian, the student and whether it has new messages. Opening one marks it read for you only. A conversation that a family wrote in is a [request with a deadline](crm.md#requests-from-families), which you mark as resolved here or in the CRM.
 - **New message** writes to a verified guardian of a student you may contact. Record managers can contact any active student's family. A teacher can contact families of students in sections they teach. Guardians without a portal sign-in still get the message by email, SMS or WhatsApp if the school sends Message alerts on those channels.
-- Messages to the school office are visible to every Admin and ERP Admin. Messages to a teacher are visible to that teacher and to record managers, for safeguarding.
+- Messages to the school office are visible to every Admin and ERP Admin, and to CRM staff on the Support page. Messages to a teacher are visible to that teacher and to record managers, for safeguarding.
 
 Each message has an ID chosen by the browser, so a retry after a lost response does not post twice.
 
@@ -112,6 +112,8 @@ All six tables have forced row security. The API can read templates and the deli
 | GET /portal/students/:id/contacts                                                                  | The child's parent                                               |
 | GET /erp/messages/students, GET /erp/messages/students/:id/guardians                               | Staff with roster access                                         |
 | GET /messages, POST /messages, GET /messages/:id, POST /messages/:id                               | Parents and roster staff, limited by the database                |
+| POST /messages/:id/request                                                                         | Staff who handle the request, limited by the database            |
+| GET /crm/support, GET /crm/today                                                                   | CRM staff                                                        |
 
 See the [integration checks](../tests/notification-checks.mjs) and the browser steps in [portal-browser.mjs](../tests/portal-browser.mjs).
 
@@ -121,5 +123,5 @@ See the [integration checks](../tests/notification-checks.mjs) and the browser s
 - Moodle lets each user choose channels for every message type. Here parents choose per event and channel, and the school decides which channels exist.
 - WhatsApp sends free text, which Meta only delivers within 24 hours of the family's last message. Approved WhatsApp templates are not mapped yet.
 - SMS goes through the service chosen under Messaging. A Twilio account saved for calls sends none unless chosen. Indian DLT template registration is the school's responsibility.
-- There are no staff-facing alerts, attachments, read receipts or message deletion yet. Notifications are not sent to student sign-ins.
+- Staff get alerts only about requests, and only in the CRM. There are no attachments, read receipts or message deletion yet. Notifications are not sent to student sign-ins.
 - The online fees workstream can hand its fee reminders to the **Fee due** event instead of sending its own.

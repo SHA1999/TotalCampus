@@ -21,6 +21,7 @@ import {
   type NotificationChannel,
   type NotificationEvent,
   type NotificationTemplate,
+  type Conversation,
   type ThreadMessage,
 } from '@campus/contracts'
 import { scoped, sql, type DB, type Tx } from '@campus/database'
@@ -31,6 +32,7 @@ import { denied, member, missing, Problem, requireAccess } from './base'
 import { conflict } from './conflict'
 import { alertLooks, designAs, designedEmail } from './emails'
 import { phonesReached } from './phoneAlerts'
+import { requestOf } from './support'
 
 // Staff: templates, delivery log and which outside channels can send.
 export async function notificationCentre(tx: Tx): Promise<NotificationCentre> {
@@ -273,13 +275,13 @@ export async function messageThreads(tx: Tx): Promise<Messages> {
     .rows as unknown as MessageThread[]
   return { threads, unread: threads.filter((t) => t.unread).length }
 }
-export async function threadMessages(tx: Tx, key: string) {
+export async function threadMessages(tx: Tx, key: string): Promise<Conversation> {
   const thread = validId.parse(key)
   const [seen] = (await tx.execute(sql`SELECT campus.see_thread(${thread}) AS ok`)).rows
   if (!seen.ok) throw missing()
   const messages = (await tx.execute(sql`SELECT * FROM campus.thread_messages(${thread})`))
     .rows as unknown as ThreadMessage[]
-  return { messages }
+  return { messages, request: await requestOf(tx, thread) }
 }
 const outcome = (result: string) => {
   if (result === 'denied') throw missing()

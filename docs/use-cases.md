@@ -258,6 +258,11 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** School administrator. **Where:** CRM → **CRM settings** → **Connectors**.
 **Example:** The connectors are grouped as **Email**, **Calls and SMS** and **Live messaging**, each with a note about what it turns on. The administrator presses **Configure** on Gmail, enters the client ID, client secret and refresh token, and saves. Gmail then shows as on, and nobody changes the server.
 
+### CRM-39 Start the day from the CRM home
+
+**Who:** Counsellor, manager or administrator. **Where:** CRM, its first page, and CRM settings → **Rules** → **Requests from families**.
+**Example:** The counsellor sees how many emails are new, which parent requests are open, what is due today and what is overdue, with the most pressing first and the day's visits beside it. A press on **Due today** shows only that. A manager switches to **Everyone**. The administrator changes the time to resolve a request to two school days and back.
+
 ## ERP: students and guardians
 
 ### STU-01 Correct a student’s name and date of birth
@@ -625,7 +630,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### MSG-01 Write to the school office and get a reply
 
 **Who:** Parent, and office staff. **Where:** Portal → **Messages** → **New message**, and ERP → **Family messages**.
-**Example:** Lina asks "Has the morning pickup time changed?" under the subject Bus pickup. The office opens the conversation in ERP and replies "No, it is still 7:40.", which Lina reads in the portal.
+**Example:** Lina asks "Has the morning pickup time changed?" under the subject Bus pickup. The office opens the conversation in ERP, which shows when the request is due, and replies "No, it is still 7:40.", which Lina reads in the portal.
 
 ### MSG-02 Choose which alerts families get and check delivery
 
@@ -636,6 +641,11 @@ See [App access and school roles](app-access.md) for the full permission table.
 
 **Who:** Parent. **Where:** Portal → **Alerts**.
 **Example:** Lina sees the new-message alert, turns off in-app alerts for notices (SMS stays unavailable until the school sets it up), and marks everything read. The page fits her phone.
+
+### MSG-04 Resolve what a parent asked within a school day
+
+**Who:** Parent, and the colleague who handles requests. **Where:** Portal → **Messages**, and CRM → **Support**.
+**Example:** Lina writes that the bus fee was taken twice and sees **Received**. The office opens the request from the CRM home, leaves a private note that Lina never sees, and asks which card she used, which stops the clock. Lina answers, the office marks the request as resolved, and Lina sees **Resolved**.
 
 ## Portal: ending access
 
@@ -1203,12 +1213,12 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 
 ## Not covered by browser tests yet
 
-| Capability                                                                                         | Why                                                                                                  | Where it is tested instead                                                       |
-| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Promote a student or repeat a class                                                                | The API supports it but no screen opens the annual history dialog yet                                | `tests/progression-checks.mjs`                                                   |
-| Close a financial year                                                                             | Needs an earlier financial year with postings, which the fresh demo does not have                    | `tests/finance-checks.mjs`                                                       |
-| CRM Viewer, Contractor and restricted HR roles                                                     | Role filtering is checked at the API (ACC-04 covers the ERP sidebar for accounts and teaching roles) | `tests/app-roles.test.mjs`, `tests/journey.test.mjs` and the module checks       |
-| Live Gmail, WhatsApp, MSG91, Twilio and Exotel connectors                                          | The demo sends nothing outside the machine                                                           | `tests/crm-checks.mjs` and `tests/messaging-checks.mjs` with simulated providers |
-| The Join button appearing 15 minutes before an online lecture, and the lecture now on for students | Depends on the time of day                                                                           | `tests/learning-browser.mjs` sets the page clock to check both                   |
-| Live Claude, ChatGPT, Gemini and custom AI providers                                               | The demo contacts no outside service                                                                 | `tests/ai.test.mjs` with simulated providers                                     |
+| Capability                                                                                         | Why                                                                                                  | Where it is tested instead                                                              |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Promote a student or repeat a class                                                                | The API supports it but no screen opens the annual history dialog yet                                | `tests/progression-checks.mjs`                                                          |
+| Close a financial year                                                                             | Needs an earlier financial year with postings, which the fresh demo does not have                    | `tests/finance-checks.mjs`                                                              |
+| CRM Viewer, Contractor and restricted HR roles                                                     | Role filtering is checked at the API (ACC-04 covers the ERP sidebar for accounts and teaching roles) | `tests/app-roles.test.mjs`, `tests/journey.test.mjs` and the module checks              |
+| Live Gmail, WhatsApp, MSG91, Twilio and Exotel connectors                                          | The demo sends nothing outside the machine                                                           | `tests/crm-checks.mjs` and `tests/messaging-checks.mjs` with simulated providers        |
+| The Join button appearing 15 minutes before an online lecture, and the lecture now on for students | Depends on the time of day                                                                           | `tests/learning-browser.mjs` sets the page clock to check both                          |
+| Live Claude, ChatGPT, Gemini and custom AI providers                                               | The demo contacts no outside service                                                                 | `tests/ai.test.mjs` with simulated providers                                            |
 | Live Razorpay and Cashfree payments and refunds                                                    | The demo uses practice payments only                                                                 | `tests/gateways.test.mjs`, `tests/payment-checks.mjs` and `tests/online-fee-checks.mjs` |

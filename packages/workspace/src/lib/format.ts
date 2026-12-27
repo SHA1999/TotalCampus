@@ -37,6 +37,31 @@ const stamp = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
 })
 export const when = (iso: string) => stamp.format(new Date(iso))
+const clock = new Intl.DateTimeFormat('en-IN', {
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZone: 'Asia/Kolkata',
+})
+export const time = (iso: string) => clock.format(new Date(iso))
+// How far away a deadline is. Work that is due on a day, not at a time, passes that day too.
+export function deadline(at: string, date?: string | null, now = new Date()) {
+  const today = day(now)
+  const on = date ?? day(new Date(at))
+  const apart = Math.round((Date.parse(on) - Date.parse(today)) / 86_400_000)
+  const late = date ? apart < 0 : Date.parse(at) <= now.getTime()
+  if (late) {
+    const minutes = Math.max(1, Math.floor((now.getTime() - Date.parse(at)) / 60_000))
+    const days = date ? -apart : Math.floor(minutes / 1440)
+    const text = days
+      ? days + (days === 1 ? ' day' : ' days')
+      : minutes < 60
+        ? minutes + ' min'
+        : Math.floor(minutes / 60) + ' h'
+    return { late, soon: false, text: 'Overdue ' + text }
+  }
+  if (!apart) return { late, soon: !date, text: date ? 'Today' : 'Due ' + time(at) }
+  return { late, soon: false, text: apart === 1 ? 'Due tomorrow' : 'Due ' + pretty(on) }
+}
 export function resultOf(card: ReportCard) {
   if (card.papers.some((p) => p.marks === null && !p.absent)) return 'Incomplete'
   return card.passed ? 'Pass' : 'Needs improvement'

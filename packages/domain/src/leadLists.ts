@@ -449,12 +449,13 @@ export async function crmRecords(tx: Tx, input: unknown): Promise<CRMRecords> {
 // Counts beside the page names in the menu.
 export async function waitingWork(tx: Tx) {
   const [row] = (
-    await tx.execute(sql`SELECT
+    await tx.execute(sql`SELECT s.open AS support,s.overdue AS "supportLate",
       (SELECT count(*)::int FROM campus.enquiries e WHERE ${own} AND stage NOT IN ('Admitted','Lost') AND follow_up IS NOT NULL AND follow_up<=${today}) AS "followUps",
       (SELECT count(*)::int FROM campus.tasks WHERE NOT done AND due<=${today}) AS tasks,
       (SELECT count(*)::int FROM campus.tasks WHERE NOT done AND due<${today}) AS late,
       (SELECT count(*)::int FROM campus.interactions WHERE seen IS NULL AND channel='Email' AND direction='Inbound')
-        +(SELECT count(*)::int FROM campus.unknown_mail WHERE seen IS NULL AND status='New') AS emails`)
+        +(SELECT count(*)::int FROM campus.unknown_mail WHERE seen IS NULL AND status='New') AS emails
+      FROM campus.support_counts(true) s`)
   ).rows
   return {
     followUps: Number(row.followUps),
@@ -462,5 +463,7 @@ export async function waitingWork(tx: Tx) {
     late: Number(row.late),
     // Emails nobody at the school has opened.
     emails: Number(row.emails),
+    support: Number(row.support),
+    supportLate: Number(row.supportLate),
   }
 }

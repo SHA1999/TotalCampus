@@ -14,6 +14,28 @@ The Frappe person, source, owner, temperature, response deadline and conversion 
 6. Use **Convert to deal** on a lead or **New deal** under Deals. Enter the value in rupees. Each application can convert once. Edit the existing deal to change its stage, including reopening a lost deal. The [Frappe conversion handler](https://github.com/frappe/crm/blob/77a694a4e0c6820781923654da9b48237ec53b96/crm/fcrm/doctype/crm_lead/crm_lead.py) defaults to rejecting duplicate conversion and also supports an explicit repeat option. CampusWeave uses the default behavior for both entry points. Existing deals are preserved. Separate applications for the same guardian may each have a deal. A loss needs a reason and closes the lead as Lost with it; marking a lead Lost closes its open deal the same way. Reopening a lost deal returns the lead to Contacted. A win sets probability to 100% and puts the linked lead in **Leads → Review leads**. Each student appears once even with multiple wins. Reopening the last win removes the lead from the queue. Open the profile from the deal or queue and choose **Review admission**. Review the class, select **Admitted** under Stage and confirm. This locks the record, creates the student in ERP with one ₹2,500 fee and grants the class course. A lead won without a value takes the admission fee as its deal value. A value entered by staff is kept. Later changes to a deal never reverse enrolment. Admins can export a CSV of the leads a report covers.
 7. Switch schools and verify that the new records disappear. The demo selector intentionally gives anyone access to either fictional school.
 
+## The home page
+
+**CRM** opens on the person's own day. Four tiles count new emails, open requests from families, what is due today and what is overdue. **Do these first** puts everything late or due today in one list, the most pressing first, whatever it is: a request, a first reply, a follow-up or a task. **Today's schedule** holds the visits this person hosts and the interviews and tests that families have booked. A tile opens what it counts. **Due today** and **Overdue** do so in the list on the page.
+
+- Admin, CRM Admin and CRM Manager can switch from **My work** to **Everyone**. A viewer sees the whole school's day, without requests from families. A contractor sees only their own tasks.
+- New emails are counted for the school, as in the menu, because the mailbox is shared.
+- `GET /crm/today` answers the whole page in one call, and the page asks again every minute while it is on the screen. Work due on a day is late from the next day. Work due at a time is late from that moment.
+
+## Requests from families
+
+What a parent writes to the school office in the portal or the phone app is a request on **CRM → Support**. It is the same conversation as in **ERP → Family messages**, with a status, a person and a deadline.
+
+- **Deadline.** A request is due at the same time on the next school day. The weekly offs and holidays of the school calendar do not count. A message on a day off is due when the school opens on the second school day after it, so Sunday's message is due on Tuesday morning. CRM settings → **Rules** → **Requests from families** changes this to up to five school days, and names who gets new requests. Without a name they wait for any manager.
+- **What stops the clock.** A reply does not. **Mark as resolved** does. **Ask and wait for family** does until the family answers, and the answer starts a new school day. A family that writes within seven days of the resolution opens the same request again with the same person. Later it counts as new.
+- **Who sees it.** Admin, CRM Admin and CRM Manager see every request and hand them over. A counsellor or CRM User sees those given to them. ERP Admin works on all of them in ERP. Someone limited to branches sees only the students there. A viewer sees none.
+- **Messages to a teacher** stay with that teacher in ERP, with the same deadline. They are not on the Support page. When one is late, administrators get an alert.
+- **Alerts** in the CRM go to the person who handles the request when it arrives and two hours before it is due, and to managers as well when it is late. Staff sign-ins have no email address, so these are in the app only.
+- **The family** sees Received, Being handled, Waiting for your answer or Resolved, and an alert when it is resolved. It never sees the deadline, private notes or who else worked on it.
+- Two people cannot decide over each other. Every change carries the version that was on the screen, and a message from the family raises it, so nobody resolves a request over a message they have not read.
+
+The rules are in migration 100, `packages/domain/src/{support,crmToday}.ts` and `packages/workspace/src/features/messages/RequestView.tsx`. The worker looks for deadlines once a minute. What is late is worked out from the deadline itself, so the screens are right even when the worker is not running.
+
 ## Reports
 
 **Reports** opens with the fees expected from the leads shown: won deals plus open deals weighted by their chance of closing. Below it are the admissions funnel, what needs attention today, a six-month forecast, lost leads, the families most likely to join, sources, campaigns, referrals and results by counsellor. Headings are worked out from the figures.

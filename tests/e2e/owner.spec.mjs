@@ -94,7 +94,7 @@ export default function owner(useCase) {
     await dialog.getByRole('button', { name: 'Open school' }).click()
     await closed()
     await cedar.page.reload()
-    await cedar.heading('CRM')
+    await cedar.page.getByRole('heading', { name: /^Good / }).waitFor()
   })
 
   useCase('OWN-04', 'Give a colleague a role in the owner portal', async ({ openTab }) => {

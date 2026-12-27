@@ -125,6 +125,19 @@ export function RulesTab({ model }: { model: CRMModel }) {
         </div>
         {admin && edit({ kind: 'hours' }, 'Change')}
       </section>
+      <section className="panel entry">
+        <div className="cell">
+          <h3>Requests from families</h3>
+          <small>
+            {crm.support.owner
+              ? 'New messages to the school office go to ' + owner(crm.support.owner)
+              : 'New messages to the school office wait for any manager'}
+            , to resolve within{' '}
+            {crm.support.days === 1 ? 'one school day' : crm.support.days + ' school days'}.
+          </small>
+        </div>
+        {admin && edit({ kind: 'support' }, 'Change')}
+      </section>
       <section className="panel stack">
         <div className="entry">
           <h3>Team availability</h3>

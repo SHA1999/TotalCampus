@@ -313,4 +313,5 @@ export async function notificationTests({ t, call, read, a, b, worker, processEv
       call('messages', outsider, { ...thread, id: randomUUID(), messageId: randomUUID() }),
     )
   })
+  return schools
 }

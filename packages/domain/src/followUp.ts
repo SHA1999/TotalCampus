@@ -87,6 +87,26 @@ export async function saveHours(tx: Tx, c: Extract<Command, { action: 'hours' }>
   return { ok: true }
 }
 
+export async function saveSupport(tx: Tx, c: Extract<Command, { action: 'support' }>) {
+  if (c.owner) {
+    const [who] = (await tx.execute(sql`SELECT campus.may_handle_requests(${c.owner}) AS ok`)).rows
+    if (!who.ok) throw invalid('Choose somebody who works in the CRM.')
+  }
+  const done =
+    c.version === 0
+      ? await tx.execute(sql`INSERT INTO campus.crm_settings(school_id,support_owner,support_days)
+        VALUES(campus.school_ctx(),${c.owner},${c.days}) ON CONFLICT DO NOTHING`)
+      : await tx.execute(sql`UPDATE campus.crm_settings SET support_owner=${c.owner},support_days=${c.days},
+        version=version+1 WHERE version=${c.version}`)
+  if (!done.rowCount) throw conflict()
+  return { ok: true }
+}
+
+// Run by the worker. Each deadline of a request from a family is announced once.
+export async function chaseRequests(db: DB, school: string) {
+  await db.execute(sql`SELECT campus.chase_requests(${school})`)
+}
+
 // Run by the worker. Each overdue first response is escalated once.
 export async function escalateOverdue(db: DB, school: string) {
   const [row] = (await db.execute(sql`SELECT campus.escalate_overdue(${school}) AS n`)).rows

@@ -233,6 +233,13 @@ export const crmCommand = z.discriminatedUnion('action', [
     opens: z.number().int().min(0).max(23),
     closes: z.number().int().min(1).max(24),
   }),
+  // Requests from families to the school office.
+  z.strictObject({
+    action: z.literal('support'),
+    version: z.number().int().nonnegative(),
+    owner: login.nullable(),
+    days: z.number().int().min(1).max(5),
+  }),
   // Folds a duplicate lead into the one to keep. The duplicate closes as lost.
   z.strictObject({ action: z.literal('merge'), keep: id, remove: id }),
   // Marks the listed alerts read, or all of them when the list is empty.
@@ -520,6 +527,7 @@ export type CRM = {
   availability: Availability[]
   alerts: StaffAlert[]
   hours: ResponseHours
+  support: SupportSettings
   capture: CaptureSettings
   campaigns: Campaign[]
   sequences: Sequence[]
@@ -567,7 +575,11 @@ export type Assignment = {
 }
 export type StaffAlert = {
   id: string
+  // The conversation of a request from a family, and whether it is with the school office.
+  thread: string | null
+  office: boolean
   kind:
+    | 'Support'
     | 'Assigned'
     | 'Reply'
     | 'Task'
@@ -583,4 +595,5 @@ export type StaffAlert = {
   read: boolean
 }
 export type Duplicate = { lead: string; match: string; reason: string }
+export type SupportSettings = Omit<Extract<Command, { action: 'support' }>, 'action'>
 export type ResponseHours = Omit<Extract<Command, { action: 'hours' }>, 'action'>

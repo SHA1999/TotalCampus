@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common'
 import {
+  changeRequest,
   familyContacts,
   familyInbox,
   messageGuardians,
@@ -79,5 +80,13 @@ export class NotificationsController {
     @Body() body: unknown,
   ) {
     return run(auth, (tx) => postMessage(tx, id, body))
+  }
+  // Staff hand over, resolve or reopen what a family asked, or leave a note for colleagues.
+  @Post('messages/:id/request') request(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => changeRequest(tx, id, body))
   }
 }

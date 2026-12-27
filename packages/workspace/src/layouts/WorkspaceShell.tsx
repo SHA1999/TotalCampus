@@ -74,20 +74,26 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   const [leaving, setLeaving] = useState<Page>()
   const pending = leaving ?? (navigating ? destination : undefined)
   usePreload(app, section, data?.permissions)
-  // New mail arrives while the CRM is open, so its count is looked up every minute.
+  // Mail and requests arrive while the CRM is open, so their counts are looked up every minute.
   const mail = app === 'CRM' && data?.permissions.crmRead
   useFollow(
     false,
     async () => {
       const step = sequence.current
-      const now = await request<{ emails: number; newSenders: number }>('crm/unread', token)
+      const { newSenders, ...counts } = await request<
+        Pick<Workspace['waiting'], 'emails' | 'support' | 'supportLate'> & { newSenders: number }
+      >('crm/unread', token)
       if (sequence.current !== step) return
       setData((d) =>
-        d && (d.waiting.emails !== now.emails || d.crm.newSenders !== now.newSenders)
+        d &&
+        (d.waiting.emails !== counts.emails ||
+          d.waiting.support !== counts.support ||
+          d.waiting.supportLate !== counts.supportLate ||
+          d.crm.newSenders !== newSenders)
           ? {
               ...d,
-              waiting: { ...d.waiting, emails: now.emails },
-              crm: { ...d.crm, newSenders: now.newSenders },
+              waiting: { ...d.waiting, ...counts },
+              crm: { ...d.crm, newSenders },
             }
           : d,
       )

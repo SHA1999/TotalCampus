@@ -32,6 +32,7 @@ export function CRMHeader({ model }: { model: CRMModel }) {
   const { working, run } = useWork()
   const descriptions = [
     'Conversations and files for each admission lead.',
+    '',
     'Guardian contacts, school partners and first-response deadlines.',
     'Track opportunities and forecast enrolment revenue.',
     'Plan work, assign owners and follow up on deadlines.',
