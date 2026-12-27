@@ -44,7 +44,7 @@ export function read() {
     },
   )
 }
-const fits = (node, wanted) =>
+export const fits = (node, wanted) =>
   node.height > 0 &&
   node.words.some((x) => (typeof wanted === 'string' ? x === wanted : wanted.test(x)))
 
@@ -111,6 +111,11 @@ export async function type(label, text) {
   }
   adb('shell', 'input', 'text', text)
   await delay(500)
+}
+export async function clear(label) {
+  await tap(label, { kind: 'EditText' })
+  await delay(800)
+  adb('shell', 'input', 'keyevent', 'KEYCODE_MOVE_END', ...Array(20).fill('KEYCODE_DEL'))
 }
 export const back = () => adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
 export async function shot(path) {
