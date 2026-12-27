@@ -27,6 +27,7 @@
     "dev": "pnpm setup:demo && turbo run dev --concurrency=12",
     "dev:local": "node tools/local.mjs",
     "build": "turbo run build --concurrency=2",
+    "compress": "node tools/compress.mjs",
     "start": "pnpm db:start && pnpm db:seed && pnpm storage:start && pnpm auth:start && turbo run start --concurrency=12",
     "test": "node --test tests/*.test.mjs",
     "test:ui": "node tests/browser.mjs",

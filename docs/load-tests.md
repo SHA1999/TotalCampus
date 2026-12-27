@@ -101,6 +101,12 @@ One Gmail account may send [60 emails a minute](https://developers.google.com/wo
 
 When a function in PL/pgSQL serves every school, put `campus.school_ctx()` in a variable first. A plan is kept for the whole connection, and with the function in the query it fits only the first school that asked.
 
+## Web pages
+
+Next.js compresses each script and style again for every first visit. On a server with 2 processors, the parent's page took 13 seconds when 10 new visitors arrived each second. Return visits took 60 ms, because the browser keeps the files.
+
+`pnpm compress` compresses the files once after a build, and [static.caddy](../infra/caddy/static.caddy) lets Caddy send them. On the shared computer of the first tests, a first visit then took 14 ms in the middle instead of 117 ms at 15 visits a second, and downloaded 479 KB instead of 692 KB.
+
 ## Not tested yet
 
 Keycloak sign-in, object storage in MinIO or on OCI, the web pages of the Next.js apps, real phones, real outside services, and a run of several hours. The first three need servers with Docker.

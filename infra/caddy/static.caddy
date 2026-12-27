@@ -1,0 +1,36 @@
+# Caddy gives out the built scripts, styles and fonts of the web apps itself, already compressed. Next.js
+# compresses each file again for every visitor, which fills the processor when many families arrive at once.
+#
+# After each build run `pnpm compress`. In the Caddyfile:
+#
+#   import /path/to/TotalCampus/infra/caddy/static.caddy
+#   campus.example.com {
+#   	import campus_static /path/to/TotalCampus
+#   	reverse_proxy 127.0.0.1:3000
+#   }
+#
+# {args.0} instead of {args[0]} also works in the older Caddy of Debian and Ubuntu.
+# Caddy's own user must be able to read apps/*/.next/static. Nothing in there is private.
+(campus_files) {
+	handle_path {args.0}/_next/static/* {
+		root * {args.2}/apps/{args.1}/.next/static
+		header {
+			Cache-Control "public, max-age=31536000, immutable"
+			Strict-Transport-Security "max-age=31536000"
+			X-Content-Type-Options nosniff
+		}
+		file_server {
+			precompressed br gzip
+		}
+	}
+}
+
+(campus_static) {
+	import campus_files "" web {args.0}
+	import campus_files /crm-static crm {args.0}
+	import campus_files /erp-static erp {args.0}
+	import campus_files /lms-static lms {args.0}
+	import campus_files /hrms-static hrms {args.0}
+	import campus_files /portal-static portal {args.0}
+	import campus_files /platform-static platform {args.0}
+}
