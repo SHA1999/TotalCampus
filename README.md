@@ -82,6 +82,7 @@ pnpm verify
 - [Profile photos: where they show, who can change and see them](docs/profile-photos.md)
 - [Object storage: settings, moving existing files, production on OCI and limits](docs/object-storage.md)
 - [Keycloak sign-in: design, settings, production deployment and limits](docs/keycloak.md)
+- API and database reference: run `pnpm reference` and open `.local/reference/index.html`. It shows every route in Swagger UI and every table with its columns, links and access rules. `openapi.json` beside it opens in Postman and other tools. It is made from the controllers, contracts and migrations, so a new route or table needs no extra work
 - [Logs, numbers and alerts of a server](docs/monitoring.md)
 - [Target architecture and production controls](docs/architecture.md)
 - [Load tests: how to run them, limits and first numbers](docs/load-tests.md)

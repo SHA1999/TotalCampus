@@ -35,6 +35,7 @@
     "test:load": "node tests/load/run.mjs",
     "test:storage": "node --test tests/storage/*.e2e.mjs",
     "test:keycloak": "node --test tests/keycloak/keycloak.e2e.mjs",
+    "reference": "turbo run build --filter=@campus/contracts && node tools/reference.mjs",
     "analyze": "python3 tools/analyze.py",
     "format": "prettier --write \"apps/mobile/*.{ts,js}\" \"apps/web/phone.mjs\" \"apps/**/src/**/*.{ts,tsx,css}\" \"packages/**/src/**/*.{ts,tsx,css}\" \"packages/ui/styles.css\" \"tools/*.mjs\" \"tests/*.mjs\" \"tests/e2e/*.mjs\" \"tests/android/*.mjs\" \"tests/keycloak/*.mjs\" \"tests/storage/*.mjs\" \"tests/load/*.{ts,mjs}\" \"infra/**/*.mjs\"",
     "test:inventory": "python3 -m unittest discover -s tests -p \"test_*.py\"",
@@ -49,7 +50,8 @@
     "turbo": "^2.6.0",
     "typescript": "~5.9.3",
     "playwright": "^1.57.0",
-    "prettier": "^3.7.0"
+    "prettier": "^3.7.0",
+    "swagger-ui-dist": "^5.36.0"
   },
   "optionalDependencies": {
     "@embedded-postgres/linux-x64": "17.12.0-beta.19",

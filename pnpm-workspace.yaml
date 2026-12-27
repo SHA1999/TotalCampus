@@ -12,3 +12,4 @@ allowBuilds:
   "@nestjs/core": false
   unrs-resolver: false
   esbuild: false
+  "@scarf/scarf": false
