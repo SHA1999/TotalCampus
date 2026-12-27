@@ -17,18 +17,19 @@ export type School = {
   students: { token: string; student: string; quiz: string }[]
   drivers: { token: string; route: string; path: Place[] }[]
 }
+const some = Number(__ENV.SCHOOLS || 10)
 // Made by data.mjs. One copy in memory is shared by all virtual users.
 const file = __ENV.TC_HOME + '/load.json'
-export const schools = new SharedArray('schools', () => JSON.parse(open(file)).schools) as School[]
+// SCHOOLS=1 sends all visits to one school, as crowded as in real life. SCALE=0.1 alone spreads them over ten.
+const load = () => (JSON.parse(open(file)).schools as School[]).slice(0, some)
+export const schools = new SharedArray('schools', load) as School[]
 export const days = new SharedArray('days', () => {
   const { today, workday } = JSON.parse(open(file))
   return [today, workday]
 }) as string[]
 const everyone = <T>(name: string, list: (s: School) => T[]) =>
   new SharedArray(name, () =>
-    (JSON.parse(open(file)).schools as School[]).flatMap((s) =>
-      list(s).map((x) => ({ ...x, school: s.id, maths: s.maths })),
-    ),
+    load().flatMap((s) => list(s).map((x) => ({ ...x, school: s.id, maths: s.maths }))),
   ) as (T & { school: string; maths: string })[]
 export const parents = everyone('parents', (s) => s.parents)
 export const riders = everyone('riders', (s) => s.parents.filter((x) => x.rides))
@@ -42,7 +43,7 @@ if (
   __ENV.LOAD_TARGET_IS_A_TEST_COPY !== '1'
 )
   throw new Error('This address is not on a private network. Never load test a live site.')
-export const scale = Number(__ENV.SCALE || 1)
+export const scale = Number(__ENV.SCALE || some / 10)
 export const seconds = (usual: number) => Number(__ENV.SECONDS || usual)
 export const pick = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)]
 

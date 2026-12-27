@@ -193,17 +193,23 @@ export async function familyBus(tx: Tx, key: string): Promise<FamilyBus> {
 
 // Every open map asks again after a few seconds, and all families on a bus get the same answer about it.
 // So each answer is kept for a moment. It is made anew as soon as the bus moves, since `stamp` changes then.
-const kept = new Map<string, { stamp: string; until: number; state: BusState }>()
-const keptFor = 2000
+const kept = new Map<string, { stamp: string; made: number; state: BusState }>()
+const keptFor = 5000
 async function routeState(tx: Tx, x: { student: string; key: string; stamp: string }) {
   const now = Date.now()
   const last = kept.get(x.key)
-  if (last && last.stamp === x.stamp && last.until > now) return last.state
+  if (last && last.stamp === x.stamp && now - last.made < keptFor) {
+    const { state } = last
+    const { trip } = state
+    // The place of the bus is older by now than when the answer was made.
+    if (trip?.age == null) return state
+    return { ...state, trip: { ...trip, age: trip.age + Math.round((now - last.made) / 1000) } }
+  }
   const [row] = (await tx.execute(sql`SELECT campus.family_bus(${x.student}) AS state`)).rows
   const state = row?.state as BusState | undefined
   if (!state) return
-  for (const [key, old] of kept) if (old.until <= now) kept.delete(key)
-  kept.set(x.key, { stamp: x.stamp, until: now + keptFor, state })
+  for (const [key, old] of kept) if (now - old.made >= keptFor) kept.delete(key)
+  kept.set(x.key, { stamp: x.stamp, made: now, state })
   return state
 }
 

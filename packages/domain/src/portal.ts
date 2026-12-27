@@ -106,7 +106,7 @@ export async function familyToday(tx: Tx): Promise<FamilyToday> {
 export async function familyBills(tx: Tx): Promise<FamilyBills> {
   await requireAccess(tx, 'family')
   const { rows } = await tx.execute(
-    sql`SELECT c.id,campus.family_record(c.id)->'bills' AS bills FROM campus.family_children() c`,
+    sql`SELECT c.id,campus.family_bills(c.id) AS bills FROM campus.family_children() c`,
   )
   const bills = new Map(rows.map((x) => [String(x.id), x.bills as FamilyBill[]]))
   return (await familyChildren(tx)).map(({ id }) => ({ id, bills: bills.get(id) ?? [] }))

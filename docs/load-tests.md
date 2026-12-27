@@ -40,7 +40,7 @@ For a quick try, use `node tests/load/data.mjs --schools 1 --students 100 --days
 | `morning`                 | The busiest minute of 10 schools: 3,000 open bus maps, 100 buses, registers and offices together |
 | `worker.mjs` (on its own) | Times one notice to every family, in the app and by email                                        |
 
-`-e SECONDS=`, `-e MOST=`, `-e STEPS=` and `-e SCALE=` change a run. `SCALE=0.3` of `morning` is three schools.
+`-e SECONDS=`, `-e MOST=`, `-e STEPS=`, `-e SCALE=` and `-e SCHOOLS=` change a run. `SCHOOLS=3` of `morning` is three schools at their busiest. `SCALE=0.3` is as many visits, spread thinly over ten schools, which is harder: fewer families share the answer about a bus.
 
 ## Limits
 
