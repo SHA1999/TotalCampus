@@ -57,6 +57,25 @@ export async function securityTests({ t, call, read, a, b, db, scoped, sql, totp
     await fails(401, call('workspace', other))
   })
 
+  await t.test('Requests sent together do not wait for each other to renew a session', async () => {
+    const token = await signIn(await member(a, 'maple', 'secscreen', 'Viewer'))
+    const id = token.split('.')[5]
+    const as = (op) => scoped(db, { school: 'maple', user: 'secscreen' }, op)
+    const old = sql`UPDATE campus.sessions SET seen=now()-interval '2 minutes' WHERE id=${id}`
+    assert.equal((await as((tx) => tx.execute(old))).rowCount, 1)
+    // One request is still renewing the session. The next one is answered meanwhile.
+    await as(async (tx) => {
+      await tx.execute(sql`UPDATE campus.sessions SET seen=now() WHERE id=${id}`)
+      const late = new Promise((_, no) => setTimeout(no, 5000, Error('It waited.')).unref())
+      await ok(Promise.race([call('auth/session', token), late]))
+    })
+    // Alone, a request renews it.
+    await as((tx) => tx.execute(old))
+    await ok(call('auth/session', token))
+    const seen = sql`SELECT seen>now()-interval '1 minute' AS fresh FROM campus.sessions WHERE id=${id}`
+    assert.ok((await as((tx) => tx.execute(seen))).rows[0].fresh)
+  })
+
   await t.test(
     'Five wrong passwords lock a sign-in until an administrator unlocks it',
     async () => {

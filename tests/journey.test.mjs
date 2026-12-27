@@ -94,7 +94,13 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   ctl('seed')
   const { start } = await import('../apps/api/dist/index.js')
   const { connection, scoped, sql } = await import('../packages/database/dist/index.js')
-  const { checkMailboxes, processEvents, totp } = await import('../packages/domain/dist/index.js')
+  const domain = await import('../packages/domain/dist/index.js')
+  const { checkMailboxes, totp } = domain
+  // As the worker does it: cases move on their own, before the messages.
+  const processEvents = async (worker, db) => {
+    if (db) await domain.moveCases(worker, db)
+    return domain.processEvents(worker, db, false)
+  }
   api = await start(0)
   worker = connection('worker')
   const url = await api.server.getUrl()

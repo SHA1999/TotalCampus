@@ -19,13 +19,21 @@ const escalated = new Map<string, number>()
 export async function processEvents(db: DB, api?: DB, workflows = true) {
   const schools = (await db.execute(sql`SELECT id FROM campus.schools ORDER BY id`)).rows
   const waiting = schools.map((x) => String(x.id))
+  // Workflows in this round can queue a message themselves, so with them every school is looked at.
+  const writing = new Set(
+    api && !workflows
+      ? (await db.execute(sql`SELECT school FROM campus.schools_with_messages()`)).rows.map((x) =>
+          String(x.school),
+        )
+      : waiting,
+  )
   const problems: unknown[] = []
   let more = false
   const schoolRound = async (id: string) => {
     await dispatch(db, id, api)
     if (api) {
       if (workflows) await runWorkflows(api, id)
-      await sendCaseMessages(api, id)
+      await sendCaseMessages(api, id, writing.has(id))
     }
     if (await deliverNotifications(db, id, api)) more = true
     if (Date.now() - (escalated.get(id) ?? 0) > 60000) {

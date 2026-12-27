@@ -111,11 +111,17 @@ function mustWait(school: string) {
   )
 }
 
+// Bills that fall due are looked for once a minute.
+const reminded = new Map<string, number>()
+
 // Worker: turn committed events into notifications, then send at most a few outside messages per school,
 // side by side. True when more may be waiting.
 export async function deliverNotifications(db: DB, school: string, api?: DB, batch = 5) {
   await scoped(db, { school, user: 'worker' }, async (tx) => {
-    await tx.execute(sql`SELECT campus.queue_fee_reminders()`)
+    if (Date.now() - (reminded.get(school) ?? 0) > 60000) {
+      await tx.execute(sql`SELECT campus.queue_fee_reminders()`)
+      reminded.set(school, Date.now())
+    }
     await tx.execute(sql`SELECT campus.fan_out_notifications()`)
   })
   // The first goes alone, so a school with nothing to send costs one look.

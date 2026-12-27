@@ -240,7 +240,10 @@ export async function touchSession(tx: Tx, id: string) {
   if (!row) throw new Problem(401, 'Sign in again to renew your session.')
   if (row.stale)
     await tx.execute(
-      sql`UPDATE campus.sessions SET seen=now() WHERE school_id=campus.school_ctx() AND id=${id}`,
+      // A screen sends several requests at once. One of them renews the session. The others do not wait for it.
+      sql`UPDATE campus.sessions SET seen=now() WHERE (school_id,id) IN (
+       SELECT s.school_id,s.id FROM campus.sessions s WHERE s.school_id=campus.school_ctx() AND s.id=${id}
+        AND s.seen<now()-interval '1 minute' FOR UPDATE SKIP LOCKED)`,
     )
 }
 
