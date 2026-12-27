@@ -71,27 +71,29 @@ export async function billing(tx: Tx, input: unknown): Promise<Billing> {
   const { rows: products } = await tx.execute(
     sql`SELECT id,name FROM campus.sale_products WHERE active ORDER BY kind DESC,name`,
   )
-  const [totals] = (
-    await tx.execute(sql`WITH live AS (
-        SELECT *,${today}::date-due AS late FROM campus.fee_balances WHERE NOT cancelled)
-      SELECT coalesce(sum(amount),0)::float8 AS billed,coalesce(sum(paid),0)::float8 AS paid,
-        coalesce(sum(conceded),0)::float8 AS conceded,coalesce(sum(outstanding),0)::float8 AS outstanding,
-        coalesce(sum(outstanding) FILTER(WHERE late>0),0)::float8 AS overdue,
-        coalesce(sum(outstanding) FILTER(WHERE late<=0),0)::float8 AS a0,
-        coalesce(sum(outstanding) FILTER(WHERE late BETWEEN 1 AND 30),0)::float8 AS a1,
-        coalesce(sum(outstanding) FILTER(WHERE late BETWEEN 31 AND 60),0)::float8 AS a2,
-        coalesce(sum(outstanding) FILTER(WHERE late BETWEEN 61 AND 90),0)::float8 AS a3,
-        coalesce(sum(outstanding) FILTER(WHERE late>90),0)::float8 AS a4 FROM live`)
+  // The bills of the school are worked out once, for the totals and for the page of the list.
+  // strpos treats a typed % or _ as an ordinary character.
+  const [{ total, bills, ...totals }] = (
+    await tx.execute(sql`WITH every AS MATERIALIZED (${billRows(today)}), live AS (
+        SELECT *,${today}::date-due::date AS late FROM every WHERE status<>'Cancelled'),
+      matches AS (SELECT * FROM every b
+        WHERE (${status}::text='All' OR b.status=${status} OR (${status}='Open' AND b.outstanding>0))
+          AND strpos(lower(b.student||' '||b."admissionNo"||' '||b.voucher||' '||b.label),lower(${q}))>0),
+      page AS (SELECT id,voucher,student,"admissionNo",grade,label,issued,due,amount,paid,conceded,outstanding,status,
+          row_number() OVER (ORDER BY issued DESC,number DESC,id) AS place
+        FROM matches ORDER BY place LIMIT ${pageSize} OFFSET ${page * pageSize})
+      SELECT coalesce(sum(amount),0) AS billed,coalesce(sum(paid),0) AS paid,
+        coalesce(sum(conceded),0) AS conceded,coalesce(sum(outstanding),0) AS outstanding,
+        coalesce(sum(outstanding) FILTER(WHERE late>0),0) AS overdue,
+        coalesce(sum(outstanding) FILTER(WHERE late<=0),0) AS a0,
+        coalesce(sum(outstanding) FILTER(WHERE late BETWEEN 1 AND 30),0) AS a1,
+        coalesce(sum(outstanding) FILTER(WHERE late BETWEEN 31 AND 60),0) AS a2,
+        coalesce(sum(outstanding) FILTER(WHERE late BETWEEN 61 AND 90),0) AS a3,
+        coalesce(sum(outstanding) FILTER(WHERE late>90),0) AS a4,
+        (SELECT count(*)::int FROM matches) AS total,
+        (SELECT coalesce(jsonb_agg(to_jsonb(p)-'place' ORDER BY p.place),'[]') FROM page p) AS bills FROM live`)
   ).rows
   const { a0, a1, a2, a3, a4, ...summary } = totals
-  // strpos treats a typed % or _ as an ordinary character.
-  const matches = sql`FROM (${billRows(today)}) b
-    WHERE (${status}::text='All' OR b.status=${status} OR (${status}='Open' AND b.outstanding>0))
-      AND strpos(lower(b.student||' '||b."admissionNo"||' '||b.voucher||' '||b.label),lower(${q}))>0`
-  const [{ total }] = (await tx.execute(sql`SELECT count(*)::int AS total ${matches}`)).rows
-  const { rows: bills } =
-    await tx.execute(sql`SELECT id,voucher,student,"admissionNo",grade,label,issued,due,amount,paid,conceded,outstanding,status
-      ${matches} ORDER BY issued DESC,number DESC,id LIMIT ${pageSize} OFFSET ${page * pageSize}`)
   const ageing = [
     { label: 'Not due yet', amount: a0 },
     { label: '1–30 days', amount: a1 },

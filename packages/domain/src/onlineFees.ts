@@ -98,7 +98,10 @@ export async function openBills(tx: Tx, input: unknown): Promise<OpenBill[]> {
   const { rows } =
     await tx.execute(sql`SELECT id,voucher,student,student_id AS "studentId","admissionNo",label,due,outstanding
     FROM (${billRows(await schoolToday(tx))}) b WHERE b.outstanding>0
-      AND strpos(lower(b.student||' '||b."admissionNo"),lower(${q}))>0
+      -- The students first, so only their bills are worked out.
+      AND b.student_id=ANY(ARRAY(SELECT s.id FROM campus.students s
+        JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)
+        WHERE strpos(lower(s.name||' '||campus.admission_label(x.admission_no,s.own_admission_no)),lower(${q}))>0))
     ORDER BY b.student,b.due,b.number LIMIT 40`)
   return rows as unknown as OpenBill[]
 }

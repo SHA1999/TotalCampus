@@ -137,6 +137,10 @@
 .finance-page .preference-table th:not(:first-child) {
   text-align: center;
 }
+/* The same space as the last cell, so both have the same centre. */
+.finance-page .preference-table th:last-child {
+  padding-right: 20px;
+}
 @media (max-width: 760px) {
   .messages-layout {
     grid-template-columns: minmax(0, 1fr);

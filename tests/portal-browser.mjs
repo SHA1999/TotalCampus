@@ -171,6 +171,25 @@ export async function portalJourney({ page, button, dialog, choose, switchProduc
   await notices.click()
   await tab.getByRole('checkbox', { name: 'Notice by In-app', checked: false }).waitFor()
   assert.ok(await tab.getByRole('checkbox', { name: 'Notice by SMS' }).isDisabled())
+  // Every tick box sits under the name of its channel.
+  const offsets = await tab.locator('.preference-table').evaluate((table) => {
+    const centre = (el) => {
+      const box = el.getBoundingClientRect()
+      return box.left + box.width / 2
+    }
+    const text = (th) => {
+      const range = document.createRange()
+      range.selectNodeContents(th)
+      return range
+    }
+    const heads = [...table.querySelectorAll('th')].slice(1)
+    return [...table.querySelectorAll('tbody tr')].flatMap((row) =>
+      [...row.querySelectorAll('.checkbox')].map((box, i) =>
+        Math.round(Math.abs(centre(box) - centre(text(heads[i])))),
+      ),
+    )
+  })
+  assert.ok(offsets.length && offsets.every((x) => x <= 2), 'Tick boxes off centre: ' + offsets)
   await snap('alerts')
   await press('Mark all read')
   await tab.getByText('You are up to date.').waitFor()

@@ -5,7 +5,20 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { addLearningDemo, logins } from '../../tools/learning-demo.mjs'
 import { origin, password, startCampus } from '../e2e/harness.mjs'
-import { adb, back, find, gone, quiet, see, shot, tap, tapMenu, type } from './phone.mjs'
+import {
+  adb,
+  back,
+  clear,
+  find,
+  fits,
+  gone,
+  quiet,
+  see,
+  shot,
+  tap,
+  tapMenu,
+  type,
+} from './phone.mjs'
 
 const pkg = 'app.campusweave.family'
 const apk = 'apps/mobile/android/app/build/outputs/apk/release/app-release.apk'
@@ -43,11 +56,19 @@ try {
   await picture('01-school-code')
   await type('School code', 'maple')
   adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
-  // A slow emulator can miss this key too. Then the button does the same.
-  for (let turn = 0; turn < 3; turn++) {
-    const told = await see(/cannot be reached/, { seconds: 15 }).catch(() => undefined)
-    if (told) break
+  // A slow emulator can miss this key too. Then the button does the same. It can also lose the typed
+  // letters, and the app then answers that the code is not one, so they are typed again.
+  for (let turn = 0; turn < 5; turn++) {
+    const told = await see(/cannot be reached|has 4 to 10 letters/, { seconds: 15 }).catch(
+      () => undefined,
+    )
+    if (told && fits(told, /cannot be reached/)) break
+    if (told) {
+      await clear('School code')
+      await type('School code', 'maple')
+    }
     await tap('Continue')
+    await delay(1500)
   }
   await see(/cannot be reached/)
   plug()

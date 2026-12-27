@@ -26,9 +26,11 @@ export { applyRetention, deliverOnboardingMessages, waitingMessages }
 
 const retained = new Map<string, number>()
 // Sends the messages of a school's admission cases, and clears old documents once an hour.
-export async function sendCaseMessages(api: DB, school: string) {
-  await sendThanks(api, school)
-  await deliverOnboardingMessages(api, school)
+export async function sendCaseMessages(api: DB, school: string, waiting = true) {
+  if (waiting) {
+    await sendThanks(api, school)
+    await deliverOnboardingMessages(api, school)
+  }
   if (Date.now() - (retained.get(school) ?? 0) > 3_600_000) {
     await applyRetention(api, school)
     retained.set(school, Date.now())

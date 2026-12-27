@@ -346,7 +346,9 @@
   text-align: left;
   white-space: normal;
 }
-/* The last column of these tables holds words, not an amount or an action. */
+/* The shared table puts its last column on the right for actions. A labelled value lines up with
+   its heading instead. `:where` keeps this weak, so a table can still centre its cells. */
+.table-wrap td:where([data-label]:not(.amount)):last-child,
 .table-wrap.left-table td:last-child {
   text-align: left;
 }
