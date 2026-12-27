@@ -27,4 +27,6 @@ const work = async () => {
 }
 const mb = (bytes) => (bytes / 1e6).toFixed(1) + ' MB'
 await Promise.all([work(), work()])
-console.log(before ? `${mb(before)} of files, ${mb(after)} compressed` : 'Build the web apps first.')
+console.log(
+  before ? `${mb(before)} of files, ${mb(after)} compressed` : 'Build the web apps first.',
+)
