@@ -3,6 +3,7 @@ import type { PreviousBillCommand, Supplier } from '@campus/contracts'
 import { DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { CostBranchField, costBranchOf } from '@campus/workspace/features/branches/Branches'
 import { yearStart } from '@campus/workspace/lib/format'
 import { ActionDialog, rupeeInput, toPaise } from '@campus/workspace/features/forms/shared'
 
@@ -34,6 +35,7 @@ export function PreviousBillDialog({
           amount: toPaise(form.get('amount')),
           posted: text('posted'),
           due: text('due'),
+          branchId: costBranchOf(form.get('branch')),
         } satisfies PreviousBillCommand
         await request('erp/supplier-bills/previous', token, body)
         done()
@@ -62,6 +64,7 @@ export function PreviousBillDialog({
         Amount still owed (₹)
         <input {...rupeeInput} name="amount" required />
       </label>
+      <CostBranchField className="full" />
       <DatePicker
         label="Balance as on"
         name="posted"

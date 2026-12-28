@@ -22,6 +22,7 @@ import { askGateway, gatewayNamed, gatewayOf, paymentGateway, sandboxSecret } fr
 import { billRows, chargeStudents } from './billing'
 import {
   bank,
+  byBranch,
   checkPostingDate,
   digest,
   lockLedger,
@@ -38,7 +39,14 @@ export const lateFees = '4050'
 const methodAccount = (method: string) =>
   method === 'Online' ? gatewayClearing : bank[method as keyof typeof bank]
 
-type Allocation = { bill: string; student: string; voucher: string; amount: number }
+type Allocation = {
+  bill: string
+  student: string
+  voucher: string
+  amount: number
+  // The branch that billed it.
+  branch: string | null
+}
 
 // One entry: the money in, against each bill's receivable and any advance.
 // The caller holds the ledger lock and has checked the date and the balances.
@@ -50,14 +58,20 @@ export async function postReceipt(
     posted: string
     amount: number
     advance: number
+    // The branch that holds the advance. Without one it is shared.
+    advanceBranch?: string | null
     allocations: Allocation[]
     request?: { id: string; hash: string }
   },
 ) {
-  const lines: Line[] = [{ account: methodAccount(r.method), debit: r.amount }]
+  const advanceBranch = r.advanceBranch ?? null
+  const lines: Line[] = byBranch([
+    ...r.allocations,
+    { branch: advanceBranch, amount: r.advance },
+  ]).map((x) => ({ account: methodAccount(r.method), debit: x.amount, branch: x.branch }))
   for (const x of r.allocations)
-    lines.push({ account: receivable, credit: x.amount, student: x.student })
-  if (r.advance) lines.push({ account: feeAdvances, credit: r.advance })
+    lines.push({ account: receivable, credit: x.amount, student: x.student, branch: x.branch })
+  if (r.advance) lines.push({ account: feeAdvances, credit: r.advance, branch: advanceBranch })
   const vouchers = r.allocations.map((x) => x.voucher).join(', ')
   const memo = (
     'Receipt · ' +
@@ -69,6 +83,7 @@ export async function postReceipt(
     kind: 'Fee payment',
     posted: r.posted,
     memo,
+    branch: null,
     lines,
     request: r.request,
   })
@@ -139,6 +154,7 @@ export async function collect(tx: Tx, input: unknown) {
       bill: x.bill,
       student: String(bill.student_id),
       voucher: String(bill.voucher),
+      branch: bill.branch_id as string | null,
       amount: x.amount,
     })
   }
@@ -363,17 +379,26 @@ export async function settleOrder(
         bill: x.bill,
         student: String(bill!.student_id),
         voucher: String(bill!.voucher),
+        branch: bill!.branch_id as string | null,
         amount,
       })
   }
   const allocated = allocations.reduce((sum, x) => sum + x.amount, 0)
   const total = Number(order.amount)
+  // An admission fee is held for the branch the child joins, and other money for the branch of its bills.
+  const [holder] = order.onboarding_id
+    ? (
+        await tx.execute(sql`SELECT e.branch_id FROM campus.onboardings o
+          JOIN campus.enquiries e ON (e.school_id,e.id)=(o.school_id,o.lead_id) WHERE o.id=${order.onboarding_id}`)
+      ).rows
+    : [...bills.values()]
   const receipt = await postReceipt(tx, {
     method: 'Online',
     reference: p.payment,
     posted: await schoolToday(tx),
     amount: total,
     advance: total - allocated,
+    advanceBranch: holder?.branch_id as string | null | undefined,
     allocations,
   })
   await tx.execute(sql`UPDATE campus.payment_orders SET status='Paid',gateway_payment=${p.payment},receipt_id=${receipt.id},
@@ -432,7 +457,10 @@ export async function refundOrder(tx: Tx, key: string, input: unknown) {
   if (await replayed(tx, request)) return { id }
   const [order] = (
     await tx.execute(sql`SELECT o.status,o.gateway,o.gateway_order,o.gateway_payment,o.amount::float8,o.receipt_id,
-      r.advance::float8,r.advance_refunded::float8,r.advance_applied::float8,r.reversal_entry FROM campus.payment_orders o
+      r.advance::float8,r.advance_refunded::float8,r.advance_applied::float8,
+      (SELECT l.branch_id FROM campus.journal_lines l WHERE (l.school_id,l.entry_id)=(r.school_id,r.entry_id)
+        AND l.account=${feeAdvances} LIMIT 1) AS advance_branch,
+      campus.sees_entry(r.entry_id) AS whole FROM campus.payment_orders o
       LEFT JOIN campus.fee_receipts r ON (r.school_id,r.id)=(o.school_id,o.receipt_id) WHERE o.id=${id}`)
   ).rows
   if (!order) throw missing()
@@ -446,32 +474,39 @@ export async function refundOrder(tx: Tx, key: string, input: unknown) {
   // An advance applied to a bill later, as admission onboarding does, is refunded with that bill's payment.
   const advanceLeft =
     Number(order.advance) - Number(order.advance_refunded) - Number(order.advance_applied)
+  const elsewhere = () =>
+    new Problem(
+      409,
+      'This payment also covers a student at another branch. Ask someone who works at every branch to refund it.',
+    )
+  if (!order.whole) throw elsewhere()
+  const advanceBranch = order.advance_branch as string | null
   let amount: number, lines: Line[]
   if (c.scope === 'Advance') {
     if (!advanceLeft) throw new Problem(409, 'There is no advance left to refund on this payment.')
     amount = advanceLeft
     lines = [
-      { account: feeAdvances, debit: amount },
-      { account: gatewayClearing, credit: amount },
+      { account: feeAdvances, debit: amount, branch: advanceBranch },
+      { account: gatewayClearing, credit: amount, branch: advanceBranch },
     ]
   } else {
     const { rows } = await tx.execute(
-      sql`SELECT bill_id,amount::float8,(SELECT student_id FROM campus.fee_bills b WHERE (b.school_id,b.id)=(p.school_id,p.bill_id)) AS student
-        FROM campus.fee_payments p WHERE receipt_id=${order.receipt_id} AND reversal_entry IS NULL ORDER BY bill_id`,
+      sql`SELECT p.amount::float8,b.student_id AS student,b.branch_id AS branch FROM campus.fee_payments p
+        LEFT JOIN campus.fee_bills b ON (b.school_id,b.id)=(p.school_id,p.bill_id)
+        WHERE p.receipt_id=${order.receipt_id} AND p.reversal_entry IS NULL ORDER BY p.bill_id`,
     )
-    if (rows.some((row) => !row.student))
-      throw new Problem(
-        409,
-        'This payment also covers a student at another branch. Ask someone who works at every branch to refund it.',
-      )
+    if (rows.some((row) => !row.student)) throw elsewhere()
     amount = rows.reduce((sum, row) => sum + Number(row.amount), 0) + advanceLeft
     lines = rows.map((row) => ({
       account: receivable,
       debit: Number(row.amount),
       student: String(row.student),
+      branch: row.branch as string | null,
     }))
-    if (advanceLeft) lines.push({ account: feeAdvances, debit: advanceLeft })
-    lines.push({ account: gatewayClearing, credit: amount })
+    if (advanceLeft) lines.push({ account: feeAdvances, debit: advanceLeft, branch: advanceBranch })
+    const parts = lines.map((x) => ({ branch: x.branch ?? null, amount: x.debit ?? 0 }))
+    for (const x of byBranch(parts))
+      lines.push({ account: gatewayClearing, credit: x.amount, branch: x.branch })
   }
   const posted = await schoolToday(tx)
   await checkPostingDate(tx, posted)
@@ -479,6 +514,7 @@ export async function refundOrder(tx: Tx, key: string, input: unknown) {
     kind: 'Refund',
     posted,
     memo: `Refund of ${order.gateway_payment} · ${c.reason}`.slice(0, 300),
+    branch: null,
     lines,
     request,
   })
@@ -518,7 +554,9 @@ export async function feeReport(tx: Tx, input: unknown): Promise<FeeReport> {
     throw invalid('Choose a range of up to three months.')
   const today = await schoolToday(tx)
   const money = sql`(SELECT * FROM (
-    SELECT r.posted,r.method,r.reference,r.amount,r.entry_id FROM campus.fee_receipts r WHERE r.reversal_entry IS NULL
+    -- One receipt can settle bills of two branches. Somebody who sees one of them counts that part.
+    SELECT r.posted,r.method,r.reference,coalesce((SELECT sum(l.debit) FROM campus.journal_lines l
+      WHERE (l.school_id,l.entry_id)=(r.school_id,r.entry_id)),r.amount)::bigint AS amount,r.entry_id FROM campus.fee_receipts r WHERE r.reversal_entry IS NULL
     UNION ALL
     SELECT p.posted,p.method,p.reference,p.amount,p.entry_id FROM campus.fee_payments p
      WHERE p.kind='Payment' AND p.receipt_id IS NULL AND p.reversal_entry IS NULL

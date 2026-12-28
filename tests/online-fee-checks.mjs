@@ -92,8 +92,15 @@ export async function onlineFeeTests({ t, call, read, a, b, url }) {
     ...fields,
   })
   const billsOf = async (s, pupil, label) => {
-    const { bills } = await ok(call('erp/billing?q=' + encodeURIComponent(label), s.token))
-    return bills.filter((x) => x.student === pupil.student)
+    // The whole class is billed at once, so one student can be on any page.
+    const found = []
+    for (let page = 0; ; page++) {
+      const query = new URLSearchParams({ q: label, page: String(page) })
+      const { bills, total } = await ok(call('erp/billing?' + query, s.token))
+      found.push(...bills)
+      if (!bills.length || found.length >= total)
+        return found.filter((x) => x.student === pupil.student)
+    }
   }
 
   await t.test('Instalments split a plan exactly and bill one at a time', async () => {

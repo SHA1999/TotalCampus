@@ -4,6 +4,7 @@ import { paymentMethods, type PayRun, type PayRunList } from '@campus/contracts'
 import { DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useBranches } from '@campus/workspace/features/branches/Branches'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { ActionDialog, ReasonDialog, useReport } from '@campus/workspace/features/forms/shared'
 import { exactMoney } from '@campus/workspace/lib/format'
@@ -23,6 +24,7 @@ export function PayrollView({
   done: (message: string) => void
 }) {
   const { token } = useWorkspace()
+  const { several, limited, costName } = useBranches()
   const { data, error, reload } = useReport<PayRunList>('erp/payroll')
   const [acting, setActing] = useState<{ run: PayRun; step: 'post' | 'pay' | 'reverse' }>()
   function finished(message: string) {
@@ -53,7 +55,11 @@ export function PayrollView({
       <div className="finance-heading">
         <div>
           <h2>Payroll from HR</h2>
-          <p>Post each month’s salaries, then record the payment. Payslips stay with HR.</p>
+          <p>
+            {limited
+              ? 'The salaries of your part of the school. Someone who works at every branch posts them.'
+              : 'Post each month’s salaries, then record the payment. Payslips stay with HR.'}
+          </p>
         </div>
       </div>
       {error && <div role="alert">{error}</div>}
@@ -82,7 +88,15 @@ export function PayrollView({
                     <small>{[row.voucher, row.paymentVoucher].filter(Boolean).join(', ')}</small>
                   </td>
                   <td className="amount" data-label="Salaries">
-                    {exactMoney(row.gross)}
+                    <span>
+                      {exactMoney(row.gross)}
+                      {several &&
+                        row.branches.map((x) => (
+                          <small key={x.branch}>
+                            {costName(x.branch)} {exactMoney(x.gross)}
+                          </small>
+                        ))}
+                    </span>
                   </td>
                   <td className="amount" data-label="Deductions">
                     {exactMoney(row.deductions)}
@@ -91,7 +105,7 @@ export function PayrollView({
                     {exactMoney(row.net)}
                   </td>
                   <td>
-                    {canPost && (
+                    {canPost && !limited && (
                       <>
                         {row.state === 'Ready to post' && button(row, 'post', 'Post')}
                         {row.state === 'Posted' &&

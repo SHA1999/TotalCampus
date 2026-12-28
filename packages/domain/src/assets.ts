@@ -10,10 +10,12 @@ import {
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { invalid, missing, Problem, requireAccess } from './base'
+import { costBranch, needsWholeSchool, wholeSchool } from './branches'
 import { conflict } from './conflict'
 import {
   assetResult,
   bank,
+  byBranch,
   checkPostingDate,
   depreciation,
   digest,
@@ -46,7 +48,7 @@ const charged = sql`coalesce((SELECT sum(d.amount) FROM campus.depreciation_line
 async function amountsDue(tx: Tx, month: string) {
   const { rows } =
     await tx.execute(sql`SELECT a.id,a.code,a.name,to_char(a.acquired,'YYYY-MM') AS first,a.cost::float8,a.salvage::float8,
-      a.life_months,a.opening::float8,${charged} AS charged FROM campus.assets a
+      a.life_months,a.opening::float8,a.branch_id,${charged} AS charged FROM campus.assets a
       WHERE a.status='In use' AND a.life_months IS NOT NULL AND a.acquired<=${monthEnd(month)}::date ORDER BY a.number`)
   const count = (value: string) => Number(value.slice(0, 4)) * 12 + Number(value.slice(5))
   return rows.flatMap((row) => {
@@ -57,7 +59,15 @@ async function amountsDue(tx: Tx, month: string) {
       Number(row.opening) -
       Number(row.charged)
     return due > 0
-      ? [{ id: String(row.id), code: String(row.code), name: String(row.name), amount: due }]
+      ? [
+          {
+            id: String(row.id),
+            code: String(row.code),
+            name: String(row.name),
+            amount: due,
+            branch: row.branch_id as string | null,
+          },
+        ]
       : []
   })
 }
@@ -75,15 +85,17 @@ export async function assets(tx: Tx, input: unknown): Promise<AssetRegister> {
   const { rows } =
     await tx.execute(sql`SELECT a.id,a.code,a.name,a.location,a.acquired::text,a.cost::float8,a.salvage::float8,
       a.life_months AS life,a.opening+${charged} AS depreciated,${charged}>0 AS posted,a.status,a.disposed::text,
-      a.proceeds::float8,s.name AS supplier,a.version
+      a.proceeds::float8,s.name AS supplier,a.version,a.branch_id AS branch
     FROM campus.assets a LEFT JOIN campus.supplier_bills b ON (b.school_id,b.id)=(a.school_id,a.bill_id)
     LEFT JOIN campus.suppliers s ON (s.school_id,s.id)=(b.school_id,b.supplier_id)
     WHERE a.status<>'Cancelled' ORDER BY a.status='In use' DESC,a.number`)
+  // A month of depreciation covers the whole school.
+  const whole = await wholeSchool(tx)
   const { rows: runs } =
     await tx.execute(sql`SELECT r.id,to_char(r.upto,'YYYY-MM') AS month,r.assets,r.total::float8,e.voucher
       FROM campus.depreciation_runs r JOIN campus.journal_entries e ON (e.school_id,e.id)=(r.school_id,r.entry_id)
-      WHERE r.reversal_entry IS NULL ORDER BY r.upto DESC`)
-  const open = monthEnd(month) <= today && (!runs.length || month > String(runs[0].month))
+      WHERE r.reversal_entry IS NULL AND ${whole} ORDER BY r.upto DESC`)
+  const open = whole && monthEnd(month) <= today && (!runs.length || month > String(runs[0].month))
   return {
     today,
     month,
@@ -114,16 +126,18 @@ export async function addAsset(tx: Tx, input: unknown) {
     { account: wornOut, debit: 0, credit: c.opening },
     { account: generalFund, debit: 0, credit: c.cost - c.opening },
   ]
+  const branch = await costBranch(tx, c.branchId)
   const entry = await post(tx, {
     kind: 'Asset',
     posted: c.posted,
+    branch,
     memo: 'Already owned: ' + c.name,
     lines: lines.filter((line) => line.debit || line.credit),
     request,
   })
-  await tx.execute(sql`INSERT INTO campus.assets(school_id,id,number,name,location,acquired,cost,salvage,life_months,opening,entry_id)
-    SELECT campus.school_ctx(),${c.id}::uuid,coalesce(max(number),0)+1,${c.name}::text,${c.location}::text,${c.acquired}::date,
-      ${c.cost}::bigint,${c.salvage}::bigint,${c.life}::smallint,${c.opening}::bigint,${entry}::uuid FROM campus.assets`)
+  await tx.execute(sql`INSERT INTO campus.assets(school_id,id,number,name,location,acquired,cost,salvage,life_months,opening,entry_id,branch_id)
+    VALUES(campus.school_ctx(),${c.id},campus.last_asset_number()+1,${c.name},${c.location},${c.acquired},
+      ${c.cost},${c.salvage},${c.life},${c.opening},${entry},${branch})`)
   return { id: c.id }
 }
 
@@ -131,7 +145,7 @@ async function readAsset(tx: Tx, value: string) {
   const id = key(value)
   const [asset] = (
     await tx.execute(sql`SELECT a.code,a.name,a.location,a.acquired::text,a.cost::float8,a.salvage::float8,a.life_months AS life,
-      a.opening::float8,a.status,a.disposal_entry,a.version,${charged} AS charged FROM campus.assets a WHERE a.id=${id}`)
+      a.opening::float8,a.status,a.disposal_entry,a.version,a.branch_id AS branch,${charged} AS charged FROM campus.assets a WHERE a.id=${id}`)
   ).rows
   if (!asset || asset.status === 'Cancelled') throw missing()
   return { ...asset, id } as typeof asset & { id: string }
@@ -142,11 +156,16 @@ export async function saveAsset(tx: Tx, value: string, input: unknown) {
   const c = assetDetails.parse(input)
   await lockLedger(tx)
   const old = await readAsset(tx, value)
+  const branch =
+    c.branchId === undefined || c.branchId === old.branch
+      ? (old.branch as string | null)
+      : await costBranch(tx, c.branchId)
   const terms = old.salvage === c.salvage && old.life === c.life
   if (
     terms &&
     old.name === c.name &&
     old.location === c.location &&
+    old.branch === branch &&
     [c.version, c.version + 1].includes(Number(old.version))
   )
     return { ok: true }
@@ -156,7 +175,7 @@ export async function saveAsset(tx: Tx, value: string, input: unknown) {
     throw new Problem(409, 'Depreciation is already posted, so the life and end value are fixed.')
   checkAmounts(Number(old.cost), c.salvage, Number(old.opening))
   await tx.execute(sql`UPDATE campus.assets SET name=${c.name},location=${c.location},salvage=${c.salvage},life_months=${c.life},
-    version=version+1 WHERE id=${old.id}`)
+    branch_id=${branch},    version=version+1 WHERE id=${old.id}`)
   return { ok: true }
 }
 
@@ -189,6 +208,7 @@ export async function disposeAsset(tx: Tx, value: string, input: unknown) {
     kind: 'Asset',
     posted: c.posted,
     memo: `${c.how}: ${asset.code} ${asset.name}`,
+    branch: asset.branch as string | null,
     lines: lines.filter((line) => line.debit || line.credit),
     request,
   })
@@ -211,8 +231,12 @@ export async function undoDisposal(tx: Tx, value: string, input: unknown) {
   return { ok: true }
 }
 
+const everyBranch = (tx: Tx) =>
+  needsWholeSchool(tx, 'Depreciation covers every branch. Ask someone who works at all of them.')
+
 export async function postDepreciation(tx: Tx, input: unknown) {
   await requireAccess(tx, 'payment')
+  await everyBranch(tx)
   const c = depreciationCommand.parse(input)
   const request = { id: c.id, hash: digest('depreciation', c) }
   await lockLedger(tx)
@@ -231,10 +255,11 @@ export async function postDepreciation(tx: Tx, input: unknown) {
     kind: 'Depreciation',
     posted: upto,
     memo: `Depreciation to ${upto.split('-').reverse().join('/')}`,
-    lines: [
-      { account: depreciation, debit: total },
-      { account: wornOut, credit: total },
-    ],
+    branch: null,
+    lines: byBranch(due).flatMap(({ branch, amount }) => [
+      { account: depreciation, debit: amount, branch },
+      { account: wornOut, credit: amount, branch },
+    ]),
     request,
   })
   await tx.execute(sql`INSERT INTO campus.depreciation_runs(school_id,id,upto,assets,total,entry_id)
@@ -246,6 +271,7 @@ export async function postDepreciation(tx: Tx, input: unknown) {
 
 export async function undoDepreciation(tx: Tx, value: string, input: unknown) {
   await requireAccess(tx, 'payment')
+  await everyBranch(tx)
   const id = key(value)
   const c = reversalCommand.parse(input)
   const request = { id: c.requestId, hash: digest('undo depreciation', id, c) }

@@ -6,6 +6,7 @@ import type { AssetRegister, DepreciationCommand, SchoolAsset } from '@campus/co
 import { Button, Select, Tabs, useConfirmation } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useBranches } from '@campus/workspace/features/branches/Branches'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { ReasonDialog, useNotice, useReport } from '@campus/workspace/features/forms/shared'
@@ -53,6 +54,7 @@ export function AssetsPage() {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const { setNotice, toast } = useNotice()
+  const { several, limited, costName } = useBranches()
   const { ask, confirmation } = useConfirmation()
   if (!data)
     return error ? (
@@ -122,7 +124,11 @@ export function AssetsPage() {
       {(problem || error) && <div role="alert">{problem || error}</div>}
       <section className="panel" aria-label={view}>
         <div className="toolbar">
-          <Tabs values={['Register', 'Depreciation']} value={view} select={setView} />
+          <Tabs
+            values={limited ? ['Register'] : ['Register', 'Depreciation']}
+            value={view}
+            select={setView}
+          />
           {view === 'Depreciation' && (
             <div className="tools asset-tools">
               <Select
@@ -161,7 +167,12 @@ export function AssetsPage() {
                         <strong>{row.name}</strong>
                         <small>{row.code}</small>
                       </td>
-                      <td data-label="Location">{row.location || 'Not set'}</td>
+                      <td data-label="Location">
+                        <span>
+                          {row.location || 'Not set'}
+                          {several && <small>{costName(row.branch)}</small>}
+                        </span>
+                      </td>
                       <td data-label="Bought">
                         <span>
                           {pretty(row.acquired, true)}

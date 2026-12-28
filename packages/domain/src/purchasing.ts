@@ -15,6 +15,7 @@ import {
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { invalid, missing, Problem, requireAccess } from './base'
+import { costBranch, listBranches } from './branches'
 import { conflict } from './conflict'
 import {
   bank,
@@ -51,7 +52,7 @@ const total = (lines: { quantity: number; rate: number }[]) =>
 const billRows = (
   today: string,
 ) => sql`SELECT b.id,e.voucher,e.number,s.name AS supplier,b.bill_no AS "billNo",
-    b.posted::text,b.due::text,b.amount::float8,x.paid::float8,x.outstanding::float8,b.entry_id,b.order_id,b.previous,
+    b.posted::text,b.due::text,b.amount::float8,x.paid::float8,x.outstanding::float8,b.entry_id,b.order_id,b.previous,b.branch_id AS branch,
     CASE WHEN x.cancelled THEN 'Cancelled' WHEN x.outstanding=0 THEN 'Paid' WHEN b.due<${today}::date THEN 'Overdue'
       WHEN x.paid>0 THEN 'Part paid' ELSE 'Unpaid' END AS status
   FROM campus.supplier_bills b JOIN campus.suppliers s ON (s.school_id,s.id)=(b.school_id,b.supplier_id)
@@ -87,7 +88,7 @@ export async function purchasing(tx: Tx, input: unknown): Promise<Purchasing> {
     sql`SELECT id,code,name,unit FROM campus.stock_items WHERE active ORDER BY name,id`,
   )
   const { rows: orders } =
-    await tx.execute(sql`SELECT o.id,o.voucher,o.supplier_id AS "supplierId",s.name AS supplier,
+    await tx.execute(sql`SELECT o.id,o.voucher,o.supplier_id AS "supplierId",s.name AS supplier,o.branch_id AS branch,
       o.ordered::text,o.expected::text,l.lines,l.total::float8,
       CASE WHEN l.complete THEN 'Received' WHEN o.status<>'Open' THEN o.status
         WHEN l.started THEN 'Part received' ELSE 'Ordered' END AS state
@@ -106,7 +107,7 @@ export async function purchasing(tx: Tx, input: unknown): Promise<Purchasing> {
       AND strpos(lower(b.supplier||' '||b."billNo"||' '||b.voucher),lower(${q}))>0`
   const [{ total: count }] = (await tx.execute(sql`SELECT count(*)::int AS total ${matches}`)).rows
   const { rows: bills } =
-    await tx.execute(sql`SELECT id,voucher,supplier,"billNo",posted,due,amount,paid,outstanding,status ${matches}
+    await tx.execute(sql`SELECT id,voucher,supplier,"billNo",posted,due,amount,paid,outstanding,status,branch ${matches}
       ORDER BY posted DESC,number DESC,id LIMIT ${pageSize} OFFSET ${page * pageSize}`)
   return {
     today,
@@ -197,9 +198,10 @@ export async function placeOrder(tx: Tx, input: unknown) {
     throw invalid('Choose a delivery date on or after the order date.')
   const lines = await readLines(tx, c.lines)
   checkLines(lines)
+  const branch = await costBranch(tx, c.branchId)
   const n = await reserveNumbers(tx, 'Purchase order', c.ordered)
-  await tx.execute(sql`INSERT INTO campus.purchase_orders(school_id,id,supplier_id,year,number,ordered,expected,actor,payload_hash)
-    VALUES(campus.school_ctx(),${c.id},${c.supplierId},${n.year},${n.first},${c.ordered},${c.expected},campus.user_ctx(),${hash})`)
+  await tx.execute(sql`INSERT INTO campus.purchase_orders(school_id,id,supplier_id,year,number,ordered,expected,actor,payload_hash,branch_id)
+    VALUES(campus.school_ctx(),${c.id},${c.supplierId},${n.year},${n.first},${c.ordered},${c.expected},campus.user_ctx(),${hash},${branch})`)
   await tx.execute(sql`INSERT INTO campus.purchase_order_lines(school_id,order_id,line,kind,item_id,account,name,quantity,rate)
     SELECT campus.school_ctx(),${c.id}::uuid,x.n,x.l->>'kind',(x.l->>'itemId')::uuid,x.l->>'account',x.l->>'name',
       (x.l->>'quantity')::int,(x.l->>'rate')::bigint
@@ -272,9 +274,10 @@ async function billLines(
 }
 
 async function newBillNumber(tx: Tx, supplierId: string, billNo: string) {
-  const twice = await tx.execute(sql`SELECT 1 FROM campus.supplier_bills
-    WHERE supplier_id=${supplierId} AND lower(bill_no)=lower(${billNo}) AND cancel_entry IS NULL`)
-  if (twice.rowCount) throw new Problem(409, 'This supplier’s bill number is already entered.')
+  const [{ twice }] = (
+    await tx.execute(sql`SELECT campus.supplier_bill_entered(${supplierId},${billNo}) AS twice`)
+  ).rows
+  if (twice) throw new Problem(409, 'This supplier’s bill number is already entered.')
 }
 
 // What the school already owed a supplier when it started here. It adds no stock, asset or expense.
@@ -288,9 +291,11 @@ export async function addPreviousBill(tx: Tx, input: unknown) {
   await checkPostingDate(tx, c.posted)
   if (oddDueDate(c.due, c.posted)) throw invalid('Check the year of the due date.')
   await newBillNumber(tx, c.supplierId, c.billNo)
+  const branch = await costBranch(tx, c.branchId)
   const entry = await post(tx, {
     kind: 'Supplier bill',
     posted: c.posted,
+    branch,
     memo: `${supplier}, bill ${c.billNo}, owed before the school started here`,
     lines: [
       { account: generalFund, debit: c.amount },
@@ -298,11 +303,30 @@ export async function addPreviousBill(tx: Tx, input: unknown) {
     ],
     request,
   })
-  await tx.execute(sql`INSERT INTO campus.supplier_bills(school_id,id,supplier_id,bill_no,posted,due,amount,entry_id,previous)
-    VALUES(campus.school_ctx(),${c.id},${c.supplierId},${c.billNo},${c.posted},${c.due},${c.amount},${entry},true)`)
+  await tx.execute(sql`INSERT INTO campus.supplier_bills(school_id,id,supplier_id,bill_no,posted,due,amount,entry_id,previous,branch_id)
+    VALUES(campus.school_ctx(),${c.id},${c.supplierId},${c.billNo},${c.posted},${c.due},${c.amount},${entry},true,${branch})`)
   await tx.execute(sql`INSERT INTO campus.supplier_bill_lines(school_id,bill_id,line,kind,account,name,quantity,rate)
     VALUES(campus.school_ctx(),${c.id},1,'Previous',${generalFund},'Balance from before',1,${c.amount})`)
   return { id: c.id }
+}
+
+// A bill follows its order. An order for the whole school can still arrive at one branch.
+async function billBranch(
+  tx: Tx,
+  c: { orderId: string | null; branchId?: string | null },
+): Promise<string | null> {
+  const [order] = (
+    await tx.execute(
+      sql`SELECT branch_id AS branch FROM campus.purchase_orders WHERE id=${c.orderId}`,
+    )
+  ).rows
+  if (!order?.branch) return costBranch(tx, order && c.branchId === undefined ? null : c.branchId)
+  const branch = String(order.branch)
+  if (c.branchId !== undefined && c.branchId !== branch) {
+    const name = (await listBranches(tx)).find((b) => b.id === branch)?.name
+    throw invalid(`This order is for ${name}, so its bill is too.`)
+  }
+  return branch
 }
 
 export async function addSupplierBill(tx: Tx, input: unknown) {
@@ -318,18 +342,20 @@ export async function addSupplierBill(tx: Tx, input: unknown) {
   await newBillNumber(tx, c.supplierId, c.billNo)
   const amount = total(lines)
   const memo = `${supplier}, bill ${c.billNo}`
+  const branch = await billBranch(tx, c)
   const entry = await post(tx, {
     kind: 'Supplier bill',
     posted: c.posted,
     memo,
+    branch,
     lines: [
       ...lines.map((line) => ({ account: line.account, debit: line.quantity * line.rate })),
       { account: payable, credit: amount },
     ],
     request,
   })
-  await tx.execute(sql`INSERT INTO campus.supplier_bills(school_id,id,supplier_id,order_id,bill_no,posted,due,amount,entry_id)
-    VALUES(campus.school_ctx(),${c.id},${c.supplierId},${c.orderId},${c.billNo},${c.posted},${c.due},${amount},${entry})`)
+  await tx.execute(sql`INSERT INTO campus.supplier_bills(school_id,id,supplier_id,order_id,bill_no,posted,due,amount,entry_id,branch_id)
+    VALUES(campus.school_ctx(),${c.id},${c.supplierId},${c.orderId},${c.billNo},${c.posted},${c.due},${amount},${entry},${branch})`)
   await tx.execute(sql`INSERT INTO campus.supplier_bill_lines(school_id,bill_id,line,order_id,order_line,kind,item_id,account,name,quantity,rate)
     SELECT campus.school_ctx(),${c.id}::uuid,x.n,CASE WHEN x.l->>'orderLine' IS NOT NULL THEN ${c.orderId}::uuid END,
       (x.l->>'orderLine')::smallint,x.l->>'kind',(x.l->>'itemId')::uuid,x.l->>'account',x.l->>'name',
@@ -349,9 +375,9 @@ export async function addSupplierBill(tx: Tx, input: unknown) {
         entry,
       })
   // One register entry for each unit. Its location and useful life are added later.
-  await tx.execute(sql`INSERT INTO campus.assets(school_id,id,number,name,acquired,cost,bill_id)
+  await tx.execute(sql`INSERT INTO campus.assets(school_id,id,number,name,acquired,cost,bill_id,branch_id)
     SELECT campus.school_ctx(),gen_random_uuid(),
-      (SELECT coalesce(max(number),0) FROM campus.assets)+row_number() OVER (ORDER BY l.line,g),l.name,${c.posted}::date,l.rate,l.bill_id
+      campus.last_asset_number()+row_number() OVER (ORDER BY l.line,g),l.name,${c.posted}::date,l.rate,l.bill_id,${branch}::uuid
     FROM campus.supplier_bill_lines l CROSS JOIN LATERAL generate_series(1,l.quantity) g
     WHERE l.bill_id=${c.id} AND l.kind='Asset'`)
   return { id: c.id }
@@ -406,6 +432,7 @@ export async function paySupplier(tx: Tx, value: string, input: unknown) {
     kind: 'Supplier payment',
     posted: c.posted,
     memo: `Paid ${bill.supplier} by ${c.method}, bill ${bill.billNo}`,
+    branch: bill.branch as string | null,
     lines: [
       { account: payable, debit: c.amount },
       { account: bank[c.method], credit: c.amount },

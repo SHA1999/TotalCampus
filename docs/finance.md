@@ -34,6 +34,7 @@ What the school owed its suppliers is entered under [Purchasing](supplies.md#ent
 - In **Journal**, search by entry number or details and pick an account. Each entry shows who posted it.
 - **From** and **To** limit the journal, trial balance, income and expenditure, and balance sheet to days inside the chosen financial year. What came before the first day is in the opening balance. The balance sheet is at the last day.
 - Choose an account in any report to see its entries for the same days.
+- In a school with several [branches](schools.md#fees-and-accounts), each line of a journal entry has a branch or is Shared. The journal can show one branch, and income and expenditure shows them side by side.
 - Financial years run from 1 April to 31 March. Entries can be dated in the current or previous year, never in the future.
 - **Close year** appears for a past year with open records. It moves the year's result into the General fund and blocks later entries in that year. Earlier years must be closed first. There is no reopening.
 - Fees receivable (1200) changes only through fee bills, payments and concessions, so it always equals the unpaid bills.

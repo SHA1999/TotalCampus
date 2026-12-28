@@ -11,10 +11,11 @@ import {
 import { Button, DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { costBranchOf, useCostBranches } from '@campus/workspace/features/branches/Branches'
 import { exactMoney } from '@campus/workspace/lib/format'
 import { ActionDialog, rupeeInput, toPaise } from '@campus/workspace/features/forms/shared'
 
-type Row = { key: number; account: string; debit: string; credit: string }
+type Row = { key: number; account: string; branch: string; debit: string; credit: string }
 
 export function JournalDialog({
   accounts,
@@ -32,13 +33,17 @@ export function JournalDialog({
   const options = accounts
     .filter((row) => row.active && !controlledAccounts[row.code])
     .map((row) => ({ value: row.code, label: `${row.code} ${row.name}` }))
-  const blank = { account: '', debit: '', credit: '' }
+  const branches = useCostBranches()
+  const blank = { account: '', branch: '', debit: '', credit: '' }
   const [rows, setRows] = useState<Row[]>([
     { key: 0, ...blank },
     { key: 1, ...blank },
   ])
   const change = (key: number, fields: Partial<Row>) =>
     setRows(rows.map((row) => (row.key === key ? { ...row, ...fields } : row)))
+  // Most entries are for one branch, so the first choice fills the lines that have none.
+  const chooseBranch = (key: number, branch: string) =>
+    setRows(rows.map((row) => (row.key === key || !row.branch ? { ...row, branch } : row)))
   const total = (side: 'debit' | 'credit') =>
     rows.reduce((sum, row) => sum + (toPaise(row[side]) || 0), 0)
   const debit = total('debit')
@@ -51,6 +56,8 @@ export function JournalDialog({
       close={close}
       submit={async (form, requestId) => {
         if (rows.some((row) => !row.account)) throw Error('Choose an account for every line.')
+        if (branches.length && rows.some((row) => !row.branch))
+          throw Error('Choose a branch, or Shared, for every line.')
         if (rows.some((row) => !toPaise(row.debit) === !toPaise(row.credit)))
           throw Error('Enter either a debit or a credit on every line.')
         if (debit !== credit) throw Error('Total debits and credits must match.')
@@ -60,6 +67,7 @@ export function JournalDialog({
           memo: String(form.get('memo')),
           lines: rows.map((row) => ({
             account: row.account,
+            branchId: costBranchOf(row.branch),
             debit: toPaise(row.debit),
             credit: toPaise(row.credit),
           })),
@@ -75,7 +83,12 @@ export function JournalDialog({
       <DatePicker label="Date" name="posted" required today={today} defaultValue={today} />
       <div className="full finance-lines">
         {rows.map((row, i) => (
-          <div className="finance-line" key={row.key} role="group" aria-label={`Line ${i + 1}`}>
+          <div
+            className={branches.length ? 'finance-line branched' : 'finance-line'}
+            key={row.key}
+            role="group"
+            aria-label={`Line ${i + 1}`}
+          >
             <label>
               Account
               <Select
@@ -86,6 +99,18 @@ export function JournalDialog({
                 onChange={(account) => change(row.key, { account })}
               />
             </label>
+            {branches.length > 0 && (
+              <label>
+                Branch
+                <Select
+                  label="Branch"
+                  placeholder="Select branch"
+                  options={branches}
+                  value={row.branch}
+                  onChange={(branch) => chooseBranch(row.key, branch)}
+                />
+              </label>
+            )}
             <label>
               Debit (₹)
               <input
@@ -118,7 +143,9 @@ export function JournalDialog({
             type="button"
             variant="secondary"
             disabled={rows.length >= 40}
-            onClick={() => setRows([...rows, { key: next.current++, ...blank }])}
+            onClick={() =>
+              setRows([...rows, { key: next.current++, ...blank, branch: rows.at(-1)!.branch }])
+            }
           >
             <Plus size={16} /> Add line
           </Button>

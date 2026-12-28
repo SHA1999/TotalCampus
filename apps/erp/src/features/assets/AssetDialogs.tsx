@@ -10,6 +10,7 @@ import {
 import { DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { CostBranchField, costBranchOf } from '@campus/workspace/features/branches/Branches'
 import {
   ActionDialog,
   rupeeInput,
@@ -76,6 +77,7 @@ export function OwnedDialog({
           opening: toPaise(text('opening')),
           salvage: toPaise(text('salvage')),
           life: months(form.get('life')),
+          branchId: costBranchOf(form.get('branch')),
         } satisfies AssetCommand
         await request('erp/assets', token, body)
         done()
@@ -105,6 +107,7 @@ export function OwnedDialog({
         <small>Any earlier months you leave out are charged to this year.</small>
       </label>
       <Terms />
+      <CostBranchField className="full" />
     </ActionDialog>
   )
 }
@@ -131,6 +134,7 @@ export function DetailsDialog({
           salvage: toPaise(form.get('salvage')),
           life: months(form.get('life')),
           version: asset.version,
+          branchId: costBranchOf(form.get('branch')),
         } satisfies AssetDetails
         await request('erp/assets/' + asset.id, token, body)
         done()
@@ -145,6 +149,9 @@ export function DetailsDialog({
         <input name="location" maxLength={80} defaultValue={asset.location} />
       </label>
       <Terms asset={asset} />
+      <CostBranchField className="full" current={asset.branch}>
+        Another branch pays the depreciation from the next posting.
+      </CostBranchField>
       {asset.posted && (
         <p className="full finance-copy">
           Depreciation is already posted, so the life and end value are fixed.

@@ -239,6 +239,8 @@ export type PayRun = {
   gross: number
   deductions: number
   net: number
+  // Null is for staff who work at every branch.
+  branches: { branch: string | null; gross: number }[]
   state: PayRunState
   voucher: string | null
   paymentVoucher: string | null

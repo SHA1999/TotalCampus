@@ -14,6 +14,7 @@ import {
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { invalid, missing, Problem, requireAccess } from './base'
+import { needsWholeSchool, wholeSchool } from './branches'
 import { conflict } from './conflict'
 import {
   bank,
@@ -116,15 +117,8 @@ export async function workOut(tx: Tx, month: string) {
 }
 
 // A payroll covers everyone, so somebody who sees only some branches would leave people out.
-const wholeSchool = async (tx: Tx) =>
-  !!(await tx.execute(sql`SELECT WHERE campus.my_branches() IS NULL`)).rowCount
-async function needsWholeSchool(tx: Tx) {
-  if (!(await wholeSchool(tx)))
-    throw new Problem(
-      403,
-      'A payroll covers every branch. Ask an HR manager who works at all of them.',
-    )
-}
+const everyBranch = (tx: Tx) =>
+  needsWholeSchool(tx, 'A payroll covers every branch. Ask an HR manager who works at all of them.')
 
 export async function payroll(tx: Tx, input: unknown): Promise<Payroll> {
   await requireAccess(tx, 'hrManage')
@@ -204,7 +198,7 @@ export async function saveSalary(tx: Tx, input: unknown) {
 export async function finalisePayroll(tx: Tx, input: unknown) {
   await requireAccess(tx, 'hrManage')
   const c = payRunCommand.parse(input)
-  await needsWholeSchool(tx)
+  await everyBranch(tx)
   await lockStaff(tx)
   const [old] = (
     await tx.execute(
@@ -251,7 +245,7 @@ async function readRun(tx: Tx, key: string) {
 
 export async function cancelPayroll(tx: Tx, key: string) {
   await requireAccess(tx, 'hrManage')
-  await needsWholeSchool(tx)
+  await everyBranch(tx)
   await lockStaff(tx)
   const run = await readRun(tx, key)
   if (run.status === 'Cancelled') return { ok: true }
@@ -261,14 +255,19 @@ export async function cancelPayroll(tx: Tx, key: string) {
   return { ok: true }
 }
 
-// Accounts works with monthly totals and never reads individual payslips.
+// Accounts works with monthly totals and never reads individual payslips. Somebody limited to branches
+// gets the totals of those.
 export async function payRuns(tx: Tx): Promise<PayRunList> {
   await requireAccess(tx, 'fees')
-  const { rows } = await tx.execute(sql`SELECT r.id,to_char(r.month,'YYYY-MM') AS month,r.employees,
-      r.gross::float8,r.deductions::float8,r.net::float8,r.entry_id,r.payment_entry,
+  const { rows } = await tx.execute(sql`SELECT r.id,to_char(r.month,'YYYY-MM') AS month,
+      b.employees,b.gross::float8,b.deductions::float8,b.net::float8,b.branches,r.entry_id,r.payment_entry,
       (SELECT voucher FROM campus.journal_entries e WHERE (e.school_id,e.id)=(r.school_id,r.entry_id)) AS voucher,
       (SELECT voucher FROM campus.journal_entries e WHERE (e.school_id,e.id)=(r.school_id,r.payment_entry)) AS "paymentVoucher"
-    FROM campus.pay_runs r WHERE r.status='Final' ORDER BY r.month DESC LIMIT 60`)
+    FROM campus.pay_runs r CROSS JOIN LATERAL (SELECT sum(p.employees)::int AS employees,sum(p.gross) AS gross,
+        sum(p.deductions) AS deductions,sum(p.net) AS net,
+        jsonb_agg(jsonb_build_object('branch',p.branch_id,'gross',p.gross)) AS branches
+      FROM campus.pay_run_branches(r.id) p) b
+    WHERE r.status='Final' AND b.employees>0 ORDER BY r.month DESC LIMIT 60`)
   return {
     today: await schoolToday(tx),
     runs: rows.map(({ entry_id, payment_entry, ...row }) => ({
@@ -280,6 +279,10 @@ export async function payRuns(tx: Tx): Promise<PayRunList> {
 
 async function openRun(tx: Tx, key: string, request: { id: string; hash: string }) {
   await requireAccess(tx, 'payment')
+  await needsWholeSchool(
+    tx,
+    'A payroll covers every branch. Ask an accountant who works at all of them.',
+  )
   await lockStaff(tx)
   await lockLedger(tx)
   const previous = await replayed(tx, request)
@@ -289,6 +292,13 @@ async function openRun(tx: Tx, key: string, request: { id: string; hash: string 
   return { run }
 }
 
+async function runBranches(tx: Tx, run: string) {
+  const { rows } = await tx.execute(
+    sql`SELECT branch_id AS branch,gross::float8,deductions::float8,net::float8 FROM campus.pay_run_branches(${run})`,
+  )
+  return rows as { branch: string | null; gross: number; deductions: number; net: number }[]
+}
+
 export async function postPayroll(tx: Tx, key: string, input: unknown) {
   const c = payrollPosting.parse(input)
   const request = { id: c.requestId, hash: digest('post payroll', key, c) }
@@ -296,15 +306,18 @@ export async function postPayroll(tx: Tx, key: string, input: unknown) {
   if (!run) return { id: previous }
   if (run.entry_id) throw new Problem(409, 'This payroll is already posted.')
   await checkPostingDate(tx, c.posted)
+  // Each branch carries the pay of its own staff. People who work for the whole school are shared.
+  const parts = await runBranches(tx, run.id)
   const lines: Line[] = [
-    { account: salaries, debit: Number(run.gross) },
-    { account: withheld, credit: Number(run.deductions) },
-    { account: salariesPayable, credit: Number(run.net) },
+    ...parts.map((x) => ({ account: salaries, debit: x.gross, branch: x.branch })),
+    ...parts.map((x) => ({ account: withheld, credit: x.deductions, branch: x.branch })),
+    ...parts.map((x) => ({ account: salariesPayable, credit: x.net, branch: x.branch })),
   ]
   const entry = await post(tx, {
     kind: 'Payroll',
     posted: c.posted,
     memo: 'Payroll for ' + monthName(run.month),
+    branch: null,
     lines: lines.filter((line) => line.debit || line.credit),
     request,
   })
@@ -321,15 +334,20 @@ export async function payPayroll(tx: Tx, key: string, input: unknown) {
   if (run.payment_entry) throw new Problem(409, 'This payroll is already paid.')
   if (!run.net) throw new Problem(409, 'There is nothing to pay after deductions.')
   await checkPostingDate(tx, c.posted)
-  const net = Number(run.net)
+  const { rows } =
+    await tx.execute(sql`SELECT branch_id AS branch,credit::float8 AS net FROM campus.journal_lines
+    WHERE entry_id=${run.entry_id} AND account=${salariesPayable} ORDER BY line`)
+  const posted = rows as { branch: string | null; net: number }[]
   const entry = await post(tx, {
     kind: 'Salary payment',
     posted: c.posted,
     memo: `Salaries paid for ${monthName(run.month)} by ${c.method}`,
-    lines: [
-      { account: salariesPayable, debit: net },
-      { account: bank[c.method], credit: net },
-    ],
+    branch: null,
+    // The same split as when the payroll was posted, also when that was before accounts had branches.
+    lines: posted.flatMap(({ branch, net }) => [
+      { account: salariesPayable, debit: net, branch },
+      { account: bank[c.method], credit: net, branch },
+    ]),
     request,
   })
   await tx.execute(sql`UPDATE campus.pay_runs SET payment_entry=${entry} WHERE id=${run.id}`)

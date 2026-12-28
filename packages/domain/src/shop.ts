@@ -183,12 +183,18 @@ export async function saveProduct(tx: Tx, input: unknown) {
   return { id: c.id }
 }
 
-type Bill = { id: string; voucher: string; student: string; issued: string }
+type Bill = {
+  id: string
+  voucher: string
+  student: string
+  issued: string
+  branch: string | null
+}
 
 async function readGoodsBill(tx: Tx, key: string): Promise<Bill> {
   const id = validId.parse(key).toLowerCase()
   const [bill] = (
-    await tx.execute(sql`SELECT voucher,student,issued,status
+    await tx.execute(sql`SELECT voucher,student,issued,status,branch_id
       FROM (${billRows(await schoolToday(tx))}) b WHERE b.id=${id}`)
   ).rows
   if (!bill) throw missing()
@@ -198,6 +204,7 @@ async function readGoodsBill(tx: Tx, key: string): Promise<Bill> {
     voucher: String(bill.voucher),
     student: String(bill.student),
     issued: String(bill.issued),
+    branch: bill.branch_id as string | null,
   }
 }
 
@@ -240,6 +247,7 @@ async function giveGoods(
     memo: `${bill.voucher} · handed to ${bill.student}: ${moves
       .map((x) => `${x.quantity} × ${x.name}`)
       .join(', ')}`.slice(0, 300),
+    branch: bill.branch,
     lines: [
       { account: costOfGoods, debit: total },
       { account: stockInHand, credit: total },
@@ -386,6 +394,7 @@ export async function takeBack(tx: Tx, key: string, input: unknown) {
       0,
       300,
     ),
+    branch: bill.branch,
     lines: [
       { account: stockInHand, debit: back },
       { account: costOfGoods, credit: back },

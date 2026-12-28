@@ -716,7 +716,7 @@ async function billAdmission(tx: Tx, c: CaseRow, studentId: string, annual: stri
     ],
   })
   const [bill] = (
-    await tx.execute(sql`SELECT b.id,v.voucher FROM campus.fee_bills b
+    await tx.execute(sql`SELECT b.id,b.branch_id,v.voucher FROM campus.fee_bills b
       JOIN LATERAL (SELECT e.voucher FROM campus.journal_entries e
         WHERE (e.school_id,e.id)=(b.school_id,b.entry_id)) v ON true
       WHERE b.enrolment_id=${annual} AND b.plan_id=${q.planId} AND b.cancel_entry IS NULL ORDER BY b.issued DESC LIMIT 1`)
@@ -727,6 +727,7 @@ async function billAdmission(tx: Tx, c: CaseRow, studentId: string, annual: stri
       kind: 'Concession',
       posted,
       memo: `${bill.voucher} · ${c.concession_reason}`.slice(0, 300),
+      branch: bill.branch_id as string | null,
       lines: [
         { account: concessions, debit: amount },
         { account: receivable, credit: amount, student: studentId },
@@ -761,6 +762,7 @@ async function billAdmission(tx: Tx, c: CaseRow, studentId: string, annual: stri
       kind: 'Fee payment',
       posted,
       memo: `Advance applied · ${bill.voucher} · ${paid.gateway_payment}`.slice(0, 300),
+      branch: bill.branch_id as string | null,
       lines: [
         { account: feeAdvances, debit: amount },
         { account: receivable, credit: amount, student: studentId },

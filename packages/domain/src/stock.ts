@@ -10,6 +10,7 @@ import {
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { invalid, missing, Problem, requireAccess } from './base'
+import { costBranch } from './branches'
 import { conflict } from './conflict'
 import {
   checkPostingDate,
@@ -195,6 +196,7 @@ export async function issueStock(tx: Tx, key: string, input: unknown) {
     kind: 'Stock',
     posted: c.posted,
     memo: `${c.quantity} ${item.unit} of ${item.name} issued to ${c.to}`,
+    branch: await costBranch(tx, c.branchId),
     lines: [
       { account: c.account, debit: value },
       { account: stockInHand, credit: value },
@@ -244,6 +246,7 @@ export async function countStock(tx: Tx, key: string, input: unknown) {
     kind: 'Stock',
     posted: c.posted,
     memo: `${opening ? 'Opening stock' : 'Stock count'} of ${item.name}: ${c.note}`.slice(0, 300),
+    branch: await costBranch(tx, c.branchId),
     lines: [
       { account: debit, debit: size },
       { account: credit, credit: size },
