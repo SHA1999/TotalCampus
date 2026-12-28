@@ -1,6 +1,6 @@
 # Staff, leave and payroll
 
-Open **HRMS**. Use fictional data only. Do not enter real bank, tax or identity numbers; there are no fields for them.
+Open **HRMS**. Use fictional data only. Do not enter real bank or tax numbers in a test school. There is no field for Aadhaar, on purpose.
 
 ## Set up
 
@@ -9,7 +9,7 @@ Open **HRMS**. Use fictional data only. Do not enter real bank, tax or identity 
 3. In **Staff leave → Types**, check the yearly allowances. Every school starts with 12 days of casual leave, 10 of sick leave and unpaid leave with no limit.
 4. In **Payroll → Salaries**, set monthly earnings and deductions and the month they start. A new salary starts in a later month and keeps the old one for earlier months.
 
-5. Open a person by name to see the **profile**. **Edit personal details** holds the date of birth, gender, blood group, marital status, personal contact, addresses and up to two emergency contacts.
+5. Open a person by name to see the **profile**. **Edit personal details** holds the date of birth, gender, blood group, marital status, personal contact, addresses and up to two emergency contacts. **Bank and tax numbers** holds the account holder, bank account, IFSC, PAN, UAN and ESI number; see [below](#bank-and-tax-numbers).
 
 A role or department that is already in use keeps its first spelling, so "maths" joins **Maths**. **Import staff** accepts category, employment, branch, workPhone and workEmail as extra columns.
 
@@ -77,10 +77,10 @@ If a deduction is not a statutory due, such as an advance, move it with a journa
 
 | Role | Access |
 | --- | --- |
-| Admin, HR Manager | Staff records with personal details, reports, leave, attendance, salaries and payroll. HR Managers cannot post to accounts |
-| HR User | Read staff, mark attendance, record leave requests and read the reports without pay. No personal details and no pay |
+| Admin, HR Manager | Staff records with personal details and bank and tax numbers, reports, leave, attendance, salaries and payroll. HR Managers cannot post to accounts |
+| HR User | Read staff, mark attendance, record leave requests and read the reports without pay. No personal details, no bank or tax numbers and no pay |
 | Leave Approver | Read and decide staff leave |
-| Employee | Their own leave, attendance, payslips and details, read only |
+| Employee | Their own leave, attendance, payslips and details, read only, with bank and tax numbers masked |
 | ERP Admin, Accounts Manager | Payroll totals for each month, posting and payment. No payslips |
 | Accounts User | Read payroll totals |
 
@@ -90,6 +90,18 @@ The audit log says which personal details changed, and never what they were or a
 
 The database enforces the same boundaries. With one person on the payroll, the monthly total is that person's salary, so accounts can work it out.
 
+## Bank and tax numbers
+
+- Only Admin and HR Manager can add, change or open them, and only for people of their branches. The person sees their own under **My HR**, masked. HR User and accounts staff see nothing.
+- Screens show the last four characters. **Show numbers** and **Edit numbers** load them in full, and each time is written in the audit log as **Viewed** with who looked and at whose record. A look that cannot be logged fails.
+- The audit log says which numbers were added, changed or removed, and never what they were or are.
+- PAN, UAN and ESI number belong to one person in the school. Another staff member's number is refused, also when they work at another branch. Two people can be paid into one bank account; **Show numbers** says so.
+- The formats are checked: 9 to 18 digits typed twice for the account, 11 characters for the IFSC, a PAN whose fourth letter is P, 12 digits for the UAN and 10 for the ESI number. Whether a number exists or belongs to the person is not checked.
+- The HRMS home page counts people who have a salary and no bank account.
+- The numbers are not on payslips, in reports or in CSV downloads, and **Import staff** does not read them.
+
+The API encrypts them together with AES-256-GCM before they reach the database, with `media.key`, tied to the school and the person. The database holds a keyed fingerprint of each number to find one that is used twice. **Without `media.key` the numbers cannot be opened again**, so back it up separately from the database. There is no tool to rotate it.
+
 ## Implementation
 
 Migration `013_staff.sql` adds the tables and account 2200. It stops with a message if a school already uses that code or the name Salaries payable. It also makes 2100 and 5000 active accounts that cannot be turned off.
@@ -98,7 +110,9 @@ Code is in `packages/domain/src/{staff,payroll}.ts`, `packages/contracts/src/sta
 
 Migration `102_staff_profiles.sql` adds the work fields, `campus.employee_details`, the branch rules, `campus.close_leavers()` and the Late mark. Existing staff get the only branch of the school, or the one branch of their sign-in; check the rest in a school with several branches. Anyone whose last day had passed loses their sign-in when the worker first runs after the update. Reports are in `packages/domain/src/staffReports`, and the checks in [staff-profile-checks.mjs](../tests/staff-profile-checks.mjs).
 
-Not built: bank, PAN, UAN and ESI details, statutory payroll and returns, documents and contracts, qualifications, job history and staff ID cards.
+Migration `103_staff_pay_details.sql` adds `campus.employee_pay_details` with its audit trigger, and the functions that log a look and find a number used twice. The code is in `packages/domain/src/payDetails.ts`.
+
+Not built: bank transfer files, statutory payroll and returns, documents and contracts, qualifications, job history and staff ID cards.
 
 ## Reference and differences
 

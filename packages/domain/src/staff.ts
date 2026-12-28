@@ -21,6 +21,7 @@ import { closedReason } from './attendance'
 import { chosenBranch, listBranches } from './branches'
 import { denied, invalid, member, missing, Problem, requireAccess } from './base'
 import { conflict } from './conflict'
+import { maskedPayDetails } from './payDetails'
 import { fiscalYear, schoolToday } from './ledger'
 
 // Staff, leave, attendance and payroll changes in one school happen one at a time.
@@ -73,6 +74,7 @@ export async function staffProfile(tx: Tx, key: string): Promise<StaffProfile> {
     manager: await managerName(tx, id),
     team,
     details: p.hrManage ? await readDetails(tx, id) : null,
+    pay: p.hrManage ? await maskedPayDetails(tx, id) : null,
     seesDetails: p.hrManage,
   } as unknown as StaffProfile
 }
@@ -459,6 +461,7 @@ export async function myStaffRecord(tx: Tx): Promise<MyStaffRecord> {
       employee: null,
       manager: null,
       details: null,
+      pay: null,
       types,
       used: [],
       requests: [],
@@ -477,6 +480,7 @@ export async function myStaffRecord(tx: Tx): Promise<MyStaffRecord> {
     employee,
     manager: await managerName(tx, id),
     details: await readDetails(tx, id),
+    pay: await maskedPayDetails(tx, id),
     types,
     used: await usedLeave(tx, fiscalYear(today), id),
     requests: await leaveRequests(tx, id),

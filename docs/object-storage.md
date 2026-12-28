@@ -60,7 +60,7 @@ Prefer one of the last three in OCI, because there is no key to store.
 
    Signed addresses also need `PAR_MANAGE` on the bucket. No screen uses them today.
 3. Fill in a copy of `infra/storage/production.env.example` outside the repository.
-4. Back up `media.key` separately from the database and the bucket. Without it no file can be opened.
+4. Back up `media.key` separately from the database and the bucket. Without it no file can be opened, and neither can the bank and tax numbers of staff.
 
 ## How files are kept
 

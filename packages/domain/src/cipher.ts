@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { home } from '@campus/database'
@@ -19,3 +19,6 @@ export function unseal(label: string, payload: Buffer) {
   cipher.setAuthTag(payload.subarray(12, 28))
   return Buffer.concat([cipher.update(payload.subarray(28)), cipher.final()])
 }
+// Tells whether two secrets are equal without opening them. The key keeps short numbers from being guessed.
+export const fingerprint = (label: string, text: string) =>
+  createHmac('sha256', secret()).update(`${label}\n${text}`).digest('hex')

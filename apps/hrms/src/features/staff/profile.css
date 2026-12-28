@@ -101,3 +101,8 @@
   padding: 16px 21px;
   font-size: 13.5px;
 }
+.staff-pay-note {
+  padding-top: 0;
+  color: var(--sub);
+  font-size: 12.5px;
+}

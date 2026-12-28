@@ -37,12 +37,15 @@ export async function hrToday(tx: Tx): Promise<HrToday> {
     const [row] = (
       await tx.execute(sql`SELECT
           count(*) FILTER(WHERE e.category IS NULL OR e.employment IS NULL OR d.born IS NULL OR d.phone='' OR d.contacts='[]')::int AS incomplete,
-          count(*) FILTER(WHERE NOT EXISTS(SELECT FROM campus.salaries s WHERE (s.school_id,s.employee_id)=(e.school_id,e.id)))::int AS "noSalary"
+          count(*) FILTER(WHERE NOT EXISTS(SELECT FROM campus.salaries s WHERE (s.school_id,s.employee_id)=(e.school_id,e.id)))::int AS "noSalary",
+          count(*) FILTER(WHERE EXISTS(SELECT FROM campus.salaries s WHERE (s.school_id,s.employee_id)=(e.school_id,e.id))
+            AND NOT EXISTS(SELECT FROM campus.employee_pay_details p WHERE (p.school_id,p.employee_id)=(e.school_id,e.id) AND p.bank_mark IS NOT NULL))::int AS "noBank"
         FROM campus.employees e LEFT JOIN campus.employee_details d ON (d.school_id,d.employee_id)=(e.school_id,e.id)
         WHERE e.left_on IS NULL OR e.left_on>=${today}`)
     ).rows
     result.incomplete = Number(row.incomplete)
     result.noSalary = Number(row.noSalary)
+    result.noBank = Number(row.noBank)
   }
   return result
 }

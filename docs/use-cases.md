@@ -517,6 +517,12 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** HR Manager. **Where:** HRMS → **Staff** → **Edit**.
 **Example:** Farah Qureshi's last day was yesterday. HR enters it, the list shows **Turned off** beside her sign-in, and she can no longer sign in.
 
+### HR-12 Add bank and tax numbers of a staff member
+
+**Who:** HR Manager. **Where:** HRMS → **Staff** → the person's name → **Add numbers**.
+**Example:** HR adds Ananya's bank account at HDFC0001234, her PAN and her UAN. The profile shows only the last four characters, such as •••• 7890. **Show numbers** opens them in full and writes that in the audit log. Ananya sees the masked numbers under **My HR** → **My details**.
+**Checks:** the account number is typed twice, and a PAN must be that of a person.
+
 ## ERP: purchasing, stock and assets
 
 ### SUP-01 Add a stock item with a reorder level

@@ -162,6 +162,117 @@ export async function staffProfileTests({ t, call, a, b, db, worker, scoped, sql
     assert.ok(!/Quiet Lane|1990-05-04|9811100457/.test(JSON.stringify(entries)))
   })
 
+  await t.test('Bank and tax numbers are encrypted, masked and logged', async () => {
+    const numbers = (fields = {}) => ({
+      holder: 'Profile Member',
+      account: '0012 3456 789012',
+      ifsc: 'hdfc0001234',
+      pan: 'abcpd1234e',
+      uan: '1000-2000-3000',
+      esi: '3112345678',
+      version: 0,
+      ...fields,
+    })
+    const save = (token, who, fields) =>
+      call(`hrms/staff/${who.id}/pay-details`, token, numbers(fields))
+    const show = (token, who) => call(`hrms/staff/${who.id}/pay-details/show`, token, {})
+    const rows = async (school, user) =>
+      (
+        await scoped(db, { school, user }, (tx) =>
+          tx.execute(sql`SELECT * FROM campus.employee_pay_details`),
+        )
+      ).rows
+    const trail = async () =>
+      (await ok(call('auth/audit?category=Record', a))).entries.filter(
+        (e) => e.entity === 'employee_pay_details',
+      )
+
+    for (const token of [clerk, plain]) {
+      await fails(403, save(token, member))
+      await fails(403, show(token, member))
+    }
+    await fails(404, save(b, member))
+    await fails(404, show(b, member))
+    await fails(400, save(manager, member, { account: '12345678' }), /9 to 18 digits/)
+    await fails(400, save(manager, member, { ifsc: 'HDFC1001234' }), /IFSC/)
+    await fails(400, save(manager, member, { pan: 'ABCCD1234E' }), /PAN/)
+    await fails(400, save(manager, member, { uan: '12345' }), /UAN/)
+    await fails(400, save(manager, member, { esi: '12345678901234567' }), /10 digits/)
+    await fails(400, save(manager, member, { ifsc: '' }), /or none of them/)
+    await fails(400, save(manager, member, { school: 'cedar' }))
+    assert.equal((await ok(show(manager, member))).version, 0)
+    assert.equal((await trail()).length, 0)
+
+    await ok(save(manager, member))
+    await ok(save(manager, member))
+    await fails(409, save(manager, member, { esi: '' }))
+    const masked = {
+      holder: 'Profile Member',
+      account: '•••• 9012',
+      ifsc: 'HDFC0001234',
+      pan: '•••• 234E',
+      uan: '•••• 3000',
+      esi: '•••• 5678',
+    }
+    const { updated, ...pay } = (await ok(profile(manager, member.id))).pay
+    assert.ok(updated)
+    assert.deepEqual(pay, masked)
+    const own = (await ok(call('hrms/me', plain))).pay
+    assert.deepEqual({ ...own, updated: undefined }, { ...masked, updated: undefined })
+    assert.equal((await ok(profile(clerk, member.id))).pay, null)
+    assert.equal((await trail()).length, 1)
+
+    const full = await ok(show(manager, member))
+    assert.deepEqual(
+      [full.account, full.pan, full.uan, full.version, full.shared],
+      ['00123456789012', 'ABCPD1234E', '100020003000', 1, false],
+    )
+    const [looked, created] = await trail()
+    assert.deepEqual(
+      [looked.action, looked.actor, looked.record],
+      ['Viewed', 'profilemanager', member.id],
+    )
+    assert.equal(created.detail['bank account'], 'Added')
+
+    // The other numbers belong to one person. A bank account can be shared, and the school is told.
+    await fails(409, save(manager, boss, { uan: '', esi: '' }), /has this PAN/)
+    await fails(409, save(manager, boss, { pan: '', esi: '' }), /has this UAN/)
+    await fails(409, save(manager, boss, { pan: '', uan: '' }), /has this ESI number/)
+    await ok(save(manager, boss, { pan: '', uan: '', esi: '' }))
+    assert.equal((await ok(show(manager, boss))).shared, true)
+    // The other school knows nothing of these numbers and can use them, also for a reused person ID.
+    await ok(save(b, boss))
+    assert.equal((await ok(show(b, boss))).shared, false)
+
+    await ok(save(manager, member, { esi: '', holder: 'P Member', version: 1 }))
+    assert.deepEqual((await trail())[0].detail, { 'ESI number': 'Removed' })
+
+    // Nothing readable is stored, and the same number has another fingerprint in the other school.
+    const stored = await rows('maple', 'profilemanager')
+    const [cedar] = await rows('cedar', 'staff-cedar')
+    assert.equal(stored.length, 2)
+    const text = stored.map((r) => JSON.stringify(r) + r.sealed.toString('latin1')).join()
+    assert.ok(!/123456789012|ABCPD1234E|100020003000|HDFC|P Member/.test(text))
+    assert.ok(!stored.some((r) => r.bank_mark === cedar.bank_mark || r.pan_mark === cedar.pan_mark))
+    assert.equal((await rows('maple', 'profileperson')).length, 1)
+    assert.equal((await rows('maple', 'profileclerk')).length, 0)
+    const { entries } = await ok(call('auth/audit', a))
+    assert.ok(!/123456789012|ABCPD1234E|100020003000|3112345678/.test(JSON.stringify(entries)))
+    // A row copied to another person does not open as theirs.
+    const from = stored.find((r) => r.employee_id === member.id)
+    const to = stored.find((r) => r.employee_id === boss.id)
+    const put = (sealed) =>
+      scoped(db, { school: 'maple', user: 'profilemanager' }, (tx) =>
+        tx.execute(
+          sql`UPDATE campus.employee_pay_details SET sealed=${sealed} WHERE employee_id=${boss.id}`,
+        ),
+      )
+    await put(from.sealed)
+    assert.ok((await show(manager, boss)).status >= 500)
+    await put(to.sealed)
+    await ok(show(manager, boss))
+  })
+
   await t.test('A sign-in stops after the last day', async () => {
     const leaving = await signIn('leaver', 'HR User')
     const both = await signIn('leaverparent', 'Employee', { additional: ['Parent'] })
@@ -276,8 +387,11 @@ export async function staffProfileTests({ t, call, a, b, db, worker, scoped, sql
   await t.test('The home page counts what waits for HR', async () => {
     const mine = await ok(call('hrms/today', manager))
     assert.ok(mine.working > 0 && mine.incomplete > 0 && mine.noSalary > 0)
+    // Meera and Ravi are paid, and nobody has said where.
+    assert.ok(mine.noBank > 0)
     const seen = await ok(call('hrms/today', clerk))
     assert.deepEqual([seen.incomplete, seen.noSalary, seen.probation], [undefined, undefined, []])
+    assert.equal(seen.noBank, undefined)
     assert.deepEqual(await ok(call('hrms/today', plain)), { today })
   })
 
@@ -347,12 +461,20 @@ export async function staffBranchTests({ t, call, a }) {
       await fails(404, call('hrms/staff/' + other.id, manager))
       await fails(404, call('hrms/staff', manager, { ...other, branchId: undefined, version: 1 }))
       const lines = [{ name: 'Basic', kind: 'Earning', amount: 100 }]
+      await fails(404, call(`hrms/staff/${other.id}/pay-details/show`, manager, {}))
       const salary = { employeeId: other.id, starts: today.slice(0, 7), version: 0, lines }
       await fails(404, call('hrms/salaries', manager, salary))
     }
     await fails(403, call('hrms/staff', manager, person('B-4', 'No', { branchId: main.id })))
     await fails(400, call('hrms/staff', manager, person('B-4', 'No', { branchId: null })), /branch/)
     await fails(409, call('hrms/staff', manager, person('b-1', 'Copy')), /staff number/)
+    // A number that somebody at another branch has is refused without saying who has it.
+    const numbers = { holder: '', account: '', ifsc: '', uan: '', esi: '', version: 0 }
+    const savePan = (token, who, pan) =>
+      call(`hrms/staff/${who.id}/pay-details`, token, { ...numbers, pan })
+    await fails(404, savePan(manager, there, 'BRNPA1234K'))
+    await ok(savePan(whole, there, 'BRNPA1234K'))
+    await fails(409, savePan(manager, here, 'BRNPA1234K'), /^Another staff member has this PAN\.$/)
     // Photos follow the same rule.
     const find = (token) =>
       ok(call('photos/find', token, { who: [there, here].map((x) => 'employee:' + x.id) }))

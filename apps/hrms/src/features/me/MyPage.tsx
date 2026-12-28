@@ -8,6 +8,7 @@ import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { dayCount, LeaveDialog, LeaveRequests } from '../leave/LeaveRequests'
 import { monthLabel, PrintPayslips } from '../payroll/PrintPayslips'
+import { PayFacts } from '../staff/PayFacts'
 import { PersonalFacts, WorkFacts } from '../staff/ProfileFacts'
 
 export function MyPage() {
@@ -87,6 +88,7 @@ export function MyPage() {
               <div className="staff-profile">
                 <WorkFacts person={employee} manager={data.manager} />
                 <PersonalFacts details={data.details} />
+                <PayFacts pay={data.pay} />
               </div>
             </>
           )}

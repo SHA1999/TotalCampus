@@ -13,9 +13,11 @@ import {
   requestStaffLeave,
   saveEmployee,
   saveLeaveType,
+  savePayDetails,
   saveSalary,
   saveStaffDetails,
   saveStaffRegister,
+  showPayDetails,
   staffDirectory,
   staffLeaveList,
   staffProfile,
@@ -46,6 +48,20 @@ export class StaffController {
     @Body() body: unknown,
   ) {
     return run(auth, (tx) => saveStaffDetails(tx, id, body))
+  }
+  @Post('staff/:id/pay-details') payDetails(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => savePayDetails(tx, id, body))
+  }
+  // A POST, because each look is written in the audit log.
+  @Post('staff/:id/pay-details/show') showPay(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+  ) {
+    return run(auth, (tx) => showPayDetails(tx, id))
   }
   @Get('reports') report(@Headers('authorization') auth: string, @Query() query: unknown) {
     return run(auth, (tx) => staffReport(tx, query))

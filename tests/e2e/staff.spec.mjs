@@ -230,4 +230,43 @@ export default function staffUseCases(useCase) {
     await page.getByText('farahq was turned off after the last day.').waitFor()
     assert.notEqual((await enter()).status, 201)
   })
+
+  useCase('HR-12', 'Add bank and tax numbers of a staff member', async ({ openTab }) => {
+    const { page, dialog, press, closed, alert, open, phone, heading } = await hrms(
+      openTab,
+      'Staff',
+    )
+    await page.getByRole('link', { name: teacher, exact: true }).click()
+    await heading(teacher)
+    await press('Add numbers')
+    await dialog.getByLabel('Account holder').fill('Ananya Rao')
+    await dialog.getByLabel('IFSC').fill('hdfc0001234')
+    await dialog.getByLabel('Bank account number', { exact: true }).fill('001234567890')
+    await dialog.getByLabel('Bank account number again', { exact: false }).fill('001234567809')
+    await dialog.getByLabel('PAN').fill('ABCCD1234E')
+    await press('Save numbers')
+    await alert('The two account numbers are not the same')
+    await dialog.getByLabel('Bank account number again', { exact: false }).fill('0012 3456 7890')
+    await press('Save numbers')
+    await alert('The PAN of a person looks like ABCPD1234E.')
+    await dialog.getByLabel('PAN').fill('ABCPD1234E')
+    await dialog.getByLabel('UAN (PF)', { exact: false }).fill('100020003000')
+    await phone('Bank and tax numbers form')
+    await press('Save numbers')
+    await closed()
+    const numbers = page.getByRole('region', { name: 'Bank and tax numbers' })
+    await numbers.getByText('•••• 7890').waitFor()
+    assert.equal(await numbers.getByText('001234567890').count(), 0)
+    await press('Show numbers')
+    await numbers.getByText('001234567890').waitFor()
+    await numbers.getByText('ABCPD1234E').waitFor()
+    await phone('Bank and tax numbers')
+    await press('Hide numbers')
+    await numbers.getByText('•••• 234E').waitFor()
+    // The employee sees the masked numbers only.
+    await open('My HR')
+    await press('My details')
+    await page.getByText('•••• 7890').waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Show numbers' }).count(), 0)
+  })
 }

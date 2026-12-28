@@ -40,6 +40,11 @@ function tasks(now: HrToday): Task[] {
       title: count(now.noSalary, 'person has no salary', 'people have no salary'),
       detail: 'Payroll leaves them out until you set one.',
     },
+    !!now.noBank && {
+      path: paths.Staff,
+      title: count(now.noBank, 'person has no bank account', 'people have no bank account'),
+      detail: 'They have a salary. Open a name in Staff to add where it is paid.',
+    },
     !!now.incomplete && {
       path: paths.Staff,
       title: count(now.incomplete, 'profile to complete', 'profiles to complete'),

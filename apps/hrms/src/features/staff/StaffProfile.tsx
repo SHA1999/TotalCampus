@@ -10,6 +10,7 @@ import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { paths } from '@campus/workspace/layouts/navigation'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { PayPanel } from './PayPanel'
 import { personPath } from './paths'
 import { PersonalFacts, WorkFacts } from './ProfileFacts'
 
@@ -94,6 +95,7 @@ export function StaffProfile({ id }: { id: string }) {
             <PersonalFacts details={data.details} />
           </section>
         )}
+        {data.seesDetails && <PayPanel id={id} name={employee.name} pay={data.pay} saved={saved} />}
         <section className="panel" aria-labelledby="staff-access">
           <div className="finance-heading">
             <h2 id="staff-access">Sign-in</h2>

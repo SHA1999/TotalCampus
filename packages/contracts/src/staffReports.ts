@@ -64,4 +64,6 @@ export type HrToday = {
   probation?: { id: string; name: string; ends: string }[]
   incomplete?: number
   noSalary?: number
+  // People with a salary and no bank account.
+  noBank?: number
 }
