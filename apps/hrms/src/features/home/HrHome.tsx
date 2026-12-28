@@ -11,10 +11,13 @@ import './home.css'
 
 type Task = { path: string; title: string; detail: string }
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+const some = (list: string[]) =>
+  list.slice(0, 3).join(', ') + (list.length > 3 ? ` and ${list.length - 3} more` : '')
 
 // Work that waits for this person, most pressing first.
 function tasks(now: HrToday): Task[] {
   const ending = now.probation ?? []
+  const papers = now.ending ?? []
   const list: (Task | false | undefined)[] = [
     now.marked === false && {
       path: paths['Staff attendance'],
@@ -29,11 +32,12 @@ function tasks(now: HrToday): Task[] {
     !!ending.length && {
       path: paths['Staff reports'] + '?report=probation',
       title: count(ending.length, 'probation to confirm', 'probations to confirm'),
-      detail:
-        ending
-          .slice(0, 3)
-          .map((p) => `${p.name} (${pretty(p.ends)})`)
-          .join(', ') + (ending.length > 3 ? ` and ${ending.length - 3} more` : ''),
+      detail: some(ending.map((p) => `${p.name} (${pretty(p.ends)})`)),
+    },
+    !!papers.length && {
+      path: paths['Staff reports'] + '?report=documents',
+      title: count(papers.length, 'document to renew', 'documents to renew'),
+      detail: some(papers.map((p) => `${p.name}: ${p.kind.toLowerCase()} (${pretty(p.ends)})`)),
     },
     !!now.noSalary && {
       path: paths.Payroll,

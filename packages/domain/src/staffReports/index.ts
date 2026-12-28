@@ -13,6 +13,7 @@ import { monthName } from '../payroll'
 import { comparison, cost, salaries } from './pay'
 import {
   absence,
+  documents,
   leave,
   movement,
   probation,
@@ -31,6 +32,7 @@ const makers: Record<StaffReportName, (tx: Tx, scope: Scope) => Promise<Body>> =
   movement,
   probation,
   workload,
+  documents,
   salaries,
   comparison,
   cost,
@@ -39,7 +41,7 @@ const makers: Record<StaffReportName, (tx: Tx, scope: Scope) => Promise<Body>> =
 export async function staffReport(tx: Tx, input: unknown): Promise<StaffReport> {
   await requireAccess(tx, 'hrStaff')
   const q = staffReportQuery.parse(input)
-  if (staffReports[q.report].pay) await requireAccess(tx, 'hrManage')
+  if (staffReports[q.report].managers) await requireAccess(tx, 'hrManage')
   if (q.branch) await checkBranch(tx, q.branch)
   const today = await schoolToday(tx)
   const month = q.month ?? today.slice(0, 7)

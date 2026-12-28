@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { staffRecordTests } from './staff-record-checks.mjs'
 
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
 const daysFrom = (n) => new Date(Date.parse(today) + n * 86_400_000).toISOString().slice(0, 10)
@@ -49,7 +50,7 @@ const cell = (table, name, label) =>
   ]
 
 // Follows the staff tests: Meera (T-1) and Ravi (T-2) work at Maple and have a final payroll for last month.
-export async function staffProfileTests({ t, call, a, b, db, worker, scoped, sql }) {
+export async function staffProfileTests({ t, call, a, b, db, worker, scoped, sql, url }) {
   const { ok, fails, enter, signIn, person, report } = tools(call, a)
   const manager = await signIn('profilemanager', 'HR Manager')
   const clerk = await signIn('profileclerk', 'HR User')
@@ -273,6 +274,9 @@ export async function staffProfileTests({ t, call, a, b, db, worker, scoped, sql
     await ok(show(manager, boss))
   })
 
+  const people = { manager, clerk, plain, boss, member }
+  await staffRecordTests({ t, call, a, b, db, scoped, sql, url, ok, fails, people, daysFrom })
+
   await t.test('A sign-in stops after the last day', async () => {
     const leaving = await signIn('leaver', 'HR User')
     const both = await signIn('leaverparent', 'Employee', { additional: ['Parent'] })
@@ -462,6 +466,9 @@ export async function staffBranchTests({ t, call, a }) {
       await fails(404, call('hrms/staff', manager, { ...other, branchId: undefined, version: 1 }))
       const lines = [{ name: 'Basic', kind: 'Earning', amount: 100 }]
       await fails(404, call(`hrms/staff/${other.id}/pay-details/show`, manager, {}))
+      const paper = { id: randomUUID(), kind: 'Other', title: 'Paper', starts: null, ends: null }
+      const body = { ...paper, shared: false, renews: null, version: 0 }
+      await fails(404, call(`hrms/staff/${other.id}/documents`, manager, body))
       const salary = { employeeId: other.id, starts: today.slice(0, 7), version: 0, lines }
       await fails(404, call('hrms/salaries', manager, salary))
     }

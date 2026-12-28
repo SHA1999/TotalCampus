@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Query, Req } from '@nestjs/common'
+import { Body, Controller, Get, Headers, Param, Post, Query, Req, Res } from '@nestjs/common'
 import {
   cancelPayroll,
   decideStaffLeave,
@@ -10,15 +10,23 @@ import {
   payroll,
   payRuns,
   postPayroll,
+  removeStaffDocument,
+  removeStaffMove,
   requestStaffLeave,
   saveEmployee,
   saveLeaveType,
   savePayDetails,
   saveSalary,
+  saveStaffBackground,
   saveStaffDetails,
+  saveStaffDocument,
+  saveStaffFile,
+  saveStaffMove,
   saveStaffRegister,
   showPayDetails,
+  staffCards,
   staffDirectory,
+  staffFile,
   staffLeaveList,
   staffProfile,
   staffRegister,
@@ -38,6 +46,9 @@ export class StaffController {
   }
   @Get('today') today(@Headers('authorization') auth: string) {
     return run(auth, (tx) => hrToday(tx))
+  }
+  @Get('staff/cards') cards(@Headers('authorization') auth: string) {
+    return run(auth, (tx) => staffCards(tx))
   }
   @Get('staff/:id') profile(@Headers('authorization') auth: string, @Param('id') id: string) {
     return run(auth, (tx) => staffProfile(tx, id))
@@ -62,6 +73,63 @@ export class StaffController {
     @Param('id') id: string,
   ) {
     return run(auth, (tx) => showPayDetails(tx, id))
+  }
+  @Post('staff/:id/background') background(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => saveStaffBackground(tx, id, body))
+  }
+  @Post('staff/:id/moves') move(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => saveStaffMove(tx, id, body))
+  }
+  @Post('staff/:id/moves/:move/remove') removeMove(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Param('move') move: string,
+  ) {
+    return run(auth, (tx) => removeStaffMove(tx, id, move))
+  }
+  @Post('staff/:id/documents') document(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => saveStaffDocument(tx, id, body))
+  }
+  @Post('staff/:id/documents/:doc/remove') removeDocument(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Param('doc') doc: string,
+  ) {
+    return run(auth, (tx) => removeStaffDocument(tx, id, doc))
+  }
+  @Post('staff/:id/documents/:doc/file') addFile(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Param('doc') doc: string,
+    @Query() query: unknown,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => saveStaffFile(tx, id, doc, query, body))
+  }
+  // Downloaded with the session header, never by a public address.
+  @Get('staff/:id/documents/:doc/file') async file(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Param('doc') doc: string,
+    @Res() res: { header: (k: string, v: string) => unknown; send: (b: Buffer) => unknown },
+  ) {
+    const f = await run(auth, (tx) => staffFile(tx, id, doc))
+    res.header('Content-Type', f.kind)
+    res.header('Content-Disposition', `attachment; filename="${f.name.replace(/[^\w. -]/g, '_')}"`)
+    res.header('X-Content-Type-Options', 'nosniff')
+    res.send(f.content)
   }
   @Get('reports') report(@Headers('authorization') auth: string, @Query() query: unknown) {
     return run(auth, (tx) => staffReport(tx, query))

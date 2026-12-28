@@ -23,6 +23,7 @@ import { denied, invalid, member, missing, Problem, requireAccess } from './base
 import { conflict } from './conflict'
 import { maskedPayDetails } from './payDetails'
 import { fiscalYear, schoolToday } from './ledger'
+import { staffRecords } from './staffRecords'
 
 // Staff, leave, attendance and payroll changes in one school happen one at a time.
 export const lockStaff = (tx: Tx) =>
@@ -75,6 +76,12 @@ export async function staffProfile(tx: Tx, key: string): Promise<StaffProfile> {
     team,
     details: p.hrManage ? await readDetails(tx, id) : null,
     pay: p.hrManage ? await maskedPayDetails(tx, id) : null,
+    records: await staffRecords(
+      tx,
+      employee as unknown as StaffProfile['employee'],
+      today,
+      p.hrManage ? 'all' : 'none',
+    ),
     seesDetails: p.hrManage,
   } as unknown as StaffProfile
 }
@@ -137,6 +144,15 @@ async function knownWords(tx: Tx, designation: string, department: string) {
     designation: String(row.designation ?? tidy(designation)),
     department: String(row.department ?? tidy(department)),
   }
+}
+
+// A staff record in the shape that saveEmployee takes.
+export async function employeeNow(tx: Tx, id: string) {
+  const [row] = (await tx.execute(sql`SELECT ${staffFields} FROM campus.employees WHERE id=${id}`))
+    .rows
+  if (!row) return undefined
+  const { accessEnded: _, ...employee } = row as unknown as StaffProfile['employee']
+  return employee
 }
 
 export async function saveEmployee(tx: Tx, input: unknown) {
@@ -462,6 +478,7 @@ export async function myStaffRecord(tx: Tx): Promise<MyStaffRecord> {
       manager: null,
       details: null,
       pay: null,
+      records: null,
       types,
       used: [],
       requests: [],
@@ -481,6 +498,12 @@ export async function myStaffRecord(tx: Tx): Promise<MyStaffRecord> {
     manager: await managerName(tx, id),
     details: await readDetails(tx, id),
     pay: await maskedPayDetails(tx, id),
+    records: await staffRecords(
+      tx,
+      employee as unknown as StaffProfile['employee'],
+      today,
+      'shared',
+    ),
     types,
     used: await usedLeave(tx, fiscalYear(today), id),
     requests: await leaveRequests(tx, id),

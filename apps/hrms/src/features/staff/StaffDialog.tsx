@@ -17,7 +17,29 @@ const choices = (values: readonly string[]) => [
   { value: '', label: 'Not set' },
   ...values.map((value) => ({ value, label: value })),
 ]
-const words = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b))
+// The words that are already in use, offered while somebody types.
+export const Suggestions = ({ id, values }: { id: string; values: string[] }) => (
+  <datalist id={id}>
+    {[...new Set(values)]
+      .sort((a, b) => a.localeCompare(b))
+      .map((x) => (
+        <option key={x} value={x} />
+      ))}
+  </datalist>
+)
+// Everyone this person can report to.
+export function managerOptions(
+  directory: StaffDirectory,
+  person?: StaffMember,
+  manager?: string | null,
+) {
+  const managers = directory.staff
+    .filter((s) => s.id !== person?.id && (!s.left || s.left >= directory.today))
+    .map((s) => ({ value: s.id, label: `${s.name} (${s.code})` }))
+  if (person?.managerId && !managers.some((m) => m.value === person.managerId))
+    managers.push({ value: person.managerId, label: manager ?? 'Current manager' })
+  return [{ value: '', label: 'Nobody' }, ...managers]
+}
 
 export function StaffDialog({
   person,
@@ -40,11 +62,6 @@ export function StaffDialog({
   if (person?.login && !logins.some((l) => l.login === person.login))
     logins.push({ login: person.login, name: person.name + ' (inactive)' })
   const { branches, limited, several, mine } = useBranches()
-  const managers = directory.staff
-    .filter((s) => s.id !== person?.id && (!s.left || s.left >= directory.today))
-    .map((s) => ({ value: s.id, label: `${s.name} (${s.code})` }))
-  if (person?.managerId && !managers.some((m) => m.value === person.managerId))
-    managers.push({ value: person.managerId, label: manager ?? 'Current manager' })
   return (
     <ActionDialog
       size="wide"
@@ -104,11 +121,7 @@ export function StaffDialog({
           list="staff-roles"
           defaultValue={person?.designation}
         />
-        <datalist id="staff-roles">
-          {words(directory.staff.map((s) => s.designation)).map((x) => (
-            <option key={x} value={x} />
-          ))}
-        </datalist>
+        <Suggestions id="staff-roles" values={directory.staff.map((s) => s.designation)} />
       </label>
       <label>
         Department
@@ -121,11 +134,7 @@ export function StaffDialog({
           list="staff-departments"
           defaultValue={person?.department}
         />
-        <datalist id="staff-departments">
-          {words(directory.staff.map((s) => s.department)).map((x) => (
-            <option key={x} value={x} />
-          ))}
-        </datalist>
+        <Suggestions id="staff-departments" values={directory.staff.map((s) => s.department)} />
       </label>
       <label>
         Category
@@ -165,7 +174,7 @@ export function StaffDialog({
           name="manager"
           label="Reports to"
           defaultValue={person?.managerId ?? ''}
-          options={[{ value: '', label: 'Nobody' }, ...managers]}
+          options={managerOptions(directory, person, manager)}
         />
       </label>
       <label>

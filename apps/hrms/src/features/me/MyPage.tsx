@@ -9,6 +9,9 @@ import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { dayCount, LeaveDialog, LeaveRequests } from '../leave/LeaveRequests'
 import { monthLabel, PrintPayslips } from '../payroll/PrintPayslips'
 import { PayFacts } from '../staff/PayFacts'
+import { BackgroundFacts } from '../staff/BackgroundPanel'
+import { DocumentList } from '../staff/DocumentsPanel'
+import { MoveList } from '../staff/MovesPanel'
 import { PersonalFacts, WorkFacts } from '../staff/ProfileFacts'
 
 export function MyPage() {
@@ -89,7 +92,28 @@ export function MyPage() {
                 <WorkFacts person={employee} manager={data.manager} />
                 <PersonalFacts details={data.details} />
                 <PayFacts pay={data.pay} />
+                {data.records && <BackgroundFacts records={data.records} />}
               </div>
+              {!!data.records?.documents?.length && (
+                <section aria-labelledby="my-documents">
+                  <h2 className="staff-my-heading" id="my-documents">
+                    Documents
+                  </h2>
+                  <DocumentList
+                    person={employee.id}
+                    today={data.today}
+                    documents={data.records.documents}
+                  />
+                </section>
+              )}
+              {!!data.records?.moves.length && (
+                <section aria-labelledby="my-moves">
+                  <h2 className="staff-my-heading" id="my-moves">
+                    Promotions and transfers
+                  </h2>
+                  <MoveList moves={data.records.moves} />
+                </section>
+              )}
             </>
           )}
           {view === 'Attendance' &&

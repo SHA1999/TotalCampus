@@ -34,7 +34,7 @@ function Reports() {
   const { hrManage, schoolAdmin } = school.permissions
   const router = useRouter()
   const wanted = useSearchParams().get('report')
-  const open = names.filter((name) => hrManage || !staffReports[name].pay)
+  const open = names.filter((name) => hrManage || !staffReports[name].managers)
   const name = open.find((x) => x === wanted) ?? 'strength'
   const { title, period } = staffReports[name]
   const today = day()

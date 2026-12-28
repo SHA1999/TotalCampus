@@ -196,6 +196,23 @@ export const sendCaseDocument = async (
     'The file could not be saved. Try again.',
   )
 }
+// A private file of an admission case or a staff member, and one added to a staff member.
+export const openFile = async (path: string, token: string) =>
+  (await picture(path, token, undefined, 'This file could not be opened.')).blob()
+export const sendStaffFile = async (
+  person: string,
+  document: string,
+  token: string,
+  file: File,
+) => {
+  const query = new URLSearchParams({ name: file.name.slice(-160) })
+  await picture(
+    `hrms/staff/${person}/documents/${document}/file?${query}`,
+    token,
+    file,
+    'The file could not be saved. Try again.',
+  )
+}
 export const openLogo = async (id: string, token: string) =>
   (await picture('school/logo/' + id, token)).blob()
 export const sendLogo = async (token: string, file: Blob) => {

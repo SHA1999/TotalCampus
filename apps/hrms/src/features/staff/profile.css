@@ -106,3 +106,63 @@
   color: var(--sub);
   font-size: 12.5px;
 }
+.staff-facts ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.staff-facts small,
+.staff-list small {
+  display: block;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+.staff-list {
+  margin: 0;
+  padding: 4px 21px 12px;
+  list-style: none;
+  font-size: 13.5px;
+}
+.staff-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 11px 0;
+}
+.staff-list li + li {
+  border-top: 1px solid var(--edge);
+}
+.staff-list li > div:first-child {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.staff-list .badge {
+  margin-left: 6px;
+}
+.staff-list-actions {
+  display: flex;
+  align-items: start;
+  gap: 14px;
+}
+.staff-my-heading {
+  padding: 16px 21px 0;
+  font-size: 15px;
+}
+.staff-row-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.staff-cards {
+  min-height: 0;
+  overflow: auto;
+}
+.staff-cards > p {
+  padding: 16px 20px 0;
+  color: var(--sub);
+  font-size: 13px;
+}

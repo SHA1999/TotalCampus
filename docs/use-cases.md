@@ -523,6 +523,29 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Example:** HR adds Ananya's bank account at HDFC0001234, her PAN and her UAN. The profile shows only the last four characters, such as •••• 7890. **Show numbers** opens them in full and writes that in the audit log. Ananya sees the masked numbers under **My HR** → **My details**.
 **Checks:** the account number is typed twice, and a PAN must be that of a person.
 
+### HR-13 Record qualifications and earlier jobs
+
+**Who:** HR Manager. **Where:** HRMS → **Staff** → the person's name → **Edit qualifications**.
+**Example:** HR adds that Ananya can teach English and Art, her B.Ed of 2008 and three years as English teacher at Lakeside School. The profile adds those years to her years here and shows her teaching experience.
+**Checks:** a job cannot end before it starts.
+
+### HR-14 Keep a contract and renew it before it ends
+
+**Who:** HR Manager. **Where:** HRMS → **Staff** → the person's name → **Add document**.
+**Example:** Ananya's contract ends in 10 days. HR saves its dates with the signed PDF and lets her open it in My HR. The HRMS home page lists it under what waits and the **Contracts and documents** report shows the days left. HR chooses **Renew**, enters the new last day, and the reminder goes away.
+**Checks:** a file whose contents are not a PDF, JPG or PNG is refused.
+
+### HR-15 Promote a staff member and keep the history
+
+**Who:** HR Manager. **Where:** HRMS → **Staff** → the person's name → **Promote or transfer**.
+**Example:** Ananya becomes Senior principal today, with the letter number as a note. Her record shows the new role and the history shows what it was before.
+**Checks:** a change without a new role, department or branch is refused.
+
+### HR-16 Print staff ID cards
+
+**Who:** HR Manager. **Where:** HRMS → **Staff** → **ID cards**, or **ID card** on a profile.
+**Example:** HR opens the cards of everyone in the list, with photo, role, staff number, blood group and emergency phone, and prints them two in a row.
+
 ## ERP: purchasing, stock and assets
 
 ### SUP-01 Add a stock item with a reorder level

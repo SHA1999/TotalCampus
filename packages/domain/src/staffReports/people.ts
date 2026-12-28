@@ -1,9 +1,16 @@
-import type { ReportCell, ReportColumn, ReportTable, StaffReport } from '@campus/contracts'
+import {
+  reminderDays,
+  type ReportCell,
+  type ReportColumn,
+  type ReportTable,
+  type StaffReport,
+} from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { listBranches } from '../branches'
 import { fiscalLabel } from '../ledger'
 import { daysIn, firstDay } from '../payroll'
 import { leaveTypes, usedLeave } from '../staff'
+import { endingDocuments } from '../staffRecords'
 import { academicYear } from '../timetable'
 
 export type Scope = { today: string; month: string; year: number; branch: string | null }
@@ -23,6 +30,8 @@ export const atBranch = (branch: string | null) =>
   sql`(${branch}::uuid IS NULL OR e.branch_id=${branch})`
 const workingOn = (day: string) =>
   sql`e.joined<=${day} AND (e.left_on IS NULL OR e.left_on>=${day})`
+
+const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`
 
 export async function strength(tx: Tx, { today, branch }: Scope): Promise<Body> {
   const { rows: staff } =
@@ -367,7 +376,6 @@ export async function probation(tx: Tx, { today, branch }: Scope): Promise<Body>
     FROM campus.employees e WHERE ${workingOn(today)} AND e.probation_ends IS NOT NULL AND e.confirmed_on IS NULL
       AND ${atBranch(branch)} ORDER BY e.probation_ends,e.name,e.id`)
   const overdue = rows.filter((r) => Number(r.days) < 0).length
-  const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`
   return {
     figures: [
       { label: 'On probation', value: String(rows.length) },
@@ -474,5 +482,70 @@ export async function workload(tx: Tx, { today, branch }: Scope): Promise<Body> 
           `${strangers} timetable ${strangers === 1 ? 'teacher has' : 'teachers have'} no linked staff record and ${strangers === 1 ? 'is' : 'are'} left out. Link the sign-in in Staff.`,
         ]
       : [],
+  }
+}
+
+// Everything that ends within three months, so that there is time to renew it.
+export async function documents(tx: Tx, { today, branch }: Scope): Promise<Body> {
+  const { rows } =
+    await tx.execute(sql`SELECT e.id,e.name,e.code,e.designation,d.kind,d.title,d.ends::text,
+      (d.ends-${today}::date)::int AS days
+    FROM ${endingDocuments(today, 90)} AND ${atBranch(branch)} ORDER BY d.ends,e.name,d.id`)
+  const { rows: without } =
+    await tx.execute(sql`SELECT e.id,e.name,e.code,e.designation,e.department,e.joined::text
+    FROM campus.employees e WHERE ${workingOn(today)} AND ${atBranch(branch)} AND e.employment='Contract'
+      AND NOT EXISTS(SELECT FROM campus.employee_documents d WHERE (d.school_id,d.employee_id)=(e.school_id,e.id)
+        AND d.kind='Employment contract' AND (d.ends IS NULL OR d.ends>=${today}))
+    ORDER BY e.name,e.id`)
+  const within = (from: number, to: number) =>
+    String(rows.filter((r) => Number(r.days) >= from && Number(r.days) <= to).length)
+  return {
+    figures: [
+      { label: 'Expired', value: within(-Infinity, -1) },
+      { label: `Ending in ${reminderDays} days`, value: within(0, reminderDays) },
+      { label: 'Ending in 90 days', value: within(0, 90) },
+      { label: 'No current contract', value: String(without.length), note: 'Contract staff' },
+    ],
+    tables: [
+      {
+        title: 'Ending soon',
+        columns: [
+          { label: 'Name' },
+          { label: 'Role' },
+          { label: 'Document' },
+          { label: 'Type' },
+          { label: 'Ends', kind: 'date' },
+          { label: 'Time left' },
+        ],
+        rows: rows.map((r) => {
+          const left = Number(r.days)
+          return {
+            person: String(r.id),
+            note: String(r.code),
+            cells: [
+              ...([r.name, r.designation, r.title, r.kind, r.ends] as string[]),
+              left < 0 ? `Expired ${days(-left)} ago` : left ? days(left) : 'Ends today',
+            ],
+          }
+        }),
+        empty: 'No contract or document ends in the next 90 days.',
+      },
+      {
+        title: 'Contract staff without a current contract',
+        columns: [
+          { label: 'Name' },
+          { label: 'Role' },
+          { label: 'Department' },
+          { label: 'Joined', kind: 'date' },
+        ],
+        rows: without.map((r) => ({
+          person: String(r.id),
+          note: String(r.code),
+          cells: [r.name, r.designation, r.department, r.joined] as string[],
+        })),
+        empty: 'Everyone on contract has a current contract on file.',
+      },
+    ],
+    notes: ['Renewed documents and people who have left are not listed.'],
   }
 }

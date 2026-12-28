@@ -2,7 +2,7 @@
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useState } from 'react'
-import { ArrowLeft, Pencil } from 'lucide-react'
+import { ArrowLeft, IdCard, Pencil } from 'lucide-react'
 import type { StaffDirectory, StaffProfile as Profile } from '@campus/contracts'
 import { Button } from '@campus/ui'
 import { Person, EditablePhoto } from '@campus/workspace/features/photos/Photos'
@@ -10,11 +10,17 @@ import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { paths } from '@campus/workspace/layouts/navigation'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { BackgroundPanel } from './BackgroundPanel'
+import { DocumentsPanel } from './DocumentsPanel'
+import { MovesPanel } from './MovesPanel'
 import { PayPanel } from './PayPanel'
 import { personPath } from './paths'
 import { PersonalFacts, WorkFacts } from './ProfileFacts'
 
 const StaffDialog = dynamic(() => import('./StaffDialog').then((m) => m.StaffDialog), {
+  loading: () => <LoadingOverlay />,
+})
+const CardsDialog = dynamic(() => import('./CardsDialog').then((m) => m.CardsDialog), {
   loading: () => <LoadingOverlay />,
 })
 const DetailsDialog = dynamic(() => import('./DetailsDialog').then((m) => m.DetailsDialog), {
@@ -24,7 +30,7 @@ const DetailsDialog = dynamic(() => import('./DetailsDialog').then((m) => m.Deta
 export function StaffProfile({ id }: { id: string }) {
   const { permissions } = useWorkspace().data
   const { data, error, reload } = useReport<Profile>('hrms/staff/' + encodeURIComponent(id))
-  const [editing, setEditing] = useState<'work' | 'personal'>()
+  const [editing, setEditing] = useState<'work' | 'personal' | 'card'>()
   const { setNotice, toast } = useNotice()
   const back = (
     <Link className="staff-back" href={paths.Staff}>
@@ -70,6 +76,11 @@ export function StaffProfile({ id }: { id: string }) {
             </div>
           </div>
         </div>
+        {permissions.hrManage && !gone && (
+          <Button variant="secondary" onClick={() => setEditing('card')}>
+            <IdCard size={16} /> ID card
+          </Button>
+        )}
       </header>
       {error && <div role="alert">{error}</div>}
       <div className="staff-profile">
@@ -96,6 +107,24 @@ export function StaffProfile({ id }: { id: string }) {
           </section>
         )}
         {data.seesDetails && <PayPanel id={id} name={employee.name} pay={data.pay} saved={saved} />}
+        <BackgroundPanel
+          id={id}
+          name={employee.name}
+          records={data.records}
+          today={data.today}
+          edit={permissions.hrManage}
+          saved={saved}
+        />
+        {data.records.documents && (
+          <DocumentsPanel
+            id={id}
+            name={employee.name}
+            documents={data.records.documents}
+            today={data.today}
+            saved={saved}
+          />
+        )}
+        <MovesPanel data={data} edit={permissions.hrManage} saved={saved} />
         <section className="panel" aria-labelledby="staff-access">
           <div className="finance-heading">
             <h2 id="staff-access">Sign-in</h2>
@@ -131,6 +160,7 @@ export function StaffProfile({ id }: { id: string }) {
         )}
       </div>
       {editing === 'work' && <EditWork {...{ data, close, saved }} />}
+      {editing === 'card' && <CardsDialog only={[id]} close={close} />}
       {editing === 'personal' && <DetailsDialog {...{ id, data, close }} done={saved} />}
       {toast}
     </div>

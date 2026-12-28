@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { branchId } from './branches'
 import { contactEmail, contactPhone } from './crm'
 import type { MaskedPayDetails } from './payDetails'
+import type { StaffRecords } from './staffRecords'
 import { paymentMethods } from './finance'
 import type { LeaveStatus } from './schoolDay'
 import { bloodGroups, genders } from './students'
@@ -144,6 +145,7 @@ export type StaffProfile = {
   details: StaffDetailsCommand | null
   seesDetails: boolean
   pay: MaskedPayDetails | null
+  records: StaffRecords
 }
 export type StaffDirectory = {
   today: string
@@ -248,6 +250,7 @@ export type MyStaffRecord = {
   manager: string | null
   details: StaffDetailsCommand | null
   pay: MaskedPayDetails | null
+  records: StaffRecords | null
   types: LeaveType[]
   used: { typeId: string; days: number }[]
   requests: StaffLeave[]

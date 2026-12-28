@@ -9,7 +9,7 @@ Open **HRMS**. Use fictional data only. Do not enter real bank or tax numbers in
 3. In **Staff leave → Types**, check the yearly allowances. Every school starts with 12 days of casual leave, 10 of sick leave and unpaid leave with no limit.
 4. In **Payroll → Salaries**, set monthly earnings and deductions and the month they start. A new salary starts in a later month and keeps the old one for earlier months.
 
-5. Open a person by name to see the **profile**. **Edit personal details** holds the date of birth, gender, blood group, marital status, personal contact, addresses and up to two emergency contacts. **Bank and tax numbers** holds the account holder, bank account, IFSC, PAN, UAN and ESI number; see [below](#bank-and-tax-numbers).
+5. Open a person by name to see the **profile**. **Edit personal details** holds the date of birth, gender, blood group, marital status, personal contact, addresses and up to two emergency contacts. **Bank and tax numbers** holds the account holder, bank account, IFSC, PAN, UAN and ESI number; see [below](#bank-and-tax-numbers). Qualifications, documents, promotions and ID cards are described under [Career and documents](#career-and-documents).
 
 A role or department that is already in use keeps its first spelling, so "maths" joins **Maths**. **Import staff** accepts category, employment, branch, workPhone and workEmail as extra columns.
 
@@ -22,7 +22,7 @@ Working days and holidays come from **ERP → Timetable → School day**.
 
 Leave counts working days from April to March. Pending requests use the balance too. There is no carry forward, encashment or part-year allowance.
 
-The **HRMS** home page lists what waits: attendance that is not complete today, leave to decide, probations that end within 30 days, people without a salary and profiles with something missing.
+The **HRMS** home page lists what waits: attendance that is not complete today, leave to decide, probations that end within 30 days, contracts and documents to renew, people without a salary and profiles with something missing.
 
 ## When someone leaves
 
@@ -41,11 +41,12 @@ Enter their last day in **Staff**. From the next day the worker turns off the li
 | Joiners and leavers | People who joined or left in a year, and the attrition rate: leavers divided by the average of the staff at the start and the end |
 | Probation | Everyone with an end of probation and no confirmation date |
 | Teacher workload | Periods a week, sections, subjects and classes led, from this year's timetable |
+| Contracts and documents | What has expired or ends within 90 days, and contract staff without a current contract |
 | Salary register | Every payslip line of a month with totals |
 | Payroll comparison | Net pay against the month before, and why it changed |
 | Salary cost | Pay by department and branch |
 
-The last three are for HR managers. A month that is not final shows what payroll would be now and says so. Payslips made before migration 102 do not hold a department or branch, so those reports use the person's current one. A school administrator can download a report as CSV, which is written in the audit log.
+The last four are for HR managers. A month that is not final shows what payroll would be now and says so. Payslips made before migration 102 do not hold a department or branch, so those reports use the person's current one. A school administrator can download a report as CSV, which is written in the audit log.
 
 ## Every month
 
@@ -90,6 +91,16 @@ The audit log says which personal details changed, and never what they were or a
 
 The database enforces the same boundaries. With one person on the payroll, the monthly total is that person's salary, so accounts can work it out.
 
+## Career and documents
+
+- **Qualifications and experience** holds the subjects a person can teach, their qualifications and their earlier jobs. Teaching experience is worked out from the earlier teaching jobs and, for people in the Teaching category, the time here. Days that belong to two jobs count once. HR User can read all this.
+- **Documents and contracts** holds contracts, certificates and other papers with their dates and one file each: PDF, JPG or PNG up to 5 MB. The dates can be saved without a file. Only Admin and HR Manager see them, and the person sees those marked **can open it in My HR**. Each time HR opens a file, the audit log gets a **Viewed** entry.
+- **Reminders:** from 30 days before the end, and until it is renewed, a document is listed on the HRMS home page for HR managers and marked on the profile. No email or message is sent. **Renew** adds the new one and ends the reminders for the old one, which stays in the list. Documents of people who have left are not listed.
+- **Promote or transfer** changes the role, department, branch or manager from a day up to today and keeps what it was before. Use **Edit work details** only to correct a mistake, because that leaves no history here. Pay does not change by itself. Removing an entry leaves the staff record as it is.
+- **ID cards** prints the people in the list, or one person from the profile, in the size of a bank card. Blood group and emergency phone come from the personal details.
+
+Removing a document deletes its file from [object storage](object-storage.md). Files are encrypted like other private files.
+
 ## Bank and tax numbers
 
 - Only Admin and HR Manager can add, change or open them, and only for people of their branches. The person sees their own under **My HR**, masked. HR User and accounts staff see nothing.
@@ -112,7 +123,9 @@ Migration `102_staff_profiles.sql` adds the work fields, `campus.employee_detail
 
 Migration `103_staff_pay_details.sql` adds `campus.employee_pay_details` with its audit trigger, and the functions that log a look and find a number used twice. The code is in `packages/domain/src/payDetails.ts`.
 
-Not built: bank transfer files, statutory payroll and returns, documents and contracts, qualifications, job history and staff ID cards.
+Migration `104_staff_records.sql` adds `campus.employee_background`, `employee_documents` and `employee_moves`. The code is in `packages/domain/src/staffRecords.ts`, and the checks in [staff-record-checks.mjs](../tests/staff-record-checks.mjs).
+
+Not built: bank transfer files, statutory payroll and returns, and reminders by email.
 
 ## Reference and differences
 

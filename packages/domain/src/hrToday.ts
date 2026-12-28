@@ -3,6 +3,7 @@ import { sql, type Tx } from '@campus/database'
 import { denied, member } from './base'
 import { schoolToday } from './ledger'
 import { registerFor } from './staff'
+import { endingDocuments } from './staffRecords'
 
 // What needs doing today, for the HRMS home page. Row security keeps each count to the person's own branches.
 export async function hrToday(tx: Tx): Promise<HrToday> {
@@ -34,6 +35,11 @@ export async function hrToday(tx: Tx): Promise<HrToday> {
     ).rows as HrToday['probation']
   }
   if (p.hrManage) {
+    result.ending = (
+      await tx.execute(
+        sql`SELECT e.id,e.name,d.kind,d.ends::text FROM ${endingDocuments(today)} ORDER BY d.ends,e.name,d.id`,
+      )
+    ).rows as HrToday['ending']
     const [row] = (
       await tx.execute(sql`SELECT
           count(*) FILTER(WHERE e.category IS NULL OR e.employment IS NULL OR d.born IS NULL OR d.phone='' OR d.contacts='[]')::int AS incomplete,
