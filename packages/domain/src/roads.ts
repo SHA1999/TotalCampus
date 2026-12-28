@@ -9,6 +9,7 @@ import {
   type RoadLeg,
 } from '@campus/integrations'
 import { log } from '@campus/monitoring'
+import { schoolsWithWork } from './waiting'
 
 // The community server of OpenStreetMap: free, no key, one request a second at most and no guarantee.
 // A school server can name its own OSRM server, or "none" for straight lines.
@@ -19,9 +20,9 @@ const roadServer = () =>
 export async function drawRoads(db: DB) {
   const server = roadServer()
   if (server === 'none') return false
-  const { rows } = await db.execute(sql`SELECT id FROM campus.schools ORDER BY id`)
-  for (const { id } of rows) {
-    const scope = { school: String(id), user: 'worker' }
+  const rows = (await schoolsWithWork(db)).filter((x) => x.roads)
+  for (const { school } of rows) {
+    const scope = { school, user: 'worker' }
     // The next try is set before the request, first after a minute and later after hours.
     const [want] = (
       await scoped(db, scope, (tx) =>
@@ -59,11 +60,11 @@ export async function drawRoads(db: DB) {
 // Once a trip is over, the way it took becomes the way of its route, and its path is deleted. The
 // routing server's way stays only between stops the bus did not drive between.
 export async function learnRoads(db: DB) {
-  const { rows } = await db.execute(sql`SELECT id FROM campus.schools ORDER BY id`)
+  const rows = (await schoolsWithWork(db)).filter((x) => x.trips)
   let learned = false
-  for (const { id } of rows)
+  for (const { school } of rows)
     learned =
-      (await scoped(db, { school: String(id), user: 'worker' }, async (tx) => {
+      (await scoped(db, { school, user: 'worker' }, async (tx) => {
         const [trip] = (
           await tx.execute(sql`UPDATE campus.bus_trips SET learned=true WHERE id=(
             SELECT id FROM campus.bus_trips WHERE NOT learned

@@ -1,5 +1,6 @@
 import { scoped, sql, type DB } from '@campus/database'
 import { log } from '@campus/monitoring'
+import { schoolsWithWork } from './waiting'
 import { dispatch } from './delivery'
 import { deliverNotifications } from './notifications'
 import { chaseRequests, closeLeavers, escalateOverdue } from './followUp'
@@ -18,15 +19,23 @@ const escalated = new Map<string, number>()
 // True when more messages may be waiting to go out.
 export async function processEvents(db: DB, api?: DB, workflows = true) {
   const schools = (await db.execute(sql`SELECT id FROM campus.schools ORDER BY id`)).rows
-  const waiting = schools.map((x) => String(x.id))
+  const all = schools.map((x) => String(x.id))
   // Workflows in this round can queue a message themselves, so with them every school is looked at.
   const writing = new Set(
     api && !workflows
       ? (await db.execute(sql`SELECT school FROM campus.schools_with_messages()`)).rows.map((x) =>
           String(x.school),
         )
-      : waiting,
+      : all,
   )
+  const busy = new Set(
+    api && !workflows
+      ? (await schoolsWithWork(db)).filter((x) => x.messages).map((x) => x.school)
+      : all,
+  )
+  // A school with nothing waiting is visited once a minute, for the checks below that depend on the time.
+  const checks = (id: string) => Date.now() - (escalated.get(id) ?? 0) > 60000
+  const waiting = all.filter((id) => busy.has(id) || writing.has(id) || checks(id))
   const problems: unknown[] = []
   let more = false
   const schoolRound = async (id: string) => {
@@ -36,7 +45,7 @@ export async function processEvents(db: DB, api?: DB, workflows = true) {
       await sendCaseMessages(api, id, writing.has(id))
     }
     if (await deliverNotifications(db, id, api)) more = true
-    if (Date.now() - (escalated.get(id) ?? 0) > 60000) {
+    if (checks(id)) {
       await escalateOverdue(db, id)
       await chaseRequests(db, id)
       await closeLeavers(db, id)

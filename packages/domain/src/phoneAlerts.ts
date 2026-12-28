@@ -3,6 +3,7 @@ import { phonePlatforms, type NotificationEvent, type PhoneTap } from '@campus/c
 import { scoped, sql, type DB } from '@campus/database'
 import { pushSender, type GoogleKey, type PhoneAlert, type PushSender } from '@campus/integrations'
 import { staffOnly } from './accounts'
+import { schoolsWithWork } from './waiting'
 
 // One key of Google and one of Apple serve every school, because there is one app. They stay in files on
 // the server. Without them, or outside live use, nothing is sent and the app does not offer phone alerts.
@@ -52,10 +53,9 @@ function phoneAlert(school: string, x: Claimed): PhoneAlert {
 // Worker: sends waiting alerts to phones. It runs beside the rest, so nothing slow holds up a bus alert.
 // Gives how many it handled.
 export async function sendPhoneAlerts(db: DB, push = phoneSender()) {
-  const schools = (await db.execute(sql`SELECT id FROM campus.schools ORDER BY id`)).rows
+  const schools = (await schoolsWithWork(db)).filter((x) => x.phone)
   let handled = 0
-  for (const { id } of schools) {
-    const school = String(id)
+  for (const { school } of schools) {
     const actor = { school, user: 'worker' }
     const claimed = await scoped(db, actor, async (tx) => {
       await tx.execute(sql`SELECT campus.fan_out_notifications()`)
