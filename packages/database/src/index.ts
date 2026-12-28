@@ -12,10 +12,15 @@ const amount = (name: string, usual: number) => {
 }
 export function connection(kind: 'api' | 'worker') {
   const config = JSON.parse(readFileSync(resolve(home, kind + '.json'), 'utf8'))
+  // The worker's loops can each hold one, and the messages of five schools go out side by side.
+  const max = kind === 'worker' ? 8 : amount('TC_DB_CONNECTIONS', 10)
   const pool = new Pool({
     ...config,
-    // The worker's loops can each hold one, and the messages of five schools go out side by side.
-    max: kind === 'worker' ? 8 : amount('TC_DB_CONNECTIONS', 10),
+    max,
+    // A connection holds the plans of the queries it has run. Usually an idle one is closed after ten
+    // seconds, and then the next rush makes every plan again at the moment it has the least time for it.
+    min: max,
+    maxLifetimeSeconds: 3600,
     // Without these limits one slow query could hold every connection and stop the whole API.
     connectionTimeoutMillis: 10000,
     statement_timeout: kind === 'worker' ? 120000 : amount('TC_DB_STATEMENT_MS', 20000),
