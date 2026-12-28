@@ -118,7 +118,6 @@ Two temporary Google servers, each an e2-standard-2 with 2 processors and 8 GB o
 - The first runs started all staff visits in the same instant, so their number of schools is too low. The visits now start at different moments.
 - With 099, one full school passed 3 of 3 runs with 35% to 39% of the processor, and 95% of reads took under 60 ms. Two schools failed both runs, at about 70% of the processor. In the second run almost all slow requests came in the first 10 seconds.
 - At the load of 10 schools with 099, the bus map holds 250 requests a second and the phone's first screen 20 visits a second. A quiz takes 1.7 s and staff screens 3.2 s, both over the limits. At the load of one school all of these pass.
-- 101 and the kept connections below have no measurement on a server.
 - **Four hours** at a third of a school: 293,970 requests, none failed. Memory stopped growing after the first half hour. Three visits did not start on time.
 - **Sign-in:** 10 a second with a password took 104 ms, and 20 a second filled the processor. Through Keycloak, 5 a second took 377 ms and 10 a second took 4.4 s.
 
@@ -128,9 +127,36 @@ What the server runs found, and what changed:
 2. **Rules that ran once for each row.** `marks_class()`, `teaches()` and `runs_section()` were asked for each row of a list. 098 and 101 read a list once instead, such as `campus.my_classes()`.
 3. **A child's attendance** lay on about 180 pages of the disk, close to a second when none was in memory. 101 puts the status into the key, so it takes 6 pages.
 4. **One screen's requests waited for each other** to renew the same session.
-5. **Connections closed after 10 quiet seconds**, and the kept plans went with them. After a pause, 20 families arriving at once waited 413 ms in the middle instead of about 200 ms. Connections now stay open. This probably explains the slow first seconds with two schools, but that is not proven.
+5. **Connections closed after 10 quiet seconds**, and the kept plans went with them. After a pause, 20 families arriving at once waited 413 ms in the middle instead of about 200 ms. Connections now stay open. Two schools were still slow at the start with this, see the next part.
 
 On 2 of the processors of the shared computer, with all of these, 4 schools stay within the limits and 7 do not. Compare that only with other runs on the same computer.
+
+## On a real server again, 28 December 2026
+
+The same kind of servers, first with `work` at 026750f and then with 106. Each run is one minute at the busiest time, except one of two minutes with 3 schools. The limits are at the top of this page.
+
+| Schools | Version             | Within the limits | 95% of reads within |
+| ------- | ------------------- | ----------------- | ------------------- |
+| 1       | 026750f             | 1 of 1 run        | 40 ms               |
+| 2       | 026750f             | 1 of 11 runs      | 337 ms to 9.2 s     |
+| 2       | 026750f, no worker  | 3 of 3 runs       | 46 to 89 ms         |
+| 2       | with 106            | 1 of 5 runs       | 68 ms to 10.3 s     |
+| 2       | with 106, no worker | 0 of 1 run        | 326 ms              |
+| 3       | either              | 0 of 4 runs       | 2.0 to 10 s         |
+| 4       | 026750f             | 0 of 1 run        | 21 s                |
+
+- **One school fits** and uses 36% of the processor. **Two are borderline, and three do not fit.**
+- **The server shares its processor with other customers of Google.** With 106, two schools passed in the one run where others took 1% of the time. In the four runs that failed they took 7% to 13%, and once Google also took memory back.
+- **The worker** handled about 100 "Bus near" alerts in the first seconds, just as everyone opened the app. 106 keeps the plan that finds a bus's families, reads the alert settings once, and asks one question for all schools instead of visiting each one every second.
+- The tests send their full load from the first second. A real morning builds up more slowly.
+
+| Worker and its connections                 | Before 106 | With 106 |
+| ------------------------------------------ | ---------- | -------- |
+| Processor while nobody uses it             | 9.5%       | 3.5%     |
+| Processor in the busiest minute            | 10.2%      | 3.2%     |
+| Time in the database in the busiest minute | 11.4 s     | 3.6 s    |
+
+At the load of 10 schools, a quiz takes 3.4 s, staff screens 6.6 s, paying 542 ms and files 1.3 s, all over the limits. No request failed and no receipt was made twice. 10 sign-ins a second with a password passed with the normal request limits, 95% within 518 ms.
 
 ## Web pages
 
@@ -138,6 +164,18 @@ Next.js compresses each script and style again for every first visit. On a serve
 
 `pnpm compress` compresses the files once after a build, and [static.caddy](../infra/caddy/static.caddy) lets Caddy send them. On the shared computer of the first tests, a first visit then took 14 ms in the middle instead of 117 ms at 15 visits a second, and downloaded 479 KB instead of 692 KB.
 
+On a real server with 2 processors, through Caddy:
+
+| First visits      | Before, in the middle | After, in the middle | After, 95% within |
+| ----------------- | --------------------- | -------------------- | ----------------- |
+| Sign-in, 10/s     | 387 ms                | 26 ms                | 81 ms             |
+| Sign-in, 20/s     | not measured          | 16 ms                | 36 ms             |
+| Parent home, 5/s  | 2.9 s                 | 96 ms                | 228 ms            |
+| Parent home, 10/s | 12.9 s                | 106 ms               | 640 ms            |
+| Parent home, 20/s | not measured          | 9.2 s                | 12.2 s            |
+
+At 20 a second the files still arrive quickly. The data behind the page is what is slow.
+
 ## Not tested yet
 
-Two or more schools on a server with 101 and connections that stay open, the web pages through Caddy on a server, real phones and real outside services.
+Two schools on a server that does not share its processor or has 4 processors, real phones and real outside services.
