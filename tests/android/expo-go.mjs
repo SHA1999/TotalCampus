@@ -119,7 +119,7 @@ try {
   await type('School code', 'maple')
   await tap('Continue')
   await see('Maple Grove School')
-  await tap('Sign in')
+  await tap('Sign in', { kind: 'Button' })
   // Keycloak's page, shown over the app.
   await see(/^Password/, { seconds: 90 })
   await picture('02-sign-in-page')

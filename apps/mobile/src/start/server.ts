@@ -1,5 +1,6 @@
 import { Platform } from 'react-native'
-import Constants, { ExecutionEnvironment } from 'expo-constants'
+import { isRunningInExpoGo } from 'expo'
+import Constants from 'expo-constants'
 import { openBrowserAsync } from 'expo-web-browser'
 import { connect, request } from '@campus/api-client'
 import type { AppSettings, SchoolEntry } from '@campus/contracts'
@@ -11,8 +12,7 @@ export const defaultHome: string =
 export const testBuild = installed && !!extra?.testBuild
 // Expo Go on Android does not own the address that signing in returns to, so there the app shows the
 // sign-in page itself. Only for testing: an installed app always uses the phone's browser.
-export const signInHere =
-  Platform.OS === 'android' && Constants.executionEnvironment === ExecutionEnvironment.StoreClient
+export const signInHere = Platform.OS === 'android' && isRunningInExpoGo()
 // Only a test build can be pointed at another server.
 export const homeOf = (kept?: string) => (testBuild && kept) || defaultHome
 
