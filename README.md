@@ -58,6 +58,7 @@ See [the code structure and shared UI guide](docs/code-structure.md) for routes,
 | packages/contracts                      | Shared Zod input schemas and TypeScript response types                                                      |
 | packages/domain                         | Admission, validation, enrolment, fee and activity rules                                                    |
 | packages/database                       | Drizzle, pg, numbered SQL migrations, roles, RLS and synthetic seed                                         |
+| website                                 | The [WeaveForge company site](website/README.md), static files without a build step                         |
 | tools                                   | Local PostgreSQL 17 startup on 55432 and a read-only Frappe inventory scanner                               |
 
 The database owner performs setup. Runtime connections use separate API and worker roles. The API checks school membership in a transaction and sets transaction-local school and actor IDs. The browser holds an HttpOnly session cookie and no Keycloak token. In `pnpm dev:local` it holds a 12-hour demo token for the tab. The server filters the workspace by school and app permissions before sending records to the browser.
