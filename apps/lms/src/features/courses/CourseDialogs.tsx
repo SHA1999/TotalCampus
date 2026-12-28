@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, Plus, ShieldCheck, Sparkles, X } from 'lucide-react'
 import {
-  className,
+  classTitle,
   classOptions,
   courseReach,
   type CourseCommand,
@@ -355,7 +355,7 @@ export function PublishDialog({
           )}
           {reach.leftOut.map((x) => (
             <p className="course-left-out" key={`${x.year}/${x.grade}`}>
-              {count(x.students, 'student')} in {className(x.grade)} for {academicLabel(x.year)}{' '}
+              {count(x.students, 'student')} in {classTitle(x.grade)} for {academicLabel(x.year)}{' '}
               will not see it. Choose their section too, or everyone.
             </p>
           ))}
