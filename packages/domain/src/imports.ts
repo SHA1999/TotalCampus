@@ -24,7 +24,9 @@ import { placeStudent } from './academics'
 import { fiscalYear, schoolToday } from './ledger'
 import { admitFamily, type Admission } from './onlineAdmissions'
 import { listBranches } from './branches'
+import { cell as get, csvDate } from './csvCells'
 import { lockMatching, parentsByPhone } from './onboarding/matches'
+import { importPreviousDues } from './previousDues'
 import { schoolProfile } from './schoolProfile'
 import { addStudentDetails } from './studentRecords'
 import { saveEmployee } from './staff'
@@ -33,24 +35,6 @@ import { saveEmployee } from './staff'
 export const rowId = (request: string, kind: string, row: number) => {
   const h = createHash('sha256').update(`${request}:${kind}:${row}`).digest('hex')
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`
-}
-const get = (row: Record<string, string>, key: string) => {
-  const found = Object.keys(row).find(
-    (k) => k.trim().toLowerCase().replace(/[\s_]/g, '') === key.toLowerCase(),
-  )
-  return found ? row[found].trim() : ''
-}
-// Accepts 2014-06-30, 30/06/2014 and 30-06-2014.
-export function csvDate(value: string) {
-  const local = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(value)
-  const iso = local
-    ? `${local[3]}-${local[2].padStart(2, '0')}-${local[1].padStart(2, '0')}`
-    : value
-  const [y, m, d] = iso.split('-').map(Number)
-  const day = new Date(Date.UTC(y, m - 1, d))
-  return /^\d{4}-\d{2}-\d{2}$/.test(iso) && day.getUTCDate() === d && day.getUTCMonth() === m - 1
-    ? iso
-    : ''
 }
 
 // What the school office may add to each student in the file.
@@ -392,6 +376,7 @@ async function saveStudent(tx: Tx, { office, ...family }: StudentRow) {
 
 export async function importRecords(tx: Tx, input: unknown): Promise<ImportResult> {
   const c = importCommand.parse(input)
+  if (c.kind === 'dues') return importPreviousDues(tx, c)
   const { permissions: p } = await member(tx)
   if (c.kind === 'students' ? !p.crmWrite : !p.hrManage) throw denied()
   await tx.execute(sql`SELECT pg_advisory_xact_lock(23,hashtext(campus.school_ctx()))`)

@@ -78,6 +78,15 @@ export const supplierBillCommand = z.strictObject({
     .min(1)
     .max(20),
 })
+// A bill from before the school started here. Its goods are already in the accounts, if anywhere.
+export const previousBillCommand = z.strictObject({
+  id,
+  supplierId: id,
+  billNo: z.string().trim().min(1).max(40),
+  amount: money.min(1),
+  posted: date,
+  due: date,
+})
 export const supplierPaymentCommand = z.strictObject({
   id,
   posted: date,
@@ -145,6 +154,7 @@ export type StockItemCommand = z.input<typeof stockItemCommand>
 export type PurchaseLine = z.input<typeof purchaseLine>
 export type OrderCommand = z.input<typeof orderCommand>
 export type SupplierBillCommand = z.input<typeof supplierBillCommand>
+export type PreviousBillCommand = z.input<typeof previousBillCommand>
 export type SupplierPaymentCommand = z.input<typeof supplierPaymentCommand>
 export type StockIssueCommand = z.input<typeof stockIssueCommand>
 export type StockCountCommand = z.input<typeof stockCountCommand>
@@ -200,7 +210,15 @@ export type Purchasing = {
 export type SupplierBillDetail = SupplierBill & {
   today: string
   order: string | null
-  lines: { kind: PurchaseKind; name: string; unit: string | null; quantity: number; rate: number }[]
+  // Owed from before the school started here.
+  previous: boolean
+  lines: {
+    kind: PurchaseKind | 'Previous'
+    name: string
+    unit: string | null
+    quantity: number
+    rate: number
+  }[]
   payments: {
     id: string
     voucher: string

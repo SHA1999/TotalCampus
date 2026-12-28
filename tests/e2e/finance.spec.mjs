@@ -186,4 +186,74 @@ export default function financeUseCases(useCase) {
     await page.setViewportSize({ width: 390, height: 844 })
     await fits('Collections')
   })
+
+  // The dues are cancelled at the end, so later use cases find the family as it was.
+  const cancelDues = async ({ page, dialog, press, closed, row }, label) => {
+    await page.getByLabel('Search', { exact: true }).fill(label)
+    await page.getByText('Showing 1–1 of 1').waitFor()
+    await row(label)
+      .getByRole('button', { name: /^Open bill/ })
+      .click()
+    await press('Cancel bill')
+    await dialog.getByLabel('Reason').fill('Entered as an example')
+    await press('Cancel this bill')
+    await dialog.getByText('Cancelled', { exact: true }).waitFor()
+    await page.keyboard.press('Escape')
+    await closed()
+  }
+
+  useCase('FIN-11', 'Add what a family owed before the school joined', async ({ openTab }) => {
+    const tab = await erp(openTab, 'Fee billing')
+    const { page, dialog, button, press, choose, closed, alert, row, phone } = tab
+    await button('Add previous dues').press('Enter')
+    await dialog.getByLabel('Find a student').fill('Fernandes')
+    await dialog.getByRole('combobox', { name: 'Student', exact: true }).click()
+    await page.getByRole('option', { name: /Tejas A Fernandes/ }).click()
+    await dialog.getByLabel('What for').fill('Term 3 of last year')
+    await dialog.getByLabel('Amount owed').fill('some')
+    await dialog.getByLabel('Was due on', { exact: true }).fill('10/01/2026')
+    await dialog.locator('footer').getByRole('button', { name: 'Add previous dues' }).click()
+    await alert('Enter an amount in rupees')
+    await dialog.getByLabel('Amount owed').fill('4500')
+    await phone('Add previous dues')
+    await dialog.locator('footer').getByRole('button', { name: 'Add previous dues' }).click()
+    await closed()
+    await page.getByText('Previous dues added', { exact: true }).waitFor()
+    await row('Term 3 of last year').getByText('₹4,500', { exact: true }).first().waitFor()
+    await row('Term 3 of last year').getByText('Overdue', { exact: true }).waitFor()
+    await phone('Fee billing with previous dues')
+    await cancelDues(tab, 'Term 3 of last year')
+  })
+
+  useCase('FIN-12', 'Import previous dues from a spreadsheet', async ({ openTab }) => {
+    const tab = await erp(openTab, 'Fee billing')
+    const { page, dialog, press, closed, phone } = tab
+    const number = (
+      await page.locator('tr').filter({ hasText: 'Fernandes' }).first().innerText()
+    ).match(/TC-\d+/)[0]
+    const file = (rows) => ({
+      name: 'dues.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('admissionNo,student,amount,dueDate,for\n' + rows),
+    })
+    await press('Import previous dues')
+    const input = dialog.getByLabel('CSV file')
+    await input.setInputFiles(file(number + ',Somebody Else,2500,,\nTC-9999,,100,,\n'))
+    await dialog.getByText('is Tejas A Fernandes, not Somebody Else', { exact: false }).waitFor()
+    await dialog.getByText('no student has admission number TC-9999').waitFor()
+    await phone('Import previous dues')
+    await input.setInputFiles(file(number + ',Tejas A Fernandes,"2,500",10/01/2026,Old bus fee\n'))
+    await dialog.getByText('1 of 1 rows ready').waitFor()
+    // A date after today is refused, and the file is checked again with the corrected one.
+    await dialog.getByLabel('Balance as on', { exact: true }).fill('01/04/2199')
+    await dialog.getByRole('alert').filter({ hasText: 'on or before today' }).waitFor()
+    const now = new Date()
+    const year = now.getFullYear() - (now.getMonth() < 3 ? 1 : 0)
+    await dialog.getByLabel('Balance as on', { exact: true }).fill('01/04/' + year)
+    await dialog.getByText('1 of 1 rows ready').waitFor()
+    await press('Import 1 row')
+    await closed()
+    await page.getByText('Previous dues added for 1 row').waitFor()
+    await cancelDues(tab, 'Old bus fee')
+  })
 }

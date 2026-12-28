@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common'
 import {
   addFeePlan,
+  addPreviousDue,
   billDetail,
   billing,
   cancelBill,
@@ -64,6 +65,12 @@ export class FinanceController {
     @Body() body: unknown,
   ) {
     return run(auth, (tx) => issuePlan(tx, id, body))
+  }
+  @Post('previous-dues') previousDue(
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => addPreviousDue(tx, body))
   }
   @Get('bills/:id') bill(@Headers('authorization') auth: string, @Param('id') id: string) {
     return run(auth, (tx) => billDetail(tx, id))

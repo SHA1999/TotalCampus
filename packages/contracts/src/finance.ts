@@ -97,6 +97,16 @@ export const issueBills = z.strictObject({
   // Bill one instalment of the plan. Its label and due date replace the ones above.
   instalment: z.number().int().min(1).max(12).optional(),
 })
+// What a student owed before the school started here. It is not income of this year.
+export const previousDuesLabel = 'Previous dues'
+export const previousDueCommand = z.strictObject({
+  requestId,
+  studentId: z.uuid().toLowerCase(),
+  label: z.string().trim().min(1).max(60),
+  amount: z.number().int().min(1).max(10_000_000_000),
+  posted: z.iso.date(),
+  due: z.iso.date(),
+})
 export const lateFeeCommand = z.strictObject({ requestId, posted: z.iso.date() })
 export const receiptCommand = z
   .strictObject({
@@ -176,6 +186,7 @@ export type AccountCommand = z.input<typeof accountCommand>
 export type JournalCommand = z.input<typeof journalCommand>
 export type FeePlanCommand = z.input<typeof feePlanCommand>
 export type IssueBills = z.input<typeof issueBills>
+export type PreviousDueCommand = z.input<typeof previousDueCommand>
 export type SettleBill = z.input<typeof settleBill>
 export type ReceiptCommand = z.input<typeof receiptCommand>
 export type RefundCommand = z.input<typeof refundCommand>

@@ -1,7 +1,17 @@
 'use client'
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
-import { CircleAlert, Clock, HandCoins, Plus, ReceiptText, Search, Wallet, X } from 'lucide-react'
+import {
+  CircleAlert,
+  Clock,
+  HandCoins,
+  Plus,
+  ReceiptText,
+  Search,
+  Upload,
+  Wallet,
+  X,
+} from 'lucide-react'
 import { classTitle, billStatuses, type Billing, type FeePlan } from '@campus/contracts'
 import { Button, DatePicker, Pagination, Select, Tabs, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
@@ -22,6 +32,14 @@ const loading = () => <LoadingOverlay />
 const PlanDialog = dynamic(() => import('./PlanDialogs').then((m) => m.PlanDialog), { loading })
 const IssueDialog = dynamic(() => import('./PlanDialogs').then((m) => m.IssueDialog), { loading })
 const BillDialog = dynamic(() => import('./BillDialog').then((m) => m.BillDialog), { loading })
+const PreviousDueDialog = dynamic(
+  () => import('./PreviousDueDialog').then((m) => m.PreviousDueDialog),
+  { loading },
+)
+const ImportDialog = dynamic(
+  () => import('@campus/workspace/features/forms/ImportDialog').then((m) => m.ImportDialog),
+  { loading },
+)
 const CollectDialog = dynamic(() => import('./CollectDialog').then((m) => m.CollectDialog), {
   loading,
 })
@@ -66,6 +84,7 @@ export function BillingPage() {
   const [view, setView] = useState<string>('Bills')
   const [collecting, setCollecting] = useState(false)
   const [charging, setCharging] = useState(false)
+  const [previous, setPrevious] = useState<'one' | 'file'>()
   const { setNotice, toast } = useNotice()
   const query = new URLSearchParams({ q: search, status, page: String(page) })
   const { data, error, reload } = useReport<Billing>('erp/billing?' + query)
@@ -273,6 +292,16 @@ export function BillingPage() {
               <section className="panel" aria-labelledby="bills-title">
                 <div className="finance-heading">
                   <h2 id="bills-title">Bills</h2>
+                  {canPost && (
+                    <div className="finance-actions">
+                      <Button variant="secondary" onClick={() => setPrevious('one')}>
+                        <Plus size={16} /> Add previous dues
+                      </Button>
+                      <Button variant="secondary" onClick={() => setPrevious('file')}>
+                        <Upload size={16} /> Import previous dues
+                      </Button>
+                    </div>
+                  )}
                 </div>
                 <div className="toolbar">
                   <label className="search">
@@ -408,6 +437,27 @@ export function BillingPage() {
               done={(bills) => {
                 setCollecting(false)
                 void changed(`Payment recorded against ${bills} ${bills === 1 ? 'bill' : 'bills'}`)
+              }}
+            />
+          )}
+          {previous === 'one' && (
+            <PreviousDueDialog
+              today={data.today}
+              close={() => setPrevious(undefined)}
+              done={() => {
+                setPrevious(undefined)
+                void changed('Previous dues added')
+              }}
+            />
+          )}
+          {previous === 'file' && (
+            <ImportDialog
+              kind="dues"
+              today={data.today}
+              close={() => setPrevious(undefined)}
+              done={(saved) => {
+                setPrevious(undefined)
+                void changed(`Previous dues added for ${saved} ${saved === 1 ? 'row' : 'rows'}`)
               }}
             />
           )}

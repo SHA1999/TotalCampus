@@ -81,3 +81,6 @@ export function gridStep(peak: number) {
   const base = 10 ** Math.floor(Math.log10(Math.max(peak, 1)))
   return [0.2, 0.5, 1, 2, 5].map((n) => n * base).find((s) => peak / s <= 4) ?? base * 5
 }
+// The first day of the financial year that a day is in.
+export const yearStart = (day: string) =>
+  `${Number(day.slice(0, 4)) - (day.slice(5) < '04-01' ? 1 : 0)}-04-01`

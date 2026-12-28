@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import {
   id as validId,
   orderCommand,
+  previousBillCommand,
   reversalCommand,
   supplierBillCommand,
   supplierBillQuery,
@@ -20,6 +21,7 @@ import {
   checkPostingDate,
   digest,
   equipment,
+  generalFund,
   lockLedger,
   payable,
   post,
@@ -30,6 +32,7 @@ import {
   spendAccounts,
   stockInHand,
 } from './ledger'
+import { oddDueDate } from './previousDues'
 import { move, undoMove } from './stock'
 
 type Line = {
@@ -48,7 +51,7 @@ const total = (lines: { quantity: number; rate: number }[]) =>
 const billRows = (
   today: string,
 ) => sql`SELECT b.id,e.voucher,e.number,s.name AS supplier,b.bill_no AS "billNo",
-    b.posted::text,b.due::text,b.amount::float8,x.paid::float8,x.outstanding::float8,b.entry_id,b.order_id,
+    b.posted::text,b.due::text,b.amount::float8,x.paid::float8,x.outstanding::float8,b.entry_id,b.order_id,b.previous,
     CASE WHEN x.cancelled THEN 'Cancelled' WHEN x.outstanding=0 THEN 'Paid' WHEN b.due<${today}::date THEN 'Overdue'
       WHEN x.paid>0 THEN 'Part paid' ELSE 'Unpaid' END AS status
   FROM campus.supplier_bills b JOIN campus.suppliers s ON (s.school_id,s.id)=(b.school_id,b.supplier_id)
@@ -268,6 +271,40 @@ async function billLines(
   return lines
 }
 
+async function newBillNumber(tx: Tx, supplierId: string, billNo: string) {
+  const twice = await tx.execute(sql`SELECT 1 FROM campus.supplier_bills
+    WHERE supplier_id=${supplierId} AND lower(bill_no)=lower(${billNo}) AND cancel_entry IS NULL`)
+  if (twice.rowCount) throw new Problem(409, 'This supplier’s bill number is already entered.')
+}
+
+// What the school already owed a supplier when it started here. It adds no stock, asset or expense.
+export async function addPreviousBill(tx: Tx, input: unknown) {
+  await requireAccess(tx, 'payment')
+  const c = previousBillCommand.parse(input)
+  const request = { id: c.id, hash: digest('previous supplier bill', c) }
+  await lockLedger(tx)
+  if (await replayed(tx, request)) return { id: c.id }
+  const supplier = await activeSupplier(tx, c.supplierId)
+  await checkPostingDate(tx, c.posted)
+  if (oddDueDate(c.due, c.posted)) throw invalid('Check the year of the due date.')
+  await newBillNumber(tx, c.supplierId, c.billNo)
+  const entry = await post(tx, {
+    kind: 'Supplier bill',
+    posted: c.posted,
+    memo: `${supplier}, bill ${c.billNo}, owed before the school started here`,
+    lines: [
+      { account: generalFund, debit: c.amount },
+      { account: payable, credit: c.amount },
+    ],
+    request,
+  })
+  await tx.execute(sql`INSERT INTO campus.supplier_bills(school_id,id,supplier_id,bill_no,posted,due,amount,entry_id,previous)
+    VALUES(campus.school_ctx(),${c.id},${c.supplierId},${c.billNo},${c.posted},${c.due},${c.amount},${entry},true)`)
+  await tx.execute(sql`INSERT INTO campus.supplier_bill_lines(school_id,bill_id,line,kind,account,name,quantity,rate)
+    VALUES(campus.school_ctx(),${c.id},1,'Previous',${generalFund},'Balance from before',1,${c.amount})`)
+  return { id: c.id }
+}
+
 export async function addSupplierBill(tx: Tx, input: unknown) {
   await requireAccess(tx, 'payment')
   const c = supplierBillCommand.parse(input)
@@ -278,9 +315,7 @@ export async function addSupplierBill(tx: Tx, input: unknown) {
   await checkPostingDate(tx, c.posted)
   if (c.due < c.posted) throw invalid('Choose a due date on or after the bill date.')
   const lines = await billLines(tx, c, c.lines)
-  const twice = await tx.execute(sql`SELECT 1 FROM campus.supplier_bills
-    WHERE supplier_id=${c.supplierId} AND lower(bill_no)=lower(${c.billNo}) AND cancel_entry IS NULL`)
-  if (twice.rowCount) throw new Problem(409, 'This supplier’s bill number is already entered.')
+  await newBillNumber(tx, c.supplierId, c.billNo)
   const amount = total(lines)
   const memo = `${supplier}, bill ${c.billNo}`
   const entry = await post(tx, {

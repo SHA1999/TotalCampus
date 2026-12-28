@@ -54,7 +54,7 @@ export async function billing(tx: Tx, input: unknown): Promise<Billing> {
   const pageSize = 12
   const { rows: plans } = await tx.execute(sql`SELECT p.id,p.year,p.grade,p.name,p.active,p.version,
       (SELECT sum(i.amount)::float8 FROM campus.fee_plan_items i WHERE (i.school_id,i.plan_id)=(p.school_id,p.id)) AS total,
-      (SELECT count(*)::int FROM campus.annual_enrolments a WHERE a.active AND (a.school_id,a.year,a.grade)=(p.school_id,p.year,p.grade)
+      (SELECT count(*)::int FROM campus.annual_enrolments a WHERE ${inClass} AND (a.school_id,a.year,a.grade)=(p.school_id,p.year,p.grade)
         AND ${billedBy}) AS students,
       (SELECT jsonb_agg(jsonb_build_object('name',i.name,'account',i.account,'amount',i.amount,'gst',i.gst,'goods',
           (SELECT coalesce(jsonb_agg(jsonb_build_object('productId',g.product_id,'name',k.name,'quantity',g.quantity) ORDER BY k.name),'[]')
@@ -162,6 +162,8 @@ export async function billDetail(tx: Tx, key: string): Promise<BillDetail> {
   } as unknown as BillDetail
 }
 
+// A student who has moved up early still owes the fees of the class they were in. One who left does not.
+export const inClass = sql.raw('(a.active OR a.id IN (SELECT campus.moved_up()))')
 // The students (a) that a fee plan (p) bills. A plan for one branch bills only its students. It also
 // takes the place of a plan with the same name for every branch, so nobody is billed twice.
 const billedBy = sql.raw(`(p.branch_id IS NULL OR a.branch_id=p.branch_id)
@@ -311,6 +313,9 @@ export async function chargeStudents(
       items: Charge[]
       lateFor?: string
       goods?: Goods[]
+      // Dues from before the school started here keep their own name and the day they were due.
+      label?: string
+      due?: string
     }[]
   },
 ) {
@@ -331,6 +336,8 @@ export async function chargeStudents(
       return { ...item, gst, tax: gstInside(item.amount, gst), line: line + 1 }
     }),
     late: pupil.lateFor ?? null,
+    label: pupil.label ?? c.label,
+    due: pupil.due ?? c.due,
     goods: (pupil.goods ?? []).map((x, line) => ({
       id: randomUUID(),
       line: line + 1,
@@ -347,7 +354,7 @@ export async function chargeStudents(
     VALUES(campus.school_ctx(),${schedule},${planId},${service},${c.label},${c.posted},${c.due},${rows.length},${total},
       campus.user_ctx(),${c.requestId},${c.hash})`)
   const batch = sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
-    x(number int,student uuid,enrolment uuid,bill uuid,entry uuid,amount bigint,items jsonb,late uuid)`
+    x(number int,student uuid,enrolment uuid,bill uuid,entry uuid,amount bigint,items jsonb,late uuid,label text,due date)`
   const charges = sql`${batch} CROSS JOIN LATERAL jsonb_to_recordset(x.items) y(line smallint,name text,account text,amount bigint,gst smallint,tax bigint)`
   await tx.execute(sql`INSERT INTO campus.journal_entries(school_id,id,series,number,year,posted,kind,memo,actor)
     SELECT campus.school_ctx(),x.entry,${n.series},x.number,${n.year}::int,${c.posted}::date,'Fee bill',
@@ -358,8 +365,8 @@ export async function chargeStudents(
     UNION ALL SELECT campus.school_ctx(),x.entry,max(y.line)+2,${gstPayable},NULL::uuid,0::bigint,sum(y.tax)::bigint FROM ${charges}
       GROUP BY x.entry HAVING sum(y.tax)>0`)
   await tx.execute(sql`INSERT INTO campus.fee_bills(school_id,id,student_id,enrolment_id,plan_id,service,schedule_id,label,issued,due,amount,entry_id,late_for)
-    SELECT campus.school_ctx(),x.bill,x.student,x.enrolment,${planId}::uuid,${service}::text,${schedule}::uuid,${c.label},
-      ${c.posted}::date,${c.due}::date,x.amount,x.entry,x.late FROM ${batch}`)
+    SELECT campus.school_ctx(),x.bill,x.student,x.enrolment,${planId}::uuid,${service}::text,${schedule}::uuid,x.label,
+      ${c.posted}::date,x.due,x.amount,x.entry,x.late FROM ${batch}`)
   await tx.execute(sql`INSERT INTO campus.fee_bill_items(school_id,bill_id,line,name,account,amount,gst,tax)
     SELECT campus.school_ctx(),x.bill,y.line,y.name,y.account,y.amount,CASE WHEN y.tax>0 THEN y.gst ELSE 0 END,y.tax FROM ${charges}`)
   const goods = rows.flatMap((row) => row.goods.map((x) => ({ ...x, bill: row.bill })))
@@ -370,7 +377,7 @@ export async function chargeStudents(
   return { students: rows.length }
 }
 
-// Bill each active student in the plan's class and year who does not already have this term's bill.
+// Bill each student in the plan's class and year, also after they moved up, who does not already have this term's bill.
 export async function issuePlan(tx: Tx, key: string, input: unknown) {
   await requireAccess(tx, 'payment')
   const planId = validId.parse(key).toLowerCase()
@@ -406,7 +413,7 @@ export async function issuePlan(tx: Tx, key: string, input: unknown) {
         EXISTS(SELECT FROM campus.fee_bills b JOIN campus.fee_bill_goods g ON (g.school_id,g.bill_id)=(b.school_id,b.id)
           WHERE (b.school_id,b.enrolment_id)=(a.school_id,a.id) AND b.plan_id IN (${samePlans}) AND b.cancel_entry IS NULL) AS supplied
       FROM campus.fee_plans p JOIN campus.annual_enrolments a ON (a.school_id,a.year,a.grade)=(p.school_id,p.year,p.grade)
-      WHERE p.id=${planId} AND a.active AND ${billedBy} ORDER BY a.created,a.id`)
+      WHERE p.id=${planId} AND ${inClass} AND ${billedBy} ORDER BY a.created,a.id`)
   if (!pupils.length)
     throw new Problem(409, 'No students are placed in this class and academic year yet.')
   const due = pupils.filter((pupil) => !pupil.billed)

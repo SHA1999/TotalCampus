@@ -213,12 +213,15 @@ const csvRows = z
   .min(1)
   .max(500)
 export const importCommand = z.strictObject({
-  kind: z.enum(['students', 'staff']),
+  kind: z.enum(['students', 'staff', 'dues']),
   rows: csvRows,
   commit: z.boolean(),
   requestId: id,
+  // The day the balances are for, which only a file of previous dues has.
+  posted: z.iso.date().optional(),
 })
 export type ImportCommand = z.input<typeof importCommand>
+export type ParsedImport = z.output<typeof importCommand>
 export type ImportResult = {
   total: number
   valid: number
@@ -251,6 +254,8 @@ export const importColumns = {
   staff: ['code', 'name', 'designation', 'department', 'joined'],
   // Every one of these may be left out.
   staffMore: ['category', 'employment', 'branch', 'workPhone', 'workEmail'],
+  dues: ['admissionNo', 'amount'],
+  duesMore: ['student', 'dueDate', 'for'],
 } as const
 
 export const withdrawalCommand = z.strictObject({

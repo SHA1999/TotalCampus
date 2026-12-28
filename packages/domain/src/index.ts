@@ -15,6 +15,7 @@ export * from './admissions'
 export * from './fees'
 export * from './accounting'
 export * from './billing'
+export { addPreviousDue } from './previousDues'
 export * from './onlineFees'
 export {
   connectGateway,

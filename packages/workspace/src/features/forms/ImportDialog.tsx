@@ -7,11 +7,12 @@ import {
   type ImportCommand,
   type ImportResult,
 } from '@campus/contracts'
-import { Button, Dialog } from '@campus/ui'
+import { Button, DatePicker, Dialog } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useBranches } from '../branches/Branches'
 import { useWorkspace } from '../../layouts/workspace'
 import { csvRows } from '../../lib/csv'
+import { yearStart } from '../../lib/format'
 import './finance.css'
 
 // Reads a CSV file with a header row. Quoted fields may hold commas, quotes and line breaks.
@@ -29,14 +30,24 @@ const examples = {
     'student,birthDate,grade,motherName,fatherName,guardian,relationship,phone,admissionNo,section,roll,gender,bloodGroup\nAsha Pillai,2016-02-14,5,Latha Pillai,Mohan Pillai,Mohan Pillai,Father,9811100003,2021/145,A,12,Female,B+',
   staff:
     'code,name,designation,department,joined,category,employment\nT-014,Farah Qureshi,Teacher,Science,2024-06-01,Teaching,Permanent',
+  dues: 'admissionNo,student,amount,dueDate,for\nTC-0012,Asha Pillai,12500,2026-02-10,Term 3 of 2025-26',
 }
+const titles = {
+  students: 'Import students',
+  staff: 'Import staff',
+  dues: 'Import previous dues',
+}
+const nouns = { students: 'student', staff: 'staff member', dues: 'row' }
 
 export function ImportDialog({
   kind,
+  today = '',
   close,
   done,
 }: {
   kind: ImportCommand['kind']
+  // Needed for previous dues, which are the balances of one day.
+  today?: string
   close: () => void
   done: (saved: number) => void
 }) {
@@ -49,12 +60,32 @@ export function ImportDialog({
   const [rows, setRows] = useState<Record<string, string>[]>()
   const [file, setFile] = useState('')
   const [result, setResult] = useState<ImportResult>()
+  const [posted, setPosted] = useState(() => (kind === 'dues' ? yearStart(today) : ''))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const one = result?.valid === 1
-  const label = (kind === 'students' ? 'student' : 'staff member') + (one ? '' : 's')
-  const send = (body: Record<string, string>[], commit: boolean) =>
-    request<ImportResult>('imports', token, { kind, rows: body, commit, requestId })
+  const label = nouns[kind] + (one ? '' : 's')
+  const send = (body: Record<string, string>[], commit: boolean, day = posted) =>
+    request<ImportResult>('imports', token, {
+      kind,
+      rows: body,
+      commit,
+      requestId,
+      ...(kind === 'dues' ? { posted: day } : {}),
+    } satisfies ImportCommand)
+
+  async function check(body: Record<string, string>[], day?: string) {
+    setResult(undefined)
+    setError('')
+    setBusy(true)
+    try {
+      setResult(await send(body, false, day))
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function choose(input: HTMLInputElement) {
     const picked = input.files?.[0]
@@ -71,14 +102,7 @@ export function ImportDialog({
     if (!parsed.length) return setError('The file has no rows under its header.')
     if (parsed.length > 500) return setError('Import up to 500 rows at a time.')
     setRows(parsed)
-    setBusy(true)
-    try {
-      setResult(await send(parsed, false))
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setBusy(false)
-    }
+    await check(parsed)
   }
 
   async function save() {
@@ -96,10 +120,7 @@ export function ImportDialog({
 
   const ready = result && !result.errors.length && result.valid > 0
   return (
-    <Dialog
-      title={kind === 'students' ? 'Import students' : 'Import staff'}
-      close={() => !busy && close()}
-    >
+    <Dialog title={titles[kind]} close={() => !busy && close()}>
       <div className="import-body">
         <p className="finance-copy">
           Choose a CSV file with a header row. Columns:{' '}
@@ -107,6 +128,30 @@ export function ImportDialog({
           {kind === 'students' &&
             ' Use this for students who are already at the school. No fee is raised for them. The guardian is the person the school contacts. Certificates print motherName and fatherName; write NA when a name is not available.'}
         </p>
+        {kind === 'dues' && (
+          <>
+            <p className="finance-copy">
+              Use this for fees that families already owed before the school started using
+              CampusWeave. Amounts are in rupees. You can add any of these columns, and leave a cell
+              empty when you don’t need it: <code>{importColumns.duesMore.join(', ')}</code>. A
+              student with dues from two terms gets two rows with a different <code>for</code>.
+            </p>
+            <DatePicker
+              label="Balance as on"
+              name="posted"
+              today={today}
+              required
+              // It stays open to typing while the file is checked, but not while it is saved.
+              disabled={busy && !!result}
+              defaultValue={posted}
+              onEdit={(day) => {
+                setPosted(day)
+                setResult(undefined)
+                if (rows && day) void check(rows, day)
+              }}
+            />
+          </>
+        )}
         {office && (
           <p className="finance-copy">
             You can add any of these columns, and leave a cell empty when you don’t know it:{' '}

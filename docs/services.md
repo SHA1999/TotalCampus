@@ -27,7 +27,7 @@ A stop without a place still shows its planned time, but no minutes. A route wit
 
 ## Bill the fees
 
-**Issue bills** gives each student with a current place one bill for the full fee. It does not charge part months. Running the same name again bills only students who do not have that bill yet. Bills, payments, concessions and cancellations then work as in [Fee billing](finance.md). Changing a fee affects later bills only.
+**Issue bills** gives each student with a current place one bill for the full fee. It does not charge part months. Running the same name again bills only students who do not have that bill yet. A student who has already moved up is billed with the class of the financial year of the bill date, and only once for each name in that year. Bills, payments, concessions and cancellations then work as in [Fee billing](finance.md). Changing a fee affects later bills only.
 
 Transport uses the Transport fees account (4020) by default. There is no hostel income account at the start. Add one in **Accounting → Accounts** or choose another.
 

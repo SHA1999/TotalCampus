@@ -12,10 +12,10 @@ import {
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { denied, invalid, member, missing, Problem, requireAccess } from './base'
-import { chargeStudents, earlierIssue } from './billing'
+import { chargeStudents, earlierIssue, inClass } from './billing'
 import { checkBranch } from './branches'
 import { conflict } from './conflict'
-import { digest, lockLedger, schoolToday } from './ledger'
+import { digest, fiscalYear, lockLedger, schoolToday } from './ledger'
 
 // Serialise places in a school so a route or room is never overfilled.
 const lockPlaces = (tx: Tx) =>
@@ -192,7 +192,8 @@ export async function endPlace(tx: Tx, key: string, input: unknown) {
   return { id }
 }
 
-// Bill each student who has a place now and does not already have this term's bill.
+// Bill each student who has a place now and does not already have this term's bill. The bill goes with
+// the class of the financial year it is dated in, also when the student has already moved up.
 export async function billService(tx: Tx, input: unknown, body: unknown) {
   await requireAccess(tx, 'payment')
   const kind = serviceKind.parse(input)
@@ -206,12 +207,16 @@ export async function billService(tx: Tx, input: unknown, body: unknown) {
     sql`SELECT 1 FROM campus.accounts WHERE code=${c.account} AND active AND type='Income'`,
   )
   if (!account.rowCount) throw invalid('Choose an active income account.')
+  const year = fiscalYear(c.posted)
   const { rows } =
     await tx.execute(sql`SELECT a.id,a.student_id,g.name,g.place,g.fee,g.gst,EXISTS(SELECT FROM campus.fee_bills b
-        WHERE (b.school_id,b.enrolment_id)=(a.school_id,a.id) AND b.service=${kind}
+        WHERE (b.school_id,b.student_id)=(a.school_id,a.student_id) AND b.service=${kind}
+        AND (b.enrolment_id=a.id OR campus.fiscal_year(b.issued)=${year})
         AND lower(b.label)=lower(${c.label}) AND b.cancel_entry IS NULL) AS billed
       FROM campus.service_members m JOIN campus.service_groups g ON (g.school_id,g.id)=(m.school_id,m.group_id)
-      JOIN campus.annual_enrolments a ON (a.school_id,a.student_id)=(m.school_id,m.student_id) AND a.active
+      CROSS JOIN LATERAL (SELECT a.* FROM campus.annual_enrolments a
+        WHERE (a.school_id,a.student_id)=(m.school_id,m.student_id) AND ${inClass}
+        ORDER BY (a.year IS NOT DISTINCT FROM ${year}) DESC,a.active DESC,a.created DESC LIMIT 1) a
       WHERE m.kind=${kind} AND m.ends IS NULL AND g.fee>0 ORDER BY g.name,a.created,a.id`)
   if (!rows.length) throw new Problem(409, 'No student has a place with a fee.')
   const due = rows.filter((row) => !row.billed)

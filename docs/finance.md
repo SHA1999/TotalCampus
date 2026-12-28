@@ -4,7 +4,7 @@ Open **ERP → Fee billing** to bill a class and record what families pay. Open 
 
 ## Bill a class
 
-1. Place students in a section from **Students**. A bill goes to each active student in the plan's class and academic year.
+1. Place students in a section from **Students**. A bill goes to each student in the plan's class and academic year. Students who have already moved up to the next year are included, so a class can move up early and still be billed for the rest of this year. Students who have left are not.
 2. In **Fee billing** choose **New fee plan**. Enter the class, the academic year and each charge with its income account. In a school with several [branches](schools.md#fees-and-accounts), the plan is for one branch or for all.
 3. Choose **Issue bills**, name the term or month, and set the bill and due dates. Running the same term again bills only students who joined later.
 4. Open a bill to record a payment or give a concession. Part payments are allowed. An amount above the balance is rejected.
@@ -13,6 +13,19 @@ Open **ERP → Fee billing** to bill a class and record what families pay. Open 
 A fee can include uniforms or books for each student to collect. See [selling uniforms and books](supplies.md#sell-uniforms-and-books).
 
 The admission charges of earlier versions appear as **Admission** bills. The admission case bills new families from a fee plan. Imported students are not billed. **Fee billing** is the one page for all of them.
+
+## Enter what families already owed
+
+A school that starts here in the middle of its life has families with unpaid fees. In **Fee billing**, under **Bills**:
+
+- **Add previous dues** adds one amount for one student.
+- **Import previous dues** reads a CSV file with `admissionNo` and `amount` in rupees. `student`, `dueDate` and `for` may be added. When `student` is filled, the name must match the number. Nothing is saved while any row has a mistake.
+
+**Balance as on** is the day the amounts were true, normally the first day of the financial year. **Was due on** can be earlier, so the dues show their real age. A student can have several, each with a different name.
+
+The dues become ordinary bills. They are collected, paid online, reminded and reported like any other. They are credited to the General fund (3000) and not to income, because they were earned before. To correct one, cancel the bill and add it again. If a journal entry already put these amounts in the accounts, reverse that entry first. Money that families had paid in advance is not covered.
+
+What the school owed its suppliers is entered under [Purchasing](supplies.md#enter-what-the-school-already-owed).
 
 ## Keep the accounts
 
@@ -29,6 +42,7 @@ The admission charges of earlier versions appear as **Admission** bills. The adm
 | Event                                   | Debit                                  | Credit                                   | Voucher |
 | --------------------------------------- | -------------------------------------- | ---------------------------------------- | ------- |
 | Fee bill                                | Fees receivable                        | Income account of each charge            | FB      |
+| Previous dues of a family               | Fees receivable                        | General fund                             | FB      |
 | Payment in cash                         | Cash in hand                           | Fees receivable                          | RC      |
 | Payment by UPI, bank transfer or cheque | Bank account                           | Fees receivable                          | RC      |
 | Concession                              | Fee concessions                        | Fees receivable                          | CN      |
@@ -51,6 +65,8 @@ Admin, ERP Admin and Accounts Manager can post. Accounts User can read. Other ro
 - The tax inside an amount is `amount × rate ÷ (100 + rate)`, split in equal halves of CGST and SGST. The bill credits it to account 2400 GST payable, and the rest to income. A cancelled bill reverses both.
 - **Print bill** gives a tax invoice when the bill has GST in it. **Collections** adds up taxable amount, CGST and SGST by rate for the chosen dates.
 - Not covered: GST paid on purchases, HSN and SAC codes, IGST, and credit notes. A concession does not lower the tax. Ask an accountant which fees are exempt.
+
+Migration `107_previous_dues.sql` adds previous dues and `campus.moved_up()`, which lists the enrolments that closed because a student moved up or repeats. Previous dues are fee bills whose service is `Previous`. Code is in `packages/domain/src/previousDues.ts` and checks are in [previous-dues-checks.mjs](../tests/previous-dues-checks.mjs).
 
 Migration `065_school_rules.sql` adds the rates. Migration `010_accounting.sql` adds the tables, imports existing admission charges and receipts, and gives every school a starting chart of accounts. Amounts are integer paise.
 
@@ -75,6 +91,7 @@ Code lives in `packages/domain/src/{ledger,accounting,billing}.ts`, `packages/co
 | POST `fiscal-years/:year/close`                                       | Close a past year                     |
 | GET `billing?q=&status=&page=`, `bills/:id`                           | Plans, totals, ageing and bills       |
 | POST `fee-plans`, `fee-plans/:id`, `fee-plans/:id/issue`              | Create, archive or bill a plan        |
+| POST `previous-dues`                                                  | Add what a student owed before        |
 | POST `bills/:id/payments`, `bills/:id/cancel`, `payments/:id/reverse` | Settle or correct a bill              |
 
 ## Reference and differences

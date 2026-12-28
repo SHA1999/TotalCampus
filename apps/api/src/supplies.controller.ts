@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common'
 import {
   addAsset,
+  addPreviousBill,
   addSupplierBill,
   assets,
   cancelSupplierBill,
@@ -38,6 +39,12 @@ export class SuppliesController {
   }
   @Post('orders/:id/close') close(@Headers('authorization') auth: string, @Param('id') id: string) {
     return run(auth, (tx) => closeOrder(tx, id))
+  }
+  @Post('supplier-bills/previous') previousBill(
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => addPreviousBill(tx, body))
   }
   @Post('supplier-bills') addBill(@Headers('authorization') auth: string, @Body() body: unknown) {
     return run(auth, (tx) => addSupplierBill(tx, body))

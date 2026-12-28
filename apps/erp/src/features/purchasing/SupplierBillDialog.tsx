@@ -84,7 +84,9 @@ export function SupplierBillDialog({
                   {bill.order && ` · Order ${bill.order}`}
                 </p>
                 <p className="finance-copy">
-                  Billed {pretty(bill.posted, true)}, pay by {pretty(bill.due, true)}
+                  {bill.previous
+                    ? `Owed on ${pretty(bill.posted, true)}, was due ${pretty(bill.due, true)}`
+                    : `Billed ${pretty(bill.posted, true)}, pay by ${pretty(bill.due, true)}`}
                 </p>
               </div>
               <StatusBadge status={bill.status} />
@@ -97,7 +99,9 @@ export function SupplierBillDialog({
                     <span>
                       {line.name}
                       <small>
-                        {line.quantity} {line.unit} × {exactMoney(line.rate)} · {line.kind}
+                        {line.kind === 'Previous'
+                          ? 'From before the school started here'
+                          : `${line.quantity} ${line.unit ?? ''} × ${exactMoney(line.rate)} · ${line.kind}`}
                       </small>
                     </span>
                     <span>{exactMoney(line.quantity * line.rate)}</span>

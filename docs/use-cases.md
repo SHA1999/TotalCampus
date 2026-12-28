@@ -396,6 +396,18 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** Accounts Manager. **Where:** **Fee billing** → **Apply late fees** and **Collections**.
 **Example:** The accountant runs late fees. No bill is overdue yet, so none is added. **Collections** shows the day's receipts, including Tejas's ₹1,000, and no online payments so far.
 
+### FIN-11 Add what a family owed before the school joined
+
+**Who:** Accounts Manager. **Where:** ERP → **Fee billing** → **Add previous dues**.
+**Example:** Tejas's family still owes ₹4,500 for the last term of the year before. The accountant adds it with the day it was due. It joins the bills as **Overdue** and does not count as this year's income. It was only an example, so the bill is cancelled.
+**Checks:** an amount in words is refused.
+
+### FIN-12 Import previous dues from a spreadsheet
+
+**Who:** Accounts Manager. **Where:** **Fee billing** → **Import previous dues**.
+**Example:** The office keeps its old dues in a spreadsheet and saves it as a CSV file with admission numbers and amounts. After the mistakes are fixed, one row is ready and is imported.
+**Checks:** an unknown admission number, a name that does not match the number and a balance date in the future are refused before anything is saved.
+
 ## ERP: the school day
 
 ### SD-01 Add the subjects and rooms the school uses
@@ -608,6 +620,11 @@ See [App access and school roles](app-access.md) for the full permission table.
 
 **Who:** Accounts Manager. **Where:** **Fee billing** → **New fee plan** → **Include a uniform or book**.
 **Example:** The Class 5 uniform fee of ₹900 includes two shirts. After the bills are issued, the student is listed under **To hand over**. The bursar chooses the size and hands them over.
+
+### SUP-11 Add what the school owed a supplier before it joined
+
+**Who:** Accounts Manager. **Where:** **Purchasing** → **Suppliers** → **Add previous dues**.
+**Example:** The school had not paid Scholar Supplies' bill OLD-12 of ₹8,000 when it started here. The bursar adds it, sees it as **Overdue** and pays it. Stock and this year's spending do not change.
 
 ## ERP: transport, hostel and notices
 

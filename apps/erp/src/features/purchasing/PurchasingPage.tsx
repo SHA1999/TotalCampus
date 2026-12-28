@@ -20,6 +20,10 @@ const PurchaseDialog = dynamic(() => import('./PurchaseDialog').then((m) => m.Pu
 const SupplierDialog = dynamic(() => import('./SupplierDialog').then((m) => m.SupplierDialog), {
   loading,
 })
+const PreviousBillDialog = dynamic(
+  () => import('./PreviousBillDialog').then((m) => m.PreviousBillDialog),
+  { loading },
+)
 const SupplierBillDialog = dynamic(
   () => import('./SupplierBillDialog').then((m) => m.SupplierBillDialog),
   { loading },
@@ -37,6 +41,7 @@ export function PurchasingPage() {
   const [buying, setBuying] = useState<'order' | 'bill' | PurchaseOrder>()
   const [supplier, setSupplier] = useState<Supplier | 'new'>()
   const [billId, setBillId] = useState<string>()
+  const [previous, setPrevious] = useState(false)
   const [problem, setProblem] = useState('')
   const { setNotice, toast } = useNotice()
   const { working, run } = useWork()
@@ -175,6 +180,9 @@ export function PurchasingPage() {
               )}
               {view === 'Suppliers' && canPost && ready && (
                 <div className="tools">
+                  <Button variant="secondary" onClick={() => setPrevious(true)}>
+                    <Plus size={16} /> Add previous dues
+                  </Button>
                   <Button variant="secondary" onClick={() => setSupplier('new')}>
                     <Plus size={16} /> New supplier
                   </Button>
@@ -221,6 +229,17 @@ export function PurchasingPage() {
               done={(message) => {
                 setBuying(undefined)
                 changed(message)
+              }}
+            />
+          )}
+          {previous && (
+            <PreviousBillDialog
+              suppliers={data.suppliers}
+              today={data.today}
+              close={() => setPrevious(false)}
+              done={() => {
+                setPrevious(false)
+                void changed('Previous dues added')
               }}
             />
           )}

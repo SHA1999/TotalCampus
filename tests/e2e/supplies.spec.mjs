@@ -280,4 +280,27 @@ export default function supplyUseCases(useCase) {
     await closed()
     await page.getByText('Everything has been handed over.').waitFor()
   })
+
+  useCase('SUP-11', 'Add what the school owed a supplier before it joined', async ({ openTab }) => {
+    const tab = await erp(openTab, 'Purchasing')
+    const { page, dialog, press, closed, row, phone } = tab
+    await press('Suppliers')
+    await press('Add previous dues')
+    await dialog.getByLabel('Supplier’s bill number').fill('OLD-12')
+    await dialog.getByLabel('Amount still owed').fill('8000')
+    await dialog.getByLabel('Was due on', { exact: true }).fill('10/01/2026')
+    await phone('Previous dues of a supplier')
+    await dialog.locator('footer').getByRole('button', { name: 'Add previous dues' }).click()
+    await closed()
+    await page.getByText('Previous dues added', { exact: true }).waitFor()
+    await phone('Suppliers')
+    await press('Bills')
+    await row('OLD-12').getByText('Overdue', { exact: true }).waitFor()
+    await press('Open bill OLD-12')
+    await dialog.getByText('From before the school started here').waitFor()
+    await press('Record payment')
+    await dialog.getByLabel('Amount').fill('8000')
+    await press('Save payment')
+    await dialog.getByText('Paid', { exact: true }).waitFor()
+  })
 }
