@@ -6,14 +6,14 @@ The company site: one static page about WeaveForge and its first product, Campus
 python3 -m http.server 8080 --bind 127.0.0.1 --directory website
 ```
 
-| File              | Purpose                                                                           |
-| ----------------- | --------------------------------------------------------------------------------- |
-| `index.html`      | All text, and the logo that the hero draws and weaves                             |
-| `styles.css`      | Colours (taken from the logo), type, layout and animation                         |
-| `site.js`         | The moving threads, the school-year screens, tabs, menu and the enquiry form      |
-| `assets/logo.svg` | The animated logo. `logo-still.svg` is the same without motion                    |
-| `assets/shots`    | Screens of CampusWeave and its phone app, taken from the demo with fictional data |
-| `assets/*.woff2`  | Familjen Grotesk and Funnel Sans, both under the licences in `FONT-LICENSES.txt`  |
+| File                 | Purpose                                                                            |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| `index.html`         | All text, and the line drawing of the school                                       |
+| `styles.css`         | Colours, type, layout and animation                                                |
+| `site.js`            | The moving waves and strands, the school-year screens, tabs, menu and enquiry form |
+| `assets/logo.svg`    | The animated logo. `logo-still.svg` is the same without motion                     |
+| `assets/shots`       | Screens of CampusWeave and its phone app, taken from the demo with fictional data  |
+| `assets/inter.woff2` | Inter, under the licence in `FONT-LICENSES.txt`                                    |
 
 ## Connect the enquiry form
 
@@ -24,4 +24,4 @@ The form sends nothing until it has somewhere to send to. On `<form id="enquiry"
 
 ## Motion
 
-Everything that moves by itself stops with **Pause motion**, when the hero is off screen, and for visitors whose device asks for less motion. The bus map screen shows OpenStreetMap data, so keep its credit line visible.
+Everything that moves by itself stops with **Pause motion** and for visitors whose device asks for less motion. The waves also stop when they are off screen. The bus map screen shows OpenStreetMap data, so keep its credit line visible. The waves draw fewer lines on a device that cannot keep up.

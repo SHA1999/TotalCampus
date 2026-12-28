@@ -10,14 +10,7 @@
     />
     <meta name="theme-color" content="#ffffff" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-    <link
-      rel="preload"
-      href="assets/familjen-grotesk.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
-    <link rel="preload" href="assets/funnel-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="styles.css" />
     <script>
       document.documentElement.classList.add('js')
@@ -36,7 +29,7 @@
           <a href="#campusweave">CampusWeave</a>
           <a href="#foundations">What we build</a>
           <a href="#process">How we work</a>
-          <a class="button small" href="#contact">Talk to us</a>
+          <a class="button small" href="#contact">Let’s talk</a>
         </nav>
         <button class="menu" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
       </div>
@@ -44,372 +37,271 @@
 
     <main id="main">
       <section class="hero" id="top">
-        <div class="wrap intro">
-          <h1>We weave the software your company runs&nbsp;on</h1>
-          <div>
-            <p class="lead">
-              WeaveForge designs, builds and runs SaaS products for companies. Our first is
-              CampusWeave, which runs a whole school.
-            </p>
-            <p class="actions">
-              <a class="button" href="#contact">Talk to us</a>
-              <a class="button plain" href="#campusweave">See CampusWeave</a>
-            </p>
-          </div>
+        <canvas class="waves" data-waves="hero" aria-hidden="true"></canvas>
+        <div class="wrap">
+          <h1>We build SaaS products <span>that fit your business.</span></h1>
+          <p class="lead">
+            WeaveForge designs and builds custom software for companies, from the first idea to a
+            product your team uses every day.
+          </p>
+          <p class="actions">
+            <a class="button" href="#campusweave">
+              Explore products
+              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 2v11M3.5 8.5 8 13l4.5-4.5" />
+              </svg>
+            </a>
+            <a class="button plain" href="#contact">Let’s talk</a>
+          </p>
         </div>
-
-        <div class="stage">
-          <!-- The WeaveForge logo, drawn panel by panel, with three threads of a school day
-               passing over and under it. The paths and colours are those of assets/logo.svg. -->
-          <svg
-            id="loom-w"
-            viewBox="160 98 448 226"
-            role="img"
-            aria-label="The WeaveForge logo, a folded ribbon in the shape of a W, with bands of school updates woven through it"
-          >
-            <defs>
-              <linearGradient
-                id="g0"
-                gradientUnits="userSpaceOnUse"
-                x1="203"
-                y1="102"
-                x2="300"
-                y2="317"
-              >
-                <stop offset="0" stop-color="#8529ed">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed"
-                  />
-                </stop>
-                <stop offset="0.16666666666666666" stop-color="#b444fa">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa"
-                  />
-                </stop>
-                <stop offset="0.3333333333333333" stop-color="#ff51be">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be"
-                  />
-                </stop>
-                <stop offset="0.5" stop-color="#ae37f6">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6"
-                  />
-                </stop>
-                <stop offset="0.6666666666666666" stop-color="#6c28eb">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb"
-                  />
-                </stop>
-                <stop offset="0.8333333333333334" stop-color="#4733ff">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff"
-                  />
-                </stop>
-                <stop offset="1" stop-color="#16cce7">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7"
-                  />
-                </stop>
-              </linearGradient>
-              <linearGradient
-                id="g1"
-                gradientUnits="userSpaceOnUse"
-                x1="300"
-                y1="317"
-                x2="385"
-                y2="131"
-              >
-                <stop offset="0" stop-color="#4733ff">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff"
-                  />
-                </stop>
-                <stop offset="0.16666666666666666" stop-color="#16cce7">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7"
-                  />
-                </stop>
-                <stop offset="0.3333333333333333" stop-color="#4976ff">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff"
-                  />
-                </stop>
-                <stop offset="0.5" stop-color="#8829f6">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6"
-                  />
-                </stop>
-                <stop offset="0.6666666666666666" stop-color="#bf60ff">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff"
-                  />
-                </stop>
-                <stop offset="0.8333333333333334" stop-color="#8929ef">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef"
-                  />
-                </stop>
-                <stop offset="1" stop-color="#6321cf">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf"
-                  />
-                </stop>
-              </linearGradient>
-              <linearGradient
-                id="g2"
-                gradientUnits="userSpaceOnUse"
-                x1="385"
-                y1="131"
-                x2="468"
-                y2="318"
-              >
-                <stop offset="0" stop-color="#8929ef">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef"
-                  />
-                </stop>
-                <stop offset="0.16666666666666666" stop-color="#6321cf">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf"
-                  />
-                </stop>
-                <stop offset="0.3333333333333333" stop-color="#8529ed">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed"
-                  />
-                </stop>
-                <stop offset="0.5" stop-color="#b444fa">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa"
-                  />
-                </stop>
-                <stop offset="0.6666666666666666" stop-color="#ff51be">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be"
-                  />
-                </stop>
-                <stop offset="0.8333333333333334" stop-color="#ae37f6">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6"
-                  />
-                </stop>
-                <stop offset="1" stop-color="#6c28eb">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb"
-                  />
-                </stop>
-              </linearGradient>
-              <linearGradient
-                id="g3"
-                gradientUnits="userSpaceOnUse"
-                x1="468"
-                y1="318"
-                x2="563"
-                y2="102"
-              >
-                <stop offset="0" stop-color="#ae37f6">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6"
-                  />
-                </stop>
-                <stop offset="0.16666666666666666" stop-color="#6c28eb">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb"
-                  />
-                </stop>
-                <stop offset="0.3333333333333333" stop-color="#4733ff">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff"
-                  />
-                </stop>
-                <stop offset="0.5" stop-color="#16cce7">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff;#16cce7"
-                  />
-                </stop>
-                <stop offset="0.6666666666666666" stop-color="#4976ff">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6;#4976ff"
-                  />
-                </stop>
-                <stop offset="0.8333333333333334" stop-color="#8829f6">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff;#8829f6"
-                  />
-                </stop>
-                <stop offset="1" stop-color="#bf60ff">
-                  <animate
-                    attributeName="stop-color"
-                    dur="5s"
-                    repeatCount="indefinite"
-                    values="#bf60ff;#8829f6;#4976ff;#16cce7;#4733ff;#6c28eb;#ae37f6;#ff51be;#b444fa;#8529ed;#6321cf;#8929ef;#bf60ff"
-                  />
-                </stop>
-              </linearGradient>
-              <linearGradient id="shade" x2="0" y2="1">
-                <stop stop-color="#180046" stop-opacity=".09" />
-                <stop offset=".7" stop-color="#180046" stop-opacity=".52" />
-                <stop offset="1" stop-color="#180046" stop-opacity=".76" />
-              </linearGradient>
-              <mask id="m0" maskUnits="userSpaceOnUse" x="100" y="60" width="560" height="300">
-                <path class="draw d0" pathLength="1" d="M196 84L262 236Q292 312 356 288" />
-              </mask>
-              <mask id="m1" maskUnits="userSpaceOnUse" x="100" y="60" width="560" height="300">
-                <path class="draw d1" pathLength="1" d="M312 330L352 112" />
-              </mask>
-              <mask id="m2" maskUnits="userSpaceOnUse" x="100" y="60" width="560" height="300">
-                <path class="draw d2" pathLength="1" d="M318 142Q410 92 440 204Q478 312 536 296" />
-              </mask>
-              <mask id="m3" maskUnits="userSpaceOnUse" x="100" y="60" width="560" height="300">
-                <path class="draw d3" pathLength="1" d="M462 326L570 84" />
-              </mask>
-              <clipPath id="low"><rect x="-1400" width="3600" /></clipPath>
-              <g id="front-left">
-                <path
-                  d="M165 102H240Q258 102 267 121C289 169 317 238 337 275Q343 287 348 284Q332 320 295 319C262 319 253 303 240 275Z"
-                  fill="url(#g0)"
-                />
-              </g>
-            </defs>
-            <g mask="url(#m3)">
-              <path
-                d="M432 262L464 196Q481 159 499 124Q510 102 531 102H603L520 284Q510 303 493 307Z"
-                fill="url(#g3)"
-              />
-              <path
-                d="M432 262L464 196Q481 159 499 124Q510 102 531 102H603L520 284Q510 303 493 307Z"
-                fill="url(#shade)"
-              />
-            </g>
-            <g mask="url(#m1)">
-              <path
-                d="M300 195C318 160 326 145 333 140Q349 127 373 151L384 210L348 284Q339 302 328 303L280 261Z"
-                fill="url(#g1)"
-              />
-              <path
-                d="M300 195C318 160 326 145 333 140Q349 127 373 151L384 210L348 284Q339 302 328 303L280 261Z"
-                fill="url(#shade)"
-              />
-            </g>
-            <g class="weft b">
-              <rect class="band-b" x="-1400" width="3600" />
-              <g class="words"></g>
-            </g>
-            <use href="#front-left" mask="url(#m0)" />
-            <g class="weft a">
-              <rect class="band-a" x="-1400" width="3600" />
-              <g class="words"></g>
-            </g>
-            <g mask="url(#m2)">
-              <path
-                d="M333 140Q341 130 360 130H404C435 130 436 145 464 196C483 234 505 292 520 284Q504 321 469 320C438 320 431 307 418 282L358 161Q343 133 333 140Z"
-                fill="url(#g2)"
-              />
-            </g>
-            <g class="weft c">
-              <rect class="band-c" x="-1400" width="3600" />
-              <g class="words"></g>
-            </g>
-            <g clip-path="url(#low)"><use href="#front-left" mask="url(#m0)" /></g>
-          </svg>
-          <button class="pause" type="button" aria-pressed="false">Pause motion</button>
-        </div>
+        <button class="pause" type="button">Pause motion</button>
       </section>
 
       <section class="campus" id="campusweave">
         <div class="wrap">
-          <header class="head">
-            <h2>
-              <img src="assets/campusweave.svg" width="72" height="72" alt="" />
-              CampusWeave keeps a school on one record per student
-            </h2>
+          <div class="card product">
+            <div>
+              <p class="label">Our product</p>
+              <h2>CampusWeave</h2>
+              <p class="lead">
+                Our software for schools gives teachers, families and the office one shared space to
+                run the school day.
+              </p>
+              <a class="link" href="#contact" data-topic="topic-campus">Request a demo</a>
+            </div>
+            <svg class="school" viewBox="0 -60 760 524" aria-hidden="true">
+              <g class="cloud">
+                <path
+                  pathLength="1"
+                  d="M20 96h170M36 92q8 -22 30 -18q14 -28 44 -14q18 -12 32 8q20 0 26 24"
+                />
+              </g>
+              <g class="cloud far">
+                <path
+                  pathLength="1"
+                  d="M560 70h190M580 66q10 -20 28 -18q16 -34 50 -20q26 -6 32 16q22 0 30 22"
+                />
+              </g>
+              <g class="bird b0"><path pathLength="1" d="M222 26q8 -3 12 4q6 -9 16 -8" /></g>
+              <g class="bird b1"><path pathLength="1" d="M250 4q8 -3 12 4q6 -9 16 -8" /></g>
+              <g class="bird b2"><path pathLength="1" d="M496 52q8 -3 12 4q6 -9 16 -8" /></g>
+              <g class="building">
+                <path pathLength="1" d="M112 150H648L704 204H56Z" />
+                <path
+                  pathLength="1"
+                  d="M120 152V204M128 152V204M136 152V204M144 152V204M152 152V204M160 152V204M168 152V204M176 152V204M184 152V204M192 152V204M200 152V204M208 152V204M216 152V204M224 152V204M232 152V204M240 152V204M248 152V204M256 152V204M264 152V204M272 152V204M280 152V204M288 152V204M296 152V204M304 152V204M312 152V204M320 152V204M328 152V204M336 152V204M344 152V204M352 152V204M360 152V204M368 152V204M376 152V204M384 152V204M392 152V204M400 152V204M408 152V204M416 152V204M424 152V204M432 152V204M440 152V204M448 152V204M456 152V204M464 152V204M472 152V204M480 152V204M488 152V204M496 152V204M504 152V204M512 152V204M520 152V204M528 152V204M536 152V204M544 152V204M552 152V204M560 152V204M568 152V204M576 152V204M584 152V204M592 152V204M600 152V204M608 152V204M616 152V204M624 152V204M632 152V204M640 152V204"
+                  class="thin"
+                />
+                <path pathLength="1" d="M66 214h628v216h-628z" />
+                <path pathLength="1" d="M52 204h656v10h-656z" />
+                <path pathLength="1" d="M66 318h628M66 324h628" class="thin" />
+                <path pathLength="1" d="M84 240h28v42h-28z" />
+                <path pathLength="1" d="M98 240v42M84 254h28M84 268h28" class="thin" />
+                <path pathLength="1" d="M80 282h36v5h-36z" />
+                <path pathLength="1" d="M81 234h34v6h-34z" />
+                <path pathLength="1" d="M648 240h28v42h-28z" />
+                <path pathLength="1" d="M662 240v42M648 254h28M648 268h28" class="thin" />
+                <path pathLength="1" d="M644 282h36v5h-36z" />
+                <path pathLength="1" d="M645 234h34v6h-34z" />
+                <path pathLength="1" d="M134 240h28v42h-28z" />
+                <path pathLength="1" d="M148 240v42M134 254h28M134 268h28" class="thin" />
+                <path pathLength="1" d="M130 282h36v5h-36z" />
+                <path pathLength="1" d="M131 234h34v6h-34z" />
+                <path pathLength="1" d="M598 240h28v42h-28z" />
+                <path pathLength="1" d="M612 240v42M598 254h28M598 268h28" class="thin" />
+                <path pathLength="1" d="M594 282h36v5h-36z" />
+                <path pathLength="1" d="M595 234h34v6h-34z" />
+                <path pathLength="1" d="M184 240h28v42h-28z" />
+                <path pathLength="1" d="M198 240v42M184 254h28M184 268h28" class="thin" />
+                <path pathLength="1" d="M180 282h36v5h-36z" />
+                <path pathLength="1" d="M181 234h34v6h-34z" />
+                <path pathLength="1" d="M548 240h28v42h-28z" />
+                <path pathLength="1" d="M562 240v42M548 254h28M548 268h28" class="thin" />
+                <path pathLength="1" d="M544 282h36v5h-36z" />
+                <path pathLength="1" d="M545 234h34v6h-34z" />
+                <path pathLength="1" d="M234 240h28v42h-28z" />
+                <path pathLength="1" d="M248 240v42M234 254h28M234 268h28" class="thin" />
+                <path pathLength="1" d="M230 282h36v5h-36z" />
+                <path pathLength="1" d="M231 234h34v6h-34z" />
+                <path pathLength="1" d="M498 240h28v42h-28z" />
+                <path pathLength="1" d="M512 240v42M498 254h28M498 268h28" class="thin" />
+                <path pathLength="1" d="M494 282h36v5h-36z" />
+                <path pathLength="1" d="M495 234h34v6h-34z" />
+                <path pathLength="1" d="M84 346h28v42h-28z" />
+                <path pathLength="1" d="M98 346v42M84 360h28M84 374h28" class="thin" />
+                <path pathLength="1" d="M80 388h36v5h-36z" />
+                <path pathLength="1" d="M81 340h34v6h-34z" />
+                <path pathLength="1" d="M648 346h28v42h-28z" />
+                <path pathLength="1" d="M662 346v42M648 360h28M648 374h28" class="thin" />
+                <path pathLength="1" d="M644 388h36v5h-36z" />
+                <path pathLength="1" d="M645 340h34v6h-34z" />
+                <path pathLength="1" d="M134 346h28v42h-28z" />
+                <path pathLength="1" d="M148 346v42M134 360h28M134 374h28" class="thin" />
+                <path pathLength="1" d="M130 388h36v5h-36z" />
+                <path pathLength="1" d="M131 340h34v6h-34z" />
+                <path pathLength="1" d="M598 346h28v42h-28z" />
+                <path pathLength="1" d="M612 346v42M598 360h28M598 374h28" class="thin" />
+                <path pathLength="1" d="M594 388h36v5h-36z" />
+                <path pathLength="1" d="M595 340h34v6h-34z" />
+                <path pathLength="1" d="M184 346h28v42h-28z" />
+                <path pathLength="1" d="M198 346v42M184 360h28M184 374h28" class="thin" />
+                <path pathLength="1" d="M180 388h36v5h-36z" />
+                <path pathLength="1" d="M181 340h34v6h-34z" />
+                <path pathLength="1" d="M548 346h28v42h-28z" />
+                <path pathLength="1" d="M562 346v42M548 360h28M548 374h28" class="thin" />
+                <path pathLength="1" d="M544 388h36v5h-36z" />
+                <path pathLength="1" d="M545 340h34v6h-34z" />
+                <path pathLength="1" d="M234 346h28v42h-28z" />
+                <path pathLength="1" d="M248 346v42M234 360h28M234 374h28" class="thin" />
+                <path pathLength="1" d="M230 388h36v5h-36z" />
+                <path pathLength="1" d="M231 340h34v6h-34z" />
+                <path pathLength="1" d="M498 346h28v42h-28z" />
+                <path pathLength="1" d="M512 346v42M498 360h28M498 374h28" class="thin" />
+                <path pathLength="1" d="M494 388h36v5h-36z" />
+                <path pathLength="1" d="M495 340h34v6h-34z" />
+                <path pathLength="1" d="M344 160V78H416V160Z" />
+                <path pathLength="1" d="M352 78V160M408 78V160" class="thin" />
+                <path pathLength="1" d="M336 70h88v8h-88z" />
+                <path pathLength="1" d="M340 70Q374 50 380 8Q386 50 420 70Z" />
+                <path
+                  pathLength="1"
+                  d="M352 61.6V70M360 48V70M368 34.4V70M376 20.8V70M384 20.8V70M392 34.4V70M400 48V70M408 61.6V70"
+                  class="thin"
+                />
+                <path pathLength="1" d="M364 114a16 16 0 1 0 32 0a16 16 0 1 0 -32 0z" />
+                <path
+                  pathLength="1"
+                  d="M368 114a12 12 0 1 0 24 0a12 12 0 1 0 -24 0z"
+                  class="thin"
+                />
+                <path class="hand" d="M380 114v-9" />
+                <path class="hand slow" d="M380 114h6" />
+                <path pathLength="1" d="M380 8V-46" />
+                <path
+                  class="flag"
+                  d="M380 -46Q396 -54 412 -46T444 -46V-20Q428 -12 412 -20T380 -20Z"
+                >
+                  <animate
+                    attributeName="d"
+                    dur="2.6s"
+                    repeatCount="indefinite"
+                    calcMode="spline"
+                    keyTimes="0;0.5;1"
+                    keySplines="0.4 0 0.6 1;0.4 0 0.6 1"
+                    values="M380 -46Q396 -54 412 -46T444 -46V-20Q428 -12 412 -20T380 -20Z;M380 -46Q396 -38 412 -46T442 -48V-22Q428 -28 412 -20T380 -20Z;M380 -46Q396 -54 412 -46T444 -46V-20Q428 -12 412 -20T380 -20Z"
+                  />
+                </path>
+                <path pathLength="1" d="M286 226h188v190h-188z" />
+                <path
+                  pathLength="1"
+                  d="M330 240V300M337 240V300M344 240V300M351 240V300M358 240V300M365 240V300M372 240V300M379 240V300M386 240V300M393 240V300M400 240V300M407 240V300M414 240V300M421 240V300M428 240V300"
+                  class="thin"
+                />
+                <path pathLength="1" d="M326 416V320a16 16 0 0 1 32 0V416z" />
+                <path pathLength="1" d="M342 304V416" class="thin" />
+                <path pathLength="1" d="M364 416V320a16 16 0 0 1 32 0V416z" />
+                <path pathLength="1" d="M380 304V416" class="thin" />
+                <path pathLength="1" d="M402 416V320a16 16 0 0 1 32 0V416z" />
+                <path pathLength="1" d="M418 304V416" class="thin" />
+                <path pathLength="1" d="M262 214L380 138L498 214V226H262Z" />
+                <path pathLength="1" d="M286 212L380 151L474 212Z" class="thin" />
+                <path pathLength="1" d="M368 188a12 12 0 1 0 24 0a12 12 0 1 0 -24 0z" />
+                <path pathLength="1" d="M288 236h18v172h-18z" />
+                <path pathLength="1" d="M294 236v172M300 236v172" class="thin" />
+                <path pathLength="1" d="M285 228h24v8h-24z" />
+                <path pathLength="1" d="M285 406h24v8h-24z" />
+                <path pathLength="1" d="M312 236h18v172h-18z" />
+                <path pathLength="1" d="M318 236v172M324 236v172" class="thin" />
+                <path pathLength="1" d="M309 228h24v8h-24z" />
+                <path pathLength="1" d="M309 406h24v8h-24z" />
+                <path pathLength="1" d="M430 236h18v172h-18z" />
+                <path pathLength="1" d="M436 236v172M442 236v172" class="thin" />
+                <path pathLength="1" d="M427 228h24v8h-24z" />
+                <path pathLength="1" d="M427 406h24v8h-24z" />
+                <path pathLength="1" d="M454 236h18v172h-18z" />
+                <path pathLength="1" d="M460 236v172M466 236v172" class="thin" />
+                <path pathLength="1" d="M451 228h24v8h-24z" />
+                <path pathLength="1" d="M451 406h24v8h-24z" />
+                <path pathLength="1" d="M276 414h208v6h-208z" />
+                <path pathLength="1" d="M268 420h224v6h-224z" />
+                <path pathLength="1" d="M260 426h240v6h-240z" />
+                <path pathLength="1" d="M28 430V355.6" />
+                <path pathLength="1" d="M28 422C2 420 6 358 28 310C50 358 54 420 28 422Z" />
+                <path
+                  pathLength="1"
+                  d="M28 430V348.4M28 394l-9 -12M28 386.8l9 -12M28 370l-7 -10M28 364l7 -9"
+                  class="thin"
+                />
+                <path pathLength="1" d="M62 430V369.24" />
+                <path pathLength="1" d="M62 422C36 420 40 371.2 62 332C84 371.2 88 420 62 422Z" />
+                <path
+                  pathLength="1"
+                  d="M62 430V363.36M62 400.6l-9 -12M62 394.72l9 -12M62 381l-7 -10M62 376.1l7 -9"
+                  class="thin"
+                />
+                <path pathLength="1" d="M244 430V360.56" />
+                <path
+                  pathLength="1"
+                  d="M244 422C218 420 222 362.8 244 318C266 362.8 270 420 244 422Z"
+                />
+                <path
+                  pathLength="1"
+                  d="M244 430V353.84M244 396.4l-9 -12M244 389.68l9 -12M244 374l-7 -10M244 368.4l7 -9"
+                  class="thin"
+                />
+                <path pathLength="1" d="M516 430V360.56" />
+                <path
+                  pathLength="1"
+                  d="M516 422C490 420 494 362.8 516 318C538 362.8 542 420 516 422Z"
+                />
+                <path
+                  pathLength="1"
+                  d="M516 430V353.84M516 396.4l-9 -12M516 389.68l9 -12M516 374l-7 -10M516 368.4l7 -9"
+                  class="thin"
+                />
+                <path pathLength="1" d="M700 430V353.12" />
+                <path
+                  pathLength="1"
+                  d="M700 422C674 420 678 355.6 700 306C722 355.6 726 420 700 422Z"
+                />
+                <path
+                  pathLength="1"
+                  d="M700 430V345.68M700 392.8l-9 -12M700 385.36l9 -12M700 368l-7 -10M700 361.8l7 -9"
+                  class="thin"
+                />
+                <path pathLength="1" d="M738 430V368" />
+                <path
+                  pathLength="1"
+                  d="M738 422C712 420 716 370 738 330C760 370 764 420 738 422Z"
+                />
+                <path
+                  pathLength="1"
+                  d="M738 430V362M738 400l-9 -12M738 394l9 -12M738 380l-7 -10M738 375l7 -9"
+                  class="thin"
+                />
+                <path pathLength="1" d="M-30 432H790" />
+              </g>
+              <g class="bus">
+                <path d="M0 446v-44q0 -10 10 -10h104q16 0 20 16l6 20v18z" />
+                <path
+                  d="M12 402h20v16h-20zM40 402h20v16h-20zM68 402h20v16h-20zM100 402h16q8 0 11 8l3 8h-30zM0 428h140"
+                />
+                <circle cx="32" cy="446" r="11" />
+                <circle cx="32" cy="446" r="4" />
+                <circle cx="110" cy="446" r="11" />
+                <circle cx="110" cy="446" r="4" />
+              </g>
+              <path pathLength="1" d="M-30 458H790" />
+            </svg>
+          </div>
+
+          <div class="head">
+            <h2>One record follows a student all year</h2>
             <p class="lead">
               The enquiry a parent makes in January becomes the admission, the class seat, the fee
               bill and the report card. Nobody types the name twice.
             </p>
-          </header>
+          </div>
 
           <div class="story">
             <ol>
@@ -649,106 +541,102 @@
 
       <section class="foundations" id="foundations">
         <div class="wrap">
-          <div class="split">
-            <div>
-              <h2>Your product starts with the hard parts done</h2>
-              <p class="lead">
-                Building CampusWeave meant solving what every SaaS product needs. We bring that to
-                yours, and spend the time on the work only your company does.
-              </p>
+          <div class="head">
+            <h2>Your product starts with the hard parts done</h2>
+            <p class="lead">
+              Building CampusWeave meant solving what every SaaS product needs. We bring all eight
+              to yours, and spend the time on the work only your company does.
+            </p>
+          </div>
+          <div class="strands">
+            <div
+              class="ends"
+              role="tablist"
+              aria-orientation="vertical"
+              aria-label="What every product starts with"
+            >
+              <button role="tab" id="w-data" aria-controls="f-data" aria-selected="true">
+                Separate customers</button
+              ><button role="tab" id="w-access" aria-controls="f-access" aria-selected="false">
+                Sign-in and roles</button
+              ><button role="tab" id="w-plans" aria-controls="f-plans" aria-selected="false">
+                Plans and invoices</button
+              ><button role="tab" id="w-pay" aria-controls="f-pay" aria-selected="false">
+                Payments</button
+              ><button role="tab" id="w-msg" aria-controls="f-msg" aria-selected="false">
+                Messages</button
+              ><button role="tab" id="w-app" aria-controls="f-app" aria-selected="false">
+                Phone app</button
+              ><button role="tab" id="w-audit" aria-controls="f-audit" aria-selected="false">
+                Audit log</button
+              ><button role="tab" id="w-watch" aria-controls="f-watch" aria-selected="false">
+                Monitoring
+              </button>
             </div>
-            <div class="panels">
-              <div role="tabpanel" id="f-data" aria-labelledby="w-data">
-                <h3>Separate customers</h3>
-                <p>
-                  The database itself keeps each customer’s records apart, and checks who is asking
-                  on every request.
-                </p>
-              </div>
-              <div role="tabpanel" id="f-access" aria-labelledby="w-access">
-                <h3>Sign-in and roles</h3>
-                <p>
-                  One sign-in opens every app, with two-step codes. People see only what their role
-                  allows.
-                </p>
-              </div>
-              <div role="tabpanel" id="f-plans" aria-labelledby="w-plans">
-                <h3>Plans and invoices</h3>
-                <p>
-                  Run trials, price by the month or by the user, invoice your customers and pause an
-                  account.
-                </p>
-              </div>
-              <div role="tabpanel" id="f-pay" aria-labelledby="w-pay">
-                <h3>Payments</h3>
-                <p>
-                  Instalments, late fees, receipts and refunds, with each payment checked before it
-                  is recorded.
-                </p>
-              </div>
-              <div role="tabpanel" id="f-msg" aria-labelledby="w-msg">
-                <h3>Messages</h3>
-                <p>
-                  WhatsApp, SMS and email from one inbox. If one channel cannot deliver, the next
-                  one takes over.
-                </p>
-              </div>
-              <div role="tabpanel" id="f-app" aria-labelledby="w-app">
-                <h3>Phone app</h3>
-                <p>
-                  One app for your customers’ customers, with alerts, live maps and online payment.
-                </p>
-              </div>
-              <div role="tabpanel" id="f-audit" aria-labelledby="w-audit">
-                <h3>Audit log</h3>
-                <p>
-                  A record of who signed in, who changed what and when, that an administrator can
-                  search.
-                </p>
-              </div>
-              <div role="tabpanel" id="f-watch" aria-labelledby="w-watch">
-                <h3>Monitoring</h3>
-                <p>
-                  Logs, numbers and alerts from the running service, so a problem shows up as it
-                  starts.
-                </p>
+            <svg class="flow" aria-hidden="true"></svg>
+            <div class="card end">
+              <p class="label">Woven into your product</p>
+              <div class="panels">
+                <div role="tabpanel" id="f-data" aria-labelledby="w-data">
+                  <h3>Separate customers</h3>
+                  <p>
+                    The database itself keeps each customer’s records apart, and checks who is
+                    asking on every request.
+                  </p>
+                </div>
+                <div role="tabpanel" id="f-access" aria-labelledby="w-access">
+                  <h3>Sign-in and roles</h3>
+                  <p>
+                    One sign-in opens every app, with two-step codes. People see only what their
+                    role allows.
+                  </p>
+                </div>
+                <div role="tabpanel" id="f-plans" aria-labelledby="w-plans">
+                  <h3>Plans and invoices</h3>
+                  <p>
+                    Run trials, price by the month or by the user, invoice your customers and pause
+                    an account.
+                  </p>
+                </div>
+                <div role="tabpanel" id="f-pay" aria-labelledby="w-pay">
+                  <h3>Payments</h3>
+                  <p>
+                    Instalments, late fees, receipts and refunds, with each payment checked before
+                    it is recorded.
+                  </p>
+                </div>
+                <div role="tabpanel" id="f-msg" aria-labelledby="w-msg">
+                  <h3>Messages</h3>
+                  <p>
+                    WhatsApp, SMS and email from one inbox. If one channel cannot deliver, the next
+                    one takes over.
+                  </p>
+                </div>
+                <div role="tabpanel" id="f-app" aria-labelledby="w-app">
+                  <h3>Phone app</h3>
+                  <p>
+                    One app for your customers’ customers, with alerts, live maps and online
+                    payment.
+                  </p>
+                </div>
+                <div role="tabpanel" id="f-audit" aria-labelledby="w-audit">
+                  <h3>Audit log</h3>
+                  <p>
+                    A record of who signed in, who changed what and when, that an administrator can
+                    search.
+                  </p>
+                </div>
+                <div role="tabpanel" id="f-watch" aria-labelledby="w-watch">
+                  <h3>Monitoring</h3>
+                  <p>
+                    Logs, numbers and alerts from the running service, so a problem shows up as it
+                    starts.
+                  </p>
+                </div>
               </div>
             </div>
           </div>
         </div>
-        <div class="loom">
-          <div class="weft-row one" aria-hidden="true"></div>
-          <div class="weft-row two" aria-hidden="true"></div>
-          <div class="warps" role="tablist" aria-label="What every product starts with">
-            <button role="tab" id="w-data" aria-controls="f-data" aria-selected="true">
-              <span>Separate customers</span>
-            </button>
-            <button role="tab" id="w-access" aria-controls="f-access" aria-selected="false">
-              <span>Sign-in and roles</span>
-            </button>
-            <button role="tab" id="w-plans" aria-controls="f-plans" aria-selected="false">
-              <span>Plans and invoices</span>
-            </button>
-            <button role="tab" id="w-pay" aria-controls="f-pay" aria-selected="false">
-              <span>Payments</span>
-            </button>
-            <button role="tab" id="w-msg" aria-controls="f-msg" aria-selected="false">
-              <span>Messages</span>
-            </button>
-            <button role="tab" id="w-app" aria-controls="f-app" aria-selected="false">
-              <span>Phone app</span>
-            </button>
-            <button role="tab" id="w-audit" aria-controls="f-audit" aria-selected="false">
-              <span>Audit log</span>
-            </button>
-            <button role="tab" id="w-watch" aria-controls="f-watch" aria-selected="false">
-              <span>Monitoring</span>
-            </button>
-          </div>
-          <div class="weft-row one over" aria-hidden="true"><b>CampusWeave</b></div>
-          <div class="weft-row two over" aria-hidden="true"><b>Your product</b></div>
-        </div>
-        <p class="wrap caption">CampusWeave already crosses all eight. The next thread is yours.</p>
       </section>
 
       <section class="process" id="process">
@@ -788,6 +676,7 @@
       </section>
 
       <section class="contact" id="contact">
+        <canvas class="waves" data-waves="contact" aria-hidden="true"></canvas>
         <div class="wrap split">
           <div>
             <h2>Tell us what your company runs on today</h2>
@@ -796,14 +685,7 @@
               start.
             </p>
           </div>
-          <img
-            class="ribbon"
-            src="assets/logo-still.svg"
-            width="896"
-            height="452"
-            loading="lazy"
-            alt=""
-          />
+
           <!-- Set data-endpoint to an address that accepts a JSON POST, or data-email to an inbox. -->
           <form id="enquiry" data-endpoint="" data-email="" novalidate>
             <fieldset>
@@ -866,7 +748,7 @@
           <a href="#roles">Who it is for</a>
           <a href="#foundations">What we build</a>
           <a href="#process">How we work</a>
-          <a href="#contact">Talk to us</a>
+          <a href="#contact">Let’s talk</a>
         </nav>
         <p>© <span id="year">2026</span> WeaveForge</p>
       </div>

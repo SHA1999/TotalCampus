@@ -11,119 +11,220 @@
     }
   }
 
-  // ---- Hero: three threads of a school day, woven through the logo.
-  // x is where a message rests, gap is the distance to the next one, both in logo units. They keep
-  // the words clear of the ribbon panels in front of that thread. Phones crop the logo, so they
-  // have shorter words in places of their own.
-  const threads = {
-    a: {
-      y: 146,
-      gap: 300,
-      wide: {
-        x: 196,
-        words: [
-          'New enquiry for Class 5',
-          'Homework handed in: Fractions',
-          'Library book shared with Class 6',
-          'Campus visit booked for Friday',
-        ],
-      },
-      phone: {
-        x: 238,
-        words: [
-          'New enquiry, Class 5',
-          'Homework handed in',
-          'Library book added',
-          'Campus visit booked',
-        ],
-      },
+  // ---- Waves: ribbons made of many thin lines, with dots drifting along them.
+  // u runs from 0 at the left edge to 1 at the right. Every ribbon has two edges, and its lines
+  // are spread between them, so the ribbon narrows and turns over wherever the edges cross.
+  const looks = {
+    hero: {
+      lines: 40,
+      dots: 80,
+      stops: ['#e879f9', '#9333ea', '#5b21e6', '#4f6bff', '#38bdf8'],
+      strength: 0.3,
+      // How far down the ribbon rests in the middle, and how far it climbs at the sides.
+      rest: (narrow) => (narrow ? 0.85 : 0.86),
+      climb: (narrow) => (narrow ? 0.12 : 0.44),
+      height: (narrow) => (narrow ? 0.07 : 0.13),
     },
-    b: {
-      y: 203,
-      gap: 430,
-      wide: {
-        x: 480,
-        words: [
-          'Bus 2 is four minutes away',
-          'Register saved for Class 5 A',
-          'Results published for Class 8',
-        ],
-      },
-      phone: { x: 313, words: ['Bus 2 is near', 'Register in', 'Results out'] },
-    },
-    c: {
-      y: 260,
-      gap: 306,
-      wide: {
-        x: 354,
-        words: [
-          '₹12,500 received, receipt sent',
-          'Leave approved for Monday',
-          'Payroll posted to accounts',
-          'Notice sent to all parents',
-        ],
-      },
+    contact: {
+      lines: 30,
+      dots: 40,
+      stops: ['#f5d0fe', '#ffffff', '#c7d2fe', '#a5f3fc'],
+      strength: 0.3,
+      rest: (narrow) => (narrow ? 0.95 : 0.8),
+      climb: (narrow) => (narrow ? 0.02 : 0.2),
+      height: (narrow) => (narrow ? 0.025 : 0.13),
     },
   }
-  const art = $('#loom-w')
-  const narrow = matchMedia('(max-width: 720px)')
-  const rows = Object.entries(threads).map(([name, thread]) => ({
-    ...thread,
-    el: $(`.weft.${name} .words`),
-    step: 0,
-  }))
-  const write = () => {
-    const band = parseFloat(getComputedStyle(art).getPropertyValue('--band'))
-    for (const row of rows) {
-      const { x, words } = (narrow.matches && row.phone) || row.wide
-      row.words = words
-      row.step = 0
-      row.el.replaceChildren()
-      move(row, false)
-      // Enough copies to fill a wide screen on both sides of every resting place.
-      for (let i = -3; i < words.length + 5; i++) {
-        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text')
-        text.textContent = words[(i + words.length * 3) % words.length]
-        text.setAttribute('x', x + i * row.gap)
-        text.setAttribute('y', row.y + band / 2 + (narrow.matches ? 3.5 : 2.6))
-        row.el.append(text)
+  const ribbons = [
+    { speed: 0.32, turns: 1.15, phase: 0.4, size: 1, lift: 0 },
+    { speed: -0.24, turns: 1.45, phase: 2.6, size: 0.8, lift: 0.03 },
+  ]
+  const makeWaves = (canvas) => {
+    const look = looks[canvas.dataset.waves]
+    const pen = canvas.getContext('2d')
+    const dots = Array.from({ length: look.dots }, (_, i) => ({
+      // Spread evenly without looking regular.
+      at: (i * 0.618) % 1,
+      off: ((i * 0.377) % 1) * 2 - 1,
+      size: 0.6 + ((i * 0.713) % 1) ** 3 * 2.2,
+      pace: 0.004 + ((i * 0.271) % 1) * 0.008,
+    }))
+    let width, height, colour
+    // 1 is full detail. A device that cannot keep up gets fewer lines and pixels.
+    let detail = 1
+    const size = () => {
+      const scale = Math.min(devicePixelRatio || 1, 1 + detail)
+      width = canvas.clientWidth
+      height = canvas.clientHeight
+      canvas.width = width * scale
+      canvas.height = height * scale
+      pen.setTransform(scale, 0, 0, scale, 0, 0)
+      colour = pen.createLinearGradient(0, 0, width, 0)
+      look.stops.forEach((stop, i) => colour.addColorStop(i / (look.stops.length - 1), stop))
+    }
+    const edges = (ribbon, u, t) => {
+      const narrow = width < 720
+      const side = (2 * u - 1) ** 2
+      const turn = Math.PI * 2 * ribbon.turns * u + ribbon.phase
+      const middle =
+        look.rest(narrow) -
+        look.climb(narrow) * side * (0.9 + 0.1 * Math.sin(t * 0.3 + u * 2)) +
+        ribbon.lift +
+        0.025 * Math.sin(turn * 0.8 + t * ribbon.speed)
+      const wide = look.height(narrow) * ribbon.size * (0.55 + 0.75 * side)
+      return [
+        (middle + wide * Math.sin(turn + t * ribbon.speed)) * height,
+        (middle + wide * Math.sin(turn * 1.3 + 2.2 - t * ribbon.speed * 0.8)) * height,
+      ]
+    }
+    const draw = (t) => {
+      pen.clearRect(0, 0, width, height)
+      pen.strokeStyle = colour
+      pen.fillStyle = colour
+      pen.lineWidth = 1
+      const count = Math.ceil(width / 22)
+      for (const ribbon of ribbons) {
+        const points = Array.from({ length: count + 1 }, (_, i) => edges(ribbon, i / count, t))
+        pen.globalAlpha = 0.07
+        pen.beginPath()
+        points.forEach(([top], i) => pen.lineTo((i / count) * width, top))
+        for (let i = count; i >= 0; i--) pen.lineTo((i / count) * width, points[i][1])
+        pen.fill()
+        const lines = Math.round(look.lines * detail)
+        for (let n = 0; n <= lines; n++) {
+          const part = n / lines
+          // The lines crowd towards the edges, which makes the ribbon look round.
+          const share = 0.5 - 0.5 * Math.cos(Math.PI * part)
+          pen.globalAlpha = look.strength * (0.45 + 0.9 * Math.abs(part - 0.5))
+          pen.beginPath()
+          let before
+          for (let i = 0; i <= count; i++) {
+            const x = (i / count) * width
+            const y = points[i][0] + (points[i][1] - points[i][0]) * share
+            if (before)
+              pen.quadraticCurveTo(before[0], before[1], (before[0] + x) / 2, (before[1] + y) / 2)
+            else pen.moveTo(x, y)
+            before = [x, y]
+          }
+          pen.lineTo(...before)
+          pen.stroke()
+        }
+      }
+      for (const dot of dots) {
+        const u = (dot.at + t * dot.pace) % 1
+        const [top, bottom] = edges(ribbons[0], u, t)
+        const y = (top + bottom) / 2 + dot.off * height * 0.17 + Math.sin(t * 0.6 + dot.at * 40) * 5
+        pen.globalAlpha = 0.65 * Math.min(1, u * 12, (1 - u) * 12)
+        pen.beginPath()
+        pen.arc(u * width, y, dot.size, 0, 7)
+        pen.fill()
       }
     }
-  }
-  const move = (row, animate) => {
-    row.el.style.transition = animate ? '' : 'none'
-    row.el.style.transform = `translateX(${-row.step * row.gap}px)`
-  }
-  write()
-  narrow.addEventListener('change', write)
-  const advance = (row) => {
-    if (row.step === row.words.length) {
-      row.step = 0
-      move(row, false)
-      row.el.getBoundingClientRect()
+    const ease = () => {
+      if (detail <= 0.4) return
+      detail -= 0.3
+      size()
     }
-    row.step++
-    move(row, true)
+    size()
+    return { el: canvas, draw, size, ease, visible: false }
   }
 
-  // ---- Motion runs only while the hero is on screen, and anyone can stop it.
+  // ---- Strands: one thread from each foundation, woven into the product on the right.
+  const makeStrands = (svg) => {
+    const ends = $$('.ends button')
+    const ns = 'http://www.w3.org/2000/svg'
+    const make = (name, attributes, parent) => {
+      const el = document.createElementNS(ns, name)
+      for (const [key, value] of Object.entries(attributes)) el.setAttribute(key, value)
+      parent.append(el)
+      return el
+    }
+    const fade = make(
+      'linearGradient',
+      { id: 'strand', gradientUnits: 'userSpaceOnUse' },
+      make('defs', {}, svg),
+    )
+    for (const [offset, stop] of [
+      [0, '#c026d3'],
+      [0.45, '#7c3aed'],
+      [1, '#3b82f6'],
+    ])
+      make('stop', { offset, 'stop-color': stop }, fade)
+    const paths = ends.map(() => make('path', {}, svg))
+    let width, height, starts
+    const size = () => {
+      const box = svg.getBoundingClientRect()
+      width = box.width
+      height = box.height
+      svg.setAttribute('viewBox', `0 0 ${width || 1} ${height || 1}`)
+      fade.setAttribute('x2', width)
+      starts = ends.map((end) => {
+        const { top, height: tall } = end.getBoundingClientRect()
+        return top + tall / 2 - box.top
+      })
+    }
+    const draw = (t) => {
+      if (!width) return
+      paths.forEach((path, i) => {
+        path.classList.toggle('on', ends[i].getAttribute('aria-selected') === 'true')
+        let line = ''
+        for (let n = 0; n <= 36; n++) {
+          const u = n / 36
+          const ease = u * u * (3 - 2 * u)
+          const goal = height / 2 + (i - 3.5) * 9
+          const weave =
+            Math.sin(u * Math.PI * 3.2 - t * 0.7 + i * 0.9) * 30 * Math.sin(Math.PI * u) ** 1.2
+          line += `${n ? 'L' : 'M'}${(u * width).toFixed(1)} ${(starts[i] + (goal - starts[i]) * ease + weave).toFixed(1)}`
+        }
+        path.setAttribute('d', line)
+      })
+    }
+    size()
+    return { el: svg, draw, size, visible: false }
+  }
+
+  // ---- Motion runs only for what is on screen, and anyone can stop it.
+  const scenes = [...$$('.waves').map(makeWaves), makeStrands($('.flow'))]
   const pause = $('.pause')
+  const school = $('.school')
   let stopped = reduced.matches || store('localStorage')?.getItem('motion') === 'off'
-  let visible = true
-  let timers = []
+  // Still pictures are drawn at this moment too, when the ribbons are nicely open.
+  let clock = 6
+  let last = 0
+  let frame = 0
+  let slow = 0
+  const tick = (now) => {
+    const passed = now - last
+    clock += Math.min(0.05, passed / 1000)
+    last = now
+    // Half a second below 40 frames a second is a device that needs less to draw.
+    slow = passed > 25 && passed < 500 ? slow + passed : Math.max(0, slow - passed)
+    if (slow > 500) {
+      slow = 0
+      for (const scene of scenes) scene.ease?.()
+    }
+    const seen = scenes.filter((scene) => scene.visible)
+    for (const scene of seen) scene.draw(clock)
+    frame = seen.length ? requestAnimationFrame(tick) : 0
+  }
   const run = () => {
-    const on = !stopped && visible && !document.hidden
-    timers.forEach(clearInterval)
-    timers = on ? rows.map((row, i) => setInterval(() => advance(row), 5400 + i * 700)) : []
-    if (on) art.unpauseAnimations()
-    else art.pauseAnimations()
+    cancelAnimationFrame(frame)
+    frame = 0
+    document.documentElement.classList.toggle('still', stopped)
+    if (stopped) {
+      school.pauseAnimations()
+      for (const scene of scenes) scene.draw(clock)
+    } else {
+      school.unpauseAnimations()
+      last = performance.now()
+      frame = requestAnimationFrame(tick)
+    }
     for (const img of $$('[data-logo]')) {
       const src = stopped ? 'assets/logo-still.svg' : 'assets/logo.svg'
       if (img.getAttribute('src') !== src) img.src = src
     }
     pause.textContent = stopped ? 'Play motion' : 'Pause motion'
   }
-  pause.removeAttribute('aria-pressed')
   pause.addEventListener('click', () => {
     stopped = !stopped
     store('localStorage')?.setItem('motion', stopped ? 'off' : 'on')
@@ -133,18 +234,20 @@
     stopped = reduced.matches
     run()
   })
-  document.addEventListener('visibilitychange', run)
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting
+  const seen = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries)
+      scenes.find((scene) => scene.el === target).visible = isIntersecting
     run()
-  }).observe(art)
+  })
+  for (const scene of scenes) seen.observe(scene.el)
+  const resized = new ResizeObserver(() => {
+    for (const scene of scenes) {
+      scene.size()
+      scene.draw(clock)
+    }
+  })
+  for (const scene of scenes) resized.observe(scene.el)
   run()
-
-  // The masks are only for drawing the logo. Without them the colours are cheaper to animate.
-  const clear = () => $$('[mask]', art).forEach((el) => el.removeAttribute('mask'))
-  const last = $('.d3')
-  if (reduced.matches) clear()
-  else last.addEventListener('animationend', clear, { once: true })
 
   // ---- Menu on narrow screens
   const top = $('.top')
@@ -230,7 +333,7 @@
   addEventListener('scroll', queue, { passive: true })
   addEventListener('resize', queue)
 
-  // ---- Tabs: the people at school, and the eight foundations on the loom
+  // ---- Tabs: the people at school, and the eight foundations
   for (const list of $$('[role=tablist]')) {
     const tabs = $$('[role=tab]', list)
     const pick = (tab, focus) => {
@@ -243,6 +346,7 @@
         panel.hidden = !on
       }
       if (focus) tab.focus()
+      if (stopped) scenes.at(-1).draw(clock)
     }
     list.addEventListener('click', (e) => {
       const tab = e.target.closest('[role=tab]')
@@ -250,7 +354,14 @@
     })
     list.addEventListener('keydown', (e) => {
       const at = tabs.indexOf(document.activeElement)
-      const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key]
+      const to = {
+        ArrowRight: at + 1,
+        ArrowDown: at + 1,
+        ArrowLeft: at - 1,
+        ArrowUp: at - 1,
+        Home: 0,
+        End: tabs.length - 1,
+      }[e.key]
       if (to === undefined) return
       e.preventDefault()
       pick(tabs[(to + tabs.length) % tabs.length], true)
@@ -270,10 +381,15 @@
     },
     { threshold: 0.35 },
   )
-  once.observe($('.loom'))
+  once.observe($('.product'))
   once.observe($('.process ol'))
 
   // ---- Enquiry form
+  for (const link of $$('[data-topic]'))
+    link.addEventListener(
+      'click',
+      () => (document.getElementById(link.dataset.topic).checked = true),
+    )
   const form = $('#enquiry')
   const status = $('.status', form)
   const draft = store('sessionStorage')
