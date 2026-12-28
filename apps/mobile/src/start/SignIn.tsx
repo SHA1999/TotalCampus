@@ -5,7 +5,10 @@ import type { AppSettings, SchoolEntry, SignInResult } from '@campus/contracts'
 import { Button, Field, Note, Small, TextButton, Txt } from '../screens/basics'
 import { Card, Initial, Problem, styles } from '../screens/ui'
 import { installed } from '../theme'
+import { WebPage } from '../web/WebPage'
+import { returned, type ShowSignIn } from './device'
 import { OtherSchools } from './SchoolsCard'
+import { signInHere } from './server'
 import { Welcome } from './Welcome'
 
 export function SignIn({
@@ -24,7 +27,7 @@ export function SignIn({
   notice: string
   setNotice: (text: string) => void
   // Opens the school's sign-in page.
-  begin: () => Promise<void>
+  begin: (show?: ShowSignIn) => Promise<void>
   enter: (token: string) => Promise<void>
   change: () => Promise<void>
   others: SchoolEntry[]
@@ -33,6 +36,7 @@ export function SignIn({
   const [busy, setBusy] = useState(false)
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
+  const [page, setPage] = useState<{ url: string; done: (address?: string) => void }>()
   const second = useRef<TextInputInstance>(null)
   async function attempt(work: () => Promise<void>) {
     if (busy) return
@@ -46,6 +50,16 @@ export function SignIn({
       setBusy(false)
     }
   }
+  const show: ShowSignIn = (url) =>
+    new Promise((resolve) =>
+      setPage({
+        url,
+        done: (address) => {
+          setPage(undefined)
+          resolve(address)
+        },
+      }),
+    )
   // The built-in sign-in of a demo on this computer.
   function submit() {
     if (!login.trim() || !password) return setNotice('Enter your username and password.')
@@ -109,10 +123,15 @@ export function SignIn({
         ) : (
           <>
             <Txt size={15.5}>
-              Your school’s sign-in page opens in the browser. It brings you back here.
+              {signInHere
+                ? 'Your school’s sign-in page opens next. It brings you back here.'
+                : 'Your school’s sign-in page opens in the browser. It brings you back here.'}
             </Txt>
             <Problem>{notice}</Problem>
-            <Button disabled={busy} onPress={() => void attempt(begin)}>
+            <Button
+              disabled={busy}
+              onPress={() => void attempt(() => begin(signInHere ? show : undefined))}
+            >
               Sign in
             </Button>
           </>
@@ -124,6 +143,18 @@ export function SignIn({
           ? 'Forgot your password or have no sign-in? Ask the school office.'
           : 'Students and parents can sign in with a mobile number, email or Student ID. No sign-in yet? Ask the school office.'}
       </Note>
+      {page && (
+        <WebPage
+          title="Sign in"
+          source={{ uri: page.url }}
+          leave={(url) => {
+            if (!returned(url)) return false
+            page.done(url)
+            return true
+          }}
+          close={() => page.done()}
+        />
+      )}
     </Welcome>
   )
 }

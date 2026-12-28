@@ -23,11 +23,16 @@ export const reasons: Record<string, string> = {
   roles: 'The school is still updating your access. Ask the school office, then try again.',
 }
 
+// Shows the sign-in page over the app and gives the address it ended at. Only for Expo Go on Android.
+export type ShowSignIn = (url: string) => Promise<string | undefined>
+export const returned = (url: string) => url.startsWith(appReturn + '?')
+
 // Opens the school's sign-in page in the phone's own browser, so the app never sees the password.
 // Gives the address it came back with on an iPhone. Android opens the app with it. See `onReturn`.
 export async function beginSignIn(
   school: SchoolEntry,
   save: (kept: Partial<Kept>) => Promise<void>,
+  show?: ShowSignIn,
 ) {
   const waiting = { state: random(), verifier: random() }
   const digest = await digestStringAsync(CryptoDigestAlgorithm.SHA256, waiting.verifier, {
@@ -41,6 +46,7 @@ export async function beginSignIn(
     challenge: forAddress(digest),
   })
   const url = apiUrl('auth/app/login?' + query)
+  if (show) return show(url)
   if (Platform.OS !== 'ios') return void (await openBrowserAsync(url))
   const result = await openAuthSessionAsync(url, appReturn)
   return result.type === 'success' ? result.url : undefined
@@ -48,7 +54,7 @@ export async function beginSignIn(
 
 // Turns the address that the browser came back with into a token. Ignores one we did not start.
 export async function finishSignIn(address: string, waiting: Kept['waiting']) {
-  if (!waiting || !address.startsWith(appReturn + '?')) return
+  if (!waiting || !returned(address)) return
   const query = new URLSearchParams(address.slice(appReturn.length + 1))
   if (query.get('state') !== waiting.state) return
   const code = query.get('code')

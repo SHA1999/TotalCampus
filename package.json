@@ -33,6 +33,7 @@
     "test:ui": "node tests/browser.mjs",
     "test:use-cases": "node --test --test-concurrency=1 tests/e2e/use-cases.e2e.mjs",
     "test:android": "node tests/android/app.mjs",
+    "test:expo-go": "node tests/android/expo-go.mjs",
     "test:load": "node tests/load/run.mjs",
     "test:storage": "node --test tests/storage/*.e2e.mjs",
     "test:keycloak": "node --test tests/keycloak/keycloak.e2e.mjs",

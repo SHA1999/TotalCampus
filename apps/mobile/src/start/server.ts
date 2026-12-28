@@ -1,4 +1,5 @@
-import Constants from 'expo-constants'
+import { Platform } from 'react-native'
+import Constants, { ExecutionEnvironment } from 'expo-constants'
 import { openBrowserAsync } from 'expo-web-browser'
 import { connect, request } from '@campus/api-client'
 import type { AppSettings, SchoolEntry } from '@campus/contracts'
@@ -8,6 +9,12 @@ const { version = '0.0.0', extra, hostUri } = Constants.expoConfig ?? {}
 export const defaultHome: string =
   __DEV__ && extra?.wifi && hostUri ? 'http://' + hostUri.split('/')[0] : extra?.server
 export const testBuild = installed && !!extra?.testBuild
+// Expo Go on Android does not own the address that signing in returns to, so there the app shows the
+// sign-in page itself. Only for testing: an installed app always uses the phone's browser.
+export const signInHere =
+  Platform.OS === 'android' && Constants.executionEnvironment === ExecutionEnvironment.StoreClient
+// Only a test build can be pointed at another server.
+export const homeOf = (kept?: string) => (testBuild && kept) || defaultHome
 
 let current = ''
 const outside = (url: string) => void openBrowserAsync(url)

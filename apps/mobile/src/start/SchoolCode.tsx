@@ -44,7 +44,6 @@ export function SchoolCode({
           onChangeText={setText}
           onSubmitEditing={submit}
           maxLength={10}
-          placeholder="MAPLE"
           autoCapitalize="characters"
           autoComplete="off"
           autoCorrect={false}

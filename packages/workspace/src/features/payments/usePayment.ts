@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { CheckoutOrder, FamilyBill, FamilyPayments } from '@campus/contracts'
-import { openOutside, request } from '@campus/api-client'
+import { request } from '@campus/api-client'
 import { useWorkspace } from '../../layouts/workspace'
 import { useQuery } from '../../lib/useQuery'
 import { openCheckout, type CheckoutProof } from './checkout'
@@ -13,6 +13,8 @@ export function usePayment(
   // Only a guardian pays. A student sign-in sees the same bills without the button.
   canPay: (bill: FamilyBill) => boolean,
   reload: () => Promise<void>,
+  // The phone app shows the provider's page in its own way.
+  show: typeof openCheckout = openCheckout,
 ) {
   const { token } = useWorkspace()
   const payments = useQuery<FamilyPayments>('portal/payments')
@@ -49,11 +51,8 @@ export function usePayment(
         bills: chosen.map((bill) => bill.id),
       })
       if (order.gateway === 'Sandbox') setCheckout({ order, error: '', busy: false })
-      else if (openOutside())
-        // The provider's page needs a browser. The website shows the same bills.
-        throw Error('Pay this on the website for now. Open it from your profile.')
       else
-        await openCheckout(
+        await show(
           order,
           { school: order.school, description: chosen.map((bill) => bill.label).join(', ') },
           // The money is on its way, so the bills cannot be paid again while the school's server checks it.

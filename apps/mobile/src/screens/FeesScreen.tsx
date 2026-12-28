@@ -6,7 +6,11 @@ import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { count } from '@campus/workspace/lib/lectures'
 import { listed } from '@campus/workspace/lib/child'
 import { usePayment } from '@campus/workspace/features/payments/usePayment'
-import { color } from '../theme'
+import type { openCheckout } from '@campus/workspace/features/payments/checkout'
+import { serverNow } from '../start/server'
+import { checkoutNews, checkoutPage } from '../web/checkout'
+import { WebPage } from '../web/WebPage'
+import { color, installed } from '../theme'
 import { Button, Heading, Note, Press, Small, Txt } from './basics'
 import { daysBetween, firstName, joined, shortDay, usePhone } from './phone'
 import { Sheet } from './Sheet'
@@ -25,6 +29,9 @@ import {
   Screen,
   styles as shared,
 } from './ui'
+
+type Opening = Parameters<typeof openCheckout>
+type Provider = { page: string; paid: Opening[2]; problem: Opening[3] }
 
 const paidBy = (bill: FamilyBill) => {
   const last = bill.payments[bill.payments.length - 1]
@@ -46,7 +53,22 @@ export function FeesScreen() {
   const bills = children.flatMap((x) => x.bills)
   const payer = children.filter((x) => x.relationship && x.active)
   // The receipt arrives as an alert and Home shows what is left, so everything that is open loads again.
-  const pay = usePayment(bills, (bill) => payer.some((x) => x.bills.includes(bill)), store.refresh)
+  const [provider, setProvider] = useState<Provider>()
+  const pay = usePayment(
+    bills,
+    (bill) => payer.some((x) => x.bills.includes(bill)),
+    store.refresh,
+    installed
+      ? async (order, about, paid, problem) =>
+          setProvider({ page: checkoutPage(order, about), paid, problem })
+      : undefined,
+  )
+  function leaveProvider() {
+    setProvider(undefined)
+    // A bank's page may not say that it finished. The provider tells the school's server itself, a moment later.
+    void store.refresh()
+    setTimeout(() => void store.refresh(), 5000)
+  }
   const { open, chosen, total, due, checkout, paid } = pay
   const canPay = payer.length > 0 && pay.online
   const settled = children.flatMap((x) =>
@@ -151,6 +173,23 @@ export function FeesScreen() {
             ))}
           </List>
         </Card>
+      )}
+      {provider && (
+        <WebPage
+          title="Pay fees"
+          // The provider knows the school by the address of its website.
+          source={{ html: provider.page, baseUrl: serverNow() }}
+          told={(text) => {
+            const news = checkoutNews(text)
+            if (!news) return
+            if (news.type === 'closed') return leaveProvider()
+            setProvider(undefined)
+            if (news.type === 'paid')
+              provider.paid({ payment: news.payment, signature: news.signature })
+            else provider.problem('Could not open the payment page. Try again.')
+          }}
+          close={leaveProvider}
+        />
       )}
       {(checkout || paid !== undefined) && (
         <Sheet

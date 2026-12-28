@@ -9,12 +9,21 @@ import { WorkApp } from '../work/WorkApp'
 import { Alone, Card, Pending, styles } from '../screens/ui'
 import { allowAlerts, onTap } from '../alerts/push'
 import { installed } from '../theme'
-import { beginSignIn, finishSignIn, onReturn } from './device'
+import { beginSignIn, finishSignIn, onReturn, type ShowSignIn } from './device'
 import { forgetToken, keep, readKept, schoolAt, type Kept, type KeptSchool } from './kept'
 import { OpeningProvider, useOpening } from './Opening'
 import { SchoolCode } from './SchoolCode'
 import { SchoolsContext, type Schools } from './schools'
-import { defaultHome, readSettings, serverNow, serverOf, tooOld, use, website } from './server'
+import {
+  defaultHome,
+  homeOf,
+  readSettings,
+  serverNow,
+  serverOf,
+  tooOld,
+  use,
+  website,
+} from './server'
 import { SignIn } from './SignIn'
 
 const forFamily = ({ permissions: p }: Workspace) => p.family
@@ -130,7 +139,7 @@ function Gate() {
       const entry = kept.current.schools.find((x) => x.code === code)
       if (!entry) return
       visit.current++
-      use(serverOf(entry, kept.current.home ?? defaultHome), entry.token)
+      use(serverOf(entry, homeOf(kept.current.home)), entry.token)
       if (!installed) window.history.replaceState(null, '', window.location.pathname)
       inside.current = false
       setAdding(false)
@@ -150,7 +159,7 @@ function Gate() {
       setReading(false)
       const chosen = schoolAt(found)
       if (chosen?.token ?? found.token) show(chosen?.name, true)
-      const base = found.home ?? defaultHome
+      const base = homeOf(found.home)
       setHome(base)
       if (!installed) return connect()
       if (!chosen) return setReady(true)
@@ -242,8 +251,8 @@ function Gate() {
     const { schools } = kept.current
     await save({ schools: schools.filter((x) => x.code !== code) })
   }
-  async function begin() {
-    const address = await beginSignIn(school!, save)
+  async function begin(show?: ShowSignIn) {
+    const address = await beginSignIn(school!, save, show)
     if (address) await arrive(address)
   }
   async function change() {
@@ -255,7 +264,7 @@ function Gate() {
   // Finding a school asks the directory, which can be another server than the one that was open.
   const stopAdding = useCallback(() => {
     const back = schoolAt(kept.current)
-    if (back) use(serverOf(back, kept.current.home ?? defaultHome), back.token)
+    if (back) use(serverOf(back, homeOf(kept.current.home)), back.token)
     setAdding(false)
   }, [])
   useEffect(() => {

@@ -21,7 +21,7 @@ export type Kept = {
   token?: string
   // A sign-in that is waiting for the phone's browser to come back.
   waiting?: { state: string; verifier: string }
-  // The directory's server, when a test build was pointed at another one.
+  // The directory's server, when a test build was pointed at another one. Other builds never use it.
   home?: string
 }
 const key = 'campus'

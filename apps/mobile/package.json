@@ -7,6 +7,7 @@
     "build": "node map.mjs && tsc --noEmit && expo export --platform web --output-dir dist",
     "start": "node map.mjs && expo start",
     "start:wifi": "node wifi.mjs",
+    "start:live": "node live.mjs",
     "android": "expo prebuild --platform android --clean"
   },
   "dependencies": {

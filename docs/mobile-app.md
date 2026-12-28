@@ -99,7 +99,20 @@ pnpm start:wifi
 
 Scan the code with the iPhone's camera, or inside Expo Go on Android. The map comes from Expo itself, so a change to it also shows at once. Expo passes the app's calls on to the demo, so anyone on that Wi-Fi can reach the demo's API while it runs. Use it on a network you trust and stop it when you finish. Pages of the full website do not open this way.
 
-The sign-in through Keycloak needs an installed app, because Expo Go does not own the address that the browser returns to.
+### Use the deployed server in Expo Go
+
+This needs no demo on the computer. Put the server's https address, without a path, in `.local/live-server.txt` once, or in `TC_APP_SERVER`. Join the same Wi-Fi with the phone, then:
+
+```
+cd apps/mobile
+pnpm start:live
+```
+
+Scan the code as above. Expo sends the screens from this computer, and the phone calls the deployed server itself over https. The app looks like a store build: no server field and no demo sign-in. What you change is saved in the school's real records.
+
+- **iPhone.** Signing in opens the phone's own sign-in window, as in the installed app.
+- **Android.** Expo Go does not own the address that the browser returns to, so the app shows the sign-in page over itself. Only Expo Go does this. An installed app always uses the phone's browser and never sees the password.
+- Alerts while the app is closed, and a bus trip with the screen off, need an installed app.
 
 ### Build it yourself
 
@@ -111,7 +124,7 @@ pnpm --filter @campus/mobile run android
 cd apps/mobile/android && ./gradlew assembleRelease
 ```
 
-With a phone or emulator connected, `pnpm test:android` installs the file and uses it like a family does.
+With a phone or emulator connected, `pnpm test:android` installs the file and uses it like a family does. `pnpm test:expo-go` needs Docker too. It opens the app in Expo Go, signs a parent of two children in through Keycloak and pays for both.
 
 | Setting at build time   | Meaning                                                                                   |
 | ----------------------- | ----------------------------------------------------------------------------------------- |
@@ -146,7 +159,7 @@ To turn them on for real phones:
 
 ## Behaviour
 
-An alert opens the screen it is about, such as Fees or Attendance. An alert about a notice shows that notice in full. Back goes one screen back and ends at Home. A menu item replaces what was open above Home. On the website each screen has an address, such as `/m?view=fees`. Pulling a page down loads it again in the app. Screens keep what they loaded in memory for one sign-in and refresh it in the background. School records are not stored on the device, and there is no offline mode. The phone keeps the school and the sign-in. Pictures, videos and sound play in the page. Other files, the printed report card and the full website open in the phone's browser. A school with the live Razorpay gateway cannot take payments inside the app yet, and the app says to pay on the website.
+An alert opens the screen it is about, such as Fees or Attendance. An alert about a notice shows that notice in full. Back goes one screen back and ends at Home. A menu item replaces what was open above Home. On the website each screen has an address, such as `/m?view=fees`. Pulling a page down loads it again in the app. Screens keep what they loaded in memory for one sign-in and refresh it in the background. School records are not stored on the device, and there is no offline mode. The phone keeps the school and the sign-in. Pictures, videos and sound play in the page. Other files, the printed report card and the full website open in the phone's browser. Fees are paid in the window of Razorpay or Cashfree, which opens over the app. A UPI choice opens the UPI app on the phone. If a bank's page ends without an answer, the family closes the window, and the bill changes once the provider has told the school's server, so the [webhook](online-fees.md#setting-up-a-provider) must be set up.
 
 ### Look and motion
 
@@ -168,6 +181,7 @@ An alert opens the screen it is about, such as Fees or Attendance. An alert abou
 | `src/screens`                    | The screens. `basics.tsx` has text, buttons and fields, `ui.tsx` cards and lists, `Sheet.tsx` the sheet, `route.ts` the way between screens and `store.ts` the loaded data |
 | `src/screens/bus`                | The map, the live bus and its words. The map itself is one page, `public/map`, which the app shows in a web view and the website in a frame                                |
 | `src/alerts`                     | Alerts on the phone: permission, the phone's address and what a tap opens. The website has a version that does nothing                                                     |
+| `src/web`                        | Web pages over the app: the payment window, and signing in with Expo Go on Android                                                                                         |
 | `src/work`                       | The driver's trip, sharing the location, and the list of buses for staff                                                                                                   |
 | `src/theme.ts`                   | Colours, fonts and shadows                                                                                                                                                 |
 | `app.config.ts`                  | Name, icon, permissions and build settings                                                                                                                                 |
@@ -175,7 +189,8 @@ An alert opens the screen it is about, such as Fees or Attendance. An alert abou
 
 ## Not done yet
 
-- UPI apps inside the payment page and a message while the phone is offline.
+- A real payment on a phone. The payment window is tested with a stand-in for the providers, and no UPI app has been opened from it yet.
+- A message while the phone is offline.
 - The iPhone app and both store listings. A store build also needs a permanent web address and a signing key.
 - Alerts on a real phone. The server's part is tested against stand-ins for Google and Apple, and the Android project is made with the alerts in it, but no alert has reached a phone yet.
 - The moving bus on the lock screen.

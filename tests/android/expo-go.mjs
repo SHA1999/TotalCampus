@@ -1,0 +1,170 @@
+// Opens the app in Expo Go on a connected Android emulator, against a server that signs in with Keycloak
+// as the deployed one does. A mother of two children signs in, sees both and pays for both.
+// Needs Docker, adb and free ports 3000, 8081 and those of tests/keycloak. Build the API first.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { createWriteStream, mkdirSync } from 'node:fs'
+import { createServer, request } from 'node:http'
+import { setTimeout as delay } from 'node:timers/promises'
+import { addFamily, signInAdmin } from '../keycloak/api-checks.mjs'
+import { shell, startStack } from '../keycloak/stack.mjs'
+import {
+  adb,
+  back,
+  find,
+  fits,
+  gone,
+  quiet,
+  read,
+  see,
+  shot,
+  tap,
+  tapMenu,
+  type,
+} from './phone.mjs'
+
+const shots = '.local/expo-go'
+mkdirSync(shots, { recursive: true })
+const picture = (name) => shot(`${shots}/${name}.png`)
+const step = (name) => console.log('✔', name)
+const saved = async (answer) => {
+  const { status, data } = await answer
+  assert.ok([200, 201].includes(status), JSON.stringify(data))
+  return data
+}
+
+const stack = await startStack()
+// Stands in for a school that uses Razorpay, to see its window open. No payment is made in it.
+let razorpay = false
+// The API under the address of the website, as the shell serves it.
+const front = createServer((req, res) => {
+  if (!req.url.startsWith('/api/')) return res.writeHead(404).end()
+  const headers = { ...req.headers, 'x-forwarded-host': new URL(shell).host }
+  const target = new URL(stack.api + req.url.slice(4))
+  const call = request(target, { method: req.method, headers }, (answer) => {
+    if (!razorpay || req.method !== 'POST' || req.url !== '/api/portal/payments') {
+      res.writeHead(answer.statusCode, answer.headers)
+      return answer.pipe(res)
+    }
+    const parts = []
+    answer.on('data', (part) => parts.push(part))
+    answer.on('end', () => {
+      const order = JSON.parse(Buffer.concat(parts).toString())
+      res.writeHead(answer.statusCode, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ ...order, gateway: 'Razorpay', keyId: 'rzp_test_example' }))
+    })
+  })
+  call.on('error', () => res.destroy())
+  req.pipe(call)
+})
+let expo
+try {
+  const admin = await signInAdmin(stack)
+  const kin = { guardian: 'Farah Example', phone: '9744411101', email: 'farah@example.test' }
+  const mother = await addFamily(admin, { ...kin, student: 'Anaya Example', login: 'mgs-2027-1' })
+  const brother = await addFamily(admin, { ...kin, student: 'Kabir Example', login: 'mgs-2027-2' })
+  assert.equal(brother.login, mother.login, 'One mother has one sign-in for both children')
+  const { people } = await saved(
+    fetch(stack.api + '/public/family/maple/details', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: new URL(brother.link).searchParams.get('t'), digits: '1101' }),
+    }).then(async (r) => ({ status: r.status, data: await r.json() })),
+  )
+  const parent = people.find((x) => x.login.startsWith(mother.login))
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
+  const year = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 4 ? 1 : 0)
+  const id = randomUUID()
+  const items = [{ name: 'Tuition', account: '4000', amount: 70_000 }]
+  await saved(admin.call('erp/fee-plans', { id, year, grade: 5, name: 'Tuition', items }))
+  const issue = { requestId: randomUUID(), label: 'Term 3', posted: today, due: today }
+  await saved(admin.call(`erp/fee-plans/${id}/issue`, issue))
+  const { version } = await saved(admin.call('payments/settings'))
+  await saved(admin.call('payments/settings', { provider: 'Sandbox', version }))
+
+  await new Promise((done) => front.listen(new URL(shell).port, '127.0.0.1', done))
+  for (const url of [shell, stack.settings.issuer]) {
+    const { port } = new URL(url)
+    adb('reverse', 'tcp:' + port, 'tcp:' + port)
+  }
+  // Expo puts the right Expo Go on the phone and opens the app in it.
+  const log = createWriteStream(shots + '/expo.log')
+  expo = spawn('pnpm', ['exec', 'expo', 'start', '--go', '--android', '--localhost'], {
+    cwd: 'apps/mobile',
+    env: { ...process.env, CI: '1' },
+    detached: true,
+  })
+  expo.stdout.pipe(log)
+  expo.stderr.pipe(log)
+  // Expo Go explains its own menu once.
+  for (let turn = 0; ; turn++) {
+    const screen = read()
+    if (screen.some((x) => fits(x, 'Find your school'))) break
+    const hint = screen.find((x) => fits(x, /^(Continue|Got it|Close)$/))
+    if (hint) adb('shell', 'input', 'tap', hint.x, hint.y)
+    if (turn === 150) await see('Find your school')
+    await delay(2000)
+  }
+  await picture('01-school-code')
+  await type('School code', 'maple')
+  await tap('Continue')
+  await see('Maple Grove School')
+  await tap('Sign in')
+  // Keycloak's page, shown over the app.
+  await see(/^Password/, { seconds: 90 })
+  await picture('02-sign-in-page')
+  await type(/^Username/, mother.login)
+  await type(/^Password/, parent.password)
+  await picture('03-typed')
+  adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
+  await see('Hello Farah', { seconds: 90 })
+  await gone(/^Opening/)
+  step('Signs in through Keycloak inside Expo Go')
+
+  await see(/^Anaya/)
+  await see(/^Kabir/)
+  await picture('04-both-children')
+  await tapMenu('Fees')
+  await see(/2 bills to pay/)
+  await picture('05-fees')
+  step('One parent sees both children')
+
+  razorpay = true
+  await tap(/^Pay ₹/)
+  await see('Pay fees')
+  await delay(8000)
+  await picture('06-razorpay')
+  back()
+  await gone('Pay fees')
+  await see(/2 bills to pay/)
+  razorpay = false
+  step('Opens the window of the payment provider and comes back')
+
+  // Another set of bills would be a new payment, and so is this one after the page has loaded again.
+  await tap(/^Pay ₹/)
+  await tap('Pay (test)')
+  await see(/₹.*1,400.* paid$/)
+  await picture('07-paid')
+  await tap('Done')
+  await see(/nothing to pay/)
+  step('Pays the fees of both children at once')
+
+  await tap(/^Profile/)
+  await see('Menu')
+  await find('Sign out')
+  await tap('Sign out')
+  await see('Find your school').catch(() => see('Sign in'))
+  step('Signs out')
+  console.log('Expo Go passed')
+} catch (err) {
+  await shot(shots + '/failure.png').catch(() => undefined)
+  console.error(quiet('logcat', '-d', '-t', '200', '*:W'))
+  throw err
+} finally {
+  if (expo) process.kill(-expo.pid)
+  front.close()
+  front.closeAllConnections()
+  await stack.stop()
+}
+process.exit()
