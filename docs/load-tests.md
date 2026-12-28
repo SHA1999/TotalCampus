@@ -101,6 +101,34 @@ One Gmail account may send [60 emails a minute](https://developers.google.com/wo
 
 When a function in PL/pgSQL serves every school, put `campus.school_ctx()` in a variable first. A plan is kept for the whole connection, and with the function in the query it fits only the first school that asked.
 
+## On a real server, 27 December 2026
+
+Two temporary Google servers, each an e2-standard-2 with 2 processors and 8 GB of memory. One ran the database, the API and the worker. The other sent the visits. The API ran as one process with 10 database connections.
+
+| Test                                    | First code         | After 097                    | After 098             |
+| --------------------------------------- | ------------------ | ---------------------------- | --------------------- |
+| Processor while nobody uses it          | 34%                | 13%                          | not measured          |
+| Busiest minute                          | 3 schools too many | about half a school, too low | 1 school, 3 of 3 runs |
+| Results, 95% within                     | 7,969 ms           | 193 ms                       | 140 ms                |
+| Staff screens at the target, 95% within |                    | 11,116 ms                    | 3,645 ms              |
+| Quiz at the target, 95% within          |                    | 3,753 ms                     | 3,697 ms              |
+| Bus map, highest step within the limits | 100 a second       | 50 a second                  | 150 a second          |
+
+- At 1.5 schools 3 of 5 runs passed, and at 2 schools none. The processor was full, two thirds of it by the database.
+- The first runs started all staff visits in the same instant, so their number of schools is too low. The visits now start at different moments.
+- With 099, one full school used 35% of the processor and 95% of reads took under 44 ms. Two schools did not pass. The run stopped there, so 099 and 101 have no full measurement on a server.
+- **Four hours** at a third of a school: 293,970 requests, none failed. Memory stopped growing after the first half hour. Three visits did not start on time.
+- **Sign-in:** 10 a second with a password took 104 ms, and 20 a second filled the processor. Through Keycloak, 5 a second took 377 ms and 10 a second took 4.4 s.
+
+What the server runs found, and what changed:
+
+1. **Plans made again and again.** A function in plain SQL is planned at each call, and so is each query of the worker. 097 and 099 keep the plans or ask one cheap question first.
+2. **Rules that ran once for each row.** `marks_class()`, `teaches()` and `runs_section()` were asked for each row of a list. 098 and 101 read a list once instead, such as `campus.my_classes()`.
+3. **A child's attendance** lay on about 180 pages of the disk, close to a second when none was in memory. 101 puts the status into the key, so it takes 6 pages.
+4. **One screen's requests waited for each other** to renew the same session.
+
+On 2 of the processors of the shared computer, with all of these, 4 schools stay within the limits and 7 do not. Compare that only with other runs on the same computer.
+
 ## Web pages
 
 Next.js compresses each script and style again for every first visit. On a server with 2 processors, the parent's page took 13 seconds when 10 new visitors arrived each second. Return visits took 60 ms, because the browser keeps the files.
@@ -109,4 +137,4 @@ Next.js compresses each script and style again for every first visit. On a serve
 
 ## Not tested yet
 
-Keycloak sign-in, object storage in MinIO or on OCI, the web pages of the Next.js apps, real phones, real outside services, and a run of several hours. The first three need servers with Docker.
+Two or more schools on a server with 099 and 101, the web pages through Caddy on a server, real phones and real outside services.
