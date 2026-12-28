@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, Plus, ShieldCheck, Sparkles, X } from 'lucide-react'
-import { classOptions, type CourseCommand, type OpenCourse } from '@campus/contracts'
+import {
+  className,
+  classOptions,
+  courseReach,
+  type CourseCommand,
+  type OpenCourse,
+} from '@campus/contracts'
 import { Button, Checkbox, DatePicker, Select } from '@campus/ui'
 import { request, upload } from '@campus/api-client'
-import { day } from '@campus/workspace/lib/format'
+import { academicLabel, day } from '@campus/workspace/lib/format'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
 import { makeCover } from '../library/makeCover'
 import { QuizBuilder, useQuestions } from '../work/QuizBuilder'
+import { count } from '../shared/time'
 import { classRange, sectionLabel } from './labels'
 
 export const fields = (x: OpenCourse): CourseCommand => ({
@@ -243,6 +250,7 @@ export function PublishDialog({
   const [chosen, setChosen] = useState(() =>
     sections.map((x) => x.id).filter((x) => course.sectionIds?.includes(x)),
   )
+  const reach = courseReach(course, some ? chosen : null)
   const kinds = [
     {
       value: true,
@@ -337,6 +345,21 @@ export function PublishDialog({
             ))}
           </div>
         )}
+        <div className="course-reach" role="status">
+          {(!some || chosen.length > 0) && (
+            <p>
+              {reach.students
+                ? `${count(reach.students, 'student')} ${required ? 'will get' : 'can take'} this course.`
+                : 'No students are in these classes yet.'}
+            </p>
+          )}
+          {reach.leftOut.map((x) => (
+            <p className="course-left-out" key={`${x.year}/${x.grade}`}>
+              {count(x.students, 'student')} in {className(x.grade)} for {academicLabel(x.year)}{' '}
+              will not see it. Choose their section too, or everyone.
+            </p>
+          ))}
+        </div>
       </div>
       <label className="full check">
         <Checkbox checked={inOrder} onCheckedChange={(x) => setInOrder(x === true)} />

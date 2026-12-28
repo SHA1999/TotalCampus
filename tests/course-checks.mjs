@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import pg from 'pg'
+import { courseReach } from '../packages/contracts/dist/index.js'
 
 const film = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypmp42'), Buffer.alloc(500)])
 const page = Buffer.from('%PDF-1.4\n%%EOF\n')
@@ -305,6 +306,9 @@ export async function courseTests({
           ],
         )
         assert.ok(!course.sections.some((x) => x.id === past.id))
+        const inSection = course.sizes.find((x) => x.sectionId === s.section.id).students
+        assert.ok(inSection > 0)
+        assert.deepEqual(courseReach(course, [s.section.id]).students, inSection)
         const save = (sectionIds, version) =>
           call('learning/courses', s.teacher, { ...s.training, due: null, sectionIds, version })
         await ok(save([next.id], course.version))
@@ -333,6 +337,22 @@ export async function courseTests({
           )
           assert.equal(moved.rowCount, 1)
           assert.equal(await takes(), true)
+          // The form counts the moved student, and warns while only this year's section is chosen.
+          await owner.query("SELECT set_config('tc.user_id',$1,true)", [s.login])
+          const { rows: sizes } = await owner.query(
+            'SELECT year,grade,section AS "sectionId",students FROM campus.class_sizes()',
+          )
+          const now = { ...course, sizes }
+          assert.deepEqual(courseReach(now, [s.section.id]), {
+            students: inSection - 1,
+            leftOut: [{ year: year + 1, grade, students: 1 }],
+          })
+          assert.deepEqual(courseReach(now, [next.id]), { students: 1, leftOut: [] })
+          assert.deepEqual(courseReach(now, [s.section.id, next.id]), {
+            students: inSection,
+            leftOut: [],
+          })
+          assert.ok(courseReach(now, null).students >= inSection)
         } finally {
           await owner.query('ROLLBACK')
         }
@@ -354,6 +374,7 @@ export async function courseTests({
       for (const user of ['lmspupil', 'lmsparent']) {
         assert.equal(await count(user, 'learning_course_sections'), 0)
         assert.equal(await count(user, learners), 0)
+        assert.equal(await count(user, 'class_sizes()'), 0)
         await denied(user, 'SELECT * FROM campus.learning_lesson_states')
       }
       await denied(maple.login, 'SELECT * FROM campus.learning_lesson_states')

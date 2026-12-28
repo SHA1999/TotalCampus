@@ -252,7 +252,7 @@ export default function learningUseCases(useCase) {
   })
 
   useCase('LMS-11', 'Follow a child’s classwork as a parent', async ({ openTab }) => {
-    const { page, button, heading } = await lms(openTab, logins.parent)
+    const { page, button, heading, open, follow } = await lms(openTab, logins.parent)
     await page.getByText('Tanvi Rao · Class 7 LMS').waitFor()
     await page.getByRole('link', { name: /^Fractions worksheet/ }).click()
     await heading('Fractions worksheet')
@@ -263,6 +263,15 @@ export default function learningUseCases(useCase) {
     await heading('Shadows')
     assert.equal(await button('Mark as done').count(), 0)
     await page.getByText('Not finished').waitFor()
+
+    // A course says why its questions are closed to a parent.
+    await open('Courses')
+    await page.locator('.course-card').filter({ hasText: 'Stay safe online' }).click()
+    const note = page.getByRole('note').filter({ hasText: 'only Tanvi Rao can answer' })
+    await note.waitFor()
+    await follow('Look inside')
+    await heading('Is this message safe?')
+    await note.waitFor()
   })
 
   useCase('LMS-12', 'Switch between teaching and family views', async ({ openTab, call }) => {
@@ -753,6 +762,7 @@ export default function learningUseCases(useCase) {
       await press('Publish course')
       await alert('Choose at least one section')
       await dialog.getByRole('checkbox', { name: /7 LMS, \d{4}–\d{2}$/ }).click()
+      await dialog.getByText('3 students will get this course.').waitFor()
       await press('Publish course')
       await closed()
       await page.getByText('Course published').waitFor()

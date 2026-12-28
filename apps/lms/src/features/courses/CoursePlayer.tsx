@@ -14,7 +14,7 @@ import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import type { Link } from '../shared/Frame'
 import { count } from '../shared/time'
-import { duration, lessonIcons, lessonNames } from './labels'
+import { duration, lessonIcons, lessonNames, ParentNote } from './labels'
 import { LessonStage } from './player/LessonStage'
 
 export function CoursePlayer({
@@ -108,6 +108,7 @@ export function CoursePlayer({
           </small>
         </span>
       </header>
+      <ParentNote child={child} />
       <article className="panel" aria-labelledby="lesson-title">
         <div className="course-player-title">
           <small>

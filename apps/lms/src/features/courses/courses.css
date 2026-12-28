@@ -880,6 +880,28 @@
   border-radius: 11px;
   background: var(--muted);
 }
+.course-reach {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.course-reach p {
+  margin: 0;
+}
+.course-parent-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 11px;
+  font-size: 13px;
+  background: var(--muted);
+}
+.course-left-out {
+  padding: 10px 12px;
+  border-radius: 9px;
+  color: var(--warning);
+  background: var(--warning-bg);
+}
 .course-ways {
   display: flex;
 }

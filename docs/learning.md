@@ -65,7 +65,7 @@ The library holds what students can open at any time, outside a subject's lesson
 
 - The teacher chooses where an assignment is handed in. **At school** is the usual choice: the child takes it to school, and the teacher ticks who brought it. **Tick everyone** ticks the rest of the class. Marks and feedback are optional, and a tick with marks cannot be taken away. **In the app** asks for a written answer, a link or files. A quiz is always answered in the app. The choice cannot change after the first answer or tick.
 - Homework for school is on the to-do list until its day. After that a family reads "Not ticked yet" until the teacher ticks it. A tick is never late.
-- A parent can hand in an assignment, and open the link of an online class, for a child up to Class 5. The teacher sees that a parent did. **School profile** sets another class, or never. Quizzes, lessons, courses and the discussion stay with the student.
+- A parent can hand in an assignment, and open the link of an online class, for a child up to Class 5. The teacher sees that a parent did. **School profile** sets another class, or never. Quizzes, lessons, courses and the discussion stay with the student. A course page tells a parent that only the student can answer.
 - A student can change an assignment until the teacher marks it. Late work is accepted and flagged.
 - A quiz can be answered once, up to the end of its due date. It is marked at once. The correct answers and the reasons show after the due date, or at once if the teacher chose that, and only to students who answered.
 - A lesson with an open quiz is finished by handing in the quiz, so the pages do not offer Mark as done for it.
@@ -83,6 +83,7 @@ The library holds what students can open at any time, outside a subject's lesson
 - The place in a video or slides is reported by the student's browser, so it guides honest students and is not proof. The questions are checked on the server, which sends an answer only once the student has it right.
 - **Open lessons one after another** locks a lesson until the ones before it are finished. A locked lesson shows its title only.
 - A course limited to sections stays limited when those sections are deleted or the year ends. Choose the new sections under **Change who takes it**. The list has the sections of this school year and later ones, with the year beside each name, because students admitted for next year are already in next year's sections.
+- The publish form shows how many students the choice reaches now. It warns when a section is chosen for one year and a later year of the same class has students but no chosen section. The teacher can still save. Teachers get these numbers from `campus.class_sizes()` (migration 105), not the enrolments.
 - A course ends with a certificate after every lesson is finished and the final test is passed. Without a test, the lessons are enough. The test can be repeated.
 
 ## Who can do what

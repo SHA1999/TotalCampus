@@ -4,6 +4,7 @@ import {
   className,
   classRange as rangeOf,
   type CourseCard,
+  type FamilyChild,
   type LearnerCourseCard,
   type LessonKind,
   type OpenCourse,
@@ -49,6 +50,17 @@ export function KindTag({ required }: { required: boolean }) {
     <span className="course-tag" data-required={required || undefined}>
       <Icon size={13} aria-hidden /> {required ? 'Mandatory' : 'Optional'}
     </span>
+  )
+}
+
+// A parent sees the whole course, so it must be plain why nothing can be answered.
+export function ParentNote({ child }: { child: FamilyChild }) {
+  if (!child.relationship) return null
+  return (
+    <p className="course-parent-note" role="note">
+      You are signed in as a parent. You can look at this course, but only {child.name} can answer
+      the questions, from their own student sign-in.
+    </p>
   )
 }
 

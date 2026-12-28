@@ -499,7 +499,32 @@ export type OpenCourse = CourseCard & {
   sectionIds: string[] | null
   // Sections of this year and later ones, to choose who the course is for.
   sections: { id: string; year: number; grade: number; name: string }[]
+  // Students in the classes of this course now. Those without a section have a null one.
+  sizes: { year: number; grade: number; sectionId: string | null; students: number }[]
   units: CourseUnit[]
+}
+// How many students a course is for with these sections, or with everyone in its classes.
+// `leftOut` has the classes where a section is chosen for one year and none for a later year that has students.
+export function courseReach(
+  x: Pick<OpenCourse, 'sections' | 'sizes' | 'firstGrade' | 'lastGrade'>,
+  sectionIds: string[] | null,
+) {
+  const sizes = x.sizes.filter((s) => s.grade >= x.firstGrade && s.grade <= x.lastGrade)
+  const total = (rows: typeof sizes) => rows.reduce((n, s) => n + s.students, 0)
+  if (!sectionIds) return { students: total(sizes), leftOut: [] }
+  const chosen = x.sections.filter((s) => sectionIds.includes(s.id))
+  const leftOut: { year: number; grade: number; students: number }[] = []
+  for (const s of sizes) {
+    const years = chosen.filter((c) => c.grade === s.grade).map((c) => c.year)
+    if (!years.length || years.includes(s.year) || s.year < Math.min(...years)) continue
+    const same = leftOut.find((l) => l.year === s.year && l.grade === s.grade)
+    if (same) same.students += s.students
+    else leftOut.push({ year: s.year, grade: s.grade, students: s.students })
+  }
+  return {
+    students: total(sizes.filter((s) => s.sectionId && sectionIds.includes(s.sectionId))),
+    leftOut: leftOut.sort((a, b) => a.year - b.year || a.grade - b.grade),
+  }
 }
 export type CourseLearner = {
   studentId: string

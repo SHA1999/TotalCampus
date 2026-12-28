@@ -22,6 +22,7 @@ import {
   KindTag,
   lessonIcons,
   lessonNames,
+  ParentNote,
 } from './labels'
 
 // The front page of a course. With a lesson in the address, it plays that lesson instead.
@@ -64,6 +65,7 @@ export function LearnerCourseView({ id, child, link }: Learner & { id: string })
   return (
     <>
       {back}
+      <ParentNote child={child} />
       <section className="lms-hero course-hero" aria-label="About this course">
         <div className="lms-hero-main">
           <span className="course-card-top">
