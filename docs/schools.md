@@ -48,6 +48,7 @@ Somebody who is limited:
 - Sees the leads, admission cases, applications, students, sections, attendance, marks, messages and bills of their branches only. A lead whose branch is not decided is open to everyone, so nobody misses it.
 - Cannot add to or move records to another branch. A new lead or section of theirs goes to their branch when they have only one.
 - Is told when a family at the desk already has a lead at another branch, and who has it. They cannot open that lead.
+- In HRMS, sees only the staff of their branches. See [staff](staff.md#roles).
 
 A lead always belongs to somebody who can open it. Automatic assignment skips people who work elsewhere. When a lead moves to another branch, or a person's branches change, open leads they can no longer see go to the next person who can.
 

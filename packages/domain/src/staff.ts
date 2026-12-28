@@ -6,15 +6,19 @@ import {
   leaveTypeCommand,
   registerDay,
   staffLeaveCommand,
+  staffDetailsCommand,
   staffRegisterCommand,
   type MyStaffRecord,
   type Payslip,
+  type StaffDetailsCommand,
   type StaffDirectory,
   type StaffLeaveList,
+  type StaffProfile,
   type StaffRegister,
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { closedReason } from './attendance'
+import { chosenBranch, listBranches } from './branches'
 import { denied, invalid, member, missing, Problem, requireAccess } from './base'
 import { conflict } from './conflict'
 import { fiscalYear, schoolToday } from './ledger'
@@ -22,7 +26,11 @@ import { fiscalYear, schoolToday } from './ledger'
 // Staff, leave, attendance and payroll changes in one school happen one at a time.
 export const lockStaff = (tx: Tx) =>
   tx.execute(sql`SELECT pg_advisory_xact_lock(14,hashtext(campus.school_ctx()))`)
-const staffFields = sql`id,code,name,designation,department,joined::text,left_on::text AS left,login,version`
+const staffFields = sql`id,code,name,designation,department,joined::text,left_on::text AS left,login,version,
+  branch_id AS "branchId",category,employment,probation_ends::text AS "probationEnds",confirmed_on::text AS "confirmedOn",
+  manager_id AS "managerId",work_phone AS "workPhone",work_email AS "workEmail",access_ended AS "accessEnded"`
+const detailFields = sql`born::text,gender,blood_group AS "bloodGroup",marital_status AS "maritalStatus",phone,email,
+  current_address AS "currentAddress",permanent_address AS "permanentAddress",contacts,version`
 
 export async function staffDirectory(tx: Tx): Promise<StaffDirectory> {
   await requireAccess(tx, 'hrStaff')
@@ -35,42 +43,181 @@ export async function staffDirectory(tx: Tx): Promise<StaffDirectory> {
   return { today: await schoolToday(tx), staff, logins } as unknown as StaffDirectory
 }
 
+async function readDetails(tx: Tx, employee: string) {
+  const [row] = (
+    await tx.execute(
+      sql`SELECT ${detailFields} FROM campus.employee_details WHERE employee_id=${employee}`,
+    )
+  ).rows
+  return (row ?? null) as StaffDetailsCommand | null
+}
+async function managerName(tx: Tx, employee: string) {
+  const [row] = (await tx.execute(sql`SELECT campus.manager_name(${employee}) AS name`)).rows
+  return row.name as string | null
+}
+
+export async function staffProfile(tx: Tx, key: string): Promise<StaffProfile> {
+  await requireAccess(tx, 'hrStaff')
+  const { permissions: p } = await member(tx)
+  const id = validId.parse(key).toLowerCase()
+  const today = await schoolToday(tx)
+  const [employee] = (
+    await tx.execute(sql`SELECT ${staffFields} FROM campus.employees WHERE id=${id}`)
+  ).rows
+  if (!employee) throw missing()
+  const { rows: team } = await tx.execute(sql`SELECT id,name,designation FROM campus.employees
+    WHERE manager_id=${id} AND (left_on IS NULL OR left_on>=${today}) ORDER BY name,id`)
+  return {
+    today,
+    employee,
+    manager: await managerName(tx, id),
+    team,
+    details: p.hrManage ? await readDetails(tx, id) : null,
+    seesDetails: p.hrManage,
+  } as unknown as StaffProfile
+}
+
+export async function saveStaffDetails(tx: Tx, key: string, input: unknown) {
+  await requireAccess(tx, 'hrManage')
+  const id = validId.parse(key).toLowerCase()
+  const c = staffDetailsCommand.parse(input)
+  // Nobody younger than 14 may be employed, so this is a typing mistake.
+  const latest = `${Number((await schoolToday(tx)).slice(0, 4)) - 14}-12-31`
+  if (c.born && (c.born > latest || c.born < '1900-01-01'))
+    throw invalid('Check the date of birth.')
+  await lockStaff(tx)
+  const known = await tx.execute(sql`SELECT 1 FROM campus.employees WHERE id=${id}`)
+  if (!known.rowCount) throw missing()
+  const old = await readDetails(tx, id)
+  const shape = ({ contacts, version: _, ...rest }: StaffDetailsCommand) =>
+    JSON.stringify([
+      Object.entries(rest).sort(([x], [y]) => (x < y ? -1 : 1)),
+      contacts.map((x) => [x.name, x.relationship, x.phone]),
+    ])
+  if (old && shape(old) === shape(c) && [c.version, c.version + 1].includes(old.version))
+    return { id }
+  if ((old?.version ?? 0) !== c.version) throw conflict()
+  await tx.execute(sql`INSERT INTO campus.employee_details AS d(school_id,employee_id,born,gender,blood_group,marital_status,
+      phone,email,current_address,permanent_address,contacts)
+    VALUES(campus.school_ctx(),${id},${c.born},${c.gender},${c.bloodGroup},${c.maritalStatus},${c.phone},${c.email},
+      ${c.currentAddress},${c.permanentAddress},${JSON.stringify(c.contacts)}::jsonb)
+    ON CONFLICT(school_id,employee_id) DO UPDATE SET born=excluded.born,gender=excluded.gender,
+      blood_group=excluded.blood_group,marital_status=excluded.marital_status,phone=excluded.phone,email=excluded.email,
+      current_address=excluded.current_address,permanent_address=excluded.permanent_address,contacts=excluded.contacts,
+      version=d.version+1`)
+  return { id }
+}
+
+// The branch of a staff record. Null means the whole school, which only somebody without a limit can choose.
+async function staffBranch(tx: Tx, wanted: string | null | undefined, old?: string | null) {
+  if (wanted !== undefined && wanted === old) return wanted
+  if (wanted === undefined && old !== undefined) return old
+  const all = await listBranches(tx)
+  if (all.length === 1) {
+    if (wanted && wanted !== all[0].id) throw invalid('Choose a branch of this school.')
+    return all[0].id
+  }
+  const branch = await chosenBranch(tx, wanted)
+  if (!branch && all.some((b) => !b.mine))
+    throw invalid('Choose the branch where this person works.')
+  return branch?.id ?? null
+}
+
+// A word that is already used keeps its first spelling, so "maths" joins the Maths department.
+async function knownWords(tx: Tx, designation: string, department: string) {
+  const tidy = (text: string) => text.replace(/\s+/g, ' ')
+  const [row] = (
+    await tx.execute(sql`SELECT
+      (SELECT designation FROM campus.employees WHERE lower(designation)=lower(${tidy(designation)}) GROUP BY 1 ORDER BY count(*) DESC,1 LIMIT 1) AS designation,
+      (SELECT department FROM campus.employees WHERE lower(department)=lower(${tidy(department)}) GROUP BY 1 ORDER BY count(*) DESC,1 LIMIT 1) AS department`)
+  ).rows
+  return {
+    designation: String(row.designation ?? tidy(designation)),
+    department: String(row.department ?? tidy(department)),
+  }
+}
+
 export async function saveEmployee(tx: Tx, input: unknown) {
   await requireAccess(tx, 'hrManage')
-  const c = employeeCommand.parse(input)
-  if (c.left && c.left < c.joined) throw invalid('The last day cannot be before the joining date.')
+  const given = employeeCommand.parse(input)
   await lockStaff(tx)
   const [old] = (
-    await tx.execute(sql`SELECT ${staffFields} FROM campus.employees WHERE id=${c.id}`)
+    await tx.execute(sql`SELECT ${staffFields} FROM campus.employees WHERE id=${given.id}`)
+  ).rows as (StaffProfile['employee'] | undefined)[]
+  const kept = <K extends keyof typeof given>(key: K, empty: (typeof given)[K]) =>
+    given[key] === undefined ? ((old?.[key] as (typeof given)[K]) ?? empty) : given[key]
+  const c = {
+    ...given,
+    branchId: await staffBranch(tx, given.branchId, old?.branchId),
+    category: kept('category', null)!,
+    employment: kept('employment', null)!,
+    probationEnds: kept('probationEnds', null)!,
+    confirmedOn: kept('confirmedOn', null)!,
+    managerId: kept('managerId', null)!,
+    workPhone: kept('workPhone', '')!,
+    workEmail: kept('workEmail', '')!,
+  }
+  // Correcting the capitals of this person's own role or department is allowed.
+  const words = await knownWords(tx, c.designation, c.department)
+  if (c.designation.toLowerCase() !== old?.designation.toLowerCase())
+    c.designation = words.designation
+  if (c.department.toLowerCase() !== old?.department.toLowerCase()) c.department = words.department
+  if (c.left && c.left < c.joined) throw invalid('The last day cannot be before the joining date.')
+  if (c.probationEnds && c.probationEnds < c.joined)
+    throw invalid('Probation cannot end before the joining date.')
+  if (c.confirmedOn && c.confirmedOn < c.joined)
+    throw invalid('The confirmation date cannot be before the joining date.')
+  const keys = Object.keys(c).filter((key) => key !== 'version') as (keyof typeof c)[]
+  const same = old && keys.every((key) => old[key as keyof typeof old] === c[key])
+  if (same && [c.version, c.version + 1].includes(Number(old.version))) return { id: c.id }
+  // Somebody of another branch, whom this person cannot see.
+  const [{ taken }] = (
+    await tx.execute(sql`SELECT campus.staff_taken(${c.id},${c.code},${c.login}) AS taken`)
   ).rows
-  const shape = (x: Record<string, unknown>) =>
-    JSON.stringify([x.code, x.name, x.designation, x.department, x.joined, x.left, x.login])
-  if (old && shape(old) === shape(c) && [c.version, c.version + 1].includes(Number(old.version)))
-    return { id: c.id }
+  if (taken === 'id') throw missing()
   if (Number(old?.version ?? 0) !== c.version) throw conflict()
   if (c.login && c.login !== old?.login) {
     const known = await tx.execute(sql`SELECT 1 FROM campus.staff_logins() WHERE login=${c.login}`)
     if (!known.rowCount) throw invalid('Choose an active sign-in from this school.')
   }
-  const [taken] = (
-    await tx.execute(
-      sql`SELECT code=${c.code} AS code FROM campus.employees WHERE id<>${c.id} AND (code=${c.code} OR login=${c.login}) LIMIT 1`,
-    )
-  ).rows
+  if (c.managerId && c.managerId !== old?.managerId) await checkManager(tx, c.id, c.managerId)
   if (taken)
     throw new Problem(
       409,
-      taken.code
+      taken === 'code'
         ? 'Another staff member has this staff number.'
         : 'This sign-in belongs to another staff member.',
     )
   if (old)
     await tx.execute(sql`UPDATE campus.employees SET code=${c.code},name=${c.name},designation=${c.designation},
-      department=${c.department},joined=${c.joined},left_on=${c.left},login=${c.login},version=version+1 WHERE id=${c.id}`)
+      department=${c.department},joined=${c.joined},left_on=${c.left},login=${c.login},branch_id=${c.branchId},
+      category=${c.category},employment=${c.employment},probation_ends=${c.probationEnds},confirmed_on=${c.confirmedOn},
+      manager_id=${c.managerId},work_phone=${c.workPhone},work_email=${c.workEmail},
+      access_ended=${old.accessEnded && old.left === c.left && old.login === c.login},version=version+1 WHERE id=${c.id}`)
   else
-    await tx.execute(sql`INSERT INTO campus.employees(school_id,id,code,name,designation,department,joined,left_on,login)
-      VALUES(campus.school_ctx(),${c.id},${c.code},${c.name},${c.designation},${c.department},${c.joined},${c.left},${c.login})`)
+    await tx.execute(sql`INSERT INTO campus.employees(school_id,id,code,name,designation,department,joined,left_on,login,
+        branch_id,category,employment,probation_ends,confirmed_on,manager_id,work_phone,work_email)
+      VALUES(campus.school_ctx(),${c.id},${c.code},${c.name},${c.designation},${c.department},${c.joined},${c.left},${c.login},
+        ${c.branchId},${c.category},${c.employment},${c.probationEnds},${c.confirmedOn},${c.managerId},${c.workPhone},${c.workEmail})`)
+  // The worker does this every minute. Somebody who has already left loses access at once.
+  await tx.execute(sql`SELECT campus.close_leavers()`)
   return { id: c.id }
+}
+
+async function checkManager(tx: Tx, person: string, manager: string) {
+  if (person === manager) throw invalid('Someone cannot report to themselves.')
+  const [found] = (
+    await tx.execute(
+      sql`SELECT left_on<${await schoolToday(tx)}::date AS gone FROM campus.employees WHERE id=${manager}`,
+    )
+  ).rows
+  if (!found || found.gone) throw invalid('Choose a manager who works at the school.')
+  const circle = await tx.execute(sql`WITH RECURSIVE above AS (
+      SELECT id,manager_id FROM campus.employees WHERE id=${manager}
+      UNION SELECT e.id,e.manager_id FROM campus.employees e JOIN above a ON e.id=a.manager_id
+    ) SELECT 1 FROM above WHERE id=${person}`)
+  if (circle.rowCount)
+    throw invalid('This person already manages the one you chose, directly or through others.')
 }
 
 export async function saveLeaveType(tx: Tx, input: unknown) {
@@ -103,14 +250,14 @@ export async function saveLeaveType(tx: Tx, input: unknown) {
 }
 
 const leaveDays = sql`((SELECT count(*) FROM campus.work_days(l.from_day,l.to_day))*CASE WHEN l.half THEN 0.5 ELSE 1 END)`
-async function leaveTypes(tx: Tx) {
+export async function leaveTypes(tx: Tx) {
   return (
     await tx.execute(
       sql`SELECT id,name,paid,days::int,active,version FROM campus.leave_types ORDER BY paid DESC,name`,
     )
   ).rows
 }
-async function usedLeave(tx: Tx, year: number, employee: string | null = null) {
+export async function usedLeave(tx: Tx, year: number, employee: string | null = null) {
   return (
     await tx.execute(sql`SELECT l.employee_id AS "employeeId",l.type_id AS "typeId",sum(${leaveDays})::float8 AS days
       FROM campus.staff_leave l WHERE l.status IN ('Pending','Approved') AND campus.fiscal_year(l.from_day)=${year}
@@ -229,7 +376,7 @@ export async function decideStaffLeave(tx: Tx, key: string, input: unknown) {
   return { id }
 }
 
-async function registerFor(tx: Tx, day: string): Promise<StaffRegister> {
+export async function registerFor(tx: Tx, day: string): Promise<StaffRegister> {
   const today = await schoolToday(tx)
   const [saved] = (
     await tx.execute(sql`SELECT version FROM campus.staff_registers WHERE day=${day}`)
@@ -257,6 +404,19 @@ export async function staffRegister(tx: Tx, input: unknown) {
   return registerFor(tx, day)
 }
 
+// Clerks of two branches can mark their own people on the same day. Only a change to the same people counts.
+async function changedSince(
+  tx: Tx,
+  day: string,
+  c: { version: number; marks: { employeeId: string }[] },
+) {
+  const mine = sql`${sql.param(c.marks.map((m) => m.employeeId))}::uuid[]`
+  return !!(
+    await tx.execute(sql`SELECT 1 FROM campus.staff_mark_revisions r CROSS JOIN jsonb_to_recordset(r.marks) x(id uuid)
+      WHERE r.day=${day} AND r.version>${c.version} AND x.id=ANY(${mine}) LIMIT 1`)
+  ).rowCount
+}
+
 export async function saveStaffRegister(tx: Tx, date: string, input: unknown) {
   await requireAccess(tx, 'hrStaff')
   const day = registerDay.parse(date)
@@ -272,7 +432,7 @@ export async function saveStaffRegister(tx: Tx, date: string, input: unknown) {
   if (unapproved) throw invalid(`${unapproved.name} has no approved full-day leave on this date.`)
   const same = staff.every((s) => s.status === marks.get(s.employeeId))
   if (same && (current === c.version || current === c.version + 1)) return { version: current }
-  if (current !== c.version) throw conflict()
+  if (current < c.version || (await changedSince(tx, day, c))) throw conflict()
   const version = current + 1
   const rows = JSON.stringify(c.marks.map((m) => ({ id: m.employeeId, status: m.status })))
   await tx.execute(sql`INSERT INTO campus.staff_registers(school_id,day,version,actor)
@@ -297,6 +457,8 @@ export async function myStaffRecord(tx: Tx): Promise<MyStaffRecord> {
     return {
       today,
       employee: null,
+      manager: null,
+      details: null,
       types,
       used: [],
       requests: [],
@@ -313,6 +475,8 @@ export async function myStaffRecord(tx: Tx): Promise<MyStaffRecord> {
   return {
     today,
     employee,
+    manager: await managerName(tx, id),
+    details: await readDetails(tx, id),
     types,
     used: await usedLeave(tx, fiscalYear(today), id),
     requests: await leaveRequests(tx, id),

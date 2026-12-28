@@ -1,9 +1,22 @@
 import { z } from 'zod'
+import { branchId } from './branches'
+import { contactEmail, contactPhone } from './crm'
 import { paymentMethods } from './finance'
 import type { LeaveStatus } from './schoolDay'
+import { bloodGroups, genders } from './students'
 
-export const staffStatuses = ['Present', 'Absent', 'Half day', 'Leave'] as const
+export const staffStatuses = ['Present', 'Late', 'Absent', 'Half day', 'Leave'] as const
 export type StaffStatus = (typeof staffStatuses)[number]
+
+export const staffCategories = ['Teaching', 'Non-teaching'] as const
+export const employmentTypes = [
+  'Permanent',
+  'Contract',
+  'Part-time',
+  'Visiting',
+  'Trainee',
+] as const
+export const maritalStatuses = ['Single', 'Married', 'Widowed', 'Divorced'] as const
 
 const id = z.uuid().toLowerCase()
 const version = z.number().int().nonnegative()
@@ -24,6 +37,37 @@ export const employeeCommand = z.strictObject({
   joined: z.iso.date(),
   left: z.iso.date().nullable(),
   login: z.string().min(1).max(80).nullable(),
+  // Left out when they do not change. Null means not filled in, and for the branch the whole school.
+  branchId: branchId.nullable().optional(),
+  category: z.enum(staffCategories).nullable().optional(),
+  employment: z.enum(employmentTypes).nullable().optional(),
+  probationEnds: z.iso.date().nullable().optional(),
+  confirmedOn: z.iso.date().nullable().optional(),
+  managerId: id.nullable().optional(),
+  workPhone: contactPhone.optional(),
+  workEmail: contactEmail.optional(),
+  version,
+})
+const address = z.string().trim().max(300)
+// Private details. An empty value means not recorded, and version 0 adds them.
+export const staffDetailsCommand = z.strictObject({
+  born: z.iso.date().nullable(),
+  gender: z.enum(['', ...genders]),
+  bloodGroup: z.enum(['', ...bloodGroups]),
+  maritalStatus: z.enum(['', ...maritalStatuses]),
+  phone: contactPhone,
+  email: contactEmail,
+  currentAddress: address,
+  permanentAddress: address,
+  contacts: z
+    .array(
+      z.strictObject({
+        name: z.string().trim().min(2).max(80),
+        relationship: z.string().trim().min(2).max(40),
+        phone: contactPhone.refine((x) => !!x, 'Enter a phone number for each emergency contact.'),
+      }),
+    )
+    .max(2),
   version,
 })
 export const leaveTypeCommand = z.strictObject({
@@ -77,6 +121,7 @@ export const payrollPosting = z.strictObject({ requestId: id, posted: z.iso.date
 export const payrollPayment = payrollPosting.extend({ method: z.enum(paymentMethods) })
 
 export type EmployeeCommand = z.input<typeof employeeCommand>
+export type StaffDetailsCommand = z.input<typeof staffDetailsCommand>
 export type LeaveTypeCommand = z.input<typeof leaveTypeCommand>
 export type StaffLeaveCommand = z.input<typeof staffLeaveCommand>
 export type StaffRegisterCommand = z.input<typeof staffRegisterCommand>
@@ -84,7 +129,20 @@ export type SalaryCommand = z.input<typeof salaryCommand>
 export type PayRunCommand = z.input<typeof payRunCommand>
 export type SalaryLine = SalaryCommand['lines'][number]
 
-export type StaffMember = Omit<EmployeeCommand, 'version'> & { version: number }
+export type StaffMember = Required<EmployeeCommand> & {
+  // The sign-in was turned off because the last day passed.
+  accessEnded: boolean
+}
+export type StaffProfile = {
+  today: string
+  employee: StaffMember
+  manager: string | null
+  // People who report to this person.
+  team: { id: string; name: string; designation: string }[]
+  // Only HR managers and the person can read these. Null when nothing has been added.
+  details: StaffDetailsCommand | null
+  seesDetails: boolean
+}
 export type StaffDirectory = {
   today: string
   staff: StaffMember[]
@@ -142,6 +200,9 @@ export type Payslip = {
   name: string
   code: string
   designation: string
+  // As they were when the payslip was made. Payslips from before December 2026 have neither.
+  department?: string
+  branchId?: string | null
   month: string
   monthDays: number
   // Days paid, after unpaid days and any days before joining or after leaving.
@@ -157,6 +218,8 @@ export type PayRunState = 'Ready to post' | 'Posted' | 'Paid'
 export type Payroll = {
   month: string
   currentMonth: string
+  // HR managers limited to some branches cannot finalise, because a payroll covers the whole school.
+  wholeSchool: boolean
   run: { id: string; state: PayRunState } | null
   slips: Payslip[]
   // People working that month who have no salary yet.
@@ -180,6 +243,8 @@ export type PayRunList = { today: string; runs: PayRun[] }
 export type MyStaffRecord = {
   today: string
   employee: StaffMember | null
+  manager: string | null
+  details: StaffDetailsCommand | null
   types: LeaveType[]
   used: { typeId: string; days: number }[]
   requests: StaffLeave[]

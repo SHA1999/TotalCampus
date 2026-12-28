@@ -1,0 +1,153 @@
+.staff-reports {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.staff-reports > nav {
+  display: grid;
+  padding: 8px;
+}
+.staff-reports > nav button {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: var(--secondary-ink);
+  font-size: 13.5px;
+  text-align: left;
+}
+.staff-reports > nav button:hover {
+  background: var(--muted);
+}
+.staff-reports > nav button[aria-current] {
+  background: var(--shade);
+  color: var(--brand);
+  font-weight: 600;
+}
+.staff-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 17px;
+}
+.staff-report-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 38px;
+}
+.staff-report-bar h2 {
+  font-size: 19px;
+}
+.staff-report-bar .select-trigger {
+  min-width: 160px;
+}
+.staff-report .metrics {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.staff-report .metric small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.staff-notes {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+/* The heading of the last column lines up with its figures. */
+.staff-report .finance-table th.amount:last-child {
+  padding-right: 20px;
+}
+/* Its own table, because shared tables become cards on a phone. */
+.staff-broad {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.staff-broad:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: -3px;
+}
+.staff-broad table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--secondary-ink);
+  font-size: 12.8px;
+  text-align: left;
+  white-space: nowrap;
+}
+.staff-broad :is(th, td) {
+  padding: 11px 12px;
+  border-top: 1px solid var(--edge);
+}
+.staff-broad th {
+  background: var(--muted);
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 550;
+}
+.staff-broad :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding-left: 21px;
+}
+.staff-broad td:first-child {
+  background: var(--surface);
+}
+.staff-broad :is(th, td):last-child {
+  padding-right: 21px;
+}
+.staff-broad small {
+  display: block;
+  color: var(--sub);
+  font-size: 11.5px;
+}
+.staff-broad .amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.staff-broad tfoot td {
+  font-weight: 650;
+  color: var(--ink);
+}
+.staff-broad .staff-day-mark {
+  min-width: 34px;
+  padding-inline: 6px;
+  text-align: center;
+}
+.staff-broad td[data-mark='A'] {
+  color: var(--danger);
+  font-weight: 650;
+}
+.staff-broad td:is([data-mark='LT'], [data-mark='H']) {
+  color: var(--warning);
+  font-weight: 650;
+}
+@media (max-width: 900px) {
+  .staff-reports {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .staff-reports > nav {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .staff-reports > nav button {
+    flex: none;
+    width: auto;
+  }
+}
+@media (max-width: 650px) {
+  .staff-broad :is(th, td):first-child {
+    max-width: 150px;
+    padding-left: 14px;
+    white-space: normal;
+  }
+}

@@ -1,6 +1,12 @@
 'use client'
 import { useState } from 'react'
-import { importColumns, type ImportCommand, type ImportResult } from '@campus/contracts'
+import {
+  employmentTypes,
+  importColumns,
+  staffCategories,
+  type ImportCommand,
+  type ImportResult,
+} from '@campus/contracts'
 import { Button, Dialog } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useBranches } from '../branches/Branches'
@@ -21,7 +27,8 @@ const examples = {
     'student,birthDate,grade,motherName,fatherName,guardian,relationship,phone,email\nAsha Pillai,2016-02-14,5,Latha Pillai,Mohan Pillai,Mohan Pillai,Father,9811100003,',
   office:
     'student,birthDate,grade,motherName,fatherName,guardian,relationship,phone,admissionNo,section,roll,gender,bloodGroup\nAsha Pillai,2016-02-14,5,Latha Pillai,Mohan Pillai,Mohan Pillai,Father,9811100003,2021/145,A,12,Female,B+',
-  staff: 'code,name,designation,department,joined\nT-014,Farah Qureshi,Teacher,Science,2024-06-01',
+  staff:
+    'code,name,designation,department,joined,category,employment\nT-014,Farah Qureshi,Teacher,Science,2024-06-01,Teaching,Permanent',
 }
 
 export function ImportDialog({
@@ -105,6 +112,18 @@ export function ImportDialog({
             You can add any of these columns, and leave a cell empty when you don’t know it:{' '}
             <code>{importColumns.office.join(', ')}</code>. Create the sections first. Without a
             roll number, a student gets the next free one.
+          </p>
+        )}
+        {kind === 'staff' && (
+          <p className="finance-copy">
+            You can add any of these columns, and leave a cell empty when you don’t know it:{' '}
+            <code>
+              {importColumns.staffMore
+                .filter((column) => column !== 'branch' || branches.several)
+                .join(', ')}
+            </code>
+            . Category is {staffCategories.join(' or ')}. Employment is one of{' '}
+            {employmentTypes.join(', ')}.
           </p>
         )}
         {open.length > 1 && (

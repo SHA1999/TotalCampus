@@ -249,6 +249,8 @@ export const importColumns = {
     'medicalNotes',
   ],
   staff: ['code', 'name', 'designation', 'department', 'joined'],
+  // Every one of these may be left out.
+  staffMore: ['category', 'employment', 'branch', 'workPhone', 'workEmail'],
 } as const
 
 export const withdrawalCommand = z.strictObject({

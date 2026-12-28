@@ -1,19 +1,34 @@
 'use client'
-import type { EmployeeCommand, StaffDirectory, StaffMember } from '@campus/contracts'
+import {
+  employmentTypes,
+  staffCategories,
+  type EmployeeCommand,
+  type StaffDirectory,
+  type StaffMember,
+} from '@campus/contracts'
 import { DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { branchOptions, useBranches } from '@campus/workspace/features/branches/Branches'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
 
 const unlinked = 'none'
+const choices = (values: readonly string[]) => [
+  { value: '', label: 'Not set' },
+  ...values.map((value) => ({ value, label: value })),
+]
+const words = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b))
 
 export function StaffDialog({
   person,
+  manager,
   directory,
   close,
   done,
 }: {
   person?: StaffMember
+  // The name of the current manager, who can be at a branch this list does not show.
+  manager?: string | null
   directory: StaffDirectory
   close: () => void
   done: () => void
@@ -24,8 +39,15 @@ export function StaffDialog({
   // Keep a linked sign-in in the list after it is turned off.
   if (person?.login && !logins.some((l) => l.login === person.login))
     logins.push({ login: person.login, name: person.name + ' (inactive)' })
+  const { branches, limited, several, mine } = useBranches()
+  const managers = directory.staff
+    .filter((s) => s.id !== person?.id && (!s.left || s.left >= directory.today))
+    .map((s) => ({ value: s.id, label: `${s.name} (${s.code})` }))
+  if (person?.managerId && !managers.some((m) => m.value === person.managerId))
+    managers.push({ value: person.managerId, label: manager ?? 'Current manager' })
   return (
     <ActionDialog
+      size="wide"
       title={person ? 'Edit staff member' : 'New staff member'}
       action="Save staff member"
       close={close}
@@ -41,6 +63,15 @@ export function StaffDialog({
           joined: text('joined'),
           left: text('left') || null,
           login: login === unlinked ? null : login,
+          category: (text('category') || null) as EmployeeCommand['category'],
+          employment: (text('employment') || null) as EmployeeCommand['employment'],
+          // Not sent in a school with one branch, where the server knows the answer.
+          ...(several ? { branchId: text('branch') || null } : {}),
+          managerId: text('manager') || null,
+          probationEnds: text('probationEnds') || null,
+          confirmedOn: text('confirmedOn') || null,
+          workPhone: text('workPhone'),
+          workEmail: text('workEmail'),
           version: person?.version ?? 0,
         } satisfies EmployeeCommand
         await request('hrms/staff', token, body)
@@ -70,8 +101,14 @@ export function StaffDialog({
           minLength={2}
           maxLength={60}
           placeholder="Primary teacher"
+          list="staff-roles"
           defaultValue={person?.designation}
         />
+        <datalist id="staff-roles">
+          {words(directory.staff.map((s) => s.designation)).map((x) => (
+            <option key={x} value={x} />
+          ))}
+        </datalist>
       </label>
       <label>
         Department
@@ -81,8 +118,63 @@ export function StaffDialog({
           minLength={2}
           maxLength={60}
           placeholder="Primary"
+          list="staff-departments"
           defaultValue={person?.department}
         />
+        <datalist id="staff-departments">
+          {words(directory.staff.map((s) => s.department)).map((x) => (
+            <option key={x} value={x} />
+          ))}
+        </datalist>
+      </label>
+      <label>
+        Category
+        <Select
+          name="category"
+          label="Category"
+          defaultValue={person?.category ?? ''}
+          options={choices(staffCategories)}
+        />
+      </label>
+      <label>
+        Employment type
+        <Select
+          name="employment"
+          label="Employment type"
+          defaultValue={person?.employment ?? ''}
+          options={choices(employmentTypes)}
+        />
+      </label>
+      {several && (
+        <label>
+          Branch
+          <Select
+            name="branch"
+            label="Branch"
+            defaultValue={person ? (person.branchId ?? '') : limited ? mine[0]?.id : ''}
+            options={[
+              ...(limited ? [] : [{ value: '', label: 'Whole school' }]),
+              ...branchOptions(branches, person?.branchId),
+            ]}
+          />
+        </label>
+      )}
+      <label>
+        Reports to
+        <Select
+          name="manager"
+          label="Reports to"
+          defaultValue={person?.managerId ?? ''}
+          options={[{ value: '', label: 'Nobody' }, ...managers]}
+        />
+      </label>
+      <label>
+        Work phone (optional)
+        <input name="workPhone" type="tel" maxLength={20} defaultValue={person?.workPhone} />
+      </label>
+      <label>
+        Work email (optional)
+        <input name="workEmail" type="email" maxLength={254} defaultValue={person?.workEmail} />
       </label>
       <DatePicker
         label="Joined"
@@ -90,6 +182,18 @@ export function StaffDialog({
         required
         today={directory.today}
         defaultValue={person?.joined ?? directory.today}
+      />
+      <DatePicker
+        label="Probation ends (optional)"
+        name="probationEnds"
+        today={directory.today}
+        defaultValue={person?.probationEnds}
+      />
+      <DatePicker
+        label="Confirmed on (optional)"
+        name="confirmedOn"
+        today={directory.today}
+        defaultValue={person?.confirmedOn}
       />
       <DatePicker
         label="Last day (optional)"
@@ -109,7 +213,8 @@ export function StaffDialog({
           ]}
         />
         <small>
-          With the Employee role, this sign-in can see its own leave and payslips in My HR.
+          With the Employee role, this sign-in can see its own leave and payslips in My HR. It turns
+          off by itself after the last day.
         </small>
       </label>
     </ActionDialog>

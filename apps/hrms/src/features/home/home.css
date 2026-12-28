@@ -1,0 +1,44 @@
+.hr-list {
+  margin-top: 22px;
+}
+.hr-list h2 {
+  padding: 17px 20px 13px;
+  font-size: 15px;
+}
+.hr-list > button,
+.hr-list > p {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 13px 20px;
+  border-top: 1px solid var(--edge);
+  text-align: left;
+  color: var(--ink);
+}
+.hr-list > p {
+  color: var(--sub);
+  font-size: 13px;
+}
+.hr-list > button:hover {
+  background: var(--muted);
+}
+.hr-list > button > span {
+  flex: 1;
+  min-width: 0;
+}
+.hr-list b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.hr-list small {
+  display: block;
+  margin-top: 3px;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+.hr-list svg {
+  flex-shrink: 0;
+  color: var(--sub);
+}

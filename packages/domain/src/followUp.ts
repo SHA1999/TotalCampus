@@ -1,4 +1,4 @@
-import { sql, type Tx, type DB } from '@campus/database'
+import { scoped, sql, type Tx, type DB } from '@campus/database'
 import type { Command } from '@campus/contracts'
 import { event, invalid, missing, Problem } from './base'
 import { conflict } from './conflict'
@@ -105,6 +105,13 @@ export async function saveSupport(tx: Tx, c: Extract<Command, { action: 'support
 // Run by the worker. Each deadline of a request from a family is announced once.
 export async function chaseRequests(db: DB, school: string) {
   await db.execute(sql`SELECT campus.chase_requests(${school})`)
+}
+
+// Run by the worker. The sign-in of a staff member stops when their last day has passed.
+export async function closeLeavers(db: DB, school: string) {
+  await scoped(db, { school, user: 'worker' }, (tx) =>
+    tx.execute(sql`SELECT campus.close_leavers()`),
+  )
 }
 
 // Run by the worker. Each overdue first response is escalated once.

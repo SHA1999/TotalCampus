@@ -31,10 +31,10 @@ import { lockStaff } from './staff'
 
 const salaries = '5000'
 const withheld = '2100'
-const firstDay = (month: string) => month + '-01'
-const daysIn = (month: string) =>
+export const firstDay = (month: string) => month + '-01'
+export const daysIn = (month: string) =>
   new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate()
-const monthName = (month: string) =>
+export const monthName = (month: string) =>
   new Date(firstDay(month)).toLocaleDateString('en-GB', {
     month: 'long',
     year: 'numeric',
@@ -43,7 +43,7 @@ const monthName = (month: string) =>
 const stateOf = (run: Record<string, unknown>): PayRunState =>
   run.payment_entry ? 'Paid' : run.entry_id ? 'Posted' : 'Ready to post'
 
-async function liveRun(tx: Tx, month: string) {
+export async function liveRun(tx: Tx, month: string) {
   return (
     await tx.execute(
       sql`SELECT id,entry_id,payment_entry FROM campus.pay_runs WHERE month=${firstDay(month)} AND status='Final'`,
@@ -52,18 +52,19 @@ async function liveRun(tx: Tx, month: string) {
 }
 
 // Everyone employed in the month, with pay worked out from salary, attendance and approved leave.
-async function workOut(tx: Tx, month: string) {
+export async function workOut(tx: Tx, month: string) {
   const monthDays = daysIn(month)
   const first = firstDay(month)
   const last = `${month}-${monthDays}`
   const today = await schoolToday(tx)
   const { rows } = await tx.execute(sql`SELECT e.id,e.name,e.code,e.designation,s.lines,
+      e.department,e.branch_id,
       (least(e.left_on,${last}::date)-greatest(e.joined,${first}::date)+1)::int AS employed,d.unpaid,d.unmarked
     FROM campus.employees e
     LEFT JOIN LATERAL (SELECT lines FROM campus.salaries x WHERE (x.school_id,x.employee_id)=(e.school_id,e.id)
       AND x.starts<=${first} ORDER BY x.starts DESC LIMIT 1) s ON true
     CROSS JOIN LATERAL (
-      SELECT coalesce(sum(greatest(0,CASE m.status WHEN 'Present' THEN 0 WHEN 'Half day' THEN 0.5 WHEN 'Absent' THEN 1 WHEN 'Leave' THEN 1
+      SELECT coalesce(sum(greatest(0,CASE m.status WHEN 'Present' THEN 0 WHEN 'Late' THEN 0 WHEN 'Half day' THEN 0.5 WHEN 'Absent' THEN 1 WHEN 'Leave' THEN 1
             ELSE coalesce(l.part,0) END - CASE WHEN l.paid THEN l.part ELSE 0 END)),0)::float8 AS unpaid,
           count(*) FILTER(WHERE m.day IS NULL AND l.part IS NULL AND w.day<=${today})::int AS unmarked
       FROM campus.work_days(greatest(e.joined,${first}::date),least(e.left_on,${last}::date)) w
@@ -93,6 +94,8 @@ async function workOut(tx: Tx, month: string) {
         name: String(row.name),
         code: String(row.code),
         designation: String(row.designation),
+        department: String(row.department),
+        branchId: row.branch_id as string | null,
         month,
         monthDays,
         payDays,
@@ -110,6 +113,17 @@ async function workOut(tx: Tx, month: string) {
       .map((row) => ({ employeeId: String(row.id), name: String(row.name) })),
     unmarked: rows.reduce((total, row) => total + Number(row.unmarked), 0),
   }
+}
+
+// A payroll covers everyone, so somebody who sees only some branches would leave people out.
+const wholeSchool = async (tx: Tx) =>
+  !!(await tx.execute(sql`SELECT WHERE campus.my_branches() IS NULL`)).rowCount
+async function needsWholeSchool(tx: Tx) {
+  if (!(await wholeSchool(tx)))
+    throw new Problem(
+      403,
+      'A payroll covers every branch. Ask an HR manager who works at all of them.',
+    )
 }
 
 export async function payroll(tx: Tx, input: unknown): Promise<Payroll> {
@@ -135,6 +149,7 @@ export async function payroll(tx: Tx, input: unknown): Promise<Payroll> {
   return {
     month,
     currentMonth,
+    wholeSchool: await wholeSchool(tx),
     run: run ? { id: String(run.id), state: stateOf(run) } : null,
     ...figures,
     salaries: people as unknown as Payroll['salaries'],
@@ -189,6 +204,7 @@ export async function saveSalary(tx: Tx, input: unknown) {
 export async function finalisePayroll(tx: Tx, input: unknown) {
   await requireAccess(tx, 'hrManage')
   const c = payRunCommand.parse(input)
+  await needsWholeSchool(tx)
   await lockStaff(tx)
   const [old] = (
     await tx.execute(
@@ -235,6 +251,7 @@ async function readRun(tx: Tx, key: string) {
 
 export async function cancelPayroll(tx: Tx, key: string) {
   await requireAccess(tx, 'hrManage')
+  await needsWholeSchool(tx)
   await lockStaff(tx)
   const run = await readRun(tx, key)
   if (run.status === 'Cancelled') return { ok: true }

@@ -1,6 +1,4 @@
-'use client'
-import { AppHome } from '@campus/workspace/AppHome'
-
+import { HrHome } from '../../features/home/HrHome'
 export default function Page() {
-  return <AppHome app="HRMS" title="Human resources" />
+  return <HrHome />
 }

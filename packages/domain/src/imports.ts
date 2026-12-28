@@ -6,12 +6,14 @@ import {
   classTitle,
   bloodGroups,
   categories,
+  employmentTypes,
   genders,
   importColumns,
   importCommand,
   nextRoll,
   ownAdmissionNo,
   parentSide,
+  staffCategories,
   type EmployeeCommand,
   type ImportResult,
   type StudentDetails,
@@ -309,10 +311,24 @@ async function checkStudents(
 async function checkStaff(tx: Tx, input: Record<string, string>[], request: string) {
   const out: Checked<EmployeeCommand> = { rows: [], errors: [] }
   const codes = new Set<string>()
+  const branches = await listBranches(tx)
+  const pick = <T extends string>(options: readonly T[], written: string) =>
+    options.find((x) => x.toLowerCase() === written.toLowerCase()) ?? (written ? undefined : null)
   for (const [i, raw] of input.entries()) {
     const row = i + 2
+    const category = pick(staffCategories, get(raw, 'category'))
+    const employment = pick(employmentTypes, get(raw, 'employment'))
+    const written = get(raw, 'branch')
+    const branch = branches.find(
+      (b) => b.active && b.mine && b.name.toLowerCase() === written.toLowerCase(),
+    )
     const value = {
       id: rowId(request, 'staff', i),
+      category: category ?? null,
+      employment: employment ?? null,
+      branchId: branch?.id,
+      workPhone: get(raw, 'workPhone'),
+      workEmail: get(raw, 'workEmail'),
       code: get(raw, 'code').toUpperCase(),
       name: get(raw, 'name'),
       designation: get(raw, 'designation'),
@@ -330,13 +346,23 @@ async function checkStaff(tx: Tx, input: Record<string, string>[], request: stri
             ? 'staff number must be letters, digits, / or -'
             : f === 'joined'
               ? 'joining date is not a valid date'
-              : `${f} must be 2 to ${f === 'name' ? 80 : 60} characters`,
+              : f === 'workPhone'
+                ? 'work phone must be a 10-digit mobile number'
+                : f === 'workEmail'
+                  ? 'work email is not a valid address'
+                  : `${f} must be 2 to ${f === 'name' ? 80 : 60} characters`,
         )
+    if (category === undefined) problems.push(`category must be ${staffCategories.join(' or ')}`)
+    if (employment === undefined)
+      problems.push(`employment must be one of ${employmentTypes.join(', ')}`)
+    if (written && !branch) problems.push('branch is not an open branch where you work')
+    if (!written && branches.filter((b) => b.mine).length > 1 && branches.some((b) => !b.mine))
+      problems.push('branch is missing')
     if (!problems.length && codes.has(value.code)) problems.push('staff number repeats in the file')
     codes.add(value.code)
     if (!problems.length) {
       const taken = await tx.execute(
-        sql`SELECT 1 FROM campus.employees WHERE code=${value.code} AND id<>${value.id}`,
+        sql`SELECT 1 WHERE campus.staff_taken(${value.id},${value.code},NULL)='code'`,
       )
       if (taken.rowCount) problems.push('another staff member has this staff number')
     }

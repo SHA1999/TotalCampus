@@ -94,6 +94,7 @@ const icons: Record<Exclude<Page, 'Apps' | App | (typeof settingsPages)[number]>
   'Staff attendance': ClipboardCheck,
   'Staff leave': CalendarDays,
   Payroll: Wallet,
+  'Staff reports': ChartColumn,
   'My HR': ContactRound,
   Schools: School,
   Plans: Tags,

@@ -29,6 +29,7 @@ export const pages = [
   'Staff attendance',
   'Staff leave',
   'Payroll',
+  'Staff reports',
   'My HR',
 ] as const
 export const crmPages = [
@@ -95,6 +96,7 @@ export const paths = {
   'Staff attendance': '/hrms/attendance',
   'Staff leave': '/hrms/leave',
   Payroll: '/hrms/payroll',
+  'Staff reports': '/hrms/reports',
   'My HR': '/hrms/me',
   Inbox: '/crm/inbox',
   Support: '/crm/support',
@@ -140,7 +142,7 @@ export const sections: Record<App, Page[]> = {
   CRM: ['Leads', 'Follow-ups', 'Admissions', 'Applications', ...crmPages],
   ERP: erpGroups.flatMap((g) => g.pages),
   LMS: ['My classes', 'Classwork', 'Courses', 'Library'],
-  HRMS: ['Staff', 'Staff attendance', 'Staff leave', 'Payroll', 'My HR'],
+  HRMS: ['Staff', 'Staff attendance', 'Staff leave', 'Payroll', 'Staff reports', 'My HR'],
   Portal: [],
   Platform: ['Schools', 'Plans', 'Invoices', 'Team', 'Activity', 'Portal settings'],
 }
@@ -213,6 +215,7 @@ export function allowed(page: Page, p: Permissions) {
       return p.teach || p.family
     case 'Staff':
     case 'Staff attendance':
+    case 'Staff reports':
       return p.hrStaff
     case 'Staff leave':
       return p.hrStaff || p.hrLeave

@@ -54,7 +54,7 @@ test('Every CSV download with records asks the server first, which checks the ro
     callers.push(name)
     assert.match(source, /['"][a-z/]+\/download['"]/, name)
   }
-  assert.equal(callers.length, 4)
+  assert.equal(callers.length, 5)
 })
 
 test('Only the storage package knows a storage provider', () => {

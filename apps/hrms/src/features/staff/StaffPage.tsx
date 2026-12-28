@@ -1,14 +1,23 @@
 'use client'
 import { EditablePhoto } from '@campus/workspace/features/photos/Photos'
 import dynamic from 'next/dynamic'
-import { useState } from 'react'
-import { Plus, Upload } from 'lucide-react'
+import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import { Suspense, useState } from 'react'
+import { Plus, Search, Upload } from 'lucide-react'
 import type { StaffDirectory, StaffMember } from '@campus/contracts'
 import { Button, Tabs } from '@campus/ui'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { pretty } from '@campus/workspace/lib/format'
+import {
+  allBranches,
+  BranchFilter,
+  useBranches,
+} from '@campus/workspace/features/branches/Branches'
+import { personPath } from './paths'
+import { StaffProfile } from './StaffProfile'
 
 const StaffDialog = dynamic(() => import('./StaffDialog').then((m) => m.StaffDialog), {
   loading: () => <LoadingOverlay />,
@@ -19,9 +28,24 @@ const ImportDialog = dynamic(
 )
 
 export function StaffPage() {
+  return (
+    <Suspense fallback={<LoadingPanel label="staff" />}>
+      <Choice />
+    </Suspense>
+  )
+}
+function Choice() {
+  const person = useSearchParams().get('person')
+  return person ? <StaffProfile key={person} id={person} /> : <StaffList />
+}
+
+function StaffList() {
   const { permissions } = useWorkspace().data
   const { data, error, reload } = useReport<StaffDirectory>('hrms/staff')
   const [view, setView] = useState('Working')
+  const [search, setSearch] = useState('')
+  const [branch, setBranch] = useState(allBranches)
+  const { several, branches } = useBranches()
   const [editing, setEditing] = useState<StaffMember | 'new'>()
   const [importing, setImporting] = useState(false)
   const { setNotice, toast } = useNotice()
@@ -34,7 +58,13 @@ export function StaffPage() {
       <LoadingPanel label="staff" />
     )
   const hasLeft = (s: StaffMember) => !!s.left && s.left < data.today
-  const shown = data.staff.filter((s) => hasLeft(s) === (view === 'Left'))
+  const words = search.trim().toLowerCase()
+  const listed = data.staff.filter((s) => hasLeft(s) === (view === 'Left'))
+  const shown = listed.filter(
+    (s) =>
+      (branch === allBranches || s.branchId === branch) &&
+      [s.name, s.code, s.designation, s.department].some((x) => x.toLowerCase().includes(words)),
+  )
   return (
     <div className="finance-page">
       <header className="heading">
@@ -57,6 +87,18 @@ export function StaffPage() {
       <section className="panel" aria-label="Staff records">
         <div className="toolbar">
           <Tabs values={['Working', 'Left']} value={view} select={setView} />
+          <div className="tools">
+            <BranchFilter value={branch} onChange={setBranch} />
+            <label className="search">
+              <Search size={16} />
+              <input
+                aria-label="Search staff"
+                placeholder="Name, role or department"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+          </div>
         </div>
         {shown.length ? (
           <div className="table-wrap finance-table">
@@ -82,18 +124,30 @@ export function StaffPage() {
                           edit={permissions.hrManage}
                         />
                         <span>
-                          <strong>{s.name}</strong>
+                          <Link className="staff-name" href={personPath(s.id)}>
+                            {s.name}
+                          </Link>
                           <small>{s.code}</small>
                         </span>
                       </span>
                     </td>
-                    <td data-label="Role">{s.designation}</td>
+                    <td data-label="Role">
+                      {s.designation}
+                      {several && (
+                        <small>
+                          {branches.find((b) => b.id === s.branchId)?.name ?? 'Whole school'}
+                        </small>
+                      )}
+                    </td>
                     <td data-label="Department">{s.department}</td>
                     <td data-label="Joined">
                       {pretty(s.joined, true)}
                       {s.left && <small>Last day {pretty(s.left, true)}</small>}
                     </td>
-                    <td data-label="Sign-in">{s.login ?? 'Not linked'}</td>
+                    <td data-label="Sign-in">
+                      {s.login ?? 'Not linked'}
+                      {s.accessEnded && <small>Turned off</small>}
+                    </td>
                     <td>
                       {permissions.hrManage && (
                         <button
@@ -112,7 +166,11 @@ export function StaffPage() {
           </div>
         ) : (
           <p className="finance-empty">
-            {view === 'Left' ? 'Nobody has left.' : 'No staff records yet.'}
+            {listed.length
+              ? 'Nobody matches this search.'
+              : view === 'Left'
+                ? 'Nobody has left.'
+                : 'No staff records yet.'}
           </p>
         )}
       </section>

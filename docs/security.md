@@ -36,6 +36,7 @@ Only administrators can download records as CSV. Every download is one entry of 
 | Audit log | Yes, up to the newest 10,000 matching entries | No | No |
 | Leads | Yes | Yes | No |
 | CRM report | Yes | Yes | No |
+| Staff reports | Yes | No | No |
 | Rows to fix in a lead upload | Yes | Yes | No |
 
 The rows to fix come from the person's own file and stay in the browser, so for these the server checks the role and records the download without seeing the rows. The blank lead template holds no records, so anyone who can upload leads can save it and it is not logged. Lead downloads from before migration `058_download_log.sql` are under the type **Record**, without an address.

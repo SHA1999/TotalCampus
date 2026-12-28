@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { teacher } from './data.mjs'
 
 async function hrms(openTab, section) {
@@ -136,5 +137,97 @@ export default function staffUseCases(useCase) {
     await closed()
     await page.getByText('1 staff members added').waitFor()
     await row('Farah Qureshi').getByText('Teacher').waitFor()
+  })
+
+  useCase('HR-09', 'Complete a staff member’s profile', async ({ openTab }) => {
+    const { page, dialog, press, choose, closed, alert, open, phone, heading } = await hrms(
+      openTab,
+      'Staff',
+    )
+    await page.getByRole('link', { name: teacher, exact: true }).click()
+    await heading(teacher)
+    await press('Edit work details')
+    await choose(dialog, 'Category', 'Teaching')
+    await choose(dialog, 'Employment type', 'Permanent')
+    await choose(dialog, 'Reports to', 'Farah Qureshi (T-014)')
+    await dialog.getByLabel('Work email').fill('ananya@school.example')
+    await dialog.getByLabel('Probation ends', { exact: false }).first().fill('01/03/2020')
+    await press('Save staff member')
+    await alert('Probation cannot end before the joining date.')
+    await dialog.getByLabel('Probation ends', { exact: false }).first().fill('01/10/2020')
+    await press('Save staff member')
+    await closed()
+    const work = page.getByRole('region', { name: 'Work' })
+    await work.getByText('Farah Qureshi').waitFor()
+    await work.getByText('1 Oct 2020').waitFor()
+    await press('Edit personal details')
+    await dialog.getByLabel('Date of birth', { exact: true }).fill('14/02/1985')
+    await dialog.getByLabel('Personal phone').fill('98111 00777')
+    await dialog.getByLabel('Current address').fill('12 Quiet Lane, Pune')
+    await dialog.getByLabel('The permanent address is the same').click()
+    const contact = dialog.getByRole('group', { name: 'Emergency contact 1' })
+    await contact.getByLabel('Name').fill('Vikram Rao')
+    await press('Save personal details')
+    await alert('Fill in all three boxes of emergency contact 1')
+    await contact.getByLabel('Relationship').fill('Brother')
+    await contact.getByLabel('Phone').fill('9811100778')
+    await press('Save personal details')
+    await closed()
+    const personal = page.getByRole('region', { name: 'Personal details' })
+    await personal.getByText('Vikram Rao, Brother').waitFor()
+    assert.equal(await personal.getByText('12 Quiet Lane, Pune').count(), 2)
+    await phone('Staff profile')
+    // The employee sees the same details, read only.
+    await open('My HR')
+    await press('My details')
+    await page.getByText('Vikram Rao, Brother').waitFor()
+    assert.equal(await page.getByRole('button', { name: /^Edit/ }).count(), 0)
+  })
+
+  useCase('HR-10', 'Read the staff reports and download one', async ({ openTab }) => {
+    const { page, press, button, open, phone, see } = await hrms(openTab, 'Staff reports')
+    const table = (name) => page.getByRole('region', { name, exact: true })
+    await table('By department').getByText('Office').waitFor()
+    await press('Probation')
+    await table('Waiting for confirmation').getByText('Overdue by', { exact: false }).waitFor()
+    await press('Attendance register')
+    await table('Register').getByRole('link', { name: teacher }).waitFor()
+    await phone('Attendance register')
+    await press('Salary register')
+    await table('Register').waitFor({ state: 'detached' })
+    await page.getByRole('cell', { name: '₹48,199.50' }).first().waitFor()
+    await phone('Salary register')
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      button('Download CSV').click(),
+    ])
+    assert.match(file.suggestedFilename(), /^salary-register-20\d\d-\d\d\.csv$/)
+    const text = readFileSync(await file.path(), 'utf8')
+    assert.match(text, /"Name","Role","Department","Days paid","Basic salary|"Name","Role"/)
+    assert.match(text, /"48199\.50"/)
+    await see('Report downloaded')
+    await open('My HR')
+  })
+
+  useCase('HR-11', 'Turn off the sign-in of someone who has left', async ({ openTab, call }) => {
+    const admin = (await call('demo', null, { school: 'maple' })).data.token
+    const account = { login: 'farahq', password: 'samplepassphrase123' }
+    const member = { action: 'staff', name: 'Farah Qureshi', active: true, role: 'Employee' }
+    assert.equal((await call('crm', admin, { ...member, ...account })).status, 201)
+    const enter = () => call('login', null, { school: 'maple', ...account })
+    assert.equal((await enter()).status, 201)
+    const { page, dialog, press, choose, closed, row } = await hrms(openTab, 'Staff')
+    await press('Edit Farah Qureshi')
+    await choose(dialog, 'Sign-in', 'Farah Qureshi (farahq)')
+    const yesterday = new Date(Date.now() - 86_400_000)
+    const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata' }).format(yesterday)
+    await dialog.getByLabel('Last day (optional)', { exact: true }).fill(day)
+    await press('Save staff member')
+    await closed()
+    await press('Left')
+    await row('Farah Qureshi').getByText('Turned off').waitFor()
+    await page.getByRole('link', { name: 'Farah Qureshi' }).click()
+    await page.getByText('farahq was turned off after the last day.').waitFor()
+    assert.notEqual((await enter()).status, 201)
   })
 }

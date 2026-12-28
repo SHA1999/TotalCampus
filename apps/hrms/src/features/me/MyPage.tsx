@@ -8,6 +8,7 @@ import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { dayCount, LeaveDialog, LeaveRequests } from '../leave/LeaveRequests'
 import { monthLabel, PrintPayslips } from '../payroll/PrintPayslips'
+import { PersonalFacts, WorkFacts } from '../staff/ProfileFacts'
 
 export function MyPage() {
   const { data, error, reload } = useReport<MyStaffRecord>('hrms/me')
@@ -56,7 +57,11 @@ export function MyPage() {
       {employee && (
         <section className="panel" aria-label={view}>
           <div className="toolbar">
-            <Tabs values={['Leave', 'Attendance', 'Payslips']} value={view} select={setView} />
+            <Tabs
+              values={['Leave', 'Attendance', 'Payslips', 'My details']}
+              value={view}
+              select={setView}
+            />
           </div>
           {view === 'Leave' && (
             <>
@@ -72,6 +77,17 @@ export function MyPage() {
                 </p>
               </div>
               <LeaveRequests requests={data.requests} changed={changed} />
+            </>
+          )}
+          {view === 'My details' && (
+            <>
+              <div className="finance-heading">
+                <p>Ask HR to correct anything that is wrong or missing.</p>
+              </div>
+              <div className="staff-profile">
+                <WorkFacts person={employee} manager={data.manager} />
+                <PersonalFacts details={data.details} />
+              </div>
             </>
           )}
           {view === 'Attendance' &&

@@ -8,17 +8,12 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { exactMoney } from '@campus/workspace/lib/format'
+import { monthsBefore } from './months'
 import { monthLabel, PrintPayslips } from './PrintPayslips'
 
 const SalaryDialog = dynamic(() => import('./SalaryDialog').then((m) => m.SalaryDialog), {
   loading: () => <LoadingOverlay />,
 })
-const monthsBefore = (month: string, count: number) => {
-  const [y, m] = month.split('-').map(Number)
-  return Array.from({ length: count }, (_, i) =>
-    new Date(Date.UTC(y, m - 1 - i, 1)).toISOString().slice(0, 7),
-  )
-}
 
 export function PayrollPage() {
   const { token } = useWorkspace()
@@ -91,7 +86,7 @@ export function PayrollPage() {
           </p>
         </div>
         <div className="finance-actions">
-          {run?.state === 'Ready to post' && (
+          {run?.state === 'Ready to post' && data.wholeSchool && (
             <Button variant="secondary" disabled={busy} onClick={() => void change(false)}>
               Cancel payroll
             </Button>
@@ -101,7 +96,7 @@ export function PayrollPage() {
               Print payslips
             </Button>
           )}
-          {!run && (
+          {!run && data.wholeSchool && (
             <Button disabled={busy || !payable.length} onClick={() => void change(true)}>
               Finalise payroll
             </Button>
@@ -109,6 +104,12 @@ export function PayrollPage() {
         </div>
       </header>
       {(problem || error) && <div role="alert">{problem || error}</div>}
+      {!data.wholeSchool && (
+        <p className="finance-copy">
+          You see the staff of your own branches. An HR manager of the whole school finalises
+          payroll.
+        </p>
+      )}
       <section className="panel" aria-label={view}>
         <div className="toolbar">
           <Tabs values={['Payslips', 'Salaries']} value={view} select={setView} />

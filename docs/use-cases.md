@@ -500,6 +500,23 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** HR Manager. **Where:** HRMS → **Staff** → **Import staff**.
 **Example:** HR uploads a CSV with code, name, designation, department and joining date. A row with the code "T 9" is flagged and nothing is saved. After fixing it to T-014, the preview shows 1 of 1 rows ready and Farah Qureshi, Teacher, is added.
 
+### HR-09 Complete a staff member’s profile
+
+**Who:** HR Manager. **Where:** HRMS → **Staff** → the person's name.
+**Example:** HR sets Ananya Rao to Teaching and Permanent, reporting to Farah Qureshi, with probation until 1 Oct 2020. Under **Personal details** HR adds her date of birth, phone, address and her brother as emergency contact. Ananya sees the same under **My HR** → **My details**, read only.
+**Checks:** probation cannot end before the joining date, and an emergency contact needs a name, a relationship and a phone number.
+
+### HR-10 Read the staff reports and download one
+
+**Who:** HR Manager, and a school administrator for the download. **Where:** HRMS → **Staff reports**.
+**Example:** The probation report says Ananya's confirmation is overdue. The attendance register shows the month day by day, and the salary register shows her net pay of ₹48,199.50. The administrator downloads it as a CSV.
+**Checks:** wide reports scroll inside their own box on a phone.
+
+### HR-11 Turn off the sign-in of someone who has left
+
+**Who:** HR Manager. **Where:** HRMS → **Staff** → **Edit**.
+**Example:** Farah Qureshi's last day was yesterday. HR enters it, the list shows **Turned off** beside her sign-in, and she can no longer sign in.
+
 ## ERP: purchasing, stock and assets
 
 ### SUP-01 Add a stock item with a reorder level

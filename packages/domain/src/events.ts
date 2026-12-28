@@ -2,7 +2,7 @@ import { scoped, sql, type DB } from '@campus/database'
 import { log } from '@campus/monitoring'
 import { dispatch } from './delivery'
 import { deliverNotifications } from './notifications'
-import { chaseRequests, escalateOverdue } from './followUp'
+import { chaseRequests, closeLeavers, escalateOverdue } from './followUp'
 import { runSequences } from './growth'
 import { sendCaseMessages } from './onboarding'
 import { runWorkflows } from './workflow'
@@ -39,6 +39,7 @@ export async function processEvents(db: DB, api?: DB, workflows = true) {
     if (Date.now() - (escalated.get(id) ?? 0) > 60000) {
       await escalateOverdue(db, id)
       await chaseRequests(db, id)
+      await closeLeavers(db, id)
       await runSequences(db, id)
       escalated.set(id, Date.now())
     }

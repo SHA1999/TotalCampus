@@ -8,6 +8,7 @@ import { financeTests } from './finance-checks.mjs'
 import { schoolDayTests } from './school-day-checks.mjs'
 import { examTests } from './exam-checks.mjs'
 import { staffTests } from './staff-checks.mjs'
+import { staffBranchTests, staffProfileTests } from './staff-profile-checks.mjs'
 import { supplyTests } from './supply-checks.mjs'
 import { shopTests } from './shop-checks.mjs'
 import { serviceTests } from './service-checks.mjs'
@@ -381,6 +382,7 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await schoolDayTests({ t, call, read, a, b, db: api.db, scoped, sql, worker })
   await examTests({ t, call, read, a, b, db: api.db, scoped, sql, worker })
   await staffTests({ t, call, a, b, db: api.db, scoped, sql, worker })
+  await staffProfileTests({ t, call, a, b, db: api.db, scoped, sql, worker })
   await supplyTests({ t, call, a, b, db: api.db, scoped, sql })
   await serviceTests({ t, call, a, b, db: api.db, scoped, sql })
   await portalTests({ t, call, read, a, b, db: api.db, scoped, sql })
@@ -475,6 +477,7 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await matchingTests({ t, call, a, b, db: api.db, scoped, sql, url, worker, processEvents })
   // One school has several branches from here on.
   await branchTests({ t, call, read, a, b, db: api.db, scoped, sql, url, worker, processEvents })
+  await staffBranchTests({ t, call, a })
   const families = await familyTests({ t, call, a, b })
   await phoneTests({ t, call, families, db: api.db, worker, processEvents, scoped, sql })
   await moreFamilyTests({ t, call, families })

@@ -1,8 +1,10 @@
-import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common'
+import { Body, Controller, Get, Headers, Param, Post, Query, Req } from '@nestjs/common'
 import {
   cancelPayroll,
   decideStaffLeave,
+  downloadStaffReport,
   finalisePayroll,
+  hrToday,
   myStaffRecord,
   payPayroll,
   payroll,
@@ -12,12 +14,16 @@ import {
   saveEmployee,
   saveLeaveType,
   saveSalary,
+  saveStaffDetails,
   saveStaffRegister,
   staffDirectory,
   staffLeaveList,
+  staffProfile,
   staffRegister,
+  staffReport,
   undoPayroll,
 } from '@campus/domain'
+import { senderOf, type Visitor } from './limits'
 import { run } from './session'
 
 @Controller('hrms')
@@ -27,6 +33,29 @@ export class StaffController {
   }
   @Post('staff') save(@Headers('authorization') auth: string, @Body() body: unknown) {
     return run(auth, (tx) => saveEmployee(tx, body))
+  }
+  @Get('today') today(@Headers('authorization') auth: string) {
+    return run(auth, (tx) => hrToday(tx))
+  }
+  @Get('staff/:id') profile(@Headers('authorization') auth: string, @Param('id') id: string) {
+    return run(auth, (tx) => staffProfile(tx, id))
+  }
+  @Post('staff/:id/details') details(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => saveStaffDetails(tx, id, body))
+  }
+  @Get('reports') report(@Headers('authorization') auth: string, @Query() query: unknown) {
+    return run(auth, (tx) => staffReport(tx, query))
+  }
+  @Post('reports/download') download(
+    @Req() req: Visitor,
+    @Headers('authorization') auth: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => downloadStaffReport(tx, body, senderOf(req)))
   }
   @Get('me') me(@Headers('authorization') auth: string) {
     return run(auth, (tx) => myStaffRecord(tx))

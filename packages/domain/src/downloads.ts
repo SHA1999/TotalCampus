@@ -5,7 +5,7 @@ import { sql, type Tx } from '@campus/database'
 // log. A new kind of download also needs its roles in campus.log_download.
 export async function logDownload(
   tx: Tx,
-  kind: 'Leads' | 'Lead report' | 'Rows to fix' | 'Audit log',
+  kind: 'Leads' | 'Lead report' | 'Rows to fix' | 'Audit log' | 'Staff report',
   rows: number,
   filters: string,
   address: string,

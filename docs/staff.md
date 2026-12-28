@@ -4,19 +4,48 @@ Open **HRMS**. Use fictional data only. Do not enter real bank, tax or identity 
 
 ## Set up
 
-1. In **Staff**, add each person with a staff number, role, department and joining date. Add a last day when someone leaves.
+1. In **Staff**, add each person with a staff number, role, department and joining date. Category, employment type, manager, work contact and probation dates are optional. In a school with several branches, choose the branch where they work, or the whole school.
 2. Link a sign-in if the person should see their own record. They also need the **Employee** role in Team access.
 3. In **Staff leave → Types**, check the yearly allowances. Every school starts with 12 days of casual leave, 10 of sick leave and unpaid leave with no limit.
 4. In **Payroll → Salaries**, set monthly earnings and deductions and the month they start. A new salary starts in a later month and keeps the old one for earlier months.
+
+5. Open a person by name to see the **profile**. **Edit personal details** holds the date of birth, gender, blood group, marital status, personal contact, addresses and up to two emergency contacts.
+
+A role or department that is already in use keeps its first spelling, so "maths" joins **Maths**. **Import staff** accepts category, employment, branch, workPhone and workEmail as extra columns.
 
 Working days and holidays come from **ERP → Timetable → School day**.
 
 ## Every day
 
-- **Staff attendance:** mark everyone Present, Absent or Half day. Full-day approved leave is filled in. Each save keeps the earlier version. There is no screen for this history yet.
+- **Staff attendance:** mark everyone Present, Late, Absent or Half day. Late counts as a full day at work and costs no pay. Two branches can mark the same day without stopping each other. Full-day approved leave is filled in. Each save keeps the earlier version. There is no screen for this history yet.
 - **Staff leave:** HR records a request, or the person asks in **My HR**. An approver approves or rejects it. Only a school administrator can decide their own leave.
 
 Leave counts working days from April to March. Pending requests use the balance too. There is no carry forward, encashment or part-year allowance.
+
+The **HRMS** home page lists what waits: attendance that is not complete today, leave to decide, probations that end within 30 days, people without a salary and profiles with something missing.
+
+## When someone leaves
+
+Enter their last day in **Staff**. From the next day the worker turns off the linked sign-in, within a minute after midnight. A last day in the past turns it off at once. A person who is also a parent or a student here keeps that part. The first administrator account of a school (`staff-<school>`) is never turned off. It happens once for each last day, so an administrator can turn the sign-in on again in Team access.
+
+## Reports
+
+**Staff reports** (`/hrms/reports`) works out each report when it is opened.
+
+| Report | Shows |
+| --- | --- |
+| Staff strength | Staff by department, category, employment type and branch, and students for each teacher |
+| Attendance register | Each day of a month for each person |
+| Absence and lateness | Absent days, half days, late arrivals and leave in a month |
+| Leave balances | Taken and left for each type of leave in a year from April to March |
+| Joiners and leavers | People who joined or left in a year, and the attrition rate: leavers divided by the average of the staff at the start and the end |
+| Probation | Everyone with an end of probation and no confirmation date |
+| Teacher workload | Periods a week, sections, subjects and classes led, from this year's timetable |
+| Salary register | Every payslip line of a month with totals |
+| Payroll comparison | Net pay against the month before, and why it changed |
+| Salary cost | Pay by department and branch |
+
+The last three are for HR managers. A month that is not final shows what payroll would be now and says so. Payslips made before migration 102 do not hold a department or branch, so those reports use the person's current one. A school administrator can download a report as CSV, which is written in the audit log.
 
 ## Every month
 
@@ -48,12 +77,16 @@ If a deduction is not a statutory due, such as an advance, move it with a journa
 
 | Role | Access |
 | --- | --- |
-| Admin, HR Manager | Staff records, leave, attendance, salaries and payroll. HR Managers cannot post to accounts |
-| HR User | Read staff, mark attendance and record leave requests. No pay |
+| Admin, HR Manager | Staff records with personal details, reports, leave, attendance, salaries and payroll. HR Managers cannot post to accounts |
+| HR User | Read staff, mark attendance, record leave requests and read the reports without pay. No personal details and no pay |
 | Leave Approver | Read and decide staff leave |
-| Employee | Their own leave, attendance and payslips |
+| Employee | Their own leave, attendance, payslips and details, read only |
 | ERP Admin, Accounts Manager | Payroll totals for each month, posting and payment. No payslips |
 | Accounts User | Read payroll totals |
+
+HR staff who are limited to branches in Team access see the people of those branches only, in every screen and report. People who work for the whole school, such as a principal, stay with HR staff who have no limit. A payroll covers every branch, so somebody with a limit can set salaries for their own people and cannot finalise or cancel a payroll.
+
+The audit log says which personal details changed, and never what they were or are.
 
 The database enforces the same boundaries. With one person on the payroll, the monthly total is that person's salary, so accounts can work it out.
 
@@ -62,6 +95,10 @@ The database enforces the same boundaries. With one person on the payroll, the m
 Migration `013_staff.sql` adds the tables and account 2200. It stops with a message if a school already uses that code or the name Salaries payable. It also makes 2100 and 5000 active accounts that cannot be turned off.
 
 Code is in `packages/domain/src/{staff,payroll}.ts`, `packages/contracts/src/staff.ts`, `apps/api/src/staff.controller.ts`, `apps/hrms/src/features` and `apps/erp/src/features/accounting/PayrollView.tsx`. Checks are in [staff-checks.mjs](../tests/staff-checks.mjs) and [staff-browser.mjs](../tests/staff-browser.mjs).
+
+Migration `102_staff_profiles.sql` adds the work fields, `campus.employee_details`, the branch rules, `campus.close_leavers()` and the Late mark. Existing staff get the only branch of the school, or the one branch of their sign-in; check the rest in a school with several branches. Anyone whose last day had passed loses their sign-in when the worker first runs after the update. Reports are in `packages/domain/src/staffReports`, and the checks in [staff-profile-checks.mjs](../tests/staff-profile-checks.mjs).
+
+Not built: bank, PAN, UAN and ESI details, statutory payroll and returns, documents and contracts, qualifications, job history and staff ID cards.
 
 ## Reference and differences
 
