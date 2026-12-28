@@ -29,15 +29,31 @@ mkdirSync(shots, { recursive: true })
 const picture = (name) => shot(`${shots}/${name}.png`)
 const step = (name) => console.log('✔', name)
 // The fields of a web page have no names on the phone, only an order.
-async function fill(at, text) {
-  const field = () => read().filter((x) => x.kind === 'EditText' && x.height > 0)[at]
-  for (let turn = 0; turn < 8 && !field()?.focused; turn++) {
-    const found = field()
-    if (found) adb('shell', 'input', 'tap', found.x, found.y)
+const fields = () => read().filter((x) => x.kind === 'EditText' && x.height > 0)
+// Says where the fields and the keyboard are, to see whether the keyboard covers a field.
+function places(when) {
+  const list = fields().map((x) => x.top + '+' + x.height + (x.focused ? ' in use' : ''))
+  const keyboard = quiet('shell', 'dumpsys', 'window')
+    .split('\n')
+    .filter((x) => /InsetsSource.*ime/i.test(x))
+  console.log(when, 'fields:', list.join(', ') || 'none', '| keyboard:', keyboard[0]?.trim())
+}
+async function fillSignIn(login, password) {
+  for (let turn = 0; turn < 8 && !fields()[0]?.focused; turn++) {
+    const [first] = fields()
+    if (first) adb('shell', 'input', 'tap', first.x, first.y)
     await delay(1200)
   }
-  assert.ok(field()?.focused, 'Field ' + at + ' of the page takes no words')
-  adb('shell', 'input', 'text', text)
+  assert.ok(fields()[0]?.focused, 'The username takes no words')
+  adb('shell', 'input', 'text', login)
+  await delay(800)
+  places('Username typed.')
+  await picture('03-username')
+  // Next field, as the keyboard's own key does. A tap could land on the keyboard.
+  adb('shell', 'input', 'keyevent', 'KEYCODE_TAB')
+  await delay(1200)
+  places('Next field.')
+  adb('shell', 'input', 'text', password)
   await delay(800)
 }
 const saved = async (answer) => {
@@ -139,8 +155,7 @@ try {
   // Keycloak's page, shown over the app.
   await see(/^Password/, { seconds: 90 })
   await picture('02-sign-in-page')
-  await fill(0, mother.login)
-  await fill(1, parent.password)
+  await fillSignIn(mother.login, parent.password)
   await picture('03-typed')
   adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
   await see('Hello Farah', { seconds: 90 })
@@ -184,6 +199,12 @@ try {
   console.log('Expo Go passed')
 } catch (err) {
   await shot(shots + '/failure.png').catch(() => undefined)
+  console.error(
+    'On the screen:',
+    read()
+      .flatMap((x) => x.words)
+      .join(' | '),
+  )
   if (existsSync(shots + '/expo.log'))
     console.error(readFileSync(shots + '/expo.log', 'utf8').slice(-4000))
   console.error(quiet('logcat', '-d', '-t', '200', '*:W'))
