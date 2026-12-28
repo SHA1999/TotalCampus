@@ -136,9 +136,10 @@ export async function stockHistory(tx: Tx, key: string): Promise<StockMovement[]
   const { id } = await readItem(tx, key)
   const { rows } =
     await tx.execute(sql`SELECT m.id,m.kind,m.posted::text,m.quantity,m.value::float8,
-      m.balance_quantity AS balance,m.note,e.voucher,r.id IS NOT NULL AS reversed
+      m.balance_quantity AS balance,m.note,e.voucher,coalesce(d.name,m.actor) AS actor,r.id IS NOT NULL AS reversed
     FROM campus.stock_movements m LEFT JOIN campus.journal_entries e ON (e.school_id,e.id)=(m.school_id,m.entry_id)
     LEFT JOIN campus.stock_movements r ON (r.school_id,r.reverses)=(m.school_id,m.id)
+    LEFT JOIN campus.directory() d ON d.login=m.actor
     WHERE m.item_id=${id} ORDER BY m.seq DESC LIMIT 100`)
   const newest = rows.find((row) => row.kind !== 'Reversal' && !row.reversed)
   return rows.map((row) => ({

@@ -80,21 +80,24 @@ export function Launcher() {
       </div>
       {!apps.length && <p className="banner">Ask your school administrator for app access.</p>}
       {shown.length > 0 && (
-        <nav className="home-tools" aria-label="School settings">
-          {shown.map(({ page, icon: Icon, hint }) => (
-            <button
-              key={page}
-              className="panel home-tool"
-              aria-label={page}
-              onClick={() => open(page)}
-            >
-              <Icon size={17} />
-              <span>
-                <b>{page}</b>
-                <small>{hint}</small>
-              </span>
-            </button>
-          ))}
+        <nav aria-labelledby="home-tools">
+          <h2 id="home-tools">School settings</h2>
+          <div className="home-tools">
+            {shown.map(({ page, icon: Icon, hint }) => (
+              <button
+                key={page}
+                className="panel home-tool"
+                aria-label={page}
+                onClick={() => open(page)}
+              >
+                <Icon size={17} />
+                <span>
+                  <b>{page}</b>
+                  <small>{hint}</small>
+                </span>
+              </button>
+            ))}
+          </div>
         </nav>
       )}
       <SchoolNews />

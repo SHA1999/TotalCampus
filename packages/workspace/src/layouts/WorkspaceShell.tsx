@@ -453,8 +453,9 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           )}
           {app && !standalone && !data.permissions.platform && (
             <Tooltip label="Back to apps">
-              <button className="icon" aria-label="Apps" onClick={() => open('Apps')}>
+              <button className="apps-button" aria-label="Apps" onClick={() => open('Apps')}>
                 <LayoutGrid size={18} />
+                <span>Apps</span>
               </button>
             </Tooltip>
           )}

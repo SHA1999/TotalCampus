@@ -90,7 +90,7 @@ export function OwnedDialog({
         <input name="name" required minLength={2} maxLength={80} placeholder="School bus" />
       </label>
       <label>
-        Location
+        Location (optional)
         <input name="location" maxLength={80} placeholder="Yard" />
       </label>
       <DatePicker label="Bought on" name="acquired" required today={today} />
@@ -141,7 +141,7 @@ export function DetailsDialog({
         <input name="name" required minLength={2} maxLength={80} defaultValue={asset.name} />
       </label>
       <label>
-        Location
+        Location (optional)
         <input name="location" maxLength={80} defaultValue={asset.location} />
       </label>
       <Terms asset={asset} />

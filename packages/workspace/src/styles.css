@@ -247,6 +247,15 @@ aside nav [aria-current] .pill:not(.overdue) {
 .bar > .icon {
   margin-left: -7px;
 }
+.apps-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 7px;
+  color: var(--sub);
+}
 .sep {
   height: 18px;
   width: 1px;
@@ -1232,6 +1241,21 @@ footer {
   /* My apps has room for the school name, since it has no menu button. */
   .bare .bar .mobile-school {
     display: block;
+  }
+}
+@media (max-width: 650px) {
+  /* A school settings page has the Apps button beside the logo, so both names make room for it. */
+  .bare .bar:has(.apps-button) .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .bare .bar:has(.apps-button) .mobile-school {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .apps-button span {
+    display: none;
   }
 }
 .settings-tabs {

@@ -187,14 +187,23 @@ export function PurchasingPage() {
                 page={page}
                 setPage={setPage}
                 open={setBillId}
-                filtered={!!search}
+                search={search}
+                status={status}
+                showAll={() => {
+                  setQ('')
+                  setSearch('')
+                  setStatus('All')
+                  setPage(0)
+                }}
               />
             )}
             {view === 'Orders' && (
               <Orders
                 orders={data.orders}
                 canPost={canPost}
-                receive={setBuying}
+                ready={ready}
+                buy={setBuying}
+                addSupplier={() => setSupplier('new')}
                 close={(order) => void closeOrder(order)}
                 closing={working}
               />
@@ -241,19 +250,36 @@ function Bills({
   page,
   setPage,
   open,
-  filtered,
+  search,
+  status,
+  showAll,
 }: {
   data: Purchasing
   page: number
   setPage: (page: number) => void
   open: (id: string) => void
-  filtered: boolean
+  search: string
+  status: string
+  showAll: () => void
 }) {
   if (!data.bills.length)
     return (
-      <p className="finance-empty">
-        {filtered ? 'No bills match this search.' : 'No supplier bills here.'}
-      </p>
+      <div className="finance-empty">
+        <p>
+          {search
+            ? 'No bills match this search.'
+            : status === 'Open'
+              ? 'No bills to pay.'
+              : status === 'All'
+                ? 'No supplier bills yet. Enter one when goods arrive.'
+                : `No bills are marked ${status}.`}
+        </p>
+        {(search || status !== 'All') && (
+          <Button variant="secondary" onClick={showAll}>
+            Show all bills
+          </Button>
+        )}
+      </div>
     )
   return (
     <>
@@ -321,18 +347,49 @@ function Bills({
 function Orders({
   orders,
   canPost,
-  receive,
+  ready,
+  buy,
+  addSupplier,
   close,
   closing,
 }: {
   orders: PurchaseOrder[]
   canPost: boolean
-  receive: (order: PurchaseOrder) => void
+  // There is a supplier to order from.
+  ready: boolean
+  buy: (what: 'order' | 'bill' | PurchaseOrder) => void
+  addSupplier: () => void
   close: (order: PurchaseOrder) => void
   // The order that is being closed.
   closing?: string
 }) {
-  if (!orders.length) return <p className="finance-empty">No orders yet.</p>
+  if (!orders.length)
+    return (
+      <div className="finance-empty">
+        <p>
+          No orders yet.
+          {canPost &&
+            (ready
+              ? ' Place an order, or enter the bill if the goods are already here.'
+              : ' Add a supplier first, then place an order.')}
+        </p>
+        {canPost &&
+          (ready ? (
+            <div className="finance-actions">
+              <Button variant="secondary" onClick={() => buy('order')}>
+                Place an order
+              </Button>
+              <Button variant="secondary" onClick={() => buy('bill')}>
+                Enter a bill
+              </Button>
+            </div>
+          ) : (
+            <Button variant="secondary" onClick={addSupplier}>
+              Add a supplier
+            </Button>
+          ))}
+      </div>
+    )
   return (
     <div className="table-wrap finance-table">
       <table>
@@ -377,7 +434,7 @@ function Orders({
                     <button
                       className="text-action"
                       aria-label={`Enter bill for ${order.voucher}`}
-                      onClick={() => receive(order)}
+                      onClick={() => buy(order)}
                     >
                       Enter bill
                     </button>

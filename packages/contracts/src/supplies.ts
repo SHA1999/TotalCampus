@@ -232,6 +232,8 @@ export type StockMovement = {
   balance: number
   note: string
   voucher: string | null
+  // Who recorded it.
+  actor: string | null
   reversed: boolean
   // True for the newest entry, when it can be undone from stock.
   undoable: boolean

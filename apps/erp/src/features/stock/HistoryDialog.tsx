@@ -54,6 +54,7 @@ export function HistoryDialog({
                     {Math.abs(row.quantity)} {item.unit} · {exactMoney(Math.abs(row.value))}
                     <small>
                       {pretty(row.posted, true)} · {row.note} · {row.voucher}
+                      {row.actor && ` · By ${row.actor}`}
                     </small>
                   </span>
                   <span className="finance-actions">

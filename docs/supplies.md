@@ -33,6 +33,7 @@ Prices include GST. To correct a bill, reverse its payments and cancel it. This 
 - **Issue** takes items out for a class or department and charges an expense account.
 - **Count** sets the quantity to what is on the shelf. The difference goes to Stock adjustments.
 - Stock is valued at moving average cost. Quantities are whole units.
+- **History** shows each entry with its date, reason, voucher and who recorded it.
 - Entries for an item must be in date order. **Undo** works on the latest entry only.
 
 ## Sell uniforms and books

@@ -3,10 +3,11 @@ import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { Plus, Printer } from 'lucide-react'
 import type { JournalEntry, Ledger, LedgerAccount } from '@campus/contracts'
-import { Button, Select, Tabs } from '@campus/ui'
+import { Button, DatePicker, Select, Tabs } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
+import { pretty } from '@campus/workspace/lib/format'
 import {
   academicLabel,
   ActionDialog,
@@ -38,6 +39,9 @@ export function AccountingPage() {
   const { data: workspace, token } = useWorkspace()
   const canPost = workspace.permissions.payment
   const [year, setYear] = useState<number>()
+  // Days inside the year, for the journal and the reports. Empty means the whole year.
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
   const [view, setView] = useState<string>('Journal')
   const [account, setAccount] = useState<string>()
   // Bumped after a posting so the journal list loads the new entry.
@@ -47,7 +51,14 @@ export function AccountingPage() {
   const [reversing, setReversing] = useState<JournalEntry>()
   const [closing, setClosing] = useState(false)
   const { setNotice, toast } = useNotice()
-  const { data, error, reload } = useReport<Ledger>('erp/ledger' + (year ? '?year=' + year : ''))
+  const { data, error, reload } = useReport<Ledger>(
+    'erp/ledger?' +
+      new URLSearchParams({
+        ...(year ? { year: String(year) } : {}),
+        ...(from ? { from } : {}),
+        ...(to ? { to } : {}),
+      }),
+  )
 
   function done(message: string) {
     setWriting(false)
@@ -76,13 +87,15 @@ export function AccountingPage() {
   const closed = data.years.some((y) => y.year === data.year && y.closed)
   const canClose = canPost && !closed && data.year < data.currentYear
   const label = academicLabel(data.year)
+  const dated = view !== 'Accounts' && view !== 'Payroll'
   return (
     <div className="finance-page">
       <header className="heading">
         <div>
           <h1>Accounting</h1>
           <p>
-            Financial year {label}, 1 April to 31 March{closed && ' · Closed'}
+            Financial year {label}, {pretty(data.from, true)} to {pretty(data.to, true)}
+            {closed && ' · Closed'}
           </p>
         </div>
         {canPost && (
@@ -114,8 +127,31 @@ export function AccountingPage() {
               label="Financial year"
               value={String(data.year)}
               options={years.map((y) => ({ value: String(y), label: academicLabel(y) }))}
-              onChange={(value) => setYear(Number(value))}
+              onChange={(value) => {
+                setYear(Number(value))
+                setFrom('')
+                setTo('')
+              }}
             />
+            {dated && (
+              // A new year starts with empty dates.
+              <div className="finance-period" key={data.year}>
+                <DatePicker
+                  label="From"
+                  name="from"
+                  today={data.today}
+                  defaultValue={from}
+                  onEdit={setFrom}
+                />
+                <DatePicker
+                  label="To"
+                  name="to"
+                  today={data.today}
+                  defaultValue={to}
+                  onEdit={setTo}
+                />
+              </div>
+            )}
             <Button variant="secondary" onClick={() => window.print()}>
               <Printer size={16} /> Print
             </Button>
@@ -123,16 +159,20 @@ export function AccountingPage() {
         </div>
         {view === 'Journal' && (
           <JournalList
-            key={`${data.year}-${account ?? ''}-${revision}`}
+            key={`${data.year}-${from}-${to}`}
             year={data.year}
-            account={data.accounts.find((x) => x.code === account)}
-            clear={() => setAccount(undefined)}
+            from={from}
+            to={to}
+            accounts={data.accounts}
+            account={account}
+            setAccount={setAccount}
+            version={revision}
             reverse={canPost ? setReversing : undefined}
           />
         )}
         {view === 'Trial balance' && <TrialBalance ledger={data} open={openAccount} />}
-        {view === 'Income and expenditure' && <IncomeStatement ledger={data} />}
-        {view === 'Balance sheet' && <BalanceSheet ledger={data} />}
+        {view === 'Income and expenditure' && <IncomeStatement ledger={data} open={openAccount} />}
+        {view === 'Balance sheet' && <BalanceSheet ledger={data} open={openAccount} />}
         {view === 'Payroll' && <PayrollView canPost={canPost} done={done} />}
         {view === 'Accounts' && (
           <>

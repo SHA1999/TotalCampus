@@ -39,11 +39,11 @@ export function SupplierDialog({
         <input name="name" required minLength={2} maxLength={80} defaultValue={supplier?.name} />
       </label>
       <label>
-        Phone
+        Phone (optional)
         <input name="phone" type="tel" maxLength={20} defaultValue={supplier?.phone} />
       </label>
       <label>
-        Email
+        Email (optional)
         <input name="email" type="email" maxLength={120} defaultValue={supplier?.email} />
       </label>
       {supplier && (

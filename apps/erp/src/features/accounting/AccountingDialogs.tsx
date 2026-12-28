@@ -128,7 +128,11 @@ export function JournalDialog({
         <span>Debit {exactMoney(debit)}</span>
         <span>Credit {exactMoney(credit)}</span>
         <strong>
-          {debit === credit ? 'Balanced' : `Difference ${exactMoney(Math.abs(debit - credit))}`}
+          {!debit && !credit
+            ? 'Enter the amounts'
+            : debit === credit
+              ? 'Balanced'
+              : `Difference ${exactMoney(Math.abs(debit - credit))}`}
         </strong>
       </div>
     </ActionDialog>

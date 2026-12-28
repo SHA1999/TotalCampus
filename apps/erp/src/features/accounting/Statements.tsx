@@ -1,18 +1,18 @@
 import type { AccountType, Ledger, LedgerAccount } from '@campus/contracts'
-import { exactMoney } from '@campus/workspace/lib/format'
-import { academicLabel } from '@campus/workspace/features/forms/shared'
+import { exactMoney, pretty } from '@campus/workspace/lib/format'
 
+type Open = (code: string) => void
 const closing = (row: LedgerAccount) => row.opening + row.debit - row.credit
 const balance = (amount: number) =>
   amount ? `${exactMoney(Math.abs(amount))} ${amount > 0 ? 'Dr' : 'Cr'}` : '–'
 const sum = (rows: LedgerAccount[], value: (row: LedgerAccount) => number) =>
   rows.reduce((total, row) => total + value(row), 0)
 
-export function TrialBalance({ ledger, open }: { ledger: Ledger; open: (code: string) => void }) {
+export function TrialBalance({ ledger, open }: { ledger: Ledger; open: Open }) {
   const rows = ledger.accounts.filter((row) => row.opening || row.debit || row.credit)
-  if (!rows.length) return <p className="finance-empty">No balances in this financial year.</p>
+  if (!rows.length) return <p className="finance-empty">No balances in these dates.</p>
   return (
-    <div className="table-wrap finance-table">
+    <div className="table-wrap finance-table sticky-head">
       <table>
         <thead>
           <tr>
@@ -72,10 +72,13 @@ function Group({
   title,
   total,
   rows,
+  open,
 }: {
   title: string
   total: string
-  rows: { label: string; amount: number }[]
+  // A row with a code opens that account's entries.
+  rows: { label: string; amount: number; code?: string }[]
+  open: Open
 }) {
   const shown = rows.filter((row) => row.amount)
   return (
@@ -84,7 +87,13 @@ function Group({
       <div className="finance-rows">
         {shown.map((row) => (
           <div key={row.label}>
-            <span>{row.label}</span>
+            {row.code ? (
+              <button className="text-action" onClick={() => open(row.code!)}>
+                {row.label}
+              </button>
+            ) : (
+              <span>{row.label}</span>
+            )}
             <span>{exactMoney(row.amount)}</span>
           </div>
         ))}
@@ -106,9 +115,9 @@ const group = (
 ) =>
   ledger.accounts
     .filter((row) => row.type === type)
-    .map((row) => ({ label: row.name, amount: value(row) * sign }))
+    .map((row) => ({ code: row.code, label: row.name, amount: value(row) * sign }))
 
-export function IncomeStatement({ ledger }: { ledger: Ledger }) {
+export function IncomeStatement({ ledger, open }: { ledger: Ledger; open: Open }) {
   const income = group(ledger, 'Income', (row) => row.result, -1)
   const expense = group(ledger, 'Expense', (row) => row.result, 1)
   const total = (rows: { amount: number }[]) => rows.reduce((n, row) => n + row.amount, 0)
@@ -116,11 +125,13 @@ export function IncomeStatement({ ledger }: { ledger: Ledger }) {
   return (
     <>
       <div className="finance-heading">
-        <h2>Income and expenditure, {academicLabel(ledger.year)}</h2>
+        <h2>
+          Income and expenditure, {pretty(ledger.from, true)} to {pretty(ledger.to, true)}
+        </h2>
       </div>
       <div className="finance-statement">
-        <Group title="Income" total="Total income" rows={income} />
-        <Group title="Expenditure" total="Total expenditure" rows={expense} />
+        <Group title="Income" total="Total income" rows={income} open={open} />
+        <Group title="Expenditure" total="Total expenditure" rows={expense} open={open} />
         <div className="finance-total finance-result">
           <strong>{result < 0 ? 'Deficit' : 'Surplus'}</strong>
           <strong>{exactMoney(Math.abs(result))}</strong>
@@ -130,25 +141,25 @@ export function IncomeStatement({ ledger }: { ledger: Ledger }) {
   )
 }
 
-export function BalanceSheet({ ledger }: { ledger: Ledger }) {
+export function BalanceSheet({ ledger, open }: { ledger: Ledger; open: Open }) {
   const assets = group(ledger, 'Asset', closing, 1)
   const liabilities = group(ledger, 'Liability', closing, -1)
   const equity = group(ledger, 'Equity', closing, -1)
   // Income and expenses not yet moved by a year close still belong to the school.
-  const open = ledger.accounts.filter((row) => row.type === 'Income' || row.type === 'Expense')
-  const funds = [...equity, { label: 'Result not yet closed', amount: -sum(open, closing) }]
+  const unclosed = ledger.accounts.filter((row) => row.type === 'Income' || row.type === 'Expense')
+  const funds = [...equity, { label: 'Result not yet closed', amount: -sum(unclosed, closing) }]
   const total = [...liabilities, ...funds].reduce((n, row) => n + row.amount, 0)
-  const date = ledger.year === ledger.currentYear ? 'today' : `31 March ${ledger.year + 1}`
+  const date = pretty(ledger.to < ledger.today ? ledger.to : ledger.today, true)
   return (
     <>
       <div className="finance-heading">
         <h2>Balance sheet at {date}</h2>
       </div>
       <div className="finance-statement">
-        <Group title="Assets" total="Total assets" rows={assets} />
+        <Group title="Assets" total="Total assets" rows={assets} open={open} />
         <div>
-          <Group title="Liabilities" total="Total liabilities" rows={liabilities} />
-          <Group title="Funds" total="Total funds" rows={funds} />
+          <Group title="Liabilities" total="Total liabilities" rows={liabilities} open={open} />
+          <Group title="Funds" total="Total funds" rows={funds} open={open} />
         </div>
         <div className="finance-total finance-result">
           <strong>Liabilities and funds</strong>

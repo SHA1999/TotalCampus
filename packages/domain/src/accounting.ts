@@ -27,35 +27,49 @@ import {
   type Line,
 } from './ledger'
 
+// The chosen days, or the whole financial year.
+function periodOf(year: number, from = `${year}-04-01`, to = `${year + 1}-03-31`) {
+  if (fiscalYear(from) !== year || fiscalYear(to) !== year)
+    throw invalid(`Choose dates inside the financial year ${fiscalLabel(year)}.`)
+  if (from > to) throw invalid('The first date must be on or before the last date.')
+  return { from, to }
+}
+
 export async function ledger(tx: Tx, input: unknown): Promise<Ledger> {
   await requireAccess(tx, 'fees')
   const today = await schoolToday(tx)
   const currentYear = fiscalYear(today)
-  const year = ledgerQuery.parse(input).year ?? currentYear
+  const q = ledgerQuery.parse(input)
+  const year = q.year ?? currentYear
+  const { from, to } = periodOf(year, q.from, q.to)
+  const inside = sql`e.posted BETWEEN ${from}::date AND ${to}::date`
   const { rows: years } = await tx.execute(sql`SELECT y.year,y.closing_entry IS NOT NULL AS closed,
       (SELECT count(*)::int FROM campus.journal_entries e WHERE (e.school_id,e.year)=(y.school_id,y.year)) AS entries
       FROM campus.fiscal_years y ORDER BY y.year DESC`)
   const { rows: accounts } =
     await tx.execute(sql`SELECT a.code,a.name,a.type,a.system,a.active,a.version,
-      coalesce(sum(l.debit-l.credit) FILTER(WHERE e.year<${year}),0)::float8 AS opening,
-      coalesce(sum(l.debit) FILTER(WHERE e.year=${year}),0)::float8 AS debit,
-      coalesce(sum(l.credit) FILTER(WHERE e.year=${year}),0)::float8 AS credit,
-      coalesce(sum(l.debit-l.credit) FILTER(WHERE e.year=${year} AND e.kind<>'Year close'),0)::float8 AS result
+      coalesce(sum(l.debit-l.credit) FILTER(WHERE e.posted<${from}::date),0)::float8 AS opening,
+      coalesce(sum(l.debit) FILTER(WHERE ${inside}),0)::float8 AS debit,
+      coalesce(sum(l.credit) FILTER(WHERE ${inside}),0)::float8 AS credit,
+      coalesce(sum(l.debit-l.credit) FILTER(WHERE ${inside} AND e.kind<>'Year close'),0)::float8 AS result
       FROM campus.accounts a LEFT JOIN campus.journal_lines l ON (l.school_id,l.account)=(a.school_id,a.code)
       LEFT JOIN campus.journal_entries e ON (e.school_id,e.id)=(l.school_id,l.entry_id)
       GROUP BY a.school_id,a.code ORDER BY a.code`)
-  return { year, currentYear, today, years, accounts } as unknown as Ledger
+  return { year, from, to, currentYear, today, years, accounts } as unknown as Ledger
 }
 
 export async function journal(tx: Tx, input: unknown): Promise<Journal> {
   await requireAccess(tx, 'fees')
-  const { year, account = null, page } = journalQuery.parse(input)
+  const { year, account = null, q, page, ...days } = journalQuery.parse(input)
+  const { from, to } = periodOf(year, days.from, days.to)
   const pageSize = 20
   const matches = sql`FROM campus.journal_entries e WHERE e.year=${year} AND (${account}::text IS NULL OR EXISTS(
-    SELECT FROM campus.journal_lines m WHERE (m.school_id,m.entry_id)=(e.school_id,e.id) AND m.account=${account}))`
+    SELECT FROM campus.journal_lines m WHERE (m.school_id,m.entry_id)=(e.school_id,e.id) AND m.account=${account}))
+    AND e.posted BETWEEN ${from}::date AND ${to}::date
+    AND (${q}='' OR strpos(lower(e.voucher||' '||e.memo),lower(${q}))>0)`
   const [{ total }] = (await tx.execute(sql`SELECT count(*)::int AS total ${matches}`)).rows
-  const { rows: entries } =
-    await tx.execute(sql`SELECT e.id,e.voucher,e.posted::text,e.kind,e.memo,e.actor,
+  const { rows: entries } = await tx.execute(sql`SELECT e.id,e.voucher,e.posted::text,e.kind,e.memo,
+      coalesce((SELECT d.name FROM campus.directory() d WHERE d.login=e.actor),e.actor) AS actor,
       EXISTS(SELECT FROM campus.journal_entries r WHERE (r.school_id,r.reverses)=(e.school_id,e.id)) AS reversed,
       (SELECT r.voucher FROM campus.journal_entries r WHERE (r.school_id,r.id)=(e.school_id,e.reverses)) AS reverses,
       (SELECT jsonb_agg(jsonb_build_object('account',l.account,'name',a.name,'student',s.name,'debit',l.debit,'credit',l.credit) ORDER BY l.line)

@@ -487,6 +487,8 @@ try {
   const pupil = page.locator('tr').filter({ hasText: 'Test Learner' })
   await enter(pupil.getByRole('button', { name: 'Assign placement' }))
   await choose(dialog, 'Section')
+  // The suggested number arrives after the section is chosen. Typing at that same moment mixes the two.
+  await page.waitForFunction(() => document.querySelector('[name=roll]')?.value)
   await dialog.getByLabel('Roll number').fill('7')
   await button('Save placement').click()
   await dialog.waitFor({ state: 'hidden' })

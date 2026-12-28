@@ -120,6 +120,31 @@ export async function financeTests({ t, call, read, a, b, db, scoped, sql, worke
     assert.equal(entries.length, 2)
     assert.ok(entries.find((e) => e.id === posted.id).reversed)
     assert.equal((await ok(call(`erp/journal?year=${fiscalYear}&account=5020`, b))).total, 0)
+    // Search and dates narrow the journal. Both schools see their own entries only.
+    const { voucher, actor } = entries.find((e) => e.id === posted.id)
+    assert.ok(actor)
+    const find = async (token, fields) =>
+      (await ok(call('erp/journal?' + new URLSearchParams({ year: fiscalYear, ...fields }), token)))
+        .total
+    assert.equal(await find(a, { q: voucher.toLowerCase(), account: '5020' }), 2)
+    assert.equal(await find(a, { q: 'no such entry' }), 0)
+    assert.equal(await find(b, { q: entry.memo }), 0)
+    assert.ok(await find(a, { q: voucher, from: today, to: today }))
+    const start = `${fiscalYear}-04-01`
+    if (today > start) assert.equal(await find(a, { q: voucher, to: start }), 0)
+    await fails(400, call(`erp/journal?year=${fiscalYear}&from=2001-01-01`, a), /inside the/)
+    await fails(400, call(`erp/ledger?year=${fiscalYear}&to=2199-01-01`, a), /inside the/)
+    const backwards = `from=${fiscalYear}-05-02&to=${fiscalYear}-05-01`
+    await fails(400, call(`erp/ledger?year=${fiscalYear}&${backwards}`, a), /on or before/)
+    // What moved before the first day becomes the opening balance, so closing balances agree.
+    const whole = await ledger(a)
+    const part = await ok(call(`erp/ledger?year=${fiscalYear}&from=${today}`, a))
+    assert.equal(part.from, today)
+    part.accounts.forEach((row, i) => {
+      const all = whole.accounts[i]
+      const end = (x) => x.opening + x.debit - x.credit
+      assert.equal(end(row), end(all), row.code)
+    })
     await reconcile(a)
   })
 

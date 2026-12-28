@@ -368,12 +368,12 @@ See [App access and school roles](app-access.md) for the full permission table.
 
 **Who:** Accounts Manager. **Where:** ERP → **Accounting** → **New journal entry**.
 **Example:** The accountant records the electricity bill: debit 5020 Rent and utilities ₹1,500, credit 1010 Bank account ₹1,500. Later they reverse it with the reason "Wrong month".
-**Checks:** a ₹1,400 credit against a ₹1,500 debit is refused until both sides match.
+**Checks:** a ₹1,400 credit against a ₹1,500 debit is refused until both sides match. Before any amount is typed, the total says **Enter the amounts** and not **Balanced**.
 
 ### FIN-07 Read the trial balance, income statement and balance sheet
 
 **Who:** Accounts Manager or Accounts User. **Where:** **Accounting** → **Trial balance**, **Income and expenditure**, **Balance sheet**.
-**Example:** The bursar checks that 1200 Fees receivable appears in the trial balance, sees the surplus for the year, and confirms that total assets equal liabilities and funds.
+**Example:** The bursar checks that 1200 Fees receivable appears in the trial balance, sees the surplus for the year, and confirms that total assets equal liabilities and funds. **From** and **To** limit every report and the journal to some days of the year. Choosing an account in a report opens its entries.
 
 ### FIN-08 Add an account to the chart of accounts
 

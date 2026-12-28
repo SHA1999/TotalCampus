@@ -161,8 +161,16 @@ export const billQuery = z.strictObject({
   status: z.enum(['All', 'Open', ...billStatuses]).default('All'),
   page,
 })
-export const ledgerQuery = z.strictObject({ year: year.optional() })
-export const journalQuery = z.strictObject({ year, account: code.optional(), page })
+// Days inside the financial year. Without them, the whole year counts.
+const period = { from: z.iso.date().optional(), to: z.iso.date().optional() }
+export const ledgerQuery = z.strictObject({ year: year.optional(), ...period })
+export const journalQuery = z.strictObject({
+  year,
+  account: code.optional(),
+  q: z.string().trim().max(80).default(''),
+  ...period,
+  page,
+})
 
 export type AccountCommand = z.input<typeof accountCommand>
 export type JournalCommand = z.input<typeof journalCommand>
@@ -187,6 +195,9 @@ export type LedgerAccount = {
 }
 export type Ledger = {
   year: number
+  // The days that the amounts cover.
+  from: string
+  to: string
   currentYear: number
   today: string
   years: { year: number; closed: boolean; entries: number }[]
@@ -198,6 +209,7 @@ export type JournalEntry = {
   posted: string
   kind: string
   memo: string
+  // Who posted it.
   actor: string | null
   reversed: boolean
   reverses: string | null

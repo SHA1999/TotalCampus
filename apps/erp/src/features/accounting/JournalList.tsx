@@ -1,54 +1,89 @@
 'use client'
 import { useState } from 'react'
+import { Search, X } from 'lucide-react'
 import type { Journal, JournalEntry, LedgerAccount } from '@campus/contracts'
-import { Pagination } from '@campus/ui'
+import { Pagination, Select } from '@campus/ui'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
-import { useReport } from '@campus/workspace/features/forms/shared'
+import { useQuery, useSettled } from '@campus/workspace/lib/useQuery'
 
 export function JournalList({
   year,
+  from,
+  to,
+  accounts,
   account,
-  clear,
+  setAccount,
+  version,
   reverse,
 }: {
   year: number
-  account?: LedgerAccount
-  clear: () => void
+  from: string
+  to: string
+  accounts: LedgerAccount[]
+  account?: string
+  setAccount: (code?: string) => void
+  // Changes after a posting, so the list loads the new entry and keeps its filters.
+  version: number
   reverse?: (entry: JournalEntry) => void
 }) {
   const [page, setPage] = useState(0)
+  const [q, setQ] = useState('')
+  const search = useSettled(q)
   const query = new URLSearchParams({
     year: String(year),
     page: String(page),
-    ...(account ? { account: account.code } : {}),
+    ...(account ? { account } : {}),
+    ...(search ? { q: search } : {}),
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
   })
-  const { data, error, reload } = useReport<Journal>('erp/journal?' + query)
-  if (error)
-    return (
-      <div role="alert">
-        {error} <button onClick={() => void reload()}>Try again</button>
-      </div>
-    )
-  if (!data) return <LoadingPanel label="journal" />
+  const { data, error, reload } = useQuery<Journal>('erp/journal?' + query, version)
+  const filtered = !!(account || search || from || to)
   return (
     <>
-      {account && (
-        <div className="finance-heading">
-          <div>
-            <h2>
-              {account.code} {account.name}
-            </h2>
-            <p>Entries that include this account.</p>
-          </div>
-          <button className="text-action no-print" onClick={clear}>
-            Show all entries
-          </button>
+      <div className="toolbar finance-filters no-print">
+        <label className="search">
+          <Search size={17} />
+          <input
+            aria-label="Search"
+            placeholder="Search entry number or details…"
+            maxLength={80}
+            value={q}
+            onChange={(event) => {
+              setQ(event.target.value)
+              setPage(0)
+            }}
+          />
+          {q && (
+            <button type="button" aria-label="Clear search" onClick={() => setQ('')}>
+              <X size={16} />
+            </button>
+          )}
+        </label>
+        <Select
+          label="Filter account"
+          value={account ?? 'All'}
+          options={[
+            { value: 'All', label: 'All accounts' },
+            ...accounts.map((row) => ({ value: row.code, label: `${row.code} ${row.name}` })),
+          ]}
+          onChange={(code) => {
+            setAccount(code === 'All' ? undefined : code)
+            setPage(0)
+          }}
+        />
+      </div>
+      {error && (
+        <div role="alert">
+          {error} <button onClick={() => void reload()}>Try again</button>
         </div>
       )}
-      {data.entries.length ? (
+      {!data ? (
+        !error && <LoadingPanel label="journal" />
+      ) : data.entries.length ? (
         <>
-          <div className="table-wrap finance-table">
+          <div className="table-wrap finance-table sticky-head">
             <table>
               <thead>
                 <tr>
@@ -75,6 +110,7 @@ export function JournalList({
                         <small>
                           {entry.kind}
                           {entry.reversed && ' · Reversed'}
+                          {entry.actor && ` · By ${entry.actor}`}
                         </small>
                       </span>
                     </td>
@@ -131,7 +167,9 @@ export function JournalList({
           </div>
         </>
       ) : (
-        <p className="finance-empty">No entries in this financial year.</p>
+        <p className="finance-empty">
+          {filtered ? 'No entries match these filters.' : 'No entries in this financial year.'}
+        </p>
       )}
     </>
   )

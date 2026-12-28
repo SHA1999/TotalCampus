@@ -13,7 +13,7 @@ export const catalog = {
     icon: Building2,
     tone: 'tone2',
     name: 'School operations',
-    description: 'Review student records and admission fees.',
+    description: 'Manage students, fees, accounts and daily school work.',
   },
   LMS: {
     icon: BookOpen,

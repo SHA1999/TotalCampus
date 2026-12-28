@@ -18,6 +18,9 @@ The admission charges of earlier versions appear as **Admission** bills. The adm
 
 - **New journal entry** records income and spending that does not come from a fee bill. Debits and credits must match.
 - Posted entries cannot be edited or deleted. A reversal posts the opposite entry on today's date and links to the original.
+- In **Journal**, search by entry number or details and pick an account. Each entry shows who posted it.
+- **From** and **To** limit the journal, trial balance, income and expenditure, and balance sheet to days inside the chosen financial year. What came before the first day is in the opening balance. The balance sheet is at the last day.
+- Choose an account in any report to see its entries for the same days.
 - Financial years run from 1 April to 31 March. Entries can be dated in the current or previous year, never in the future.
 - **Close year** appears for a past year with open records. It moves the year's result into the General fund and blocks later entries in that year. Earlier years must be closed first. There is no reopening.
 - Fees receivable (1200) changes only through fee bills, payments and concessions, so it always equals the unpaid bills.
@@ -65,8 +68,8 @@ Code lives in `packages/domain/src/{ledger,accounting,billing}.ts`, `packages/co
 
 | API under `/erp`                                                      | Purpose                               |
 | --------------------------------------------------------------------- | ------------------------------------- |
-| GET `ledger?year=`                                                    | Account balances for a financial year |
-| GET `journal?year=&account=&page=`                                    | Entries, optionally for one account   |
+| GET `ledger?year=&from=&to=`                                          | Account balances for a financial year |
+| GET `journal?year=&account=&q=&from=&to=&page=`                       | Entries, with optional filters        |
 | POST `journal`, `journal/:id/reverse`                                 | Post or reverse a manual entry        |
 | POST `accounts`                                                       | Add, rename or turn off an account    |
 | POST `fiscal-years/:year/close`                                       | Close a past year                     |
