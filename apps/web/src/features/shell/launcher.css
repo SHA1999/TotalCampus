@@ -1,4 +1,4 @@
-/* Include the shared header only while My apps is on screen. */
+/* My apps has colours of its own under the shared header. */
 .home main:has(.launcher) {
   --ink: light-dark(#243c54, #e1ebf7);
   --secondary-ink: light-dark(#415970, #c7d6e6);
@@ -8,7 +8,7 @@
   --surface: light-dark(#fff, #203044);
   --shade: light-dark(#eaf1f8, #2c4158);
   --ring: var(--brand);
-  min-height: 100dvh;
+  min-height: calc(100dvh - 67px);
   background: light-dark(#f5f8fb, #162334);
   color: var(--ink);
 }

@@ -1,15 +1,12 @@
 'use client'
 import { useEffect, useTransition, useState, useRef, type ReactNode } from 'react'
 import {
-  CalendarDays,
-  LayoutGrid,
-  ChevronDown,
-  ChevronRight,
   Menu,
   PanelLeft,
   RefreshCw,
   School as SchoolIcon,
   Check,
+  ChevronsUpDown,
   ArrowRight,
   LoaderCircle,
   Settings,
@@ -18,8 +15,17 @@ import { type App, type LocalSchool, type School, type Workspace } from '@campus
 import { useRouter, usePathname } from 'next/navigation'
 import { Button, Dialog, ThemeSelector, Tooltip } from '@campus/ui'
 import { request, sessionEnded, signInUrl } from '@campus/api-client'
-import { day, pretty } from '../lib/format'
-import { Page, paths, allowed, owner, settingsPages, isSetting, pageName } from './navigation'
+import {
+  Page,
+  paths,
+  allowed,
+  owner,
+  settingsPages,
+  isSetting,
+  tabName,
+  type AppTab,
+} from './navigation'
+import { AppTabs } from './AppTabs'
 import { WorkspaceContext } from './workspace'
 import { Logo } from './Logo'
 import { Sidebar } from './Sidebar'
@@ -161,6 +167,22 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
       return false
     } finally {
       if (sequence.current === step) setBusy(false)
+    }
+  }
+  // Every app is a document of its own, so the collapsed sidebar is remembered between them.
+  useEffect(() => {
+    try {
+      setCompact(localStorage.getItem('tc-sidebar') === 'icons')
+    } catch {
+      // The sidebar starts open when browser storage is disabled.
+    }
+  }, [])
+  function collapse() {
+    setCompact(!compact)
+    try {
+      localStorage.setItem('tc-sidebar', compact ? 'open' : 'icons')
+    } catch {
+      // The sidebar still collapses on this page.
     }
   }
   useEffect(() => {
@@ -319,7 +341,8 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   // Going back to My apps keeps the settings frame until the new page replaces it.
   const settings = isSetting(pending && pending !== 'Apps' ? pending : section)
   const bare = home || settings
-  const schoolLabel = sso ? 'Your account' : bare ? 'Switch schools' : undefined
+  // Settings pages belong to no app, so no tab is marked there.
+  const tab = settings ? undefined : ((pending ? owner(pending) : app) ?? 'Apps')
   const settingLinks = settingsPages.filter((page) => allowed(page, data.permissions))
   const session = {
     data,
@@ -419,6 +442,80 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
         (compact ? 'compact' : '')
       }
     >
+      <header className="bar">
+        <div className="bar-start">
+          <Tooltip label={compact ? 'Expand sidebar' : 'Collapse sidebar'}>
+            <button
+              className="icon desktop"
+              onClick={collapse}
+              disabled={bare}
+              aria-label="Toggle sidebar"
+              aria-expanded={!bare && !compact}
+            >
+              <PanelLeft size={18} />
+            </button>
+          </Tooltip>
+          {!bare && (
+            <button
+              className="icon mobile"
+              onClick={() => setDrawer(true)}
+              aria-label="Open navigation"
+            >
+              <Menu size={20} />
+            </button>
+          )}
+          <Logo />
+          <span className="sep" />
+          {sso ? (
+            // With single sign-on the account belongs to one school, so there is nothing to choose.
+            <div className="school-name">
+              <SchoolTile name={data.name} />
+              <strong>{data.name}</strong>
+            </div>
+          ) : (
+            <button
+              className="school-name"
+              onClick={accountMenu}
+              aria-label="Switch schools"
+              title={data.name}
+            >
+              <SchoolTile name={data.name} />
+              <strong>{data.name}</strong>
+              <ChevronsUpDown size={15} />
+            </button>
+          )}
+        </div>
+        {!standalone && !data.permissions.platform && (
+          <AppTabs current={tab as AppTab | undefined} permissions={data.permissions} open={open} />
+        )}
+        <div className="bar-end">
+          <ThemeSelector />
+          {!settings && settingLinks.length > 0 && (
+            <Tooltip label="School settings">
+              <button
+                aria-label="School settings"
+                className="icon"
+                onClick={() => open(settingLinks[0])}
+              >
+                <Settings size={16} />
+              </button>
+            </Tooltip>
+          )}
+          <Tooltip label="Refresh data">
+            <button
+              aria-label="Refresh data"
+              onClick={() => load()}
+              disabled={busy}
+              className="icon"
+            >
+              <RefreshCw size={16} className={busy ? 'spin' : ''} />
+            </button>
+          </Tooltip>
+          <button className="own-photo" aria-label="Your account" onClick={accountMenu}>
+            <OwnAvatar data={data} token={token} />
+          </button>
+        </div>
+      </header>
       {drawer && !bare && (
         <button
           className="overlay"
@@ -426,89 +523,13 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           aria-label="Close navigation"
         />
       )}
-      {!bare && (
-        <Sidebar {...{ app, data, token, section, pending, open, accountMenu, setDrawer, sso }} />
+      {!bare && app && (
+        <Sidebar {...{ app, data, token, section, pending, open, setDrawer, compact }} />
       )}
       <main>
-        <div className="bar">
-          {bare ? (
-            <Logo />
-          ) : (
-            <>
-              <button
-                className="icon desktop"
-                onClick={() => setCompact(!compact)}
-                aria-label="Toggle sidebar"
-              >
-                <PanelLeft size={18} />
-              </button>
-              <button
-                className="icon mobile"
-                onClick={() => setDrawer(true)}
-                aria-label="Open navigation"
-              >
-                <Menu />
-              </button>
-            </>
-          )}
-          {app && !standalone && !data.permissions.platform && (
-            <Tooltip label="Back to apps">
-              <button className="apps-button" aria-label="Apps" onClick={() => open('Apps')}>
-                <LayoutGrid size={18} />
-                <span>Apps</span>
-              </button>
-            </Tooltip>
-          )}
-          <span className="sep" />
-          <button className="crumb" onClick={accountMenu} aria-label={schoolLabel}>
-            {data.name}
-            <ChevronDown size={13} />
-          </button>
-          {!home && (
-            <>
-              <ChevronRight className="crumb-arrow" size={14} />
-              <span>{pageName(pending ?? section)}</span>
-            </>
-          )}
-          <div className="bar-end">
-            <button className="mobile-school" onClick={accountMenu} aria-label={schoolLabel}>
-              {data.name.split(' ')[0]} · {!sso && data.crm.staffOnly ? 'Staff' : 'Account'}
-            </button>
-            <span className="date">
-              <CalendarDays size={16} />
-              {pretty(day(), true)}
-            </span>
-            <ThemeSelector />
-            {!settings && settingLinks.length > 0 && (
-              <Tooltip label="School settings">
-                <button
-                  aria-label="School settings"
-                  className="icon"
-                  onClick={() => open(settingLinks[0])}
-                >
-                  <Settings size={16} />
-                </button>
-              </Tooltip>
-            )}
-            <Tooltip label="Refresh data">
-              <button
-                aria-label="Refresh data"
-
-                onClick={() => load()}
-                disabled={busy}
-                className="icon"
-              >
-                <RefreshCw size={16} className={busy ? 'spin' : ''} />
-              </button>
-            </Tooltip>
-            <button className="own-photo" aria-label="Your account" onClick={accountMenu}>
-              <OwnAvatar data={data} token={token} />
-            </button>
-          </div>
-        </div>
         {pending && (
           <div className="content">
-            <LoadingPanel label={pending} />
+            <LoadingPanel label={tabName(pending)} />
           </div>
         )}
         <div className="content" hidden={!!pending} aria-busy={!!pending}>
@@ -550,5 +571,18 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
       {dialogs}
       <SavingBar />
     </div>
+  )
+}
+
+function SchoolTile({ name }: { name: string }) {
+  const initials = name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => [...word][0])
+    .join('')
+  return (
+    <span className="school-tile" aria-hidden>
+      {initials.toUpperCase()}
+    </span>
   )
 }

@@ -193,14 +193,15 @@ export function ui(page) {
     else await heading(name)
   }
   const switchApp = async (name) => {
-    await press('Apps')
+    await press('Home')
     await app(name)
   }
   // Sidebar buttons can carry a count after the name, such as "Follow-ups 3".
-  const open = async (section) => {
+  // The first page of every app is called Overview there, and its heading is the app's own.
+  const open = async (section, title = section) => {
     const name = new RegExp('^' + section.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\s*\\d.*)?$')
     await page.locator('aside nav button').filter({ hasText: name }).first().click()
-    await heading(section)
+    await heading(title)
   }
   const school = async (name) => {
     await press('Switch schools')

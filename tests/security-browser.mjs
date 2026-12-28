@@ -11,7 +11,7 @@ export async function securityJourney({ page, button, dialog, choose, snap, open
     assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 
   // The audit log shows the portal journey's sign-ins and record changes.
-  await button('Apps').click()
+  await button('Home').click()
   await button('Audit log').click()
   await page.getByRole('heading', { name: 'Audit log', exact: true }).waitFor()
   const log = page.locator('.audit-table')
@@ -53,7 +53,7 @@ export async function securityJourney({ page, button, dialog, choose, snap, open
   await snap('audit-accounts')
 
   // Security: turn on two-step sign-in with the administrator's password.
-  await button('Apps').click()
+  await button('Home').click()
   await button('Security').click()
   await page.getByRole('heading', { name: 'Security', exact: true }).waitFor()
   await page.getByText('This browser').waitFor()

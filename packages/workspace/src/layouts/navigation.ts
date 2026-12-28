@@ -159,7 +159,11 @@ export const navGroups: { label?: string; pages: readonly Page[] }[] = [
   { pages: sections.Platform },
 ]
 
-export const pageName = (page: Page) => (page === 'Platform' ? 'Overview' : page)
+// The tabs across the top, in order. My apps is Home there.
+export const appTabs = ['Apps', 'CRM', 'ERP', 'HRMS', 'LMS', 'Portal'] as const satisfies Page[]
+export type AppTab = (typeof appTabs)[number]
+const tabNames: Partial<Record<Page, string>> = { Apps: 'Home', ERP: 'Operations', HRMS: 'HR' }
+export const tabName = (page: Page) => tabNames[page] ?? page
 export function owner(page: Page): App | undefined {
   if (page === 'Apps') return
   if (isSetting(page)) return 'CRM'

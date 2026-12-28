@@ -156,7 +156,7 @@ export default function serviceUseCases(useCase) {
     await closed()
     await row('Sports day').getByText('Everyone').waitFor()
     // The ERP home shows current notices.
-    await page.locator('aside nav').getByRole('button', { name: 'ERP', exact: true }).click()
+    await page.locator('aside nav').getByRole('button', { name: 'Overview', exact: true }).click()
     await page.getByText('Gates open at 8.').waitFor()
   })
 
@@ -171,7 +171,7 @@ export default function serviceUseCases(useCase) {
     await closed()
     await row('Annual day').getByText('Pinned').waitFor()
     // My apps shows the app cards and school news, with no sidebar.
-    await press('Apps')
+    await press('Home')
     await page.getByRole('button', { name: 'Open ERP', exact: true }).waitFor()
     assert.equal(await page.locator('aside').count(), 0)
     const news = page.getByRole('region', { name: 'School news' })

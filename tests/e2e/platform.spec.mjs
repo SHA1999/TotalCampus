@@ -11,7 +11,7 @@ export default function platform(useCase) {
     await switchApp('HRMS')
     await button('Open Staff').waitFor()
     await switchApp('CRM')
-    await press('Apps')
+    await press('Home')
     await button('Open LMS').press('Enter')
     await page.getByRole('heading', { name: 'LMS', exact: true }).waitFor()
   })
@@ -105,4 +105,61 @@ export default function platform(useCase) {
     await todo.getByRole('button', { name: /Create your first class section/ }).click()
     await heading('Students')
   })
+
+  useCase(
+    'PLT-08',
+    'Move between apps with the tabs and fold the sidebar to icons',
+    async ({ openTab }) => {
+      const { page, button, press, app, open, heading, fits } = await openTab()
+      const tabs = page.getByRole('navigation', { name: 'Apps', exact: true })
+      const marked = () => tabs.locator('[aria-current=page]').allTextContents()
+      const width = () => page.locator('aside').evaluate((el) => el.getBoundingClientRect().width)
+      const wide = (px) =>
+        page.waitForFunction(
+          (w) => document.querySelector('aside').getBoundingClientRect().width === w,
+          px,
+        )
+      await button('Open CRM').waitFor()
+      assert.deepEqual(await tabs.getByRole('button').allTextContents(), [
+        'Home',
+        'CRM',
+        'Operations',
+        'HR',
+        'LMS',
+      ])
+      assert.deepEqual(await marked(), ['Home'])
+      assert.ok(await button('Toggle sidebar').isDisabled())
+      await app('CRM')
+      await press('Operations')
+      await heading('ERP')
+      assert.deepEqual(await marked(), ['Operations'])
+      assert.equal(await width(), 208)
+      await press('Toggle sidebar')
+      await wide(66)
+      await open('Students')
+      await button('Fee billing').hover()
+      await page.getByRole('tooltip').filter({ hasText: 'Fee billing' }).waitFor()
+      await press('HR')
+      await heading('HRMS')
+      await wide(66)
+      await press('Toggle sidebar')
+      await wide(208)
+      // The settings belong to the school, not to an app.
+      await press('School settings')
+      await heading('Team access')
+      assert.deepEqual(await marked(), [])
+      await press('LMS')
+      await heading('LMS')
+      for (const px of [1100, 768, 390, 320]) {
+        await page.setViewportSize({ width: px, height: 844 })
+        await fits('Header at ' + px)
+        for (const tab of await tabs.getByRole('button').all()) assert.ok(await tab.isVisible())
+        assert.equal(
+          await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth),
+          true,
+          'Tabs at ' + px,
+        )
+      }
+    },
+  )
 }

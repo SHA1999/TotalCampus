@@ -2,30 +2,21 @@ import { useLayoutEffect, useRef } from 'react'
 import {
   BadgeCheck,
   LoaderCircle,
-  LayoutGrid,
-  ShieldCheck,
+  LayoutDashboard,
   ScrollText,
-  KeyRound,
-  Sparkles,
-  BriefcaseBusiness,
   ChartColumn,
   ContactRound,
-  CreditCard,
-  ChartNoAxesColumn,
   Tags,
   GraduationCap,
   Handshake,
-  House,
   ListChecks,
   MessagesSquare,
   PhoneCall,
   School,
   Settings,
   BookOpen,
-  Building2,
   CalendarCheck,
   CalendarDays,
-  ChevronsUpDown,
   ClipboardCheck,
   Inbox,
   Landmark,
@@ -43,7 +34,6 @@ import {
   Megaphone,
   BellRing,
   MessageCircle,
-  MapPin,
   ReceiptText,
   Shirt,
   Users,
@@ -54,7 +44,7 @@ import {
 import { type App, type Workspace } from '@campus/contracts'
 import { Tooltip } from '@campus/ui'
 import { OwnAvatar } from '../features/photos/Photos'
-import { navGroups, sections, settingsPages, allowed, Page, pageName } from './navigation'
+import { navGroups, sections, settingsPages, allowed, Page } from './navigation'
 import { Logo } from './Logo'
 
 const icons: Record<Exclude<Page, 'Apps' | App | (typeof settingsPages)[number]>, LucideIcon> = {
@@ -110,19 +100,17 @@ export function Sidebar({
   section,
   pending,
   open,
-  accountMenu,
   setDrawer,
-  sso,
+  compact,
 }: {
-  app?: App
+  app: App
   data: Workspace
   token: string
   section: Page
   pending?: Page
   open: (page: Page) => void
-  accountMenu: () => void
   setDrawer: (v: boolean) => void
-  sso: boolean
+  compact: boolean
 }) {
   const { waiting } = data
   const pms = data.permissions
@@ -150,155 +138,84 @@ export function Sidebar({
     if (row.top < frame.top || row.bottom > frame.bottom)
       menu.scrollTop += row.top - frame.top - (frame.height - row.height) / 2
   }, [active])
-  const marker = <span className="nav-highlight" ref={highlight} aria-hidden />
-  const workspace = pms.platform
-    ? 'Owner portal'
-    : !sso && data.crm.staffOnly
-      ? 'Staff workspace'
-      : 'School workspace'
+  const counts: Partial<Record<Page, { count: number | string; label: string; late?: boolean }>> = {
+    Tasks: {
+      count: waiting.late || waiting.tasks,
+      late: !!waiting.late,
+      label: waiting.late
+        ? `${waiting.tasks} due by today, ${waiting.late} overdue`
+        : `${waiting.tasks} due today`,
+    },
+    Inbox: {
+      count: waiting.emails > 99 ? '99+' : waiting.emails,
+      label:
+        waiting.emails === 1
+          ? '1 email nobody has opened'
+          : `${waiting.emails} emails nobody has opened`,
+    },
+    Support: {
+      count: waiting.supportLate || waiting.support,
+      late: !!waiting.supportLate,
+      label:
+        (waiting.support === 1
+          ? '1 open request from a family'
+          : `${waiting.support} open requests from families`) +
+        (waiting.supportLate ? `, ${waiting.supportLate} overdue` : ''),
+    },
+    'Follow-ups': { count: waiting.followUps, label: 'Due or overdue' },
+  }
+  const item = (page: Page, Icon: LucideIcon, name: string = page) => {
+    const loading = pending === page
+    const count = counts[page]?.count ? counts[page] : undefined
+    const pill = count && (
+      <span className={count.late ? 'pill overdue' : 'pill'}>{count.count}</span>
+    )
+    const button = (
+      <button
+        key={page}
+        aria-current={active === page ? 'page' : undefined}
+        aria-busy={loading || undefined}
+        aria-disabled={loading || undefined}
+        onClick={() => {
+          if (!loading) open(page)
+        }}
+      >
+        {active === page && <span className="nav-highlight" ref={highlight} aria-hidden />}
+        {loading ? <LoaderCircle className="spin" size={17} /> : <Icon size={17} />}
+        <span className="nav-name">{name}</span>
+        {pill && (compact ? pill : <Tooltip label={count.label}>{pill}</Tooltip>)}
+      </button>
+    )
+    // Collapsed, the sidebar shows only icons, so each one says its name beside the pointer.
+    return compact ? (
+      <Tooltip key={page} side="right" label={count ? `${name}: ${count.label}` : name}>
+        {button}
+      </Tooltip>
+    ) : (
+      button
+    )
+  }
   return (
     <aside>
-      <div className="logo-row">
+      <div className="logo-row mobile">
         <Logo />
-        <button
-          className="icon mobile"
-          onClick={() => setDrawer(false)}
-          aria-label="Hide navigation"
-        >
+        <button className="icon" onClick={() => setDrawer(false)} aria-label="Hide navigation">
           <X />
         </button>
       </div>
-      <button
-        className="school-picker"
-        onClick={accountMenu}
-        aria-label={sso ? 'Your account' : 'Switch schools'}
-        title={`${data.name} · ${workspace}`}
-      >
-        <Building2 size={18} />
-        <span className="info">
-          <strong>{data.name}</strong>
-        </span>
-        {/* With single sign-on this opens the account menu; there is no school to switch to. */}
-        {!sso && <ChevronsUpDown size={15} />}
-      </button>
       <nav aria-label="Workspace">
-        {((app ? [app] : ['Apps', ...pms.apps, ...settingsPages]) as Page[])
-          .filter((x) => allowed(x, pms))
-          .map((x) => {
-            const Icon =
-              x === 'Apps'
-                ? LayoutGrid
-                : x === 'Team access'
-                  ? ShieldCheck
-                  : x === 'School profile'
-                    ? School
-                    : x === 'Branches'
-                      ? MapPin
-                      : x === 'Audit log'
-                        ? ScrollText
-                        : x === 'Payments'
-                          ? CreditCard
-                          : x === 'AI'
-                            ? Sparkles
-                            : x === 'Security'
-                              ? KeyRound
-                              : x === 'CRM'
-                                ? Handshake
-                                : x === 'ERP'
-                                  ? Building2
-                                  : x === 'LMS'
-                                    ? BookOpen
-                                    : x === 'Platform'
-                                      ? ChartNoAxesColumn
-                                      : x === 'Portal'
-                                        ? House
-                                        : BriefcaseBusiness
-            return (
-              <button
-                key={x}
-                aria-current={active === x ? 'page' : undefined}
-                aria-busy={pending === x || undefined}
-                onClick={() => open(x)}
-              >
-                {active === x && marker}
-                {pending === x ? <LoaderCircle className="spin" size={17} /> : <Icon size={17} />}
-                {pageName(x)}
-              </button>
-            )
-          })}
+        {/* The family portal has an Overview of its own inside the page. */}
+        {allowed(app, pms) && item(app, LayoutDashboard, app === 'Portal' ? app : 'Overview')}
         {section !== 'Apps' &&
           navGroups.map(({ label, pages }) => {
             const shown = pages.filter(
-              (p) => (!app || sections[app].includes(p)) && allowed(p, pms),
+              (p) => sections[app].includes(p) && allowed(p, pms),
             ) as (keyof typeof icons)[]
             if (!shown.length) return null
             return (
               <div key={label ?? pages[0]}>
                 {label && <small className="group">{label}</small>}
-                {shown.map((p) => {
-                  const loading = pending === p
-                  const Icon = icons[p]
-                  return (
-                    <button
-                      key={p}
-                      aria-current={active === p ? 'page' : undefined}
-                      aria-busy={loading || undefined}
-                      aria-disabled={loading || undefined}
-                      onClick={() => {
-                        if (!loading) open(p)
-                      }}
-                    >
-                      {active === p && marker}
-                      {loading ? <LoaderCircle className="spin" size={17} /> : <Icon size={17} />}
-                      {p}
-                      {p === 'Tasks' && waiting.tasks > 0 && (
-                        <Tooltip
-                          label={
-                            waiting.late
-                              ? `${waiting.tasks} due by today, ${waiting.late} overdue`
-                              : `${waiting.tasks} due today`
-                          }
-                        >
-                          <span className={waiting.late ? 'pill overdue' : 'pill'}>
-                            {waiting.late || waiting.tasks}
-                          </span>
-                        </Tooltip>
-                      )}
-                      {p === 'Inbox' && waiting.emails > 0 && (
-                        <Tooltip
-                          label={
-                            waiting.emails === 1
-                              ? '1 email nobody has opened'
-                              : `${waiting.emails} emails nobody has opened`
-                          }
-                        >
-                          <span className="pill">
-                            {waiting.emails > 99 ? '99+' : waiting.emails}
-                          </span>
-                        </Tooltip>
-                      )}
-                      {p === 'Support' && waiting.support > 0 && (
-                        <Tooltip
-                          label={
-                            (waiting.support === 1
-                              ? '1 open request from a family'
-                              : `${waiting.support} open requests from families`) +
-                            (waiting.supportLate ? `, ${waiting.supportLate} overdue` : '')
-                          }
-                        >
-                          <span className={waiting.supportLate ? 'pill overdue' : 'pill'}>
-                            {waiting.supportLate || waiting.support}
-                          </span>
-                        </Tooltip>
-                      )}
-                      {p === 'Follow-ups' && waiting.followUps > 0 && (
-                        <Tooltip label="Due or overdue">
-                          <span className="pill">{waiting.followUps}</span>
-                        </Tooltip>
-                      )}
-                    </button>
-                  )
-                })}
+                {shown.map((p) => item(p, icons[p]))}
               </div>
             )
           })}

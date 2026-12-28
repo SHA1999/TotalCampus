@@ -64,6 +64,10 @@ Families open `/family` and `/apply/<school>` without a session. My apps opens a
 
 Navigation within a product uses the Next.js router. Switching products performs a full page navigation at the shell origin. Each route selects a feature screen. Hooks own filters, mutations and form state. Changing sessions remounts the feature tree so drafts cannot move between schools. URLs identify screens. Selected contacts, open forms and filters remain temporary. The domain filters the workspace using [app permissions](app-access.md). Search within that response runs in memory. Sessions are revalidated through the API on reload and when a hidden tab is shown again.
 
+### Header
+
+`layouts/WorkspaceShell.tsx` draws one header across the window: the sidebar button, the school, the app tabs and the account. `layouts/AppTabs.tsx` holds the tabs. Each app is a document of its own, so the tab line keeps its slide in session storage and the next app carries on from there. From 1051 pixels up the header stays on screen. A page part that sticks to the top there needs `top: calc(var(--top) + ...)`.
+
 ### Loading speed
 
 Opening another app shows its loading state at once, because the browser keeps the old page on screen until the other server answers. `layouts/usePreload.ts` gets pages ready before a click. In a production build it prefetches every page in the visible menu. In development Next.js ignores prefetch, so My apps requests each app home and the signed-out page once, one after the other.

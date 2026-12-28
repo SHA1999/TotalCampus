@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 export async function portalJourney({ page, button, dialog, choose, switchProduct, openTab }) {
   const password = 'samplepassphrase123'
   const closed = () => dialog.waitFor({ state: 'hidden' })
-  await button('Apps').click()
+  await button('Home').click()
   await button('Team access').click()
   for (const [name, login, role] of [
     ['Portal Parent', 'portalparent', 'Parent'],
