@@ -30,8 +30,8 @@ See [App access and school roles](app-access.md) for the full permission table.
 
 ### PLT-01 Open an app from My apps and move between apps
 
-**Who:** Any staff member. **Where:** My apps at `/`, then the **Apps** button in the header.
-**Example:** The administrator opens CampusWeave and sees cards for CRM, ERP, LMS and HRMS. They open ERP, then use **Apps → HRMS** to check staff, then go back to CRM, and open LMS with the keyboard.
+**Who:** Any staff member. **Where:** My apps at `/`, then the app tabs across the top.
+**Example:** The administrator opens CampusWeave and sees cards for CRM, ERP, LMS and HRMS. They open ERP, then use **Home → HRMS** to check staff, then go back to CRM, and open LMS with the keyboard.
 **Checks:** each app opens at its own address and the launcher works by mouse and keyboard.
 
 ### PLT-02 Open a page by its address and use reload and back
@@ -56,7 +56,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 
 ### PLT-06 Switch schools and see only that school’s records
 
-**Who:** A person who works at more than one school, or the demo administrator. **Where:** **Switch schools** in the school menu.
+**Who:** A person who works at more than one school, or the demo administrator. **Where:** the school name at the top left (**Switch schools**).
 **Example:** At Maple Grove, Leads shows 26 enquiries including Aarav Sharma. After switching to Cedar Heights School the count changes and searching for Aarav Sharma finds nothing. Switching back shows Maple Grove's records again.
 
 ### PLT-07 See what needs doing on the ERP home page
@@ -64,6 +64,12 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Who:** Any staff member with ERP access. **Where:** ERP home at `/erp`.
 **Example:** The administrator opens ERP in the morning. The tiles show how many students are in school, what was received today and what is outstanding. **To do** lists the sections with no register, leave to decide, family messages, overdue fees and stock running low, and each line opens its page. A new school is told to create its first class section and to add its address.
 **Checks:** each person sees only the parts their role covers.
+
+### PLT-08 Move between apps with the tabs and fold the sidebar to icons
+
+**Who:** Any staff member. **Where:** the tabs in the header (**Home**, **CRM**, **Operations** for ERP, **HR** for HRMS, **LMS**), and the sidebar button at the top left.
+**Example:** A counsellor in CRM presses **Operations** and ERP opens, with the line now under Operations. They fold the sidebar to icons for more room on the Students page. Pointing at an icon shows its name. The sidebar is still folded after opening **HR**, until they press the button again. On a phone the same tabs sit in a row under the school name.
+**Checks:** a person sees tabs only for the apps their roles allow, no tab is marked on the school settings pages, and the header fits a 320-pixel screen.
 
 ## CRM: admissions and family communication
 
@@ -1182,7 +1188,7 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 ### ACC-05 Open school settings from any app
 
 **Who:** Administrator. **Where:** the **School settings** (gear) button in the header.
-**Example:** While working in CRM Leads, the administrator presses **School settings** and lands on **Team access**, which opens in the main shell with no CRM sidebar. The **School profile**, **Audit log**, **AI** and **Security** tabs move between the five settings pages, and **Apps** returns to My apps.
+**Example:** While working in CRM Leads, the administrator presses **School settings** and lands on **Team access**, which opens in the main shell with no CRM sidebar. The **School profile**, **Audit log**, **AI** and **Security** tabs move between the five settings pages, and **Home** returns to My apps.
 **Checks:** settings pages have no app sidebar, also while My apps loads, and the header shows the school settings tabs instead.
 
 ### ACC-06 Add your own profile photo

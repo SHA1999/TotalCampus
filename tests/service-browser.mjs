@@ -94,7 +94,7 @@ export async function serviceJourney({ page, button, snap, dialog, choose }) {
   await row('Sports day').getByText('Everyone').waitFor()
   await snap('service-notices')
   await narrow('notices')
-  await page.locator('aside nav').getByRole('button', { name: 'ERP', exact: true }).click()
+  await page.locator('aside nav').getByRole('button', { name: 'Overview', exact: true }).click()
   await page.getByRole('heading', { name: 'Notices' }).waitFor()
   await page.getByText('Gates open at 8.').waitFor()
   await snap('service-home')

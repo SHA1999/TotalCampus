@@ -207,7 +207,7 @@ try {
   }
   const button = (name) => page.getByRole('button', { name, exact: true })
   const switchProduct = async (app) => {
-    await button('Apps').click()
+    await button('Home').click()
     await button('Open ' + app).click()
     await page.getByRole('heading', { name: homes[app] ?? app, exact: true }).waitFor()
   }
@@ -274,7 +274,7 @@ try {
   await page.unroute(slowApp)
   assert.equal(
     await page.evaluate(() => sessionStorage.getItem('tc-test-leaving')),
-    'Loading HRMS…',
+    'Loading HR…',
   )
   assert.deepEqual(await page.locator('aside nav button').allTextContents(), sidebars.get('hrms'))
   await button('Light theme').click()
@@ -290,7 +290,7 @@ try {
     await route.fallback()
   })
   for (const app of ['ERP', 'LMS', 'CRM']) {
-    await button('Apps').click()
+    await button('Home').click()
     await button('Open ' + app).press('Enter')
     await page.getByRole('heading', { name: homes[app] ?? app, exact: true }).waitFor()
     assert.deepEqual(
@@ -661,7 +661,7 @@ try {
   // These add students, so they run after the checks that count them.
   await admissionJourney({ page, button, snap, dialog, choose, switchProduct, openTab, seed })
   await learningJourney({ api: apiOrigin, openTab })
-  await button('Apps').click()
+  await button('Home').click()
   await button('Team access').click()
   await button('New member').click()
   await dialog.getByLabel('Full name').fill('Test Employee')

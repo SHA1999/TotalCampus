@@ -340,7 +340,7 @@ export default function staffUseCases(useCase) {
     await closed()
     await phone('Documents')
     // The same document waits on the HRMS home page and in the report.
-    await open('HRMS')
+    await open('Overview', 'HRMS')
     await page.getByText('1 document to renew').click()
     const table = page.getByRole('region', { name: 'Ending soon', exact: true })
     await table.getByText('10 days').waitFor()
@@ -351,7 +351,7 @@ export default function staffUseCases(useCase) {
     await closed()
     await panel.getByText('Renewed').waitFor()
     await panel.getByText('Ends in').waitFor({ state: 'detached' })
-    await open('HRMS')
+    await open('Overview', 'HRMS')
     await page.getByRole('heading', { name: 'HRMS' }).first().waitFor()
     await page.getByText('document to renew').waitFor({ state: 'detached' })
     await open('My HR')

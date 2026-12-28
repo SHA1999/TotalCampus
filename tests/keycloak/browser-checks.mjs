@@ -353,7 +353,7 @@ export async function browserChecks(t, stack, users) {
       await page.waitForURL(shell + '/')
       await page.getByRole('button', { name: 'Open HRMS' }).waitFor()
       assert.ok((await wide()) <= 0, 'no sideways scrolling in the shell')
-      await page.locator('.mobile-school').click()
+      await page.locator('.own-photo').click()
       await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click()
       await page.getByRole('heading', { name: 'You are signed out' }).waitFor()
       await context.close()

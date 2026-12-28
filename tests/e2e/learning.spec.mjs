@@ -824,7 +824,7 @@ export default function learningUseCases(useCase) {
       await press('Check answer')
       await press('Finish and continue')
       await heading('Course completed')
-      await open('LMS')
+      await open('Overview', 'LMS')
       await required.getByText('Fire drill').waitFor()
       assert.equal(await required.getByText('Stay safe online').count(), 0)
     },

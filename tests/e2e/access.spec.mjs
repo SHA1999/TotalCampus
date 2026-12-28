@@ -82,7 +82,7 @@ export default function accessUseCases(useCase) {
       const core = ['Core ERP', 'Accounting', 'Purchasing', 'Stock', 'Assets']
       await press('Open ERP')
       await page.getByRole('heading', { name: 'ERP', exact: true }).waitFor()
-      assert.deepEqual(await links(page), ['ERP', ...core, 'School', ...school])
+      assert.deepEqual(await links(page), ['Overview', ...core, 'School', ...school])
       for (const [name, login, role] of [
         ['Test Accountant', 'testaccounts', 'Accounts User'],
         ['Test Teacher', 'testteacher', 'Education User'],
@@ -109,7 +109,7 @@ export default function accessUseCases(useCase) {
       // Accounts staff keep the ledgers and collect fees, but see no student records.
       const accountant = await signedIn('testaccounts')
       assert.deepEqual(await links(accountant), [
-        'ERP',
+        'Overview',
         ...core,
         'School',
         'Fee billing',
@@ -120,7 +120,7 @@ export default function accessUseCases(useCase) {
       // Teachers see the school day, with no core ERP heading at all.
       const teacher = await signedIn('testteacher')
       assert.deepEqual(await links(teacher), [
-        'ERP',
+        'Overview',
         'School',
         'Students',
         'Attendance',
@@ -159,13 +159,13 @@ export default function accessUseCases(useCase) {
     })
     await page.evaluate(() => {
       new MutationObserver(() => {
-        if (!document.body.innerText.includes('Loading Apps…')) return
+        if (!document.body.innerText.includes('Loading Home…')) return
         const seen = document.querySelector('aside') ? 'sidebar' : 'no sidebar'
         if (sessionStorage.getItem('while-loading') !== 'sidebar')
           sessionStorage.setItem('while-loading', seen)
       }).observe(document.body, { childList: true, subtree: true })
     })
-    await press('Apps')
+    await press('Home')
     await button('Open CRM').waitFor()
     assert.equal(await page.evaluate(() => sessionStorage.getItem('while-loading')), 'no sidebar')
   })
@@ -274,7 +274,7 @@ export default function accessUseCases(useCase) {
     await page.reload()
     await heading('School profile')
     assert.equal(await page.getByLabel('Phone').inputValue(), '040 2345 6789')
-    await press('Apps')
+    await press('Home')
     await app('ERP')
     await open('Fee billing')
     await page.getByLabel('Search', { exact: true }).fill('Fernandes')
@@ -305,7 +305,7 @@ export default function accessUseCases(useCase) {
     await logo.setInputFiles(await portrait(page, '#1b3f9e'))
     await page.getByText('Logo saved').waitFor()
     await page.locator('main .school-logo').waitFor()
-    await press('Apps')
+    await press('Home')
     await app('ERP')
     await open('Fee billing')
     await page.getByLabel('Search', { exact: true }).fill('Fernandes')
@@ -338,7 +338,7 @@ export default function accessUseCases(useCase) {
     await page.getByLabel(/^GST number/).fill('36abcde1234f1z5')
     await press('Save school profile')
     await page.getByText('School profile saved').waitFor()
-    await press('Apps')
+    await press('Home')
     await app('ERP')
     await open('Fee billing')
     await press('New fee plan')
@@ -395,7 +395,7 @@ export default function accessUseCases(useCase) {
     await row('Kondapur').getByText('Open').waitFor()
     await phone('Branches', () => see('Kondapur'))
     // Each branch has its own sections, even with the same name.
-    await press('Apps')
+    await press('Home')
     await app('ERP')
     await open('Students')
     for (const branch of ['Baner', 'Kondapur']) {
@@ -412,7 +412,7 @@ export default function accessUseCases(useCase) {
       await page.getByRole('option', { name: new RegExp('Q, ' + branch) }).waitFor()
     await page.keyboard.press('Escape')
     // The desk says which branch, and offers only that branch's sections.
-    await press('Apps')
+    await press('Home')
     await app('CRM')
     await open('Admissions')
     await press('Admit a walk-in')
@@ -484,7 +484,7 @@ export default function accessUseCases(useCase) {
       await kiran.row('Rishi Paul').waitFor({ state: 'detached' })
       assert.equal(await kiran.page.getByText('Ila Banerjee', { exact: true }).count(), 0)
       // A fee plan of this branch only.
-      await kiran.press('Apps')
+      await kiran.press('Home')
       await kiran.app('ERP')
       await kiran.open('Fee billing')
       await kiran.press('New fee plan')

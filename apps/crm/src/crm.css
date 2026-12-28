@@ -568,7 +568,7 @@ label.check {
 @media (min-width: 901px) {
   .lead-conversation {
     position: sticky;
-    top: 12px;
+    top: calc(var(--top) + 12px);
   }
 }
 @media (max-width: 690px) {
