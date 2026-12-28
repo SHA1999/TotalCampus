@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { createWriteStream, mkdirSync } from 'node:fs'
+import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createServer, request } from 'node:http'
 import { setTimeout as delay } from 'node:timers/promises'
 import { addFamily, signInAdmin } from '../keycloak/api-checks.mjs'
@@ -107,12 +107,16 @@ try {
   expo.stdout.pipe(log)
   expo.stderr.pipe(log)
   // Expo Go explains its own menu once.
+  const started = Date.now()
   for (let turn = 0; ; turn++) {
     const screen = read()
+    const words = screen.flatMap((x) => x.words).join(' | ')
+    if (turn % 5 === 0)
+      console.log(Math.round((Date.now() - started) / 1000) + ' s:', words || 'nothing to read')
     if (screen.some((x) => fits(x, 'Find your school'))) break
     const hint = screen.find((x) => fits(x, /^(Continue|Got it|Close)$/))
     if (hint) adb('shell', 'input', 'tap', hint.x, hint.y)
-    if (turn === 150) await see('Find your school')
+    if (Date.now() - started > 360_000) throw Error('The app did not open. On the screen: ' + words)
     await delay(2000)
   }
   await picture('01-school-code')
@@ -168,6 +172,8 @@ try {
   console.log('Expo Go passed')
 } catch (err) {
   await shot(shots + '/failure.png').catch(() => undefined)
+  if (existsSync(shots + '/expo.log'))
+    console.error(readFileSync(shots + '/expo.log', 'utf8').slice(-4000))
   console.error(quiet('logcat', '-d', '-t', '200', '*:W'))
   throw err
 } finally {
