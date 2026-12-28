@@ -75,6 +75,15 @@ try {
   const parent = people.find((x) => x.login.startsWith(mother.login))
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
   const year = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 4 ? 1 : 0)
+  const [branch] = (await saved(admin.call('school/branches'))).filter((x) => x.active)
+  const sectionId = randomUUID()
+  const room = { id: sectionId, year, grade: 5, name: 'EXPO', capacity: 10, branchId: branch.id }
+  await saved(admin.call('erp/sections', room))
+  for (const [i, name] of ['Anaya', 'Kabir'].entries()) {
+    const { rows } = await saved(admin.call(`students?q=${name}%20Example`))
+    const place = { sectionId, roll: i + 1, version: 0 }
+    await saved(admin.call(`students/${rows[0].id}/placement`, place))
+  }
   const id = randomUUID()
   const items = [{ name: 'Tuition', account: '4000', amount: 70_000 }]
   await saved(admin.call('erp/fee-plans', { id, year, grade: 5, name: 'Tuition', items }))
