@@ -28,6 +28,18 @@ const shots = '.local/expo-go'
 mkdirSync(shots, { recursive: true })
 const picture = (name) => shot(`${shots}/${name}.png`)
 const step = (name) => console.log('✔', name)
+// The fields of a web page have no names on the phone, only an order.
+async function fill(at, text) {
+  const field = () => read().filter((x) => x.kind === 'EditText' && x.height > 0)[at]
+  for (let turn = 0; turn < 8 && !field()?.focused; turn++) {
+    const found = field()
+    if (found) adb('shell', 'input', 'tap', found.x, found.y)
+    await delay(1200)
+  }
+  assert.ok(field()?.focused, 'Field ' + at + ' of the page takes no words')
+  adb('shell', 'input', 'text', text)
+  await delay(800)
+}
 const saved = async (answer) => {
   const { status, data } = await answer
   assert.ok([200, 201].includes(status), JSON.stringify(data))
@@ -127,8 +139,8 @@ try {
   // Keycloak's page, shown over the app.
   await see(/^Password/, { seconds: 90 })
   await picture('02-sign-in-page')
-  await type(/^Username/, mother.login)
-  await type(/^Password/, parent.password)
+  await fill(0, mother.login)
+  await fill(1, parent.password)
   await picture('03-typed')
   adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
   await see('Hello Farah', { seconds: 90 })
