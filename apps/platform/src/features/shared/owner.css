@@ -1,6 +1,7 @@
 /* The same navy, blue and teal as the CRM reports. Blue is an active school, teal one on trial. */
 .owner {
   --owner-blue: light-dark(#174bff, #4d7dff);
+  --owner-soft: light-dark(#a9bcff, #2f4684);
   --owner-warn: light-dark(#b45309, #e0982a);
   --owner-track: light-dark(#eef1f8, #24262f);
   display: grid;
@@ -17,6 +18,9 @@
   margin-top: 4px;
   color: var(--sub);
   font-size: 13px;
+}
+.owner section > h2 + .table-wrap {
+  margin-top: 12px;
 }
 .owner-hero {
   --soft: #c3cff2;
@@ -203,87 +207,154 @@
   color: var(--sub);
   font-size: 12px;
 }
-.owner-chart {
-  display: grid;
-  gap: 6px;
-  margin-top: 18px !important;
-}
-.owner-plot {
-  position: relative;
-  height: 170px;
-  margin-top: 12px;
-  border-bottom: 1px solid var(--faint);
-}
-.owner-grid {
-  position: absolute;
-  inset-inline: 0;
-  border-bottom: 1px solid var(--edge);
-  color: var(--sub);
-  font-size: 11.5px;
-  line-height: 1.5;
-}
-.owner-columns,
-.owner-ticks {
-  display: flex;
-  margin-left: 40px;
-}
-.owner-columns {
-  position: absolute;
-  inset: 0;
-}
-.owner-columns > div {
-  flex: 1;
+/* New students by month, each with its number. The month still running is the strong one. */
+.owner-months {
   display: flex;
   align-items: flex-end;
-  justify-content: center;
+  gap: 6px;
+  margin-top: 20px !important;
 }
-.owner-columns i {
-  width: min(24px, calc(100% - 3px));
-  min-height: 0;
+.owner-months li {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.owner-months b {
+  color: var(--ink);
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+.owner-months i {
+  width: 100%;
+  height: calc(3px + 130px * var(--share));
   border-radius: 4px 4px 0 0;
+  background: var(--owner-soft);
+}
+.owner-months [data-now] i {
   background: var(--owner-blue);
 }
-.owner-columns:hover > :not([data-at]) i {
-  opacity: 0.45;
+.owner-months [data-now] time {
+  color: var(--ink);
+  font-weight: 620;
 }
-.owner-ticks span {
-  flex: 1 1 0;
-  width: 0;
-  display: flex;
-  justify-content: center;
-  white-space: nowrap;
+.owner-months [data-none] i {
+  background: var(--edge);
+}
+.owner-months [data-none] b,
+.owner-weeks [data-none] {
   color: var(--sub);
-  font-size: 11.5px;
+  font-weight: 450;
 }
-/* The last date is wider than its column, so it ends where the plot ends. */
-.owner-ticks[data-sparse] span:last-child {
-  justify-content: flex-end;
+/* Sign-ins as a calendar. The numbers stay readable on the darkest day. */
+.owner-weeks {
+  width: calc(100% + 8px);
+  margin: 14px -4px 0;
+  border-collapse: separate;
+  border-spacing: 4px;
+  table-layout: fixed;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
 }
-.owner-chart figcaption {
-  margin-top: 6px;
-  padding: 9px 12px;
-  border-radius: 8px;
+.owner-weeks th {
+  padding: 0;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 450;
+  text-align: center;
+  white-space: nowrap;
+}
+.owner-weeks th:first-child {
+  width: 58px;
+  text-align: left;
+}
+.owner-weeks td {
+  height: 34px;
+  padding: 0;
+  border-radius: 6px;
+  text-align: center;
+  font-weight: 560;
+}
+.owner-weeks td[title] {
+  background: color-mix(in srgb, var(--owner-blue) calc(8% + 42% * var(--share)), var(--surface));
+}
+.owner-weeks td[data-none] {
   background: var(--shade);
+}
+.owner-weeks td[data-now] {
+  outline: 2px solid var(--owner-blue);
+  outline-offset: -2px;
+}
+.owner-services {
+  margin-top: 10px !important;
+}
+.owner-services li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  color: var(--sub);
+  font-size: 13.5px;
+}
+.owner-services li + li {
+  border-top: 1px solid var(--edge);
+}
+.owner-services i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--shade);
+}
+.owner-services [data-ready] i {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.owner-services div {
+  flex: 1;
+  display: grid;
+}
+.owner-services b {
+  color: var(--ink);
+  font-weight: 620;
+}
+.owner-services small {
+  font-size: 12px;
+}
+.owner-services [data-ready] span {
+  color: var(--ink);
+  font-weight: 540;
+}
+.owner-money {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px 32px;
+}
+.owner-money dt,
+.owner-money dd + dd {
+  color: var(--sub);
   font-size: 13px;
 }
-.owner-chart summary {
-  width: max-content;
-  padding: 4px 0;
-  color: var(--sub);
-  font-size: 12.5px;
-  cursor: pointer;
+.owner-money dt + dd {
+  font-size: 24px;
+  font-weight: 640;
+  line-height: 1.35;
+  letter-spacing: -0.6px;
 }
-.owner-chart table {
-  margin-top: 6px;
-  font-size: 12.5px;
-  border-collapse: collapse;
+.owner-money [data-late] dt + dd {
+  color: var(--danger);
 }
-.owner-chart :is(th, td) {
-  padding: 4px 24px 4px 0;
-  border-bottom: 1px solid var(--edge);
-  font-weight: 450;
-  text-align: left;
-  font-variant-numeric: tabular-nums;
+.owner-look span {
+  display: block;
+  max-width: 250px;
+  color: var(--ink);
+  font-size: 13px;
+  white-space: normal;
 }
 .owner-schools tbody tr {
   cursor: pointer;
@@ -314,6 +385,9 @@
   font-size: 12px;
   font-weight: 450;
   letter-spacing: 0;
+}
+.owner-limit small {
+  grid-column: 1/-1;
 }
 .owner-limit i {
   grid-column: 1/-1;
@@ -496,8 +570,18 @@
   .skyline-key {
     margin-top: 0 !important;
   }
-  .owner-schools td:is([data-label='Staff'], [data-label='Families']) {
+  .owner-schools .owner-look:has(> div:empty) {
     display: none !important;
+  }
+  .owner-months {
+    gap: 3px;
+  }
+  .owner-weeks {
+    border-spacing: 3px;
+  }
+  .owner-money {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
   }
   .owner-schools .owner-limit {
     justify-content: end;

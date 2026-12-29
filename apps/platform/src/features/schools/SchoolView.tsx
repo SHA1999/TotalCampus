@@ -8,10 +8,11 @@ import { useQuery } from '@campus/workspace/lib/useQuery'
 import { exactMoney, pretty, when } from '@campus/workspace/lib/format'
 import { InvoiceTable } from '../invoices/InvoiceTable'
 import { IssueInvoice } from '../invoices/IssueInvoice'
-import { Joined, SignIns } from '../shared/Columns'
+import { Joined, SignIns } from '../shared/Trends'
 import { count, Loading, Log, size, StateBadge } from '../shared/Shared'
 import { EditAccount } from './EditAccount'
 import { Limit } from './Limit'
+import { Services } from './Services'
 import { ChangeState } from './ChangeState'
 
 export function SchoolView({ school }: { school: string }) {
@@ -157,28 +158,15 @@ export function SchoolView({ school }: { school: string }) {
           )}
         </section>
         <section aria-labelledby="connected-title">
-          <h2 id="connected-title">What the school has set up</h2>
-          <p>Schools enter their own keys. You see only which provider they use.</p>
-          <dl className="owner-facts">
-            {data.connected.map((c) => (
-              <div key={c.name}>
-                <dt>{c.name}</dt>
-                <dd>{c.provider === 'Sandbox' ? 'Practice only' : (c.provider ?? 'Not set up')}</dd>
-              </div>
-            ))}
-          </dl>
+          <Services connected={data.connected} />
         </section>
       </div>
       <div className="owner-split">
         <section aria-labelledby="joined-title">
-          <h2 id="joined-title">New students</h2>
-          <p>Students added in each of the last 12 months.</p>
-          <Joined points={data.growth.joined} />
+          <Joined id="joined-title" points={data.growth.joined} />
         </section>
         <section aria-labelledby="signins-title">
-          <h2 id="signins-title">People signing in each day</h2>
-          <p>Staff, parents and students over the last 30 days.</p>
-          <SignIns points={data.growth.signIns} />
+          <SignIns id="signins-title" points={data.growth.signIns} />
         </section>
       </div>
       <section aria-labelledby="invoices-title">

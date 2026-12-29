@@ -17,23 +17,34 @@ pnpm platform setup --name "Your company" --owner "Your name"
 
 ## The pages
 
-| Page            | What it is for                                                                                                                                        |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Overview        | All schools by number of students, what the active ones are worth a month, what needs attention, new students and sign-ins                            |
-| Schools         | Every account with its plan, students against the plan's limit and use this week. Open one for its figures, set-up, invoices and history               |
-| Plans           | A fixed price, a price per student, or both, before GST, and an optional limit on students                                                              |
-| Invoices        | Issue an invoice for 1 to 12 months, print it, record its payment or cancel it. Numbers run without gaps for each year                                  |
-| Team            | The people who use the portal and their roles                                                                                                           |
-| Activity        | Every change the team made. No line can be edited or deleted                                                                                            |
-| Portal settings | Your company's name, address and GSTIN on invoices, the GST rate, the length of a trial and the time to pay                                            |
+| Page            | What it is for                                                                                                                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview        | All schools by number of students, what the active ones are worth a month, what needs attention, new students by month and sign-ins as a calendar of weeks                                                      |
+| Schools         | Every account with its plan and price, students against the plan’s limit, how many of its people used it this week and what to look at. Open one for its figures, connected services, invoices and history      |
+| Plans           | A fixed price, a price per student, or both, before GST, and an optional limit on students                                                                                                                      |
+| Invoices        | What is overdue, still to come and received this financial year. Issue an invoice for 1 to 12 months, print it, record its payment or cancel it. Unpaid ones come first. Numbers run without gaps for each year |
+| Team            | The people who use the portal and their roles                                                                                                                                                                   |
+| Activity        | Every change the team made. No line can be edited or deleted                                                                                                                                                    |
+| Portal settings | Your company's name, address and GSTIN on invoices, the GST rate, the length of a trial and the time to pay                                                                                                     |
+
+## Lists and figures
+
+Use these rules for a new list on these pages, so that no page fills up with zeros:
+
+- The heading says the finding, worked out from the data, such as "54 new students this month". The line below compares it.
+- Time starts at the first month or week that has something. A picture carries its numbers, so it needs no table beside it.
+- A number stands beside what it should be compared with: students of the plan's limit, people who used it of all people, days until an invoice is due.
+- What needs someone comes first.
+
+`Joined` and `SignIns` in `shared/Trends.tsx`, `Limit` and `Use` in `schools/Limit.tsx` and `Services` in `schools/Services.tsx` are the parts to reuse.
 
 ## Roles
 
-| Role    | May                                                                            |
-| ------- | ------------------------------------------------------------------------------ |
+| Role    | May                                                                                    |
+| ------- | -------------------------------------------------------------------------------------- |
 | Owner   | Everything, including the team, the settings, and closing a school or opening it again |
-| Manager | Add and pause schools, change plans and accounts, and handle invoices            |
-| Viewer  | Look at everything and change nothing                                          |
+| Manager | Add and pause schools, change plans and accounts, and handle invoices                  |
+| Viewer  | Look at everything and change nothing                                                  |
 
 There is always at least one owner. The database refuses to remove the last one.
 

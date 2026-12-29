@@ -1,13 +1,11 @@
 import type { SchoolAccount } from '@campus/contracts'
 import { pretty } from '@campus/workspace/lib/format'
-import { plural } from '../shared/Shared'
-
-const days = (from: string, to: string) =>
-  Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / 86400000)
+import { daysBetween, plural } from '../shared/Shared'
 
 export const overLimit = (x: SchoolAccount) =>
   x.plan?.studentLimit != null && x.students > x.plan.studentLimit
-export const quiet = (x: SchoolAccount, today: string) => !x.seen || days(x.seen, today) >= 14
+export const quiet = (x: SchoolAccount, today: string) =>
+  !x.seen || daysBetween(x.seen, today) >= 14
 
 // What someone should do something about, the most urgent first. A school appears once for each reason.
 export function attention(schools: SchoolAccount[], today: string) {
@@ -18,7 +16,7 @@ export function attention(schools: SchoolAccount[], today: string) {
     if (x.status === 'Paused') add(x, 3, 'is paused. ' + x.reason.replace(/[.!?]?$/, '.'))
     if (x.status !== 'Trial' && x.status !== 'Active') continue
     if (x.status === 'Trial' && x.trialEnds) {
-      const left = days(today, x.trialEnds)
+      const left = daysBetween(today, x.trialEnds)
       if (left < 0) add(x, 0, `finished its trial on ${pretty(x.trialEnds)}.`)
       else if (left <= 7)
         add(

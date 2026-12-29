@@ -9,7 +9,7 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { compact } from '@campus/workspace/lib/format'
 import { AddSchool } from '../schools/AddSchool'
 import { schoolPath } from '../schools/paths'
-import { Joined, SignIns } from '../shared/Columns'
+import { Joined, SignIns } from '../shared/Trends'
 import { count, Loading, Log, plural } from '../shared/Shared'
 import { attention } from './attention'
 import { Skyline } from './Skyline'
@@ -106,16 +106,12 @@ export function OverviewPage() {
           )}
         </section>
         <section aria-labelledby="joined-title">
-          <h2 id="joined-title">New students</h2>
-          <p>Students added in each of the last 12 months.</p>
-          <Joined points={data.growth.joined} />
+          <Joined id="joined-title" points={data.growth.joined} />
         </section>
       </div>
       <div className="owner-split">
         <section aria-labelledby="signins-title">
-          <h2 id="signins-title">People signing in each day</h2>
-          <p>Staff, parents and students over the last 30 days.</p>
-          <SignIns points={data.growth.signIns} />
+          <SignIns id="signins-title" points={data.growth.signIns} />
         </section>
         <section aria-labelledby="activity-title">
           <h2 id="activity-title">What your team did</h2>

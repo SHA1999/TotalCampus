@@ -42,6 +42,8 @@ export const Loading = ({
 export const count = (n: number) => n.toLocaleString('en-IN')
 export const plural = (n: number, one: string, many = one + 's') =>
   `${count(n)} ${n === 1 ? one : many}`
+export const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / 86400000)
 export const size = (bytes: number) =>
   bytes < 1e6
     ? `${Math.ceil(bytes / 1e3)} KB`

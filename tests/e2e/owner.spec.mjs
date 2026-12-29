@@ -10,6 +10,10 @@ export default function owner(useCase) {
     await school(portal)
     await heading('Overview')
     await page.getByRole('heading', { name: /students in 2 schools/ }).waitFor()
+    // Growth is told in a sentence and a picture with numbers, never a list of empty months.
+    await page.getByRole('heading', { name: /new students? this month/ }).waitFor()
+    await page.getByRole('heading', { name: /signed in today/ }).waitFor()
+    assert.equal(await page.getByText('Show as a table').count(), 0)
     await page
       .getByRole('button', { name: /Maple Grove School/ })
       .first()
@@ -19,6 +23,9 @@ export default function owner(useCase) {
     await see('Practice only')
     await open('Schools')
     await row('Cedar Heights School').waitFor()
+    await row('Cedar Heights School')
+      .getByText(/^of \d+ (person|people)$/)
+      .waitFor()
     // Totals only: no name of a student or a parent reaches this page.
     assert.equal(await page.getByText('Aarav Sharma').count(), 0)
     await page.setViewportSize({ width: 390, height: 844 })
@@ -64,6 +71,10 @@ export default function owner(useCase) {
     await closed()
     await open('Invoices')
     await row('Lakeside Public School').getByText('Unpaid').waitFor()
+    await row('Lakeside Public School')
+      .getByText(/^in \d+ days$/)
+      .waitFor()
+    await see('Still to come')
     await printed(
       () => page.getByRole('button', { name: /^Print CW-/ }).click(),
       'Lakeside Public School',

@@ -8,9 +8,10 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useQuery } from '@campus/workspace/lib/useQuery'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
-import { count, Loading, StateBadge } from '../shared/Shared'
+import { attention } from '../overview/attention'
+import { Loading, StateBadge } from '../shared/Shared'
 import { AddSchool } from './AddSchool'
-import { Limit } from './Limit'
+import { Limit, Use } from './Limit'
 import { schoolPath } from './paths'
 import { SchoolView } from './SchoolView'
 import '../shared/owner.css'
@@ -40,6 +41,7 @@ function SchoolList() {
     [x.name, x.city, x.school, x.contact, ...x.codes].some((v) => v.toLowerCase().includes(text))
   const found = data.schools.filter(matches)
   const shown = found.filter((x) => state === 'All' || x.status === state)
+  const todo = attention(shown, data.today)
   const used = accountStates.filter((s) => data.schools.some((x) => x.status === s))
   return (
     <div className="owner">
@@ -88,10 +90,8 @@ function SchoolList() {
                   <th>Account</th>
                   <th>Plan</th>
                   <th>Students</th>
-                  <th className="amount">Staff</th>
-                  <th className="amount">Families</th>
-                  <th className="amount">Active this week</th>
-                  <th className="amount">A month</th>
+                  <th>Used this week</th>
+                  <th>To look at</th>
                   <th aria-label="Open" />
                 </tr>
               </thead>
@@ -110,21 +110,26 @@ function SchoolList() {
                         )}
                       </div>
                     </td>
-                    <td data-label="Plan">{x.plan?.name ?? 'None'}</td>
+                    <td data-label="Plan">
+                      <div>
+                        {x.plan?.name ?? 'None'}
+                        {x.plan && <small>{exactMoney(x.monthly)} a month</small>}
+                      </div>
+                    </td>
                     <td data-label="Students">
                       <Limit account={x} />
                     </td>
-                    <td data-label="Staff" className="amount">
-                      {count(x.staff)}
+                    <td data-label="Used this week">
+                      <Use account={x} />
                     </td>
-                    <td data-label="Families" className="amount">
-                      {count(x.families)}
-                    </td>
-                    <td data-label="Active this week" className="amount">
-                      {count(x.activeWeek)}
-                    </td>
-                    <td data-label="A month" className="amount">
-                      {x.plan ? exactMoney(x.monthly) : 'None'}
+                    <td data-label="To look at" className="owner-look">
+                      <div>
+                        {todo
+                          .filter((t) => t.school === x.school)
+                          .map((t) => (
+                            <span key={t.text}>{t.text[0].toUpperCase() + t.text.slice(1)}</span>
+                          ))}
+                      </div>
                     </td>
                     <td aria-hidden>
                       <ChevronRight size={16} />

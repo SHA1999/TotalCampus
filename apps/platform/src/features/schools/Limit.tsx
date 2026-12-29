@@ -1,5 +1,6 @@
 import type { SchoolAccount } from '@campus/contracts'
-import { count } from '../shared/Shared'
+import { pretty } from '@campus/workspace/lib/format'
+import { count, plural } from '../shared/Shared'
 
 // Students against what the plan covers. Going over is a reason to talk, so nothing is blocked.
 export function Limit({ account: { students, plan } }: { account: SchoolAccount }) {
@@ -16,6 +17,22 @@ export function Limit({ account: { students, plan } }: { account: SchoolAccount 
           />
         </>
       )}
+    </div>
+  )
+}
+
+// How many of the people with an account used it in the last 7 days.
+export function Use({ account: x }: { account: SchoolAccount }) {
+  const people = x.staff + x.families
+  return (
+    <div className="owner-limit">
+      <b>{count(x.activeWeek)}</b>
+      <span>of {plural(people, 'person', 'people')}</span>
+      <i
+        aria-hidden
+        style={{ '--used': Math.min(1, x.activeWeek / Math.max(1, people)) } as React.CSSProperties}
+      />
+      {!x.activeWeek && x.seen && <small>Last used {pretty(x.seen)}</small>}
     </div>
   )
 }

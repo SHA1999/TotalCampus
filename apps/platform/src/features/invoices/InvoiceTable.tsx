@@ -7,9 +7,12 @@ import { ActionDialog } from '@campus/workspace/features/forms/shared'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { useQuery } from '@campus/workspace/lib/useQuery'
 import { day, exactMoney, pretty } from '@campus/workspace/lib/format'
-import { InvoiceBadge } from '../shared/Shared'
+import { daysBetween, InvoiceBadge, plural } from '../shared/Shared'
 import { periodOf } from './period'
 import { PrintInvoice } from './PrintInvoice'
+
+const until = (days: number) =>
+  days < 0 ? `${plural(-days, 'day')} late` : days ? `in ${plural(days, 'day')}` : 'today'
 
 export function InvoiceTable({
   invoices,
@@ -73,7 +76,12 @@ export function InvoiceTable({
                   </td>
                   {named && <td data-label="School">{x.schoolName}</td>}
                   <td data-label="For">{periodOf(x)}</td>
-                  <td data-label="Due">{pretty(x.due, true)}</td>
+                  <td data-label="Due">
+                    <div>
+                      {pretty(x.due, true)}
+                      {x.status === 'Issued' && <small>{until(daysBetween(day(), x.due))}</small>}
+                    </div>
+                  </td>
                   <td data-label="State">
                     <div>
                       <InvoiceBadge invoice={x} />

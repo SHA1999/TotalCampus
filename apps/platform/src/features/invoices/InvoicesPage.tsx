@@ -6,8 +6,8 @@ import { Button, Tabs } from '@campus/ui'
 import { useNotice } from '@campus/workspace/features/forms/shared'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { useQuery } from '@campus/workspace/lib/useQuery'
-import { exactMoney } from '@campus/workspace/lib/format'
-import { Loading } from '../shared/Shared'
+import { day, exactMoney, pretty, yearStart } from '@campus/workspace/lib/format'
+import { Loading, plural } from '../shared/Shared'
 import { InvoiceTable } from './InvoiceTable'
 import { IssueInvoice } from './IssueInvoice'
 import '../shared/owner.css'
@@ -27,18 +27,16 @@ export function InvoicesPage() {
   const { setNotice, toast } = useNotice()
   if (!data) return <Loading {...{ error, reload }} label="Invoices" />
   const manages = workspace.permissions.platform !== 'Viewer'
-  const unpaid = data.filter(states.Unpaid).reduce((sum, x) => sum + x.total, 0)
+  // What needs chasing comes first, the longest overdue at the top. The rest stay newest first.
+  const unpaid = data.filter(states.Unpaid).sort((a, b) => a.due.localeCompare(b.due))
+  const sorted = [...unpaid, ...data.filter((x) => !states.Unpaid(x))]
   const names = Object.keys(states) as (keyof typeof states)[]
   return (
     <div className="owner">
       <header className="heading">
         <div>
           <h1>Invoices</h1>
-          <p>
-            {unpaid
-              ? `Schools owe you ${exactMoney(unpaid)}, with GST.`
-              : 'Bill each school for its plan and record what it pays.'}
-          </p>
+          <p>Bill each school for its plan and record what it pays.</p>
         </div>
         {manages && (
           <Button disabled={!overview.data} onClick={() => setIssuing(true)}>
@@ -48,6 +46,7 @@ export function InvoicesPage() {
         )}
       </header>
       {(error || overview.error) && <div role="alert">{error || overview.error}</div>}
+      {data.length > 0 && <Money invoices={data} />}
       <section className="panel" aria-label="Invoices">
         <div className="toolbar">
           <Tabs
@@ -58,7 +57,7 @@ export function InvoicesPage() {
           />
         </div>
         <InvoiceTable
-          invoices={data.filter(states[state])}
+          invoices={sorted.filter(states[state])}
           manages={manages}
           named
           changed={(message) => {
@@ -85,5 +84,43 @@ export function InvoicesPage() {
       )}
       {toast}
     </div>
+  )
+}
+
+const sum = (list: PlatformInvoice[]) => exactMoney(list.reduce((n, x) => n + x.total, 0))
+
+// What is late, what comes next and what came in, with GST.
+function Money({ invoices }: { invoices: PlatformInvoice[] }) {
+  const late = invoices.filter(states.Overdue)
+  const next = invoices.filter((x) => states.Unpaid(x) && !x.overdue)
+  const from = yearStart(day())
+  const paid = invoices.filter((x) => x.paid && x.paid >= from)
+  const soonest = next.map((x) => x.due).sort()[0]
+  return (
+    <dl className="owner-money">
+      <div data-late={late.length > 0 || undefined}>
+        <dt>Overdue</dt>
+        <dd>{sum(late)}</dd>
+        <dd>
+          {late.length
+            ? `${plural(late.length, 'invoice')}, ${plural(new Set(late.map((x) => x.school)).size, 'school')}`
+            : 'Nobody is late'}
+        </dd>
+      </div>
+      <div>
+        <dt>Still to come</dt>
+        <dd>{sum(next)}</dd>
+        <dd>
+          {soonest
+            ? `${plural(next.length, 'invoice')}, first due ${pretty(soonest)}`
+            : 'Nothing else is unpaid'}
+        </dd>
+      </div>
+      <div>
+        <dt>Received since {pretty(from, true)}</dt>
+        <dd>{sum(paid)}</dd>
+        <dd>{paid.length ? plural(paid.length, 'invoice') : 'No payment yet'}</dd>
+      </div>
+    </dl>
   )
 }
