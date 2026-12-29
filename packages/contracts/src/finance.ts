@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { PaymentGateway } from './payments'
+import { branchId, costBranchId, sharedBranch } from './branches'
 import { gradeNumber } from './classes'
 
 export const accountTypes = ['Asset', 'Liability', 'Equity', 'Income', 'Expense'] as const
@@ -33,7 +34,7 @@ export const journalCommand = z.strictObject({
   lines: z
     .array(
       z
-        .strictObject({ account: code, debit: side, credit: side })
+        .strictObject({ account: code, debit: side, credit: side, branchId: costBranchId })
         .refine((line) => (line.debit === 0) !== (line.credit === 0)),
     )
     .min(2)
@@ -177,6 +178,7 @@ export const ledgerQuery = z.strictObject({ year: year.optional(), ...period })
 export const journalQuery = z.strictObject({
   year,
   account: code.optional(),
+  branch: z.union([z.literal(sharedBranch), branchId]).optional(),
   q: z.string().trim().max(80).default(''),
   ...period,
   page,
@@ -213,6 +215,8 @@ export type Ledger = {
   today: string
   years: { year: number; closed: boolean; entries: number }[]
   accounts: LedgerAccount[]
+  // Income as a plus and expenses as a minus, by branch. Null is shared. Empty with one branch.
+  results: { account: string; branch: string | null; amount: number }[]
 }
 export type JournalEntry = {
   id: string
@@ -224,7 +228,15 @@ export type JournalEntry = {
   actor: string | null
   reversed: boolean
   reverses: string | null
-  lines: { account: string; name: string; student: string | null; debit: number; credit: number }[]
+  lines: {
+    account: string
+    name: string
+    student: string | null
+    // Null is shared by the whole school.
+    branch: string | null
+    debit: number
+    credit: number
+  }[]
 }
 export type Journal = { entries: JournalEntry[]; total: number; pageSize: number }
 

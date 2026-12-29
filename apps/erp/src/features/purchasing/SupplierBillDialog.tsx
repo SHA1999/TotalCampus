@@ -8,6 +8,7 @@ import {
 import { Button, DatePicker, Dialog, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useBranches } from '@campus/workspace/features/branches/Branches'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import {
@@ -32,6 +33,7 @@ export function SupplierBillDialog({
   changed: (message: string) => void
 }) {
   const { data: bill, error, reload } = useReport<SupplierBillDetail>('erp/supplier-bills/' + id)
+  const { several, costName } = useBranches()
   const canPost = useWorkspace().data.permissions.payment
   const [view, setView] = useState<'pay' | 'cancel' | Payment>()
   const back = () => setView(undefined)
@@ -82,6 +84,7 @@ export function SupplierBillDialog({
                 <p className="finance-copy">
                   {bill.voucher}
                   {bill.order && ` · Order ${bill.order}`}
+                  {several && ' · ' + costName(bill.branch)}
                 </p>
                 <p className="finance-copy">
                   {bill.previous

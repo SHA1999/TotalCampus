@@ -7,13 +7,16 @@ import {
   journalQuery,
   ledgerQuery,
   reversalCommand,
+  sharedBranch,
   type Journal,
   type Ledger,
 } from '@campus/contracts'
 import { sql, type Tx } from '@campus/database'
 import { invalid, missing, Problem, requireAccess } from './base'
+import { costBranch, listBranches, needsWholeSchool } from './branches'
 import { conflict } from './conflict'
 import {
+  byBranch,
   checkPostingDate,
   digest,
   fiscalLabel,
@@ -35,6 +38,14 @@ function periodOf(year: number, from = `${year}-04-01`, to = `${year + 1}-03-31`
   return { from, to }
 }
 
+// Matches the lines (l) of one branch, or those that belong to none.
+const ofBranch = (branch?: string) =>
+  !branch
+    ? sql`true`
+    : branch === sharedBranch
+      ? sql`l.branch_id IS NULL`
+      : sql`l.branch_id=${branch}::uuid`
+
 export async function ledger(tx: Tx, input: unknown): Promise<Ledger> {
   await requireAccess(tx, 'fees')
   const today = await schoolToday(tx)
@@ -55,16 +66,24 @@ export async function ledger(tx: Tx, input: unknown): Promise<Ledger> {
       FROM campus.accounts a LEFT JOIN campus.journal_lines l ON (l.school_id,l.account)=(a.school_id,a.code)
       LEFT JOIN campus.journal_entries e ON (e.school_id,e.id)=(l.school_id,l.entry_id)
       GROUP BY a.school_id,a.code ORDER BY a.code`)
-  return { year, from, to, currentYear, today, years, accounts } as unknown as Ledger
+  const { rows: results } =
+    (await listBranches(tx)).length > 1
+      ? await tx.execute(sql`SELECT l.account,l.branch_id AS branch,sum(l.credit-l.debit)::float8 AS amount
+          FROM campus.journal_entries e JOIN campus.journal_lines l ON (l.school_id,l.entry_id)=(e.school_id,e.id)
+          JOIN campus.accounts a ON (a.school_id,a.code)=(l.school_id,l.account)
+          WHERE a.type IN ('Income','Expense') AND e.kind<>'Year close' AND ${inside} GROUP BY 1,2`)
+      : { rows: [] }
+  return { year, from, to, currentYear, today, years, accounts, results } as unknown as Ledger
 }
 
 export async function journal(tx: Tx, input: unknown): Promise<Journal> {
   await requireAccess(tx, 'fees')
-  const { year, account = null, q, page, ...days } = journalQuery.parse(input)
+  const { year, account = null, branch, q, page, ...days } = journalQuery.parse(input)
   const { from, to } = periodOf(year, days.from, days.to)
   const pageSize = 20
-  const matches = sql`FROM campus.journal_entries e WHERE e.year=${year} AND (${account}::text IS NULL OR EXISTS(
-    SELECT FROM campus.journal_lines m WHERE (m.school_id,m.entry_id)=(e.school_id,e.id) AND m.account=${account}))
+  const matches = sql`FROM campus.journal_entries e WHERE e.year=${year} AND ((${!account && !branch} AND (SELECT campus.my_branches()) IS NULL) OR EXISTS(
+    SELECT FROM campus.journal_lines l WHERE (l.school_id,l.entry_id)=(e.school_id,e.id)
+      AND (${account}::text IS NULL OR l.account=${account}) AND ${ofBranch(branch)}))
     AND e.posted BETWEEN ${from}::date AND ${to}::date
     AND (${q}='' OR strpos(lower(e.voucher||' '||e.memo),lower(${q}))>0)`
   const [{ total }] = (await tx.execute(sql`SELECT count(*)::int AS total ${matches}`)).rows
@@ -72,7 +91,7 @@ export async function journal(tx: Tx, input: unknown): Promise<Journal> {
       coalesce((SELECT d.name FROM campus.directory() d WHERE d.login=e.actor),e.actor) AS actor,
       EXISTS(SELECT FROM campus.journal_entries r WHERE (r.school_id,r.reverses)=(e.school_id,e.id)) AS reversed,
       (SELECT r.voucher FROM campus.journal_entries r WHERE (r.school_id,r.id)=(e.school_id,e.reverses)) AS reverses,
-      (SELECT jsonb_agg(jsonb_build_object('account',l.account,'name',a.name,'student',s.name,'debit',l.debit,'credit',l.credit) ORDER BY l.line)
+      (SELECT jsonb_agg(jsonb_build_object('account',l.account,'name',a.name,'student',s.name,'branch',l.branch_id,'debit',l.debit,'credit',l.credit) ORDER BY l.line)
         FROM campus.journal_lines l JOIN campus.accounts a ON (a.school_id,a.code)=(l.school_id,l.account)
         LEFT JOIN campus.students s ON (s.school_id,s.id)=(l.school_id,l.student_id)
         WHERE (l.school_id,l.entry_id)=(e.school_id,e.id)) AS lines
@@ -125,8 +144,15 @@ export async function postJournal(tx: Tx, input: unknown) {
   )
   if (c.lines.some((line) => !active.has(line.account)))
     throw invalid('Choose an active account for every line.')
-  const { posted, memo, lines } = c
-  return { id: await post(tx, { kind: 'Journal', posted, memo, lines, request }) }
+  const branches = new Map<string | null | undefined, string | null>()
+  for (const { branchId } of c.lines)
+    if (!branches.has(branchId)) branches.set(branchId, await costBranch(tx, branchId))
+  const { posted, memo } = c
+  const lines = c.lines.map(({ branchId, ...line }) => ({
+    ...line,
+    branch: branches.get(branchId) ?? null,
+  }))
+  return { id: await post(tx, { kind: 'Journal', posted, memo, branch: null, lines, request }) }
 }
 
 export async function reverseJournal(tx: Tx, key: string, input: unknown) {
@@ -154,6 +180,10 @@ export async function reverseJournal(tx: Tx, key: string, input: unknown) {
 // Move the year's income and expenses into the general fund, then lock the year.
 export async function closeYear(tx: Tx, key: string, input: unknown) {
   await requireAccess(tx, 'payment')
+  await needsWholeSchool(
+    tx,
+    'Closing a year covers every branch. Ask someone who works at all of them.',
+  )
   if (!/^20\d\d$/.test(key)) throw invalid('Choose a financial year.')
   const year = Number(key)
   const c = closeYearCommand.parse(input)
@@ -164,25 +194,30 @@ export async function closeYear(tx: Tx, key: string, input: unknown) {
   if (year >= fiscalYear(await schoolToday(tx)))
     throw invalid('A financial year can be closed after it ends on 31 March.')
   const { rows: balances } =
-    await tx.execute(sql`SELECT e.year,l.account,sum(l.debit-l.credit)::float8 AS balance
+    await tx.execute(sql`SELECT e.year,l.account,l.branch_id,sum(l.debit-l.credit)::float8 AS balance
       FROM campus.journal_lines l JOIN campus.journal_entries e ON (e.school_id,e.id)=(l.school_id,l.entry_id)
       JOIN campus.accounts a ON (a.school_id,a.code)=(l.school_id,l.account)
       JOIN campus.fiscal_years y ON (y.school_id,y.year)=(e.school_id,e.year)
       WHERE e.year<=${year} AND y.closing_entry IS NULL AND a.type IN ('Income','Expense')
-      GROUP BY e.year,l.account HAVING sum(l.debit-l.credit)<>0 ORDER BY e.year,l.account`)
+      GROUP BY e.year,l.account,l.branch_id HAVING sum(l.debit-l.credit)<>0 ORDER BY e.year,l.account,l.branch_id`)
   if (balances.length && Number(balances[0].year) < year)
     throw new Problem(409, `Close ${fiscalLabel(Number(balances[0].year))} first.`)
   if (!balances.length)
     throw new Problem(409, 'This financial year has no open income or expenses to close.')
-  const side = (account: string, amount: number): Line =>
-    amount > 0 ? { account, debit: amount } : { account, credit: -amount }
-  const lines = balances.map((row) => side(String(row.account), -Number(row.balance)))
-  const result = balances.reduce((sum, row) => sum + Number(row.balance), 0)
-  if (result) lines.push(side(generalFund, result))
+  const side = (account: string, amount: number, branch: string | null): Line =>
+    amount > 0 ? { account, debit: amount, branch } : { account, credit: -amount, branch }
+  const parts = balances.map((row) => ({
+    account: String(row.account),
+    branch: row.branch_id as string | null,
+    amount: Number(row.balance),
+  }))
+  const lines = parts.map((x) => side(x.account, -x.amount, x.branch))
+  for (const x of byBranch(parts)) lines.push(side(generalFund, x.amount, x.branch))
   const entry = await post(tx, {
     kind: 'Year close',
     posted: `${year + 1}-03-31`,
     memo: 'Close financial year ' + fiscalLabel(year),
+    branch: null,
     lines,
     request,
   })

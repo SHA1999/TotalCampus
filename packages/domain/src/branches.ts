@@ -78,6 +78,29 @@ export async function chosenBranch(tx: Tx, id: string | null | undefined) {
   return branch
 }
 
+// Somebody limited to some branches sees only a part of what covers the school.
+export const wholeSchool = async (tx: Tx) =>
+  !!(await tx.execute(sql`SELECT WHERE campus.my_branches() IS NULL`)).rowCount
+export async function needsWholeSchool(tx: Tx, message: string) {
+  if (!(await wholeSchool(tx))) throw new Problem(403, message)
+}
+
+// The branch that a cost or an entry belongs to. Null is Shared, for the whole school. Nothing sent is
+// fine only when there is no choice to make.
+export async function costBranch(tx: Tx, id: string | null | undefined) {
+  const all = await listBranches(tx)
+  if (id) return (await chosenBranch(tx, id))!.id
+  const open = all.filter((b) => b.active && b.mine)
+  if ((id === undefined || all.length === 1) && open.length === 1) return open[0].id
+  if (all.some((b) => !b.mine))
+    throw new Problem(
+      403,
+      'Choose one of your branches. Shared entries need somebody who works at every branch.',
+    )
+  if (id === undefined) throw invalid('Choose a branch, or Shared for the whole school.')
+  return null
+}
+
 // The branch a family's child joins. Fees and class sections depend on it, so it has to be known by then.
 export async function joiningBranch(tx: Tx, lead: string) {
   const [row] = (await tx.execute(sql`SELECT branch_id FROM campus.enquiries WHERE id=${lead}`))

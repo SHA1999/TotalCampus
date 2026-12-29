@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Branch, PublicBranch } from '@campus/contracts'
+import { sharedBranch, type Branch, type PublicBranch } from '@campus/contracts'
 import { Select } from '@campus/ui'
 import { useWorkspace } from '../../layouts/workspace'
 
@@ -16,6 +16,8 @@ export function useBranches() {
     several: branches.length > 1,
     name: (id: string | null | undefined) =>
       branches.find((b) => b.id === id)?.name ?? 'Not chosen',
+    // Money without a branch is for the whole school.
+    costName: (id: string | null) => branches.find((b) => b.id === id)?.name ?? 'Shared',
   }
 }
 
@@ -30,14 +32,17 @@ export function BranchFilter({
   value,
   onChange,
   undecided,
+  shared,
 }: {
   value: string
   onChange: (value: string) => void
   // Leads can wait for somebody to choose their branch.
   undecided?: boolean
+  // Money can be for the whole school.
+  shared?: boolean
 }) {
-  const { mine, several } = useBranches()
-  if (!several) return null
+  const { mine, several, limited } = useBranches()
+  if (!several || (shared && mine.length === 1)) return null
   return (
     <Select
       label="Filter branch"
@@ -47,6 +52,7 @@ export function BranchFilter({
         allBranches,
         ...mine.map((b) => ({ value: b.id, label: b.name })),
         ...(undecided ? [{ value: 'none', label: 'Branch not chosen' }] : []),
+        ...(shared && !limited ? [{ value: sharedBranch, label: 'Shared' }] : []),
       ]}
     />
   )
@@ -73,6 +79,48 @@ export function OneOrAllBranches({
         defaultValue={current ?? ''}
         onChange={onChange}
         options={[{ value: '', label: allBranches }, ...branchOptions(branches, current)]}
+      />
+      {children && <small>{children}</small>}
+    </label>
+  )
+}
+
+// The branches a cost can be for. Empty when there is nothing to choose.
+export function useCostBranches(current?: string | null) {
+  const { branches, open, limited, several } = useBranches()
+  if (!several || (limited && open.length === 1)) return []
+  return [
+    ...branchOptions(branches, current),
+    ...(limited ? [] : [{ value: sharedBranch, label: 'Shared by the whole school' }]),
+  ]
+}
+// What such a choice means to the server. Nothing chosen leaves it to the server.
+export const costBranchOf = (value: FormDataEntryValue | null) =>
+  !value ? undefined : value === sharedBranch ? null : String(value)
+
+// Which branch pays for something, or gets the money.
+export function CostBranchField({
+  current,
+  className,
+  children,
+}: {
+  // Undefined for something new, so that nobody books it on a branch by accident.
+  current?: string | null
+  className?: string
+  children?: ReactNode
+}) {
+  const options = useCostBranches(current)
+  if (!options.length) return null
+  return (
+    <label className={className}>
+      Branch
+      <Select
+        name="branch"
+        label="Branch"
+        required
+        placeholder="Choose a branch"
+        defaultValue={current === undefined ? undefined : (current ?? sharedBranch)}
+        options={options}
       />
       {children && <small>{children}</small>}
     </label>

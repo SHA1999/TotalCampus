@@ -33,12 +33,16 @@ export async function recordOfficePayment(tx: Tx, c: CaseRow, instance: Instance
     )
   ).rows
   if (paid) throw new Problem(409, 'The family has already paid online.')
+  const [lead] = (
+    await tx.execute(sql`SELECT branch_id FROM campus.enquiries WHERE id=${c.lead_id}`)
+  ).rows
   const receipt = await postReceipt(tx, {
     method: p.method,
     reference: p.reference,
     posted: p.posted,
     amount: net,
     advance: net,
+    advanceBranch: lead?.branch_id as string | null | undefined,
     allocations: [],
     request,
   })

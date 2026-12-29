@@ -6,6 +6,7 @@ import { billStatuses, type PurchaseOrder, type Purchasing, type Supplier } from
 import { Button, Pagination, Select, Tabs, useConfirmation, Working } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useBranches } from '@campus/workspace/features/branches/Branches'
 import { useWork } from '@campus/workspace/lib/useWork'
 import { LoadingOverlay, LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
@@ -281,6 +282,7 @@ function Bills({
   status: string
   showAll: () => void
 }) {
+  const { several, costName } = useBranches()
   if (!data.bills.length)
     return (
       <div className="finance-empty">
@@ -320,6 +322,7 @@ function Bills({
               <tr key={bill.id}>
                 <td>
                   <strong>{bill.supplier}</strong>
+                  {several && <small>{costName(bill.branch)}</small>}
                 </td>
                 <td data-label="Bill">
                   <span>
@@ -382,6 +385,7 @@ function Orders({
   // The order that is being closed.
   closing?: string
 }) {
+  const { several, costName } = useBranches()
   if (!orders.length)
     return (
       <div className="finance-empty">
@@ -429,6 +433,7 @@ function Orders({
                 <strong>{order.supplier}</strong>
                 <small>
                   {order.voucher}, {pretty(order.ordered, true)}
+                  {several && ' · ' + costName(order.branch)}
                 </small>
               </td>
               <td className="wrap" data-label="Items received">

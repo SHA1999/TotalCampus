@@ -72,6 +72,8 @@ PF, ESI, professional tax and TDS are **not calculated**. Enter the amounts you 
 | Post payroll (PR) | 5000 Salaries | 2100 Statutory dues for all deductions, 2200 Salaries payable |
 | Record payment (PY) | 2200 Salaries payable | 1000 Cash or 1010 Bank |
 
+In a school with several branches, each branch is charged for its own staff. See [branches](schools.md#fees-and-accounts).
+
 If a deduction is not a statutory due, such as an advance, move it with a journal entry. Manual journals cannot use 2200, so it always matches payroll.
 
 ## Roles

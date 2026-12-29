@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Search, X } from 'lucide-react'
 import type { Journal, JournalEntry, LedgerAccount } from '@campus/contracts'
 import { Pagination, Select } from '@campus/ui'
+import { useBranches } from '@campus/workspace/features/branches/Branches'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { useQuery, useSettled } from '@campus/workspace/lib/useQuery'
@@ -14,6 +15,7 @@ export function JournalList({
   accounts,
   account,
   setAccount,
+  branch,
   version,
   reverse,
 }: {
@@ -23,6 +25,8 @@ export function JournalList({
   accounts: LedgerAccount[]
   account?: string
   setAccount: (code?: string) => void
+  // Empty for every branch.
+  branch: string
   // Changes after a posting, so the list loads the new entry and keeps its filters.
   version: number
   reverse?: (entry: JournalEntry) => void
@@ -30,16 +34,24 @@ export function JournalList({
   const [page, setPage] = useState(0)
   const [q, setQ] = useState('')
   const search = useSettled(q)
+  const { several, costName } = useBranches()
+  // An entry names its branch once, unless its lines have different ones.
+  const split = (entry: JournalEntry) =>
+    entry.lines.some((line) => line.branch !== entry.lines[0].branch)
+  // Somebody limited to branches may see only some lines, and those cannot be reversed alone.
+  const whole = (entry: JournalEntry) =>
+    entry.lines.reduce((sum, line) => sum + line.debit - line.credit, 0) === 0
   const query = new URLSearchParams({
     year: String(year),
     page: String(page),
     ...(account ? { account } : {}),
+    ...(branch ? { branch } : {}),
     ...(search ? { q: search } : {}),
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
   })
   const { data, error, reload } = useQuery<Journal>('erp/journal?' + query, version)
-  const filtered = !!(account || search || from || to)
+  const filtered = !!(account || branch || search || from || to)
   return (
     <>
       <div className="toolbar finance-filters no-print">
@@ -110,6 +122,7 @@ export function JournalList({
                         <small>
                           {entry.kind}
                           {entry.reversed && ' · Reversed'}
+                          {several && !split(entry) && ' · ' + costName(entry.lines[0].branch)}
                           {entry.actor && ` · By ${entry.actor}`}
                         </small>
                       </span>
@@ -120,6 +133,7 @@ export function JournalList({
                           <span key={i} style={{ display: 'block' }}>
                             {line.name}
                             {line.student && ' · ' + line.student}
+                            {several && split(entry) && ' · ' + costName(line.branch)}
                           </span>
                         ))}
                       </span>
@@ -140,7 +154,7 @@ export function JournalList({
                       </td>
                     ))}
                     <td>
-                      {reverse && entry.kind === 'Journal' && !entry.reversed && (
+                      {reverse && entry.kind === 'Journal' && !entry.reversed && whole(entry) && (
                         <button
                           className="text-action no-print"
                           aria-label={'Reverse ' + entry.voucher}

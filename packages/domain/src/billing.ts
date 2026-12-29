@@ -40,7 +40,7 @@ export const billRows = (today: string) => sql`
     a.grade,b.label,b.issued::text,b.due::text,b.amount::float8,b.paid::float8,b.conceded::float8,b.outstanding::float8,
     CASE WHEN b.cancelled THEN 'Cancelled' WHEN b.outstanding=0 THEN 'Paid'
       WHEN b.due<${today}::date THEN 'Overdue' WHEN b.outstanding<b.amount THEN 'Part paid' ELSE 'Unpaid' END AS status,
-    b.admission_id IS NOT NULL AS admission,b.entry_id,b.student_id,e.number
+    b.admission_id IS NOT NULL AS admission,b.entry_id,b.student_id,b.branch_id,e.number
   FROM campus.fee_balances b
   CROSS JOIN LATERAL (SELECT voucher,number FROM campus.journal_entries e WHERE (e.school_id,e.id)=(b.school_id,b.entry_id) OFFSET 0) e
   CROSS JOIN LATERAL (SELECT name,own_admission_no,origin_enrolment_id FROM campus.students s WHERE (s.school_id,s.id)=(b.school_id,b.student_id) OFFSET 0) s
@@ -140,7 +140,7 @@ export async function billGoods(tx: Tx, billId: string): Promise<BillGoods[]> {
 export async function billDetail(tx: Tx, key: string): Promise<BillDetail> {
   await requireAccess(tx, 'fees')
   const id = validId.parse(key).toLowerCase()
-  const { entry_id, student_id, number, ...bill } = await readBill(tx, id)
+  const { entry_id, student_id, branch_id, number, ...bill } = await readBill(tx, id)
   const [school] = (await tx.execute(sql`SELECT name FROM campus.schools`)).rows
   const { rows: items } = await tx.execute(
     sql`SELECT name,amount::float8,gst,tax::float8 FROM campus.fee_bill_items WHERE bill_id=${id} ORDER BY line`,
@@ -324,7 +324,12 @@ export async function chargeStudents(
   // Without a GST number the school may not charge the tax, so it keeps the whole amount.
   const { gstin } = await schoolProfile(tx)
   const n = await reserveNumbers(tx, 'Fee bill', c.posted, c.pupils.length)
+  const ids = JSON.stringify(c.pupils.map((pupil) => pupil.id))
+  const { rows: places } = await tx.execute(sql`SELECT id,branch_id FROM campus.annual_enrolments
+    WHERE id IN (SELECT jsonb_array_elements_text(${ids}::jsonb)::uuid)`)
+  const branches = new Map(places.map((row) => [String(row.id), String(row.branch_id)]))
   const rows = c.pupils.map((pupil, i) => ({
+    branch: branches.get(pupil.id),
     number: n.first + i,
     student: pupil.studentId,
     enrolment: pupil.id,
@@ -354,16 +359,16 @@ export async function chargeStudents(
     VALUES(campus.school_ctx(),${schedule},${planId},${service},${c.label},${c.posted},${c.due},${rows.length},${total},
       campus.user_ctx(),${c.requestId},${c.hash})`)
   const batch = sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
-    x(number int,student uuid,enrolment uuid,bill uuid,entry uuid,amount bigint,items jsonb,late uuid,label text,due date)`
+    x(number int,student uuid,enrolment uuid,bill uuid,entry uuid,amount bigint,items jsonb,late uuid,label text,due date,branch uuid)`
   const charges = sql`${batch} CROSS JOIN LATERAL jsonb_to_recordset(x.items) y(line smallint,name text,account text,amount bigint,gst smallint,tax bigint)`
   await tx.execute(sql`INSERT INTO campus.journal_entries(school_id,id,series,number,year,posted,kind,memo,actor)
     SELECT campus.school_ctx(),x.entry,${n.series},x.number,${n.year}::int,${c.posted}::date,'Fee bill',
       ${c.memo},campus.user_ctx() FROM ${batch}`)
-  await tx.execute(sql`INSERT INTO campus.journal_lines(school_id,entry_id,line,account,student_id,debit,credit)
-    SELECT campus.school_ctx(),x.entry,1,${receivable},x.student,x.amount,0::bigint FROM ${batch}
-    UNION ALL SELECT campus.school_ctx(),x.entry,y.line+1,y.account,NULL::uuid,0::bigint,y.amount-y.tax FROM ${charges}
-    UNION ALL SELECT campus.school_ctx(),x.entry,max(y.line)+2,${gstPayable},NULL::uuid,0::bigint,sum(y.tax)::bigint FROM ${charges}
-      GROUP BY x.entry HAVING sum(y.tax)>0`)
+  await tx.execute(sql`INSERT INTO campus.journal_lines(school_id,entry_id,line,account,student_id,debit,credit,branch_id)
+    SELECT campus.school_ctx(),x.entry,1,${receivable},x.student,x.amount,0::bigint,x.branch FROM ${batch}
+    UNION ALL SELECT campus.school_ctx(),x.entry,y.line+1,y.account,NULL::uuid,0::bigint,y.amount-y.tax,x.branch FROM ${charges}
+    UNION ALL SELECT campus.school_ctx(),x.entry,max(y.line)+2,${gstPayable},NULL::uuid,0::bigint,sum(y.tax)::bigint,x.branch FROM ${charges}
+      GROUP BY x.entry,x.branch HAVING sum(y.tax)>0`)
   await tx.execute(sql`INSERT INTO campus.fee_bills(school_id,id,student_id,enrolment_id,plan_id,service,schedule_id,label,issued,due,amount,entry_id,late_for)
     SELECT campus.school_ctx(),x.bill,x.student,x.enrolment,${planId}::uuid,${service}::text,${schedule}::uuid,x.label,
       ${c.posted}::date,x.due,x.amount,x.entry,x.late FROM ${batch}`)
@@ -488,6 +493,7 @@ export async function settle(tx: Tx, key: string, input: unknown) {
       bill.voucher +
       ' · ' +
       (c.kind === 'Payment' ? [c.method, c.reference].filter(Boolean).join(' ') : c.reason),
+    branch: bill.branch_id as string | null,
     lines: [
       { account: c.kind === 'Payment' ? bank[c.method] : concessions, debit: c.amount },
       { account: receivable, credit: c.amount, student: String(bill.student_id) },

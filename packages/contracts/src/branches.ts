@@ -19,6 +19,11 @@ export const branchCommand = z.strictObject({
   active: z.boolean(),
   version: z.number().int().nonnegative(),
 })
+// The branch of a cost or an entry. Null is shared by the whole school. It can be left out where there
+// is no choice, in a school with one branch.
+export const costBranchId = branchId.nullable().optional()
+// Asks the accounts for what belongs to no branch.
+export const sharedBranch = 'shared'
 export type BranchCommand = z.input<typeof branchCommand>
 export type Branch = z.infer<typeof branchCommand> & {
   // Records belong here when nobody chose a branch. It cannot be closed.

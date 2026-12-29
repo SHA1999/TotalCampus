@@ -15,6 +15,10 @@ Opening stock and owned assets are credited to the General fund (3000). If those
 
 In **Purchasing → Suppliers**, choose **Add previous dues** for each bill that was unpaid when the school started here. Enter the amount still owed, the day of the balance and the day it was due. It is paid like any other bill. It is charged to the General fund (3000) and adds no stock, asset or expense, so enter those separately if the school still has them. To correct one, cancel the bill and add it again. If a journal entry already put the amount in the accounts, reverse that entry first.
 
+## Several branches
+
+In a school with several [branches](schools.md#fees-and-accounts), an order, a supplier bill, an owned asset, an issue and a count each ask for a branch, or **Shared**. A bill takes the branch of its order. An asset can move to another branch with **Edit**, which then pays the depreciation from the next posting. There is one store for the whole school, so quantities are not kept for each branch.
+
 ## Buy something
 
 1. **New order** records what was asked for. It does not change the accounts. Skip it for small purchases.

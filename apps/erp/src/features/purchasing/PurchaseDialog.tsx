@@ -14,6 +14,11 @@ import { Button, DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import {
+  CostBranchField,
+  costBranchOf,
+  useBranches,
+} from '@campus/workspace/features/branches/Branches'
+import {
   ActionDialog,
   rupeeInput,
   toPaise,
@@ -57,6 +62,7 @@ export function PurchaseDialog({
   done: (message: string) => void
 }) {
   const { token } = useWorkspace()
+  const { several, costName } = useBranches()
   const next = useRef(100)
   const blank = (): Row => ({
     key: next.current++,
@@ -110,6 +116,7 @@ export function PurchaseDialog({
             supplierId,
             ordered: text('posted'),
             expected: text('due') || null,
+            branchId: costBranchOf(form.get('branch')),
             lines: rows.map(newLine),
           } satisfies OrderCommand
           await request('erp/orders', token, body)
@@ -122,6 +129,7 @@ export function PurchaseDialog({
           billNo: text('billNo'),
           posted: text('posted'),
           due: text('due'),
+          branchId: costBranchOf(form.get('branch')),
           lines: rows.map((row) =>
             row.orderLine
               ? {
@@ -171,6 +179,16 @@ export function PurchaseDialog({
         today={data.today}
         defaultValue={placing ? undefined : data.today}
       />
+      {order?.branch ? (
+        several && (
+          <label className="full">
+            Branch
+            <input value={costName(order.branch)} readOnly />
+          </label>
+        )
+      ) : (
+        <CostBranchField className="full" current={order?.branch} />
+      )}
       <div className="full finance-lines">
         {rows.map((row, i) => (
           <div className="purchase-line" key={row.key} role="group" aria-label={`Line ${i + 1}`}>

@@ -519,4 +519,83 @@ export default function accessUseCases(useCase) {
     await confirm.getByRole('button', { name: 'Turn on practice payments' }).click()
     await see('Practice payments are on')
   })
+
+  useCase('ACC-14', 'See what each branch earns and spends', async ({ openTab }) => {
+    const tab = await openTab()
+    const { page, dialog, press, choose, closed, alert, app, open, row, phone } = tab
+    await app('ERP')
+    await open('Accounting')
+    await press('New journal entry')
+    await dialog.getByLabel('Description').fill('Power for both branches')
+    const line = (n) => dialog.getByRole('group', { name: 'Line ' + n })
+    await press('Add line')
+    for (const [n, account, side, amount] of [
+      [1, '5020 Rent and utilities', 'Debit', '600'],
+      [2, '5020 Rent and utilities', 'Debit', '400'],
+      [3, '1010 Bank account', 'Credit', '1000'],
+    ]) {
+      await choose(line(n), 'Account', account)
+      await line(n).getByLabel(side).fill(amount)
+    }
+    await press('Post entry')
+    await alert('Choose a branch, or Shared, for every line')
+    // The first choice fills the other lines, and each can be changed.
+    await choose(line(1), 'Branch', 'Baner')
+    await choose(line(2), 'Branch', 'Kondapur')
+    await choose(line(3), 'Branch', 'Shared by the whole school')
+    await phone('Journal entry with branches')
+    await press('Post entry')
+    await closed()
+    await row('Power for both branches').getByText('Rent and utilities · Kondapur').waitFor()
+    // Side by side, with the school as their sum.
+    await press('Income and expenditure')
+    const cells = row('Rent and utilities').locator('td')
+    await cells.first().waitFor()
+    const labels = await cells.evaluateAll((all) => all.slice(1).map((x) => x.dataset.label))
+    assert.deepEqual(labels, ['Baner', 'Kondapur', 'Shared', 'School'])
+    const [baner, kondapur, shared, school] = (await cells.allTextContents())
+      .slice(1)
+      .map((text) => Number(text.replace(/[^\d.-]/g, '')))
+    assert.equal(baner + kondapur + shared, school)
+    assert.equal(kondapur, 400)
+    await phone('Branches side by side')
+    // One branch, and from there its own entries.
+    await choose(page, 'Filter branch', 'Kondapur')
+    await press('Rent and utilities')
+    await row('Power for both branches').waitFor()
+    await choose(page, 'Filter branch', 'Shared')
+    await row('Power for both branches').waitFor({ state: 'detached' })
+
+    // A supplier's bill says who pays for it.
+    await open('Purchasing')
+    await press('New bill')
+    await choose(dialog, 'Supplier')
+    await dialog.getByLabel('Supplier’s bill number').fill('KON-1')
+    await choose(line(1), 'Type', 'Expense')
+    await line(1).getByLabel('What is it?').fill('Gate repair')
+    await choose(line(1), 'Account', 'Other expenses')
+    await line(1).getByLabel('Price each').fill('250')
+    await press('Save bill')
+    await alert('Branch is required')
+    await choose(dialog, 'Branch', 'Kondapur')
+    await phone('Supplier bill of a branch')
+    await press('Save bill')
+    await closed()
+    await row('KON-1').getByText('Kondapur').waitFor()
+
+    // Kiran works at Kondapur and sees that part only.
+    const kiran = await openTab()
+    await kiran.signIn('kirankondapur')
+    await kiran.app('ERP')
+    await kiran.open('Accounting')
+    await kiran.row('Power for both branches').getByText('₹400').waitFor()
+    assert.equal(await kiran.page.getByText('₹600', { exact: true }).count(), 0)
+    await kiran.press('Balance sheet')
+    await kiran.see(
+      'This report covers the whole school. Someone who works at every branch can open it.',
+    )
+    await kiran.open('Purchasing')
+    await kiran.row('KON-1').waitFor()
+    assert.equal(await kiran.row('INV-77').count(), 0)
+  })
 }

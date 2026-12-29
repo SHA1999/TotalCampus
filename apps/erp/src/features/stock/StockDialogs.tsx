@@ -9,6 +9,7 @@ import type {
 import { DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { CostBranchField, costBranchOf } from '@campus/workspace/features/branches/Branches'
 import { ActionDialog, rupeeInput, toPaise } from '@campus/workspace/features/forms/shared'
 
 const supplies = '5010'
@@ -119,6 +120,7 @@ export function IssueDialog({
           quantity: Number(form.get('quantity')),
           to: String(form.get('to')),
           account: String(form.get('account')),
+          branchId: costBranchOf(form.get('branch')),
         } satisfies StockIssueCommand
         await request(`erp/stock/${item.id}/issue`, token, body)
         done()
@@ -153,6 +155,7 @@ export function IssueDialog({
           options={stock.accounts.map((a) => ({ value: a.code, label: a.name }))}
         />
       </label>
+      <CostBranchField className="full">The one that pays for it.</CostBranchField>
     </ActionDialog>
   )
 }
@@ -182,6 +185,7 @@ export function CountDialog({
           counted: Number(form.get('counted')),
           rate: item.quantity ? null : toPaise(form.get('rate')),
           note: String(form.get('note')),
+          branchId: costBranchOf(form.get('branch')),
         } satisfies StockCountCommand
         await request(`erp/stock/${item.id}/count`, token, body)
         done()
@@ -208,6 +212,7 @@ export function CountDialog({
         Note
         <input name="note" required minLength={3} maxLength={200} placeholder="Shelf count" />
       </label>
+      <CostBranchField className="full">Any difference is booked there.</CostBranchField>
     </ActionDialog>
   )
 }

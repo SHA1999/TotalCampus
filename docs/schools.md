@@ -56,11 +56,26 @@ A lead always belongs to somebody who can open it. Automatic assignment skips pe
 
 A fee plan is for one branch or for all of them. A plan for one branch takes the place of a plan with the same name, class and year for all branches, so nobody is billed twice. The admission fee comes from the branch's own admission plan when there is one. When the branch of a case changes before the family pays, the fee is worked out again.
 
-The books are shared. The ledger, reports, receipt numbers and admission numbers cover the whole school, and accounts staff see the totals of all branches. Transport and hostel lists are shared as well. For branches with separate books, add separate schools.
+There is one set of books, and every line in it belongs to a branch or is **Shared** by the whole school.
+
+| What | Its branch |
+| --- | --- |
+| Fee bill, payment, concession, refund, uniform and book sale | Where the student was when the bill was made. It stays there when the student moves |
+| Advance of an admission | The branch of the case |
+| Salary | The branch of the staff member. Somebody who works everywhere is Shared |
+| Order, supplier bill, owned asset, stock issue and count, journal line | Somebody chooses a branch or Shared |
+| Payment to a supplier, disposal, depreciation | The branch of the bill or asset |
+
+- **Accounting** can show one branch, or Shared, in the journal. **Income and expenditure** puts the branches side by side.
+- The trial balance, balance sheet, GST, bank accounts, stock and voucher numbers are for the whole school. A branch has no balance sheet of its own. Transport and hostel lists are shared as well.
+- Accounts staff limited to branches see and post only the money of those branches. Shared entries, payroll postings, depreciation and closing a year need somebody who works at every branch.
+- An entry that covers two branches is reversed by somebody who sees both.
+
+For branches with separate legal books, add separate schools.
 
 ### In the code
 
-Migration `068_school_branches.sql` adds `campus.branches` and puts existing records in the main branch. `GET` and `POST /school/branches` list and save them. Only an administrator can save. Migration `069_branch_access.sql` adds `campus.staff_branches`, the restrictive row security policies `own_branches`, and `fee_plans.branch_id`. Migration `070_branch_lookup.sql` keeps adding many leads or students at once quick. A new table about a lead or a student needs an `own_branches` policy too, and a new `SECURITY DEFINER` function that reads one must ask `campus.sees_student` or `campus.opens_lead`. The [branch checks](../tests/branch-checks.mjs) cover the rules.
+Migration `068_school_branches.sql` adds `campus.branches` and puts existing records in the main branch. `GET` and `POST /school/branches` list and save them. Only an administrator can save. Migration `069_branch_access.sql` adds `campus.staff_branches`, the restrictive row security policies `own_branches`, and `fee_plans.branch_id`. Migration `070_branch_lookup.sql` keeps adding many leads or students at once quick. Migration `108_branch_accounts.sql` adds `branch_id` to journal lines, fee bills, orders, supplier bills and assets. In a school with one branch everything old goes to it. In a school with several, old fees and the goods sold with them get their branch, and so does a payroll whose people all work at one branch. Other old costs stay Shared. The code is `costBranch` in `packages/domain/src/branches.ts`, and the checks are [branch-account-checks.mjs](../tests/branch-account-checks.mjs). A new table about a lead or a student needs an `own_branches` policy too, and a new `SECURITY DEFINER` function that reads one must ask `campus.sees_student` or `campus.opens_lead`. The [branch checks](../tests/branch-checks.mjs) cover the rules.
 
 ## The directory
 

@@ -39,6 +39,7 @@ import { preschoolTests } from './preschool-checks.mjs'
 import { schoolTests } from './school-checks.mjs'
 import { busTests } from './bus-checks.mjs'
 import { branchTests } from './branch-checks.mjs'
+import { branchAccountTests } from './branch-account-checks.mjs'
 import { familyTests } from './family-checks.mjs'
 import { phoneTests } from './phone-checks.mjs'
 import { moreFamilyTests } from './more-family-checks.mjs'
@@ -480,6 +481,7 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   // One school has several branches from here on.
   await branchTests({ t, call, read, a, b, db: api.db, scoped, sql, url, worker, processEvents })
   await staffBranchTests({ t, call, a })
+  await branchAccountTests({ t, call, read, a, b, db: api.db, scoped, sql })
   const families = await familyTests({ t, call, a, b })
   await phoneTests({ t, call, families, db: api.db, worker, processEvents, scoped, sql })
   await moreFamilyTests({ t, call, families })

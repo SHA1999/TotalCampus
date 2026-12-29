@@ -1256,6 +1256,12 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 **Example:** Online payment is optional. The demo starts with practice payments, which move no money. The administrator chooses **Turn off**, and families are asked to pay at the office. A real school adds its Razorpay or Cashfree keys here. In the demo those buttons stay closed.
 **Checks:** practice payments ask first, because a parent can then mark a bill as paid without paying.
 
+### ACC-14 See what each branch earns and spends
+
+**Who:** Accountant, then the accounts person of one branch. **Where:** ERP → **Accounting** and **Purchasing**.
+**Example:** The power bill of ₹1,000 covers both branches. The accountant posts ₹600 on Baner and ₹400 on Kondapur, paid from the school's bank account, which is **Shared**. **Income and expenditure** shows Baner, Kondapur, Shared and the whole school side by side. A supplier's bill for the gate at Kondapur is booked there. Kiran Rao, who works at Kondapur, sees the ₹400 and the gate, and not what Baner spends.
+**Checks:** a cost cannot be saved without a branch or **Shared**. The balance sheet is for the whole school, so it is closed to somebody limited to one branch.
+
 ## Owner portal: running CampusWeave for many schools
 
 ### OWN-01 See every school at a glance

@@ -10,11 +10,11 @@ export async function receipt(tx: Tx, student: string) {
   const id = validId.parse(student)
   await lockLedger(tx)
   const [row] = (
-    await tx.execute(sql`SELECT e.id,e.enquiry_id,s.id AS student,b.bill_id,b.outstanding::float8
+    await tx.execute(sql`SELECT e.id,e.enquiry_id,s.id AS student,b.bill_id,b.branch_id,b.outstanding::float8
       FROM campus.annual_enrolments a
       JOIN campus.students s ON (s.school_id,s.id)=(a.school_id,a.student_id)
       JOIN campus.enrolments e ON (e.school_id,e.id)=(s.school_id,s.origin_enrolment_id)
-      CROSS JOIN LATERAL (SELECT bill_id,outstanding FROM campus.fee_balances f
+      CROSS JOIN LATERAL (SELECT bill_id,branch_id,outstanding FROM campus.fee_balances f
         WHERE (f.school_id,f.admission_id)=(e.school_id,e.id) OFFSET 0) b
       WHERE a.id=${id}`)
   ).rows
@@ -30,6 +30,7 @@ export async function receipt(tx: Tx, student: string) {
       kind: 'Fee payment',
       posted,
       memo: 'Admission fee received',
+      branch: row.branch_id as string | null,
       lines: [
         { account: bank.Cash, debit: amount },
         { account: receivable, credit: amount, student: String(row.student) },

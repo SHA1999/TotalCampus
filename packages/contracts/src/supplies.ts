@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { costBranchId } from './branches'
 import { billStatuses, paymentMethods, type BillStatus } from './finance'
 
 export const purchaseKinds = ['Stock', 'Asset', 'Expense'] as const
@@ -58,12 +59,15 @@ export const orderCommand = z.strictObject({
   supplierId: id,
   ordered: date,
   expected: date.nullable(),
+  branchId: costBranchId,
   lines: z.array(purchaseLine).min(1).max(20),
 })
 export const supplierBillCommand = z.strictObject({
   id,
   supplierId: id,
   orderId: id.nullable(),
+  // A bill takes the branch of its order, when that has one.
+  branchId: costBranchId,
   billNo: z.string().trim().min(1).max(40),
   posted: date,
   due: date,
@@ -86,6 +90,7 @@ export const previousBillCommand = z.strictObject({
   amount: money.min(1),
   posted: date,
   due: date,
+  branchId: costBranchId,
 })
 export const supplierPaymentCommand = z.strictObject({
   id,
@@ -99,7 +104,14 @@ export const supplierBillQuery = z.strictObject({
   status: z.enum(['All', 'Open', ...billStatuses]).default('Open'),
   page: z.coerce.number().int().min(0).max(100_000).default(0),
 })
-export const stockIssueCommand = z.strictObject({ id, posted: date, quantity, to: name, account })
+export const stockIssueCommand = z.strictObject({
+  id,
+  posted: date,
+  quantity,
+  to: name,
+  account,
+  branchId: costBranchId,
+})
 export const stockCountCommand = z.strictObject({
   id,
   posted: date,
@@ -109,6 +121,7 @@ export const stockCountCommand = z.strictObject({
   // The cost of one, needed when there is no stock to take an average from.
   rate: rate.nullable(),
   note: reason,
+  branchId: costBranchId,
 })
 export const assetCommand = z.strictObject({
   id,
@@ -119,10 +132,13 @@ export const assetCommand = z.strictObject({
   cost: money.min(1),
   // Depreciation charged before the asset was entered here.
   opening: money.min(0),
+  branchId: costBranchId,
   salvage: money.min(0),
   life: z.number().int().min(1).max(600).nullable(),
 })
 export const assetDetails = z.strictObject({
+  // Left out, the asset stays where it is.
+  branchId: costBranchId,
   name,
   location: z.string().trim().max(80),
   salvage: money.min(0),
@@ -172,6 +188,7 @@ export type PurchaseOrder = {
   supplier: string
   ordered: string
   expected: string | null
+  branch: string | null
   state: OrderState
   total: number
   lines: {
@@ -195,6 +212,8 @@ export type SupplierBill = {
   paid: number
   outstanding: number
   status: BillStatus
+  // Null is shared by the whole school.
+  branch: string | null
 }
 export type Purchasing = {
   today: string
@@ -272,6 +291,7 @@ export type SchoolAsset = {
   disposed: string | null
   proceeds: number | null
   supplier: string | null
+  branch: string | null
   version: number
 }
 export type AssetRegister = {

@@ -1,7 +1,9 @@
-import type { AccountType, Ledger, LedgerAccount } from '@campus/contracts'
+import { sharedBranch, type AccountType, type Ledger, type LedgerAccount } from '@campus/contracts'
+import { useBranches } from '@campus/workspace/features/branches/Branches'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 
-type Open = (code: string) => void
+// Opens the entries of an account, of one branch when that is given.
+type Open = (code: string, branch?: string) => void
 const closing = (row: LedgerAccount) => row.opening + row.debit - row.credit
 const balance = (amount: number) =>
   amount ? `${exactMoney(Math.abs(amount))} ${amount > 0 ? 'Dr' : 'Cr'}` : '–'
@@ -117,9 +119,27 @@ const group = (
     .filter((row) => row.type === type)
     .map((row) => ({ code: row.code, label: row.name, amount: value(row) * sign }))
 
-export function IncomeStatement({ ledger, open }: { ledger: Ledger; open: Open }) {
-  const income = group(ledger, 'Income', (row) => row.result, -1)
-  const expense = group(ledger, 'Expense', (row) => row.result, 1)
+export function IncomeStatement({
+  ledger,
+  branch,
+  open,
+}: {
+  ledger: Ledger
+  // Empty for every branch.
+  branch: string
+  open: Open
+}) {
+  const { mine, limited, several, costName } = useBranches()
+  const sides = several && !branch && (!limited || mine.length > 1)
+  const of = branch === sharedBranch ? null : branch
+  const amount = (row: LedgerAccount) =>
+    branch
+      ? -ledger.results
+          .filter((x) => x.account === row.code && x.branch === of)
+          .reduce((n, x) => n + x.amount, 0)
+      : row.result
+  const income = group(ledger, 'Income', amount, -1)
+  const expense = group(ledger, 'Expense', amount, 1)
   const total = (rows: { amount: number }[]) => rows.reduce((n, row) => n + row.amount, 0)
   const result = total(income) - total(expense)
   return (
@@ -127,17 +147,112 @@ export function IncomeStatement({ ledger, open }: { ledger: Ledger; open: Open }
       <div className="finance-heading">
         <h2>
           Income and expenditure, {pretty(ledger.from, true)} to {pretty(ledger.to, true)}
+          {branch && `, ${costName(of)}`}
         </h2>
       </div>
-      <div className="finance-statement">
-        <Group title="Income" total="Total income" rows={income} open={open} />
-        <Group title="Expenditure" total="Total expenditure" rows={expense} open={open} />
-        <div className="finance-total finance-result">
-          <strong>{result < 0 ? 'Deficit' : 'Surplus'}</strong>
-          <strong>{exactMoney(Math.abs(result))}</strong>
+      {sides ? (
+        <BranchResults ledger={ledger} open={open} />
+      ) : (
+        <div className="finance-statement">
+          <Group title="Income" total="Total income" rows={income} open={open} />
+          <Group title="Expenditure" total="Total expenditure" rows={expense} open={open} />
+          <div className="finance-total finance-result">
+            <strong>{result < 0 ? 'Deficit' : 'Surplus'}</strong>
+            <strong>{exactMoney(Math.abs(result))}</strong>
+          </div>
         </div>
-      </div>
+      )}
     </>
+  )
+}
+
+// The branches side by side. What no branch owns has its own column, so the columns add up to the school.
+function BranchResults({ ledger, open }: { ledger: Ledger; open: Open }) {
+  const { mine, limited } = useBranches()
+  const used = (id: string | null) => ledger.results.some((x) => x.branch === id && x.amount)
+  const columns = [
+    ...mine
+      .filter((b) => b.active || used(b.id))
+      .map((b) => ({ id: b.id as string | null, name: b.name })),
+    ...(limited ? [] : [{ id: null, name: 'Shared' }]),
+  ]
+  const accounts = (type: AccountType) =>
+    ledger.accounts.filter(
+      (row) => row.type === type && ledger.results.some((x) => x.account === row.code && x.amount),
+    )
+  const total = (rows: LedgerAccount[], id?: string | null) =>
+    ledger.results
+      .filter(
+        (x) => (id === undefined || x.branch === id) && rows.some((r) => r.code === x.account),
+      )
+      .reduce((n, x) => n + x.amount, 0)
+  const income = accounts('Income')
+  const expense = accounts('Expense')
+  const all = limited ? 'Total' : 'School'
+  const cells = (rows: LedgerAccount[], sign: 1 | -1) => (
+    <>
+      {columns.map(({ id, name }) => (
+        <td className="amount" data-label={name} key={name}>
+          {exactMoney(total(rows, id) * sign || 0)}
+        </td>
+      ))}
+      <td className="amount total" data-label={all}>
+        {exactMoney(total(rows) * sign || 0)}
+      </td>
+    </>
+  )
+  if (!income.length && !expense.length)
+    return <p className="finance-empty">No income or expenditure in these dates.</p>
+  return (
+    <div className="table-wrap finance-table finance-branches">
+      <table>
+        <thead>
+          <tr>
+            <th>Account</th>
+            {columns.map(({ name }) => (
+              <th className="amount" key={name}>
+                {name}
+              </th>
+            ))}
+            <th className="amount">{all}</th>
+          </tr>
+        </thead>
+        {(
+          [
+            ['Income', 'Total income', income, 1],
+            ['Expenditure', 'Total expenditure', expense, -1],
+          ] as const
+        ).map(([title, sum, rows, sign]) => (
+          <tbody key={title}>
+            <tr className="part">
+              <th scope="rowgroup" colSpan={columns.length + 2}>
+                {title}
+              </th>
+            </tr>
+            {rows.map((row) => (
+              <tr key={row.code}>
+                <td>
+                  <button className="text-action" onClick={() => open(row.code)}>
+                    {row.name}
+                  </button>
+                </td>
+                {cells([row], sign)}
+              </tr>
+            ))}
+            <tr className="sum">
+              <td>{sum}</td>
+              {cells(rows, sign)}
+            </tr>
+          </tbody>
+        ))}
+        <tfoot>
+          <tr>
+            <td>Surplus or deficit</td>
+            {cells([...income, ...expense], 1)}
+          </tr>
+        </tfoot>
+      </table>
+    </div>
   )
 }
 

@@ -36,12 +36,21 @@ const series = {
   Depreciation: 'DP',
   Refund: 'RF',
 } as const
-export type Line = { account: string; debit?: number; credit?: number; student?: string }
+export type Line = {
+  account: string
+  debit?: number
+  credit?: number
+  student?: string
+  // Set when the lines of one entry belong to different branches.
+  branch?: string | null
+}
 type Request = { id: string; hash: string }
 type Posting = {
   kind: keyof typeof series
   posted: string
   memo: string
+  // Null is shared by the whole school. A line can name its own.
+  branch: string | null
   lines: Line[]
   reverses?: string
   request?: Request
@@ -130,17 +139,32 @@ export async function post(tx: Tx, p: Posting) {
     student: line.student ?? null,
     debit: line.debit ?? 0,
     credit: line.credit ?? 0,
+    branch: line.branch === undefined ? p.branch : line.branch,
   }))
-  await tx.execute(sql`INSERT INTO campus.journal_lines(school_id,entry_id,line,account,student_id,debit,credit)
-    SELECT campus.school_ctx(),${id}::uuid,x.line,x.account,x.student,x.debit,x.credit
-    FROM jsonb_to_recordset(${JSON.stringify(lines)}::jsonb) x(line smallint,account text,student uuid,debit bigint,credit bigint)`)
+  await tx.execute(sql`INSERT INTO campus.journal_lines(school_id,entry_id,line,account,student_id,debit,credit,branch_id)
+    SELECT campus.school_ctx(),${id}::uuid,x.line,x.account,x.student,x.debit,x.credit,
+      coalesce(x.branch,(SELECT campus.single_branch()))
+    FROM jsonb_to_recordset(${JSON.stringify(lines)}::jsonb) x(line smallint,account text,student uuid,debit bigint,credit bigint,branch uuid)`)
   return id
+}
+
+// Splits amounts by their branch, for the side of an entry that has one line for each branch.
+export function byBranch(rows: { branch: string | null; amount: number }[]) {
+  const sums = new Map<string | null, number>()
+  for (const { branch, amount } of rows) sums.set(branch, (sums.get(branch) ?? 0) + amount)
+  return [...sums].map(([branch, amount]) => ({ branch, amount })).filter((x) => x.amount)
 }
 
 // Post the opposite of an existing entry on today's date.
 export async function reverse(tx: Tx, entry: string, reason: string, request: Request) {
+  const [{ whole }] = (await tx.execute(sql`SELECT campus.sees_entry(${entry}) AS whole`)).rows
+  if (!whole)
+    throw new Problem(
+      409,
+      'This entry also covers another branch or the whole school. Ask someone who works at every branch.',
+    )
   const { rows } =
-    await tx.execute(sql`SELECT e.voucher,l.account,l.student_id,l.debit::float8,l.credit::float8
+    await tx.execute(sql`SELECT e.voucher,l.account,l.student_id,l.branch_id,l.debit::float8,l.credit::float8
       FROM campus.journal_entries e JOIN campus.journal_lines l ON (l.school_id,l.entry_id)=(e.school_id,e.id)
       WHERE e.id=${entry} ORDER BY l.line`)
   return post(tx, {
@@ -149,11 +173,13 @@ export async function reverse(tx: Tx, entry: string, reason: string, request: Re
     memo: `Reversal of ${rows[0].voucher}: ${reason}`,
     reverses: entry,
     request,
+    branch: null,
     lines: rows.map((row) => ({
       account: String(row.account),
       student: row.student_id ? String(row.student_id) : undefined,
       debit: Number(row.credit),
       credit: Number(row.debit),
+      branch: row.branch_id as string | null,
     })),
   })
 }
