@@ -110,6 +110,7 @@ pnpm start:live
 
 Scan the code as above. Expo sends the screens from this computer, and the phone calls the deployed server itself over https. The app looks like a store build: no server field and no demo sign-in. What you change is saved in the school's real records.
 
+- **Parents and students** tap **Sign in as a student or parent** on the sign-in page. Its first form is for staff.
 - **iPhone.** Signing in opens the phone's own sign-in window, as in the installed app.
 - **Android.** Expo Go does not own the address that the browser returns to, so the app shows the sign-in page over itself. Only Expo Go does this. An installed app always uses the phone's browser and never sees the password.
 - Alerts while the app is closed, and a bus trip with the screen off, need an installed app.
@@ -124,7 +125,7 @@ pnpm --filter @campus/mobile run android
 cd apps/mobile/android && ./gradlew assembleRelease
 ```
 
-With a phone or emulator connected, `pnpm test:android` installs the file and uses it like a family does. `pnpm test:expo-go` needs Docker too. It opens the app in Expo Go, signs a parent of two children in through Keycloak and pays for both.
+With a phone or emulator connected, `pnpm test:android` installs the file and uses it like a family does. `pnpm test:expo-go` needs Docker too. It opens the app in Expo Go, signs a parent of two children in through Keycloak and pays for both with the Sandbox.
 
 | Setting at build time   | Meaning                                                                                   |
 | ----------------------- | ----------------------------------------------------------------------------------------- |
@@ -189,7 +190,7 @@ An alert opens the screen it is about, such as Fees or Attendance. An alert abou
 
 ## Not done yet
 
-- A real payment on a phone. The payment window is tested with a stand-in for the providers, and no UPI app has been opened from it yet.
+- A real payment on a phone. The payment window is tested with a stand-in for the providers, and no UPI app has been opened from it yet. Razorpay's own page opens in a desktop browser, but the Android emulator shut down twice while loading it, so try it on a real phone first.
 - A message while the phone is offline.
 - The iPhone app and both store listings. A store build also needs a permanent web address and a signing key.
 - Alerts on a real phone. The server's part is tested against stand-ins for Google and Apple, and the Android project is made with the alerts in it, but no alert has reached a phone yet.
