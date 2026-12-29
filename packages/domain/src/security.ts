@@ -537,6 +537,19 @@ export async function secureAccount(tx: Tx, login: string, change: string) {
   await audit(tx, 'Account', action, {}, login)
   return { done: true }
 }
+// A change saves only what changed, so the name comes from the record itself. The checks come before the
+// casts, because other records have a name where these have a number.
+const about = sql`CASE
+  WHEN category<>'Record' THEN NULL
+  WHEN entity='students' THEN (SELECT x.name FROM campus.students x WHERE x.school_id=audit_log.school_id AND x.id=record::uuid)
+  WHEN entity='guardians' THEN (SELECT x.name FROM campus.guardians x WHERE x.school_id=audit_log.school_id AND x.id=record::uuid)
+  WHEN entity='employees' THEN (SELECT x.name FROM campus.employees x WHERE x.school_id=audit_log.school_id AND x.id=record::uuid)
+  WHEN entity='enquiries' THEN (SELECT x.student FROM campus.enquiries x WHERE x.school_id=audit_log.school_id AND x.id=record::uuid)
+  WHEN jsonb_typeof(detail->'student_id')='string'
+    THEN (SELECT x.name FROM campus.students x WHERE x.school_id=audit_log.school_id AND x.id=(detail->>'student_id')::uuid)
+  WHEN jsonb_typeof(detail->'employee_id')='string'
+    THEN (SELECT x.name FROM campus.employees x WHERE x.school_id=audit_log.school_id AND x.id=(detail->>'employee_id')::uuid)
+  END`
 // The newest entries that match, and whether there are older ones.
 async function auditEntries(
   tx: Tx,
@@ -547,7 +560,7 @@ async function auditEntries(
   // By time, not by id: sign-in events copied from Keycloak arrive after newer entries.
   const rows = (
     await tx.execute(
-      sql`SELECT id,at,actor,category,action,subject,entity,record,detail,host(ip) AS ip FROM campus.audit_log
+      sql`SELECT id,at,actor,category,action,subject,entity,record,detail,host(ip) AS ip,${about} AS about FROM campus.audit_log
        WHERE true ${q.category ? sql`AND category=${q.category}` : sql``}
         ${q.person ? sql`AND coalesce(actor,subject)=${q.person}` : sql``}
         ${q.before ? sql`AND (at,id)<(SELECT at,id FROM campus.audit_log WHERE id=${q.before})` : sql``}
@@ -563,6 +576,7 @@ async function auditEntries(
     subject: r.subject ? String(r.subject) : null,
     entity: r.entity ? String(r.entity) : null,
     record: r.record ? String(r.record) : null,
+    about: r.about ? String(r.about) : null,
     detail: r.detail as Record<string, unknown>,
     ip: r.ip ? String(r.ip) : null,
   }))

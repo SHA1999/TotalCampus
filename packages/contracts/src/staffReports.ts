@@ -60,7 +60,14 @@ export type HrToday = {
   working?: number
   // Null on a day without a register.
   marked?: boolean | null
+  // Why there is no register today, such as a holiday.
+  closed?: string | null
+  // People marked as at work today, and people still to mark.
+  present?: number
+  unmarked?: number
   leave?: number
+  // The newest final payroll, for HR managers. Null before the first.
+  payroll?: { month: string; employees: number; net: number } | null
   away?: string[]
   probation?: { id: string; name: string; ends: string }[]
   // Contracts and documents that ended or end soon.

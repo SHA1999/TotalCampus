@@ -15,7 +15,10 @@ export async function securityJourney({ page, button, dialog, choose, snap, open
   await button('Audit log').click()
   await page.getByRole('heading', { name: 'Audit log', exact: true }).waitFor()
   const log = page.locator('.audit-table')
-  await log.getByText('memberships portalparent').first().waitFor()
+  await log
+    .getByText(/^Portal Parent \(portalparent\)$/)
+    .first()
+    .waitFor()
   await choose(page, 'Type', 'Sign-in')
   await log.getByText('Signed in').first().waitFor()
   await page.getByLabel('Username').fill('portalparent')

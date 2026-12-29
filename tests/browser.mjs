@@ -198,7 +198,7 @@ try {
           const name = (product === 'lms' ? 'Open ' : '') + section
           await tab.getByRole('button', { name, exact: true }).click()
           await tab.getByRole('heading', { name: section, exact: true }).waitFor()
-        } else await tab.getByRole('button', { name: 'Open Staff', exact: true }).waitFor()
+        } else await tab.getByRole('heading', { name: 'To do', exact: true }).waitFor()
         console.log(product + ' standalone passed')
       } finally {
         await tab.close()
@@ -270,12 +270,9 @@ try {
   } finally {
     appGate.resolve()
   }
-  await button('Open Staff').waitFor()
+  await page.getByRole('heading', { name: 'To do', exact: true }).waitFor()
   await page.unroute(slowApp)
-  assert.equal(
-    await page.evaluate(() => sessionStorage.getItem('tc-test-leaving')),
-    'Loading HR…',
-  )
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('tc-test-leaving')), 'Loading HR…')
   assert.deepEqual(await page.locator('aside nav button').allTextContents(), sidebars.get('hrms'))
   await button('Light theme').click()
   await page.setViewportSize({ width: 1440, height: 1000 })

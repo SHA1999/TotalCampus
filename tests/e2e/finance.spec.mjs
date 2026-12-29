@@ -144,19 +144,20 @@ export default function financeUseCases(useCase) {
   )
 
   useCase('FIN-08', 'Add an account to the chart of accounts', async ({ openTab }) => {
-    const { dialog, press, closed, row, school, app, open } = await erp(openTab, 'Accounting')
+    const { page, dialog, press, closed, row, school, app, open } = await erp(openTab, 'Accounting')
     await press('Accounts')
     await press('New account')
     await dialog.getByLabel('Account name').fill('Sports')
     await dialog.getByLabel('Code').fill('5100')
     await press('Save account')
     await closed()
-    await row('5100 Sports').waitFor()
+    await row('5100 Sports').getByText('No entries').waitFor()
     // Another school keeps its own chart.
     await school(schools.cedar)
     await app('ERP')
     await open('Accounting')
     await press('Accounts')
+    await page.getByRole('button', { name: /^Show \d+ more accounts/ }).click()
     await row('5990 Other expenses').waitFor()
     assert.equal(await row('5100 Sports').count(), 0)
   })

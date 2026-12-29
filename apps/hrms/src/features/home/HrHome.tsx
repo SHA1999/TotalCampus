@@ -1,11 +1,19 @@
 'use client'
-import { ArrowRight, CheckCheck } from 'lucide-react'
+import {
+  ArrowRight,
+  Banknote,
+  CalendarOff,
+  CheckCheck,
+  ClipboardCheck,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import type { HrToday } from '@campus/contracts'
 import { AppHome } from '@campus/workspace/AppHome'
 import { paths } from '@campus/workspace/layouts/navigation'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
-import { pretty } from '@campus/workspace/lib/format'
+import { money, pretty } from '@campus/workspace/lib/format'
 import { useQuery } from '@campus/workspace/lib/useQuery'
 import './home.css'
 
@@ -59,6 +67,52 @@ function tasks(now: HrToday): Task[] {
   return list.filter((task): task is Task => !!task)
 }
 
+type Tile = { path: string; label: string; value: string; note: string; Icon: LucideIcon }
+function figures(now: HrToday): Tile[] {
+  const { working, closed, present = 0, unmarked = 0, leave = 0, away = [], payroll } = now
+  const list: (Tile | false | undefined)[] = [
+    working !== undefined && {
+      path: paths['Staff attendance'],
+      label: 'At work today',
+      value: closed ? 'Closed' : unmarked === working ? '–' : String(present),
+      note:
+        closed ??
+        (!working
+          ? 'Nobody works here yet'
+          : unmarked
+            ? `${count(unmarked, 'person', 'people')} still to mark`
+            : `Of ${count(working, 'person', 'people')}`),
+      Icon: ClipboardCheck,
+    },
+    working !== undefined && {
+      path: paths.Staff,
+      label: 'Staff',
+      value: String(working),
+      note: now.incomplete
+        ? count(now.incomplete, 'profile', 'profiles') + ' to complete'
+        : 'Working here today',
+      Icon: UsersRound,
+    },
+    now.leave !== undefined && {
+      path: paths['Staff leave'],
+      label: 'On leave today',
+      value: String(away.length),
+      note: leave ? count(leave, 'request', 'requests') + ' to decide' : 'No request is waiting',
+      Icon: CalendarOff,
+    },
+    payroll !== undefined && {
+      path: paths.Payroll,
+      label: 'Last payroll',
+      value: payroll ? money(payroll.net) : '–',
+      note: payroll
+        ? `${new Date(payroll.month + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}, ${count(payroll.employees, 'person', 'people')}`
+        : 'No month is final yet',
+      Icon: Banknote,
+    },
+  ]
+  return list.filter((tile): tile is Tile => !!tile)
+}
+
 export function HrHome() {
   const { data, version } = useWorkspace()
   const router = useRouter()
@@ -67,10 +121,28 @@ export function HrHome() {
   const { data: now, error, reload } = useQuery<HrToday>(daily ? 'hrms/today' : undefined, version)
   const waiting = now ? tasks(now) : []
   return (
-    <AppHome app="HRMS" title="Human resources">
+    <AppHome app="HRMS" title="Human resources" links={!daily}>
       {error && (
         <div role="alert">
           {error} <button onClick={() => void reload()}>Try again</button>
+        </div>
+      )}
+      {now && (
+        <div className="metrics hr-tiles">
+          {figures(now).map(({ path, label, value, note, Icon }, i) => (
+            <button className={'metric m' + i} key={label} onClick={() => router.push(path)}>
+              <div>
+                <span className="metric-icon">
+                  <Icon size={17} />
+                </span>
+                {label}
+              </div>
+              <div>
+                <b>{value}</b>
+              </div>
+              <small>{note}</small>
+            </button>
+          ))}
         </div>
       )}
       {now && (

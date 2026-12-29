@@ -16,6 +16,31 @@ const monthLabel = (month: string) =>
     timeZone: 'UTC',
   })
 
+const tone: Record<PayRun['state'], string> = { 'Ready to post': 's2', Posted: 's0', Paid: 's4' }
+
+// What is left to do, as the heading of the list.
+function waiting(runs: PayRun[]) {
+  const post = runs.filter((x) => x.state === 'Ready to post')
+  if (post.length)
+    return post.length === 1
+      ? `${monthLabel(post[0].month)} is waiting to be posted`
+      : `${post.length} months are waiting to be posted`
+  const due = runs.filter((x) => x.state === 'Posted' && x.net)
+  if (due.length)
+    return `${exactMoney(due.reduce((sum, x) => sum + x.net, 0))} in salaries is still to be paid`
+  return runs.length ? 'Every month is posted and paid' : 'Payroll from HR'
+}
+// Salaries against the payroll before it. The newest month comes first.
+function change(runs: PayRun[], i: number) {
+  const before = runs[i + 1]
+  if (!before) return ''
+  const more = runs[i].gross - before.gross
+  const month = monthLabel(before.month).split(' ')[0]
+  return more
+    ? `${exactMoney(Math.abs(more))} ${more > 0 ? 'more' : 'less'} than ${month}`
+    : `Same as ${month}`
+}
+
 export function PayrollView({
   canPost,
   done,
@@ -54,7 +79,7 @@ export function PayrollView({
     <>
       <div className="finance-heading">
         <div>
-          <h2>Payroll from HR</h2>
+          <h2>{waiting(data.runs)}</h2>
           <p>
             {limited
               ? 'The salaries of your part of the school. Someone who works at every branch posts them.'
@@ -77,19 +102,22 @@ export function PayrollView({
               </tr>
             </thead>
             <tbody>
-              {data.runs.map((row) => (
+              {data.runs.map((row, i) => (
                 <tr key={row.id}>
                   <td>
                     <strong>{monthLabel(row.month)}</strong>
                     <small>{row.employees} staff</small>
                   </td>
                   <td data-label="Status">
-                    {row.state}
-                    <small>{[row.voucher, row.paymentVoucher].filter(Boolean).join(', ')}</small>
+                    <div>
+                      <span className={'badge ' + tone[row.state]}>{row.state}</span>
+                      <small>{[row.voucher, row.paymentVoucher].filter(Boolean).join(', ')}</small>
+                    </div>
                   </td>
                   <td className="amount" data-label="Salaries">
                     <span>
                       {exactMoney(row.gross)}
+                      <small>{change(data.runs, i)}</small>
                       {several &&
                         row.branches.map((x) => (
                           <small key={x.branch}>

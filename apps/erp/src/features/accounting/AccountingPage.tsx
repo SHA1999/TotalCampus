@@ -20,6 +20,7 @@ import {
   useNotice,
   useReport,
 } from '@campus/workspace/features/forms/shared'
+import { ChartOfAccounts } from './ChartOfAccounts'
 import { JournalList } from './JournalList'
 import { PayrollView } from './PayrollView'
 import { BalanceSheet, IncomeStatement, TrialBalance } from './Statements'
@@ -206,7 +207,10 @@ export function AccountingPage() {
             <div className="finance-heading">
               <div>
                 <h2>Chart of accounts</h2>
-                <p>Accounts that CampusWeave posts to can be renamed but not turned off.</p>
+                <p>
+                  Open an account to see its entries. Accounts that CampusWeave posts to can be
+                  renamed but not turned off.
+                </p>
               </div>
               {canPost && (
                 <Button variant="secondary" onClick={() => setEditing('new')}>
@@ -214,42 +218,12 @@ export function AccountingPage() {
                 </Button>
               )}
             </div>
-            <div className="table-wrap finance-table">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Account</th>
-                    <th>Type</th>
-                    <th>Status</th>
-                    <th aria-label="Actions" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.accounts.map((row) => (
-                    <tr key={row.code}>
-                      <td>
-                        <button className="text-action" onClick={() => openAccount(row.code)}>
-                          {row.code} {row.name}
-                        </button>
-                      </td>
-                      <td data-label="Type">{row.type}</td>
-                      <td data-label="Status">{row.active ? 'Active' : 'Inactive'}</td>
-                      <td>
-                        {canPost && (
-                          <button
-                            className="text-action"
-                            aria-label={'Edit ' + row.name}
-                            onClick={() => setEditing(row)}
-                          >
-                            Edit
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ChartOfAccounts
+              ledger={data}
+              amounts={!limited}
+              open={openAccount}
+              edit={canPost ? setEditing : undefined}
+            />
           </>
         )}
       </section>

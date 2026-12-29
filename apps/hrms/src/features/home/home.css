@@ -1,3 +1,12 @@
+.hr-tiles .metric {
+  text-align: left;
+}
+.hr-tiles .metric small {
+  display: block;
+  margin-top: 4px;
+  color: var(--sub);
+  font-size: 12px;
+}
 .hr-list {
   margin-top: 22px;
 }

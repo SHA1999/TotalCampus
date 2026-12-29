@@ -384,7 +384,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### FIN-08 Add an account to the chart of accounts
 
 **Who:** Accounts Manager. **Where:** **Accounting** → **Accounts** → **New account**.
-**Example:** The accountant adds 5100 Sports for sports day costs. Cedar Heights School keeps its own chart and does not see it.
+**Example:** The accountant adds 5100 Sports for sports day costs. It appears at once under Expenses with no entries yet, while the other unused accounts stay behind **Show more accounts without entries**. Cedar Heights School keeps its own chart and does not see it.
 
 ### FIN-09 Collect one payment across a student’s open bills
 
@@ -750,7 +750,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 ### SEC-01 Review the audit log
 
 **Who:** School administrator. **Where:** My apps → **Audit log**.
-**Example:** The administrator checks who changed Portal Parent's account, filters by **Sign-in** and the username portalparent to see only that person's sign-ins, and reads the log on a phone. They download the filtered list. The type **Download** then shows who downloaded it, how many rows, the filters and the IP address.
+**Example:** The administrator checks who changed Portal Parent's account, filters by **Sign-in** and the username portalparent to see only that person's sign-ins, and reads the log on a phone. A record change names the person it is about, such as **Changed student** with the student's name. They download the filtered list. The type **Download** then shows who downloaded it, how many rows, the filters and the IP address.
 
 ### SEC-02 End a member’s session from another device
 

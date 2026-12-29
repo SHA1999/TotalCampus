@@ -321,6 +321,9 @@ export async function erpTests({ t, call, url, read, a, b, db, scoped, sql }) {
     assert.equal(hidden.rowCount, 0)
     const audit = JSON.stringify(await ok(call('auth/audit?category=Record', a)))
     assert.ok(audit.includes('students') && !audit.includes('peanuts'))
+    // A changed record keeps only what changed, so the log adds whose it is.
+    const line = JSON.parse(audit).entries.find((e) => e.entity === 'students' && e.record === id)
+    assert.equal(line.about, 'Vivaan Menon')
 
     const change = (fields) => ({
       requestId: randomUUID(),

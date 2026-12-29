@@ -391,11 +391,12 @@ export async function staffProfileTests({ t, call, a, b, db, worker, scoped, sql
   await t.test('The home page counts what waits for HR', async () => {
     const mine = await ok(call('hrms/today', manager))
     assert.ok(mine.working > 0 && mine.incomplete > 0 && mine.noSalary > 0)
+    assert.ok(mine.present + mine.unmarked <= mine.working && mine.payroll.net > 0)
     // Meera and Ravi are paid, and nobody has said where.
     assert.ok(mine.noBank > 0)
     const seen = await ok(call('hrms/today', clerk))
     assert.deepEqual([seen.incomplete, seen.noSalary, seen.probation], [undefined, undefined, []])
-    assert.equal(seen.noBank, undefined)
+    assert.deepEqual([seen.noBank, seen.payroll], [undefined, undefined])
     assert.deepEqual(await ok(call('hrms/today', plain)), { today })
   })
 
@@ -500,6 +501,9 @@ export async function staffBranchTests({ t, call, a }) {
     assert.ok(one.tables[0].rows.length)
     const pay = await ok(call('hrms/payroll', manager))
     assert.equal(pay.wholeSchool, false)
+    // Nobody in this branch has been paid yet, so its manager sees no payroll of the others.
+    assert.equal((await ok(call('hrms/today', manager))).payroll, null)
+    assert.ok((await ok(call('hrms/today', whole))).payroll.net > 0)
     const run = { id: randomUUID(), month: today.slice(0, 7), employees: 1, net: 1 }
     await fails(403, call('hrms/payroll', manager, run), /every branch/)
   })

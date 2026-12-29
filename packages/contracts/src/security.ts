@@ -109,6 +109,8 @@ export type AuditEntry = {
   subject: string | null
   entity: string | null
   record: string | null
+  // The person the record is about, by the name they have now.
+  about: string | null
   detail: Record<string, unknown>
   // Where a download came from.
   ip: string | null

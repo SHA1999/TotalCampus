@@ -5,6 +5,8 @@ import { schoolToday } from './ledger'
 import { registerFor } from './staff'
 import { endingDocuments } from './staffRecords'
 
+const atWork = new Set<string>(['Present', 'Late', 'Half day'])
+
 // What needs doing today, for the HRMS home page. Row security keeps each count to the person's own branches.
 export async function hrToday(tx: Tx): Promise<HrToday> {
   const { permissions: p } = await member(tx)
@@ -27,6 +29,9 @@ export async function hrToday(tx: Tx): Promise<HrToday> {
   if (p.hrStaff) {
     const { closed, staff } = await registerFor(tx, today)
     result.working = staff.length
+    result.closed = closed
+    result.present = staff.filter((s) => atWork.has(s.status ?? '')).length
+    result.unmarked = staff.filter((s) => !s.status).length
     result.marked = closed || !staff.length ? null : staff.every((s) => s.status)
     result.probation = (
       await tx.execute(sql`SELECT id,name,probation_ends::text AS ends FROM campus.employees
@@ -35,6 +40,13 @@ export async function hrToday(tx: Tx): Promise<HrToday> {
     ).rows as HrToday['probation']
   }
   if (p.hrManage) {
+    const [run] = (
+      await tx.execute(sql`SELECT to_char(r.month,'YYYY-MM') AS month,count(*)::int AS employees,
+          sum((s.slip->>'gross')::bigint-(s.slip->>'deductions')::bigint)::float8 AS net
+        FROM campus.pay_runs r JOIN campus.payslips s ON (s.school_id,s.run_id)=(r.school_id,r.id)
+        WHERE r.status='Final' GROUP BY r.id,r.month ORDER BY r.month DESC LIMIT 1`)
+    ).rows
+    result.payroll = (run as HrToday['payroll']) ?? null
     result.ending = (
       await tx.execute(
         sql`SELECT e.id,e.name,d.kind,d.ends::text FROM ${endingDocuments(today)} ORDER BY d.ends,e.name,d.id`,

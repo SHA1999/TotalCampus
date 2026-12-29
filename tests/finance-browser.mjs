@@ -216,6 +216,7 @@ export async function financeJourney({ page, button, snap, dialog, choose, switc
   await page.getByText('No fee plans yet.').waitFor()
   await open('Accounting')
   await button('Accounts').click()
+  await page.getByRole('button', { name: /^Show \d+ more accounts/ }).click()
   await row('5990 Other expenses').waitFor()
   assert.equal(await row('5100 Sports').count(), 0)
   await school('Maple Grove School')

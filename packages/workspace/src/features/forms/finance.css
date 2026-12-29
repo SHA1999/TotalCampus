@@ -91,6 +91,35 @@
 .finance-table .text-action + .text-action {
   margin-left: 14px;
 }
+/* The chart of accounts, with a line under each amount as long as its share of the group's largest. */
+.account-group {
+  background: var(--muted);
+}
+.account-group td.amount {
+  font-weight: 640;
+}
+.account-chart td.amount {
+  min-width: 170px;
+}
+.account-idle {
+  padding: 14px 20px;
+}
+.account-chart [data-unused] td {
+  color: var(--sub);
+}
+.account-chart [data-unused] .text-action {
+  font-weight: 450;
+}
+.account-chart .badge {
+  margin-left: 8px;
+}
+.account-share {
+  display: inline-block;
+  min-width: 150px;
+  padding-bottom: 5px;
+  background: linear-gradient(light-dark(#174bff, #4d7dff) 0 0) right bottom /
+    calc(100% * var(--share)) 3px no-repeat;
+}
 .finance-empty {
   padding: 34px 21px;
   border-top: 1px solid var(--edge);
@@ -344,6 +373,25 @@
   }
   .table-wrap.finance-table td[data-label]:nth-child(n) {
     justify-content: space-between;
+  }
+  .table-wrap.account-chart tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .table-wrap.account-chart td.amount:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-end;
+  }
+  .account-chart td.amount {
+    min-width: 0;
+  }
+  /* One length for all, so that the lines can be compared. */
+  .account-share {
+    min-width: 96px;
+    text-align: right;
+  }
+  .table-wrap.finance-table td[data-label] > :is(div, span) {
+    text-align: right;
   }
   .finance-table td[data-label]::before {
     content: attr(data-label);

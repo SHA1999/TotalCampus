@@ -39,6 +39,9 @@
 .audit-filters .push {
   margin-left: auto;
 }
+.security-page .audit-table td.audit-detail {
+  text-align: left;
+}
 .audit-detail small {
   display: block;
   max-width: 46ch;

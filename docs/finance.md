@@ -57,6 +57,12 @@ Voucher numbers run in sequence for each school, type and financial year, for ex
 
 Admin, ERP Admin and Accounts Manager can post. Accounts User can read. Other roles have no access, and the database enforces the same rule. CRM staff who confirm an admission raise its charge without gaining any access to the ledger.
 
+## Chart of accounts and payroll months
+
+- **Accounting → Accounts** groups the accounts into what the school has, what it owes, funds, income and expenses, with a total for each group. What it has and owes is counted to today, or to the end of a past year. Income and expenses are for the chosen year.
+- Accounts without entries are hidden. **Show more accounts without entries** lists them. A new account shows at once. People limited to a branch see every account without amounts.
+- **Accounting → Payroll** says which month waits to be posted or paid, and compares each month's salaries with the month before.
+
 ## Implementation
 
 ### GST

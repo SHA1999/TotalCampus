@@ -17,6 +17,7 @@ import { useWork } from '@campus/workspace/lib/useWork'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useNotice, useReport } from '@campus/workspace/features/forms/shared'
 import { SessionTable, when } from './SessionTable'
+import { recordText } from './auditText'
 import './security.css'
 
 const views = ['Activity', 'Sessions', 'Accounts'] as const
@@ -44,7 +45,7 @@ export function AuditPage() {
   )
 }
 
-// What changed, in a line a person can read. Record values are cut to 200 characters by the database.
+// Every value as it was saved, for the download. The database cuts record values to 200 characters.
 function describe(entry: AuditEntry) {
   const parts = Object.entries(entry.detail).map(([key, value]) => {
     const label = key.replace(/_/g, ' ')
@@ -196,41 +197,44 @@ function Activity() {
               </tr>
             </thead>
             <tbody>
-              {entries.map((e) => (
-                <tr key={e.id}>
-                  <td data-label="When">{when(e.at)}</td>
-                  <td data-label="Who">
-                    {e.actor ?? (e.category === 'Sign-in' ? e.subject : 'System')}
-                  </td>
-                  <td className="wrap">
-                    <strong>
-                      <span
-                        className={
-                          'badge ' + ['s0', 's2', 's1', 's3'][auditCategories.indexOf(e.category)]
-                        }
-                      >
-                        {e.category}
-                      </span>{' '}
-                      {e.action}
-                    </strong>
-                    <small>
-                      {e.entity
-                        ? e.entity.replace(/_/g, ' ') + ' ' + (e.record ?? '')
-                        : e.subject && e.subject !== e.actor && e.category !== 'Sign-in'
-                          ? 'For ' + e.subject
-                          : ''}
-                    </small>
-                  </td>
-                  <td className="wrap audit-detail">
-                    {e.ip && <small>IP address: {e.ip}</small>}
-                    {describe(e)
-                      .slice(0, 5)
-                      .map((line) => (
+              {entries.map((e) => {
+                const said = e.category === 'Record' && e.entity ? recordText(e) : undefined
+                return (
+                  <tr key={e.id}>
+                    <td data-label="When">{when(e.at)}</td>
+                    <td data-label="Who">
+                      {e.actor ?? (e.category === 'Sign-in' ? e.subject : 'System')}
+                    </td>
+                    <td className="wrap">
+                      <strong>
+                        <span
+                          className={
+                            'badge ' + ['s0', 's2', 's1', 's3'][auditCategories.indexOf(e.category)]
+                          }
+                        >
+                          {e.category}
+                        </span>{' '}
+                        {said?.what ?? e.action}
+                      </strong>
+                      <small>
+                        {said
+                          ? said.title
+                          : e.entity
+                            ? e.entity.replace(/_/g, ' ') + ' ' + (e.record ?? '')
+                            : e.subject && e.subject !== e.actor && e.category !== 'Sign-in'
+                              ? 'For ' + e.subject
+                              : ''}
+                      </small>
+                    </td>
+                    <td className="wrap audit-detail">
+                      {e.ip && <small>IP address: {e.ip}</small>}
+                      {(said?.lines ?? describe(e)).slice(0, 5).map((line) => (
                         <small key={line}>{line}</small>
                       ))}
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>

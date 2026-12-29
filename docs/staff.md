@@ -22,7 +22,7 @@ Working days and holidays come from **ERP → Timetable → School day**.
 
 Leave counts working days from April to March. Pending requests use the balance too. There is no carry forward, encashment or part-year allowance.
 
-The **HRMS** home page lists what waits: attendance that is not complete today, leave to decide, probations that end within 30 days, contracts and documents to renew, people without a salary and profiles with something missing.
+The **HRMS** home page opens with four figures for HR: people at work today and how many are still to mark, staff, people on leave today, and the last payroll. The payroll figure shows only to people who manage payroll. Below them it lists what waits: attendance that is not complete today, leave to decide, probations that end within 30 days, contracts and documents to renew, people without a salary and profiles with something missing.
 
 ## When someone leaves
 
