@@ -28,6 +28,12 @@ const shots = '.local/expo-go'
 mkdirSync(shots, { recursive: true })
 const picture = (name) => shot(`${shots}/${name}.png`)
 const step = (name) => console.log('✔', name)
+// GitHub shows these beside the run, so a failure can be read without opening the whole log.
+function note(kind, text) {
+  console.log(text)
+  if (process.env.GITHUB_ACTIONS)
+    console.log('::' + kind + '::' + text.replaceAll('%', '%25').replaceAll('\n', '%0A'))
+}
 // The fields of a web page have no names on the phone, only an order.
 const fields = () => read().filter((x) => x.kind === 'EditText' && x.height > 0)
 // Says where the fields and the keyboard are, to see whether the keyboard covers a field.
@@ -36,7 +42,8 @@ function places(when) {
   const keyboard = quiet('shell', 'dumpsys', 'window')
     .split('\n')
     .filter((x) => /InsetsSource.*ime/i.test(x))
-  console.log(when, 'fields:', list.join(', ') || 'none', '| keyboard:', keyboard[0]?.trim())
+  const field = list.join(', ') || 'none'
+  note('notice', when + ' Fields: ' + field + ' | Keyboard: ' + (keyboard[0]?.trim() ?? 'none'))
 }
 async function fillSignIn(login, password) {
   for (let turn = 0; turn < 8 && !fields()[0]?.focused; turn++) {
@@ -199,12 +206,8 @@ try {
   console.log('Expo Go passed')
 } catch (err) {
   await shot(shots + '/failure.png').catch(() => undefined)
-  console.error(
-    'On the screen:',
-    read()
-      .flatMap((x) => x.words)
-      .join(' | '),
-  )
+  const words = read().flatMap((x) => x.words)
+  note('error', String(err.stack).slice(0, 1500) + '\nOn the screen: ' + words.join(' | '))
   if (existsSync(shots + '/expo.log'))
     console.error(readFileSync(shots + '/expo.log', 'utf8').slice(-4000))
   console.error(quiet('logcat', '-d', '-t', '200', '*:W'))
