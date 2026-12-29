@@ -1,6 +1,7 @@
 // Opens the app in Expo Go on a connected Android emulator, against a server that signs in with Keycloak
 // as the deployed one does. A mother of two children signs in, sees both and pays for both.
-// Needs Docker, adb and free ports 3000, 8081 and those of tests/keycloak. Build the API first.
+// Needs Docker, adb and free ports 3000, 3005, 3999, 8081 and those of tests/keycloak.
+// Build the API, the website and the portal first.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -45,23 +46,21 @@ function places(when) {
   const field = list.join(', ') || 'none'
   note('notice', when + ' Fields: ' + field + ' | Keyboard: ' + (keyboard[0]?.trim() ?? 'none'))
 }
-async function fillSignIn(login, password) {
-  for (let turn = 0; turn < 8 && !fields()[0]?.focused; turn++) {
-    const [first] = fields()
-    if (first) adb('shell', 'input', 'tap', first.x, first.y)
-    await delay(1200)
-  }
-  assert.ok(fields()[0]?.focused, 'The username takes no words')
-  adb('shell', 'input', 'text', login)
-  await delay(800)
-  places('Username typed.')
-  await picture('03-username')
+async function fillSignIn(who, password) {
+  const [first] = fields()
+  assert.ok(first, 'The page has no field')
+  adb('shell', 'input', 'tap', first.x, first.y)
+  await delay(2500)
+  places('Field tapped.')
+  adb('shell', 'input', 'text', who)
+  await see(who, { seconds: 10 })
+  await picture('03-name-typed')
   // Next field, as the keyboard's own key does. A tap could land on the keyboard.
   adb('shell', 'input', 'keyevent', 'KEYCODE_TAB')
   await delay(1200)
-  places('Next field.')
   adb('shell', 'input', 'text', password)
   await delay(800)
+  places('Password typed.')
 }
 const saved = async (answer) => {
   const { status, data } = await answer
@@ -69,14 +68,15 @@ const saved = async (answer) => {
   return data
 }
 
-const stack = await startStack()
+// Parents sign in on a page of the portal.
+const stack = await startStack({ web: ['portal'] })
 // Stands in for a school that uses Razorpay, to see its window open. No payment is made in it.
 let razorpay = false
-// The API under the address of the website, as the shell serves it.
+// Stands before the website, which the phone reaches through it.
+const frontPort = 3999
 const front = createServer((req, res) => {
-  if (!req.url.startsWith('/api/')) return res.writeHead(404).end()
   const headers = { ...req.headers, 'x-forwarded-host': new URL(shell).host }
-  const target = new URL(stack.api + req.url.slice(4))
+  const target = req.url.startsWith('/api/') ? stack.api + req.url.slice(4) : shell + req.url
   const call = request(target, { method: req.method, headers }, (answer) => {
     if (!razorpay || req.method !== 'POST' || req.url !== '/api/portal/payments') {
       res.writeHead(answer.statusCode, answer.headers)
@@ -127,11 +127,12 @@ try {
   const { version } = await saved(admin.call('payments/settings'))
   await saved(admin.call('payments/settings', { provider: 'Sandbox', version }))
 
-  await new Promise((done) => front.listen(new URL(shell).port, '127.0.0.1', done))
-  for (const url of [shell, stack.settings.issuer]) {
-    const { port } = new URL(url)
-    adb('reverse', 'tcp:' + port, 'tcp:' + port)
-  }
+  await new Promise((done) => front.listen(frontPort, '127.0.0.1', done))
+  const keycloakPort = new URL(stack.settings.issuer).port
+  adb('reverse', 'tcp:' + new URL(shell).port, 'tcp:' + frontPort)
+  adb('reverse', 'tcp:' + keycloakPort, 'tcp:' + keycloakPort)
+  // An emulator hides the keyboard that a real phone shows.
+  adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
   // Expo puts the right Expo Go on the phone and opens the app in it.
   const log = createWriteStream(shots + '/expo.log')
   expo = spawn('pnpm', ['exec', 'expo', 'start', '--go', '--android', '--localhost'], {
@@ -162,7 +163,10 @@ try {
   // Keycloak's page, shown over the app.
   await see(/^Password/, { seconds: 90 })
   await picture('02-sign-in-page')
-  await fillSignIn(mother.login, parent.password)
+  await tap('Sign in as a student or parent')
+  await see(/^Mobile number, email or Student ID/, { seconds: 60 })
+  await picture('02-family-page')
+  await fillSignIn(kin.phone, parent.password)
   await picture('03-typed')
   adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
   await see('Hello Farah', { seconds: 90 })

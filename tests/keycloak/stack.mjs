@@ -1,5 +1,5 @@
 // Starts a separate Keycloak with its own PostgreSQL in Docker, a fresh school database, the API and,
-// when asked, the shell and every app. Nothing touches the containers or data of pnpm dev.
+// when asked, the shell with every app or with the named ones. Nothing touches the containers or data of pnpm dev.
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -79,7 +79,9 @@ export async function startStack({ web = false } = {}) {
       const next = ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p']
       for (const [app, port] of [
         ['web', webPort],
-        ...Object.entries(zones).map(([name, zone]) => [name, zone.port]),
+        ...Object.entries(zones)
+          .filter(([name]) => web === true || web.includes(name))
+          .map(([name, zone]) => [name, zone.port]),
       ])
         waits.push(
           ready(
