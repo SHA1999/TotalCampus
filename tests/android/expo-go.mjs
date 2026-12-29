@@ -10,20 +10,7 @@ import { createServer, request } from 'node:http'
 import { setTimeout as delay } from 'node:timers/promises'
 import { addFamily, signInAdmin } from '../keycloak/api-checks.mjs'
 import { shell, startStack } from '../keycloak/stack.mjs'
-import {
-  adb,
-  back,
-  find,
-  fits,
-  gone,
-  quiet,
-  read,
-  see,
-  shot,
-  tap,
-  tapMenu,
-  type,
-} from './phone.mjs'
+import { adb, find, fits, gone, quiet, read, see, shot, tap, tapMenu, type } from './phone.mjs'
 
 const shots = '.local/expo-go'
 mkdirSync(shots, { recursive: true })
@@ -37,25 +24,11 @@ function note(kind, text) {
 }
 // The fields of a web page have no names on the phone, only an order.
 const fields = () => read().filter((x) => x.kind === 'EditText' && x.height > 0)
-// Says where the fields and the keyboard are, to see whether the keyboard covers a field.
-function places(when) {
-  const screen = read()
-  const inputs = screen.filter((x) => x.kind === 'EditText')
-  const list = inputs.map((x) => x.top + '+' + x.height + (x.focused ? ' in use' : ''))
-  const keyboard = quiet('shell', 'dumpsys', 'window')
-    .split('\n')
-    .filter((x) => /InsetsSource.*ime/i.test(x))
-  const field = list.join(', ') || 'none'
-  const words = screen.flatMap((x) => x.words).join(' | ')
-  const place = keyboard[0]?.match(/frame=\S+ .*visible=\w+/)?.[0] ?? 'none'
-  note('notice', `${when} Fields: ${field}. Keyboard: ${place}. On the screen: ${words}`)
-}
 async function fillSignIn(who, password) {
   const [first] = fields()
   assert.ok(first, 'The page has no field')
   adb('shell', 'input', 'tap', first.x, first.y)
   await delay(2500)
-  places('Field tapped.')
   adb('shell', 'input', 'text', who)
   await see(who, { seconds: 10 })
   await picture('03-name-typed')
@@ -64,7 +37,6 @@ async function fillSignIn(who, password) {
   await delay(1200)
   adb('shell', 'input', 'text', password)
   await delay(800)
-  places('Password typed.')
 }
 const saved = async (answer) => {
   const { status, data } = await answer
@@ -185,16 +157,20 @@ try {
   await picture('05-fees')
   step('One parent sees both children')
 
+  // The real window ends this emulator, so the phone is taken off the internet first. The school's
+  // server is still there. The page of the provider then says that it could not load.
   razorpay = true
+  adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable')
+  await delay(3000)
   await tap(/^Pay ₹/)
-  await see('Pay fees')
-  await delay(8000)
-  await picture('06-razorpay')
-  back()
+  await see(/^Could not open the payment page/, { seconds: 60 })
   await gone('Pay fees')
   await see(/2 bills to pay/)
+  await picture('06-provider-away')
+  adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable')
+  await delay(3000)
   razorpay = false
-  step('Opens the window of the payment provider and comes back')
+  step('Comes back from a payment window that cannot load')
 
   // Another set of bills would be a new payment, and so is this one after the page has loaded again.
   await tap(/^Pay ₹/)
