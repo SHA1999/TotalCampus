@@ -15,6 +15,8 @@ export * from './admissions'
 export * from './fees'
 export * from './accounting'
 export * from './billing'
+export * from './termFees'
+export * from './feePapers'
 export { addPreviousDue } from './previousDues'
 export * from './onlineFees'
 export {

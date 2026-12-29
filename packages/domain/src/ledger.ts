@@ -75,6 +75,16 @@ export async function schoolToday(tx: Tx) {
 }
 
 // Returns the earlier entry when the same command is sent again.
+// An ID for one of several entries that a single request makes, the same again on a retry.
+export const idFrom = (hash: string) =>
+  [
+    hash.slice(0, 8),
+    hash.slice(8, 12),
+    '4' + hash.slice(13, 16),
+    '8' + hash.slice(17, 20),
+    hash.slice(20, 32),
+  ].join('-')
+
 export async function replayed(tx: Tx, request: Request) {
   const [entry] = (
     await tx.execute(

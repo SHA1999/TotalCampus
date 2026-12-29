@@ -250,10 +250,12 @@ export async function onboardingCase(tx: Tx, key: string): Promise<OnboardingCas
     ? ((
         await tx.execute(sql`SELECT id,gateway,amount::float8,
             CASE WHEN note='Order expired' THEN 'Closed' ELSE status END,
-            CASE WHEN note='Order expired' THEN 'not paid' ELSE note END,created::text,paid::text,expires::text
+            CASE WHEN note='Order expired' THEN 'not paid' ELSE note END,created::text,paid::text,expires::text,
+            (SELECT y.id FROM campus.fee_payments y WHERE y.receipt_id=payment_orders.receipt_id AND y.reversal_entry IS NULL LIMIT 1) AS receipt
           FROM campus.payment_orders WHERE onboarding_id=${id}
           UNION ALL SELECT r.id,'Office · '||r.method,r.amount::float8,
-            CASE WHEN r.reversal_entry IS NULL THEN 'Paid' ELSE 'Reversed' END,r.reference,r.posted::text,r.posted::text,NULL
+            CASE WHEN r.reversal_entry IS NULL THEN 'Paid' ELSE 'Reversed' END,r.reference,r.posted::text,r.posted::text,NULL,
+            (SELECT y.id FROM campus.fee_payments y WHERE y.receipt_id=r.id AND y.reversal_entry IS NULL LIMIT 1)
           FROM campus.fee_receipts r WHERE r.id=${c.receipt_id ?? null}::uuid
           ORDER BY 6`)
       ).rows as unknown as CasePayment[])

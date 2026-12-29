@@ -25,6 +25,7 @@ import {
   byBranch,
   checkPostingDate,
   digest,
+  idFrom,
   lockLedger,
   post,
   receivable,
@@ -191,9 +192,7 @@ export async function applyLateFees(tx: Tx, input: unknown) {
     const hash = digest('late fee', c, key)
     const label = ('Late fee · ' + group[0].label).slice(0, 60)
     // A separate schedule for each plan and term, with an ID derived from the request.
-    const requestId = [hash.slice(0, 8), hash.slice(8, 12), '4' + hash.slice(13, 16)]
-      .concat(['8' + hash.slice(17, 20), hash.slice(20, 32)])
-      .join('-')
+    const requestId = idFrom(hash)
     const result = await chargeStudents(tx, {
       requestId,
       hash,
@@ -556,16 +555,18 @@ export async function feeReport(tx: Tx, input: unknown): Promise<FeeReport> {
   const money = sql`(SELECT * FROM (
     -- One receipt can settle bills of two branches. Somebody who sees one of them counts that part.
     SELECT r.posted,r.method,r.reference,coalesce((SELECT sum(l.debit) FROM campus.journal_lines l
-      WHERE (l.school_id,l.entry_id)=(r.school_id,r.entry_id)),r.amount)::bigint AS amount,r.entry_id FROM campus.fee_receipts r WHERE r.reversal_entry IS NULL
+      WHERE (l.school_id,l.entry_id)=(r.school_id,r.entry_id)),r.amount)::bigint AS amount,r.entry_id,
+      (SELECT y.id FROM campus.fee_payments y WHERE (y.school_id,y.receipt_id)=(r.school_id,r.id) AND y.reversal_entry IS NULL LIMIT 1) AS payment
+      FROM campus.fee_receipts r WHERE r.reversal_entry IS NULL
     UNION ALL
-    SELECT p.posted,p.method,p.reference,p.amount,p.entry_id FROM campus.fee_payments p
+    SELECT p.posted,p.method,p.reference,p.amount,p.entry_id,p.id FROM campus.fee_payments p
      WHERE p.kind='Payment' AND p.receipt_id IS NULL AND p.reversal_entry IS NULL
   ) u WHERE u.posted BETWEEN ${from}::date AND ${to}::date) m`
   const { rows: days } =
     await tx.execute(sql`SELECT m.posted::text AS day,m.method,count(*)::int AS receipts,
     sum(m.amount)::float8 AS amount FROM ${money} GROUP BY 1,2 ORDER BY 1 DESC,2`)
   const { rows: receipts } =
-    await tx.execute(sql`SELECT e.voucher,m.posted::text,m.method,m.reference,m.amount::float8,
+    await tx.execute(sql`SELECT e.voucher,m.payment,m.posted::text,m.method,m.reference,m.amount::float8,
     coalesce((SELECT string_agg(DISTINCT s.name,', ') FROM campus.journal_lines l JOIN campus.students s
       ON (s.school_id,s.id)=(l.school_id,l.student_id) WHERE (l.school_id,l.entry_id)=(e.school_id,e.id)),
       -- An admission fee is received before the student record exists.
@@ -587,8 +588,8 @@ export async function feeReport(tx: Tx, input: unknown): Promise<FeeReport> {
     (SELECT a.grade FROM campus.annual_enrolments a WHERE (a.school_id,a.student_id)=(s.school_id,s.id)
       ORDER BY a.active DESC,a.year DESC,a.created DESC LIMIT 1) AS grade,
     coalesce(g.name,'') AS guardian,coalesce(g.phone,'') AS phone,
-    d.bills,d.overdue::float8,d.oldest::text AS "oldestDue",(${today}::date-d.oldest) AS days
-    FROM (SELECT school_id,student_id,count(*)::int AS bills,sum(outstanding) AS overdue,min(due) AS oldest
+    d.bills,d.overdue::float8,d.oldest::text AS "oldestDue",(${today}::date-d.oldest) AS days,d.ids AS "billIds"
+    FROM (SELECT school_id,student_id,count(*)::int AS bills,array_agg(bill_id) AS ids,sum(outstanding) AS overdue,min(due) AS oldest
       FROM campus.fee_balances WHERE NOT cancelled AND outstanding>0 AND due<${today}::date GROUP BY 1,2) d
     JOIN campus.students s ON (s.school_id,s.id)=(d.school_id,d.student_id)
     JOIN campus.enrolments x ON (x.school_id,x.id)=(s.school_id,s.origin_enrolment_id)

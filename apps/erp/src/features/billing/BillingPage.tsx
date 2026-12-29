@@ -47,7 +47,10 @@ const CollectionsPanel = dynamic(
   () => import('./CollectionsPanel').then((m) => m.CollectionsPanel),
   { loading: () => <LoadingPanel label="collections" /> },
 )
-const views = ['Bills', 'Collections'] as const
+const TermFeesPanel = dynamic(() => import('./TermFeesPanel').then((m) => m.TermFeesPanel), {
+  loading: () => <LoadingPanel label="term fees" />,
+})
+const views = ['Bills', 'Term fees', 'Collections'] as const
 
 export function BillingPage() {
   const { data: workspace, token, refresh } = useWorkspace()
@@ -168,6 +171,13 @@ export function BillingPage() {
           </div>
 
           <Tabs values={views} value={view} select={setView} />
+          {view === 'Term fees' && (
+            <TermFeesPanel
+              plans={data.plans}
+              openBill={setBillId}
+              changed={(message) => void changed(message)}
+            />
+          )}
           {view === 'Collections' && (
             <CollectionsPanel today={data.today} changed={(message) => void changed(message)} />
           )}

@@ -4,6 +4,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import {
   classOptions,
   classTitle,
+  equalShares,
   shopSales,
   type FeePlan,
   type FeePlanCommand,
@@ -13,14 +14,16 @@ import { Button, DatePicker, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { branchOptions, useBranches } from '@campus/workspace/features/branches/Branches'
+import { daysLater, evenly, spreadDates, termChoices, termNames, type Part } from './terms'
 import '../shop/shop.css'
 import { GstSelect, useGst } from './GstSelect'
-import { exactMoney } from '@campus/workspace/lib/format'
+import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import {
   academicLabel,
   ActionDialog,
   rupeeInput,
   toPaise,
+  toRupees,
 } from '@campus/workspace/features/forms/shared'
 
 type Goods = { key: number; productId: string; quantity: string }
@@ -32,7 +35,6 @@ type Row = {
   gst: number
   goods: Goods[]
 }
-type Part = { key: number; label: string; due: string; percent: string }
 // Percent with up to two decimals, stored as basis points.
 const toShare = (percent: string) => Math.round(Number(percent || 0) * 100)
 
@@ -55,6 +57,7 @@ export function PlanDialog({
   const taxed = useGst()
   const { open, several, limited } = useBranches()
   const next = useRef(1)
+  const yearInput = useRef<HTMLInputElement>(null)
   const first = accounts[0]?.code ?? ''
   const [rows, setRows] = useState<Row[]>([
     { key: 0, name: start?.name ?? '', account: first, amount: '', gst: 0, goods: [] },
@@ -62,7 +65,23 @@ export function PlanDialog({
   const [parts, setParts] = useState<Part[]>([])
   const changePart = (key: number, fields: Partial<Part>) =>
     setParts(parts.map((part) => (part.key === key ? { ...part, ...fields } : part)))
-  const shares = parts.reduce((sum, part) => sum + toShare(part.percent), 0)
+  const shares = parts.reduce((sum, part) => sum + toShare(part.value), 0)
+  // Equal terms from April, or from next week when the year has begun.
+  function inTerms(count: number) {
+    if (count < 2) return setParts([])
+    const start = Number(yearInput.current?.value) || year
+    const first = [`${start}-04-10`, daysLater(today, 7)].sort()[1]
+    const names = termNames(count, [])
+    const dates = spreadDates(first, count, start)
+    setParts(
+      evenly(10_000, count, 1).map((share, i) => ({
+        key: next.current++,
+        label: names[i],
+        due: dates[i],
+        value: toRupees(share),
+      })),
+    )
+  }
   const change = (key: number, fields: Partial<Row>) =>
     setRows(rows.map((row) => (row.key === key ? { ...row, ...fields } : row)))
   const total = rows.reduce((sum, row) => sum + (toPaise(row.amount) || 0), 0)
@@ -95,7 +114,7 @@ export function PlanDialog({
           instalments: parts.map((part) => ({
             label: part.label,
             due: part.due,
-            share: toShare(part.percent),
+            share: toShare(part.value),
           })),
           lateFee: form.get('lateFee') ? toPaise(form.get('lateFee')) : null,
           lateAfter: form.get('lateFee') ? Number(form.get('lateAfter') || 0) : 0,
@@ -124,6 +143,7 @@ export function PlanDialog({
       <label>
         Academic year
         <input
+          ref={yearInput}
           name="year"
           type="number"
           required
@@ -268,7 +288,16 @@ export function PlanDialog({
         </p>
       )}
       <fieldset className="full finance-lines">
-        <legend>Instalments (optional)</legend>
+        <legend>Terms (instalments)</legend>
+        <label>
+          Families pay
+          <Select
+            label="Families pay"
+            value={String(parts.length || 1)}
+            options={termChoices}
+            onChange={(count) => inTerms(Number(count))}
+          />
+        </label>
         {parts.map((part, i) => (
           <div
             className="finance-line"
@@ -302,8 +331,8 @@ export function PlanDialog({
                 pattern="\d{1,3}(\.\d{1,2})?"
                 data-pattern-message="Enter a share as a number, such as 25 or 33.33."
                 placeholder="25"
-                value={part.percent}
-                onChange={(event) => changePart(part.key, { percent: event.target.value })}
+                value={part.value}
+                onChange={(event) => changePart(part.key, { value: event.target.value })}
               />
             </label>
             <button
@@ -322,7 +351,7 @@ export function PlanDialog({
             variant="secondary"
             disabled={parts.length >= 12}
             onClick={() =>
-              setParts([...parts, { key: next.current++, label: '', due: today, percent: '' }])
+              setParts([...parts, { key: next.current++, label: '', due: today, value: '' }])
             }
           >
             <Plus size={16} /> Add instalment
@@ -331,7 +360,10 @@ export function PlanDialog({
         {parts.length > 0 && (
           <small aria-live="polite">
             {shares === 10_000
-              ? 'Shares add up to 100%.'
+              ? 'Shares add up to 100%.' +
+                (total && equalShares(parts.map((part) => toShare(part.value)))
+                  ? ` Each term is ${total % parts.length ? 'about ' : ''}${exactMoney(Math.round(total / parts.length))}.`
+                  : '')
               : `Shares add up to ${shares / 100}%. They must add up to 100%.`}
           </small>
         )}
@@ -438,8 +470,9 @@ export function IssueDialog({
   done: (students: number) => void
 }) {
   const { token } = useWorkspace()
-  const [instalment, setInstalment] = useState('whole')
+  const [instalment, setInstalment] = useState(plan.instalments.length ? 'all' : 'whole')
   const goods = plan.items.flatMap((x) => x.goods).map((x) => `${x.quantity} × ${x.name}`)
+  const all = instalment === 'all'
   const part = plan.instalments.find((x) => String(x.line) === instalment)
   return (
     <ActionDialog
@@ -450,10 +483,11 @@ export function IssueDialog({
       submit={async (form, requestId) => {
         const body = {
           requestId,
-          label: part ? part.label : String(form.get('label')),
+          label: part ? part.label : all ? 'All instalments' : String(form.get('label')),
           posted: String(form.get('posted')),
-          due: part ? part.due : String(form.get('due')),
+          due: part ? part.due : String(form.get(all ? 'posted' : 'due')),
           ...(part ? { instalment: part.line } : {}),
+          ...(all ? { all: true as const } : {}),
         }
         const result = await request<{ students: number }>(
           `erp/fee-plans/${plan.id}/issue`,
@@ -483,10 +517,11 @@ export function IssueDialog({
             value={instalment}
             onChange={setInstalment}
             options={[
-              { value: 'whole', label: 'Whole plan' },
+              { value: 'all', label: `All ${plan.instalments.length} instalments, one bill each` },
+              { value: 'whole', label: 'One bill for the whole plan' },
               ...plan.instalments.map((x) => ({
                 value: String(x.line),
-                label: `${x.label} · ${x.share / 100}% · due ${x.due}`,
+                label: `${x.label} · ${x.share / 100}% · due ${pretty(x.due, true)}`,
               })),
             ]}
           />
@@ -494,8 +529,16 @@ export function IssueDialog({
       )}
       {part ? (
         <p className="full finance-copy">
-          Bills {part.share / 100}% of each charge as “{part.label}”, due {part.due}.
+          Bills {part.share / 100}% of each charge as “{part.label}”, due {pretty(part.due, true)}.
         </p>
+      ) : all ? (
+        <ul className="full finance-copy plan-terms">
+          {plan.instalments.map((x) => (
+            <li key={x.line}>
+              {x.label}: {x.share / 100}%, due {pretty(x.due, true)}
+            </li>
+          ))}
+        </ul>
       ) : (
         <label className="full">
           Term or month
@@ -503,7 +546,7 @@ export function IssueDialog({
         </label>
       )}
       <DatePicker label="Bill date" name="posted" required today={today} defaultValue={today} />
-      {!part && (
+      {!part && !all && (
         <DatePicker label="Due date" name="due" required today={today} defaultValue={today} />
       )}
     </ActionDialog>

@@ -256,4 +256,103 @@ export default function financeUseCases(useCase) {
     await page.getByText('Previous dues added for 1 row').waitFor()
     await cancelDues(tab, 'Old bus fee')
   })
+
+  useCase('FIN-13', 'Bill a class in three terms at once', async ({ openTab }) => {
+    const { page, dialog, press, button, choose, closed, phone } = await erp(openTab, 'Fee billing')
+    await press('New fee plan')
+    await dialog.getByLabel('Plan name').fill('Science lab')
+    await dialog.getByLabel('Academic year').fill('2026')
+    await choose(dialog, 'Class', 'Class 5')
+    const fee = dialog.getByRole('group', { name: 'Fee 1' })
+    await fee.getByLabel('Fee', { exact: true }).fill('Lab')
+    await fee.getByLabel('Amount').fill('3000')
+    await choose(dialog, 'Families pay', 'In 3 terms')
+    for (const n of [1, 2, 3])
+      await dialog
+        .getByRole('group', { name: 'Instalment ' + n })
+        .getByLabel('Name')
+        .fill('Lab part ' + n)
+    await dialog.getByText('Shares add up to 100%. Each term is ₹1,000.').waitFor()
+    await phone('New fee plan in terms')
+    await press('Create fee plan')
+    await closed()
+    await button('Issue bills for Science lab').click()
+    await dialog.getByText('Lab part 3: 33.33%', { exact: false }).waitFor()
+    await dialog.getByRole('button', { name: 'Issue bills' }).click()
+    await closed()
+    await page.getByText('3 bills issued').waitFor()
+  })
+
+  const openTerms = async (openTab) => {
+    const tab = await erp(openTab, 'Fee billing')
+    await tab.press('Term fees')
+    const plan = tab.page.getByRole('combobox', { name: 'Fee plan', exact: true })
+    await plan.click()
+    await tab.page.getByRole('option', { name: /^Science lab/ }).click()
+    return tab
+  }
+
+  useCase(
+    'FIN-14',
+    'Let one student pay in two terms and see who has paid',
+    async ({ openTab }) => {
+      const { page, dialog, button, press, choose, closed, alert, row, phone } =
+        await openTerms(openTab)
+      await row('Fernandes').getByText('Lab part 3', { exact: true }).waitFor()
+      await button('Set terms for Tejas A Fernandes').click()
+      await choose(dialog, 'How to pay', 'In 2 terms')
+      const first = dialog.getByRole('group', { name: 'Term 1' })
+      const second = dialog.getByRole('group', { name: 'Term 2' })
+      await first.getByLabel('Name').fill('Lab first half')
+      await second.getByLabel('Name').fill('Lab second half')
+      await first.getByLabel('Amount').fill('2000')
+      await press('Save terms')
+      await alert('They must add up to ₹3,000')
+      await second.getByLabel('Amount').fill('1000')
+      await phone('Set terms')
+      await press('Save terms')
+      await closed()
+      await page.getByText('Terms set for Tejas A Fernandes').waitFor()
+      await row('Fernandes').getByText('Lab second half', { exact: true }).waitFor()
+      assert.equal(await row('Fernandes').getByText('Lab part 3', { exact: true }).count(), 0)
+      await phone('Term fees')
+      await choose(page, 'Show', 'Paid')
+      await page.getByText('No students match this search.').waitFor()
+    },
+  )
+
+  useCase('FIN-15', 'Remind a family about their fees', async ({ openTab }) => {
+    const { page, dialog, button, press, closed, row } = await openTerms(openTab)
+    await button('Remind the family of Tejas A Fernandes').click()
+    await dialog.getByText('reminded to pay ₹2,000', { exact: false }).waitFor()
+    await press('Send reminder')
+    await closed()
+    // Nobody in the family is verified yet, and the office is told so instead of a false success.
+    await page.getByText('1 family could not be reached', { exact: false }).waitFor()
+    await row('Fernandes').getByText('Never').waitFor()
+  })
+
+  useCase('FIN-16', 'Download a bill and a receipt as PDF', async ({ openTab }) => {
+    const tab = await erp(openTab, 'Fee billing')
+    const { page, dialog, closed } = tab
+    await openBill(tab)
+    for (const kind of ['bill', 'receipt']) {
+      const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        dialog
+          .getByRole('button', { name: new RegExp('^Download ' + kind) })
+          .first()
+          .click(),
+      ])
+      assert.match(file.suggestedFilename(), /\.pdf$/)
+      const parts = []
+      for await (const part of await file.createReadStream()) parts.push(part)
+      assert.equal(Buffer.concat(parts).subarray(0, 5).toString(), '%PDF-')
+    }
+    await page.keyboard.press('Escape')
+    await closed()
+    // Later use cases find the family as it was.
+    await cancelDues(tab, 'Lab first half')
+    await cancelDues(tab, 'Lab second half')
+  })
 }

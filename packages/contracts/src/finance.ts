@@ -97,7 +97,44 @@ export const issueBills = z.strictObject({
   due: z.iso.date(),
   // Bill one instalment of the plan. Its label and due date replace the ones above.
   instalment: z.number().int().min(1).max(12).optional(),
+  // Bill every instalment at once, each with its own name and due date.
+  all: z.literal(true).optional(),
 })
+// Shares that differ by no more than their rounding stand for equal parts.
+export const equalShares = (shares: number[]) =>
+  shares.length > 1 && Math.max(...shares) - Math.min(...shares) <= 1
+// The terms that students pay in, in place of what they are billed for a plan now.
+export const mostTerms = 12
+export const termsCommand = z.strictObject({
+  requestId,
+  // The amount is what the person saw. It is refused when the student's bills changed meanwhile.
+  students: z
+    .array(
+      z.strictObject({
+        enrolmentId: z.uuid().toLowerCase(),
+        amount: z.number().int().min(1).max(100_000_000_000),
+      }),
+    )
+    .min(1)
+    .max(200)
+    .refine((list) => new Set(list.map((x) => x.enrolmentId)).size === list.length),
+  terms: z
+    .array(
+      z.strictObject({
+        label: z.string().trim().min(1).max(60),
+        due: z.iso.date(),
+        // Each term takes its part of the sum of the weights: basis points for a class, paise for one student.
+        weight: z.number().int().min(1).max(100_000_000_000),
+      }),
+    )
+    .min(1)
+    .max(mostTerms),
+})
+export const feeReminderCommand = z.strictObject({
+  bills: z.array(z.uuid().toLowerCase()).min(1).max(2000),
+})
+export const feePaperKinds = ['bill', 'receipt'] as const
+export type FeePaperKind = (typeof feePaperKinds)[number]
 // What a student owed before the school started here. It is not income of this year.
 export const previousDuesLabel = 'Previous dues'
 export const previousDueCommand = z.strictObject({
@@ -188,6 +225,8 @@ export type AccountCommand = z.input<typeof accountCommand>
 export type JournalCommand = z.input<typeof journalCommand>
 export type FeePlanCommand = z.input<typeof feePlanCommand>
 export type IssueBills = z.input<typeof issueBills>
+export type TermsCommand = z.input<typeof termsCommand>
+export type FeeReminderCommand = z.input<typeof feeReminderCommand>
 export type PreviousDueCommand = z.input<typeof previousDueCommand>
 export type SettleBill = z.input<typeof settleBill>
 export type ReceiptCommand = z.input<typeof receiptCommand>
@@ -277,6 +316,33 @@ export type FeeBill = {
   outstanding: number
   status: BillStatus
 }
+// What one student is billed for a plan, and what of it can still be put in other terms.
+export type TermStudent = {
+  enrolmentId: string
+  studentId: string
+  student: string
+  admissionNo: string
+  section: string | null
+  bills: (Pick<
+    FeeBill,
+    'id' | 'voucher' | 'label' | 'due' | 'amount' | 'paid' | 'conceded' | 'outstanding' | 'status'
+  > & { lateFee: boolean })[]
+  // Nothing of the plan is billed yet.
+  unbilled: boolean
+  // The unpaid bills, or the plan itself before it is billed. 0 when all is paid or part paid.
+  open: number
+  // The names of bills that stay as they are, which a new term cannot use again.
+  kept: string[]
+  reminded: string | null
+}
+export type TermFees = {
+  today: string
+  plan: Pick<FeePlan, 'id' | 'name' | 'year' | 'grade' | 'active' | 'total' | 'instalments'>
+  students: TermStudent[]
+}
+// How many families a reminder went to, had one today already, or cannot be reached by any alert.
+export type FeeReminders = { sent: number; already: number; unreachable: number }
+export type StudentFees = { today: string; bills: FeeBill[] }
 export type Billing = {
   today: string
   plans: FeePlan[]
@@ -352,6 +418,8 @@ export type FeeReport = {
   days: { day: string; method: string; receipts: number; amount: number }[]
   receipts: {
     voucher: string
+    // Names the receipt for its PDF. An admission fee has none until the student has a bill.
+    payment: string | null
     posted: string
     method: string
     reference: string
@@ -372,6 +440,7 @@ export type FeeReport = {
     overdue: number
     oldestDue: string
     days: number
+    billIds: string[]
   }[]
   orders: PaymentOrder[]
 }

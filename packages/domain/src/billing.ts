@@ -2,6 +2,7 @@ import { chosenBranch, listBranches } from './branches'
 import { randomUUID } from 'node:crypto'
 import {
   billQuery,
+  equalShares,
   feePlanCommand,
   feePlanStatus,
   gstInside,
@@ -166,11 +167,11 @@ export async function billDetail(tx: Tx, key: string): Promise<BillDetail> {
 export const inClass = sql.raw('(a.active OR a.id IN (SELECT campus.moved_up()))')
 // The students (a) that a fee plan (p) bills. A plan for one branch bills only its students. It also
 // takes the place of a plan with the same name for every branch, so nobody is billed twice.
-const billedBy = sql.raw(`(p.branch_id IS NULL OR a.branch_id=p.branch_id)
+export const billedBy = sql.raw(`(p.branch_id IS NULL OR a.branch_id=p.branch_id)
   AND NOT (p.branch_id IS NULL AND EXISTS(SELECT FROM campus.fee_plans o WHERE o.active AND lower(o.name)=lower(p.name)
     AND (o.school_id,o.year,o.grade,o.branch_id)=(p.school_id,p.year,p.grade,a.branch_id)))`)
 // The plan itself and the plans it replaces or that replace it. A bill from one of them counts for all.
-const samePlans = sql.raw(`SELECT o.id FROM campus.fee_plans o
+export const samePlans = sql.raw(`SELECT o.id FROM campus.fee_plans o
   WHERE (o.school_id,o.year,o.grade,lower(o.name))=(p.school_id,p.year,p.grade,lower(p.name))`)
 
 export async function addFeePlan(tx: Tx, input: unknown) {
@@ -198,8 +199,9 @@ export async function addFeePlan(tx: Tx, input: unknown) {
       throw invalid('Choose uniforms and books that the school still sells.')
   }
   const added =
-    await tx.execute(sql`INSERT INTO campus.fee_plans(school_id,id,year,grade,name,actor,late_fee,late_after,branch_id)
-    VALUES(campus.school_ctx(),${c.id},${c.year},${c.grade},${c.name},campus.user_ctx(),${c.lateFee},${c.lateAfter},${c.branchId}::uuid)
+    await tx.execute(sql`INSERT INTO campus.fee_plans(school_id,id,year,grade,name,actor,late_fee,late_after,branch_id,even_terms)
+    VALUES(campus.school_ctx(),${c.id},${c.year},${c.grade},${c.name},campus.user_ctx(),${c.lateFee},${c.lateAfter},${c.branchId}::uuid,
+      ${equalShares(c.instalments.map((x) => x.share))})
     ON CONFLICT DO NOTHING RETURNING id`)
   if (!added.rowCount) {
     const [old] = (
@@ -313,6 +315,8 @@ export async function chargeStudents(
       items: Charge[]
       lateFor?: string
       goods?: Goods[]
+      // The bills of the plan that this one stands for, when the student pays in terms of their own.
+      termOf?: string[]
       // Dues from before the school started here keep their own name and the day they were due.
       label?: string
       due?: string
@@ -341,6 +345,7 @@ export async function chargeStudents(
       return { ...item, gst, tax: gstInside(item.amount, gst), line: line + 1 }
     }),
     late: pupil.lateFor ?? null,
+    terms: pupil.termOf ?? null,
     label: pupil.label ?? c.label,
     due: pupil.due ?? c.due,
     goods: (pupil.goods ?? []).map((x, line) => ({
@@ -359,7 +364,7 @@ export async function chargeStudents(
     VALUES(campus.school_ctx(),${schedule},${planId},${service},${c.label},${c.posted},${c.due},${rows.length},${total},
       campus.user_ctx(),${c.requestId},${c.hash})`)
   const batch = sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
-    x(number int,student uuid,enrolment uuid,bill uuid,entry uuid,amount bigint,items jsonb,late uuid,label text,due date,branch uuid)`
+    x(number int,student uuid,enrolment uuid,bill uuid,entry uuid,amount bigint,items jsonb,late uuid,terms jsonb,label text,due date,branch uuid)`
   const charges = sql`${batch} CROSS JOIN LATERAL jsonb_to_recordset(x.items) y(line smallint,name text,account text,amount bigint,gst smallint,tax bigint)`
   await tx.execute(sql`INSERT INTO campus.journal_entries(school_id,id,series,number,year,posted,kind,memo,actor)
     SELECT campus.school_ctx(),x.entry,${n.series},x.number,${n.year}::int,${c.posted}::date,'Fee bill',
@@ -369,9 +374,10 @@ export async function chargeStudents(
     UNION ALL SELECT campus.school_ctx(),x.entry,y.line+1,y.account,NULL::uuid,0::bigint,y.amount-y.tax,x.branch FROM ${charges}
     UNION ALL SELECT campus.school_ctx(),x.entry,max(y.line)+2,${gstPayable},NULL::uuid,0::bigint,sum(y.tax)::bigint,x.branch FROM ${charges}
       GROUP BY x.entry,x.branch HAVING sum(y.tax)>0`)
-  await tx.execute(sql`INSERT INTO campus.fee_bills(school_id,id,student_id,enrolment_id,plan_id,service,schedule_id,label,issued,due,amount,entry_id,late_for)
+  await tx.execute(sql`INSERT INTO campus.fee_bills(school_id,id,student_id,enrolment_id,plan_id,service,schedule_id,label,issued,due,amount,entry_id,late_for,term_of)
     SELECT campus.school_ctx(),x.bill,x.student,x.enrolment,${planId}::uuid,${service}::text,${schedule}::uuid,x.label,
-      ${c.posted}::date,x.due,x.amount,x.entry,x.late FROM ${batch}`)
+      ${c.posted}::date,x.due,x.amount,x.entry,x.late,
+      CASE WHEN jsonb_typeof(x.terms)='array' THEN ARRAY(SELECT jsonb_array_elements_text(x.terms)) END FROM ${batch}`)
   await tx.execute(sql`INSERT INTO campus.fee_bill_items(school_id,bill_id,line,name,account,amount,gst,tax)
     SELECT campus.school_ctx(),x.bill,y.line,y.name,y.account,y.amount,CASE WHEN y.tax>0 THEN y.gst ELSE 0 END,y.tax FROM ${charges}`)
   const goods = rows.flatMap((row) => row.goods.map((x) => ({ ...x, bill: row.bill })))
@@ -392,13 +398,19 @@ export async function issuePlan(tx: Tx, key: string, input: unknown) {
   const earlier = await earlierIssue(tx, c.requestId, hash)
   if (earlier) return earlier
   const { rows: parts } = await tx.execute(
-    sql`SELECT line,label,due::text,share FROM campus.fee_instalments WHERE plan_id=${planId} ORDER BY line`,
+    sql`SELECT x.line,x.label,x.due::text,${exactShare} AS share FROM campus.fee_instalments x
+      JOIN campus.fee_plans p ON (p.school_id,p.id)=(x.school_id,x.plan_id) WHERE x.plan_id=${planId} ORDER BY x.line`,
   )
   const part = c.instalment ? parts.find((x) => Number(x.line) === c.instalment) : undefined
   if (c.instalment && !part) throw invalid('Choose one of this plan’s instalments.')
+  if (c.all && !parts.length) throw invalid('This plan has no instalments.')
   if (part) {
     c.label = String(part.label)
     c.due = String(part.due)
+  }
+  if (c.all) {
+    c.label = 'All instalments'
+    c.due = [c.posted, ...parts.map((x) => String(x.due))].sort().at(-1)!
   }
   if (c.due < c.posted) throw invalid('The due date cannot be before the bill date.')
   await checkPostingDate(tx, c.posted)
@@ -413,54 +425,79 @@ export async function issuePlan(tx: Tx, key: string, input: unknown) {
   if (items.some((item) => !item.active))
     throw new Problem(409, 'An income account in this plan is inactive.')
   const { rows: pupils } =
-    await tx.execute(sql`SELECT a.id,a.student_id,EXISTS(SELECT FROM campus.fee_bills b WHERE (b.school_id,b.enrolment_id)=(a.school_id,a.id)
-        AND b.plan_id IN (${samePlans}) AND lower(b.label)=lower(${c.label}) AND b.cancel_entry IS NULL) AS billed,
+    await tx.execute(sql`SELECT a.id,a.student_id,ARRAY(SELECT lower(b.label) FROM campus.fee_bills b
+          WHERE (b.school_id,b.enrolment_id)=(a.school_id,a.id) AND b.plan_id IN (${samePlans}) AND b.cancel_entry IS NULL
+            AND b.late_for IS NULL AND b.term_of IS NULL) AS labels,
+        ARRAY(SELECT DISTINCT t FROM campus.fee_bills b,unnest(b.term_of) t
+          WHERE (b.school_id,b.enrolment_id)=(a.school_id,a.id) AND b.plan_id IN (${samePlans}) AND b.cancel_entry IS NULL) AS covered,
+        ARRAY(SELECT lower(b.label) FROM campus.fee_bills b WHERE (b.school_id,b.enrolment_id)=(a.school_id,a.id)
+          AND b.plan_id IN (${samePlans}) AND b.cancel_entry IS NULL AND b.term_of IS NOT NULL) AS own,
         EXISTS(SELECT FROM campus.fee_bills b JOIN campus.fee_bill_goods g ON (g.school_id,g.bill_id)=(b.school_id,b.id)
           WHERE (b.school_id,b.enrolment_id)=(a.school_id,a.id) AND b.plan_id IN (${samePlans}) AND b.cancel_entry IS NULL) AS supplied
       FROM campus.fee_plans p JOIN campus.annual_enrolments a ON (a.school_id,a.year,a.grade)=(p.school_id,p.year,p.grade)
       WHERE p.id=${planId} AND ${inClass} AND ${billedBy} ORDER BY a.created,a.id`)
   if (!pupils.length)
     throw new Problem(409, 'No students are placed in this class and academic year yet.')
-  const due = pupils.filter((pupil) => !pupil.billed)
-  if (!due.length)
-    throw new Problem(409, `Every student already has a ${c.label} bill for this plan.`)
-
-  const charges = items
-    .map((item) => ({
-      name: String(item.name),
-      account: String(item.account),
-      gst: Number(item.gst),
-      amount: part
-        ? instalmentShare(
-            Number(item.amount),
-            parts.map((x) => Number(x.share)),
-            c.instalment! - 1,
-          )
-        : Number(item.amount),
-    }))
-    .filter((item) => item.amount > 0)
-  if (!charges.length) throw invalid('This instalment is too small to bill.')
+  const shares = parts.map((x) => Number(x.share))
+  // What is billed now: one name for everybody, or each instalment with its own name and due date.
+  const bills = (c.all ? parts : [{ line: c.instalment, label: c.label, due: c.due }]).map((x) => ({
+    label: String(x.label),
+    // An instalment that was due before the bill date is due at once.
+    due: String(x.due) < c.posted ? c.posted : String(x.due),
+    items: items
+      .map((item) => ({
+        name: String(item.name),
+        account: String(item.account),
+        gst: Number(item.gst),
+        amount: x.line
+          ? instalmentShare(Number(item.amount), shares, Number(x.line) - 1)
+          : Number(item.amount),
+      }))
+      .filter((item) => item.amount > 0),
+  }))
+  if (bills.some((x) => !x.items.length)) throw invalid('This instalment is too small to bill.')
+  const names = new Set(parts.map((x) => String(x.label).toLowerCase()))
   const goods = await planGoods(tx, planId)
+  const due = pupils.flatMap((pupil) => {
+    const labels = pupil.labels as string[]
+    const covered = pupil.covered as string[]
+    const own = pupil.own as string[]
+    // Somebody who pays in terms of their own, or was billed for the whole plan, has these bills already.
+    if (covered.includes('*') || (c.all && labels.some((x) => !names.has(x)))) return []
+    return bills
+      .filter((x) => ![...labels, ...covered, ...own].includes(x.label.toLowerCase()))
+      .map((x, i) => ({
+        id: String(pupil.id),
+        studentId: String(pupil.student_id),
+        ...x,
+        // Instalments pay for the same uniforms and books, so only the first one brings them.
+        goods: i || (parts.length && (part || c.all) && pupil.supplied) ? [] : goods,
+      }))
+  })
+  if (!due.length)
+    throw new Problem(
+      409,
+      c.all
+        ? 'Every student already has the bills of this plan.'
+        : `Every student already has a ${c.label} bill for this plan.`,
+    )
   return chargeStudents(tx, {
     ...c,
     hash,
     planId,
     memo: plan.name + ' · ' + c.label,
-    pupils: due.map((pupil) => ({
-      id: String(pupil.id),
-      studentId: String(pupil.student_id),
-      items: charges,
-      // Instalments pay for the same uniforms and books, so only the first one brings them.
-      goods: part && pupil.supplied ? [] : goods,
-    })),
+    pupils: due,
   })
 }
 
+// The share of instalment x of plan p to bill by. Equal terms count as one part each.
+export const exactShare = sql`CASE WHEN p.even_terms THEN 1 ELSE x.share END`
+
 // Each instalment takes the difference of rounded running totals, so the instalments
 // of a charge always add up to the charge itself.
+const total = (shares: number[]) => shares.reduce((sum, x) => sum + x, 0)
 export function instalmentShare(amount: number, shares: number[], index: number) {
-  const upTo = (n: number) =>
-    Math.round((amount * shares.slice(0, n).reduce((sum, x) => sum + x, 0)) / 10_000)
+  const upTo = (n: number) => Math.round((amount * total(shares.slice(0, n))) / total(shares))
   return upTo(index + 1) - upTo(index)
 }
 
@@ -538,6 +575,18 @@ export async function reversePayment(tx: Tx, key: string, input: unknown) {
   return { id }
 }
 
+// Takes back a bill that nothing was paid on. The caller has checked that.
+export async function withdrawBill(
+  tx: Tx,
+  id: string,
+  entry: string,
+  reason: string,
+  request: { id: string; hash: string },
+) {
+  const reversal = await reverse(tx, entry, reason, request)
+  await tx.execute(sql`UPDATE campus.fee_bills SET cancel_entry=${reversal} WHERE id=${id}`)
+}
+
 export async function cancelBill(tx: Tx, key: string, input: unknown) {
   await requireAccess(tx, 'payment')
   const id = validId.parse(key).toLowerCase()
@@ -553,7 +602,6 @@ export async function cancelBill(tx: Tx, key: string, input: unknown) {
     throw new Problem(409, 'Reverse the payments and concessions on this bill first.')
   if ((await billGoods(tx, id)).some((x) => x.handed))
     throw new Problem(409, 'Take back the uniforms and books on this bill first.')
-  const entry = await reverse(tx, String(bill.entry_id), c.reason, request)
-  await tx.execute(sql`UPDATE campus.fee_bills SET cancel_entry=${entry} WHERE id=${id}`)
+  await withdrawBill(tx, id, String(bill.entry_id), c.reason, request)
   return { id }
 }

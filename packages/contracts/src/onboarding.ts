@@ -462,6 +462,8 @@ export type CasePayment = {
   created: string
   paid: string | null
   expires: string | null
+  // The payment on the student's bill, once there is one. Its receipt can be downloaded.
+  receipt: string | null
 }
 export type FeeQuote = {
   plan: string | null

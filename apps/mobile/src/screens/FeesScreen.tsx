@@ -5,6 +5,7 @@ import type { FamilyBill, FamilyBills } from '@campus/contracts'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { count } from '@campus/workspace/lib/lectures'
 import { listed } from '@campus/workspace/lib/child'
+import { useFeePaper } from '@campus/workspace/features/fees/useFeePaper'
 import { usePayment } from '@campus/workspace/features/payments/usePayment'
 import type { openCheckout } from '@campus/workspace/features/payments/checkout'
 import { serverNow } from '../start/server'
@@ -163,13 +164,15 @@ export function FeesScreen() {
         <Card title="Paid">
           <List>
             {settled.map(({ bill, name }) => (
-              <Row
-                key={bill.id}
-                start={<Icon name="fees" />}
-                title={bill.label}
-                sub={joined([several && name, paidBy(bill)])}
-                end={<Txt weight={700}>{exactMoney(bill.amount)}</Txt>}
-              />
+              <View key={bill.id}>
+                <Row
+                  start={<Icon name="fees" />}
+                  title={bill.label}
+                  sub={joined([several && name, paidBy(bill)])}
+                  end={<Txt weight={700}>{exactMoney(bill.amount)}</Txt>}
+                />
+                <Papers bill={bill} />
+              </View>
             ))}
           </List>
         </Card>
@@ -295,7 +298,42 @@ function Bill({
           </View>
         ))}
       </Disclosure>
+      <Papers bill={bill} />
     </View>
+  )
+}
+
+// The bill and each of its receipts as PDF files.
+function Papers({ bill }: { bill: FamilyBill }) {
+  const { download, working, problem } = useFeePaper()
+  const receipts = bill.payments.filter((x) => x.kind === 'Payment')
+  const files = [
+    { kind: 'bill' as const, id: bill.id, title: 'Download bill' },
+    ...receipts.map((x) => ({
+      kind: 'receipt' as const,
+      id: x.id,
+      title: receipts.length > 1 ? `Receipt, ${shortDay(x.posted)}` : 'Download receipt',
+    })),
+  ]
+  return (
+    <>
+      <View style={styles.papers}>
+        {files.map((x) => (
+          <Press
+            key={x.id}
+            fade
+            disabled={!!working}
+            onPress={() => void download(x.kind, x.id)}
+            style={{ minHeight: 44, justifyContent: 'center' }}
+          >
+            <Txt size={14} weight={600} tone={color.green}>
+              {working === x.id ? 'Preparing…' : x.title}
+            </Txt>
+          </Press>
+        ))}
+      </View>
+      <Problem>{problem}</Problem>
+    </>
   )
 }
 
@@ -307,6 +345,7 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 3,
   },
+  papers: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 },
   sum: { letterSpacing: -0.7 },
   box: {
     width: 24,

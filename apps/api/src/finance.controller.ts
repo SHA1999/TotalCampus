@@ -12,9 +12,13 @@ import {
   journal,
   ledger,
   postJournal,
+  remindFees,
   reverseJournal,
   reversePayment,
+  setTerms,
   settle,
+  studentFees,
+  termFees,
 } from '@campus/domain'
 import { run } from './session'
 
@@ -65,6 +69,28 @@ export class FinanceController {
     @Body() body: unknown,
   ) {
     return run(auth, (tx) => issuePlan(tx, id, body))
+  }
+  @Get('fee-plans/:id/terms') terms(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+  ) {
+    return run(auth, (tx) => termFees(tx, id))
+  }
+  @Post('fee-plans/:id/terms') setTerms(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => setTerms(tx, id, body))
+  }
+  @Post('fee-reminders') remind(@Headers('authorization') auth: string, @Body() body: unknown) {
+    return run(auth, (tx) => remindFees(tx, body))
+  }
+  @Get('students/:id/fees') studentFees(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+  ) {
+    return run(auth, (tx) => studentFees(tx, id))
   }
   @Post('previous-dues') previousDue(
     @Headers('authorization') auth: string,

@@ -10,7 +10,7 @@ Upstream references: Frappe [Notification](https://github.com/frappe/frappe/tree
 | ---------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | Absence          | A register marks a student **Absent** for today. Correcting the mark before the worker runs cancels the alert.      | Verified guardians of the student                                           |
 | Leave decision   | Staff approve or reject a pending leave request                                                                     | Verified guardians of the student                                           |
-| Fee due          | A bill with a balance falls due within three days, and again on the day                                             | Verified guardians of the student                                           |
+| Fee due          | A bill with a balance falls due within three days, and again on the day. Also when staff send a reminder            | Verified guardians of the student                                           |
 | Payment receipt  | A payment is recorded against a bill. Concessions do not alert                                                      | Verified guardians of the student                                           |
 | Result published | An exam's report cards are published                                                                                | Verified guardians of each student with a card                              |
 | Notice           | A notice for **Everyone** or **Families** reaches its first day. One alert per guardian, even with several children | Verified guardians of active students in the notice's class, or all classes |
@@ -124,4 +124,3 @@ See the [integration checks](../tests/notification-checks.mjs) and the browser s
 - WhatsApp sends free text, which Meta only delivers within 24 hours of the family's last message. Approved WhatsApp templates are not mapped yet.
 - SMS goes through the service chosen under Messaging. A Twilio account saved for calls sends none unless chosen. Indian DLT template registration is the school's responsibility.
 - Staff get alerts only about requests, and only in the CRM. There are no attachments, read receipts or message deletion yet. Notifications are not sent to student sign-ins.
-- The online fees workstream can hand its fee reminders to the **Fee due** event instead of sending its own.

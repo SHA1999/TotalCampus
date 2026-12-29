@@ -19,6 +19,7 @@ import {
 import { Button, Checkbox, DatePicker, Dialog, Form, Select, Working } from '@campus/ui'
 import { Refused, request, sendCaseDocument } from '@campus/api-client'
 import { branchOptions, useBranches } from '@campus/workspace/features/branches/Branches'
+import { PaperButton } from '@campus/workspace/features/fees/PaperButton'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { DocumentBadge } from '@campus/workspace/features/documents/DocumentBadge'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
@@ -1035,6 +1036,12 @@ export function CaseDialog({
                     Payment {money(p.amount)} · {p.gateway} · {p.status}
                     {p.note && ` · ${p.note}`} ·{' '}
                     {p.gateway.startsWith('Office') ? pretty(p.created, true) : when(p.created)}
+                    {p.receipt && (
+                      <>
+                        {' · '}
+                        <PaperButton kind="receipt" id={p.receipt} name="for the admission fee" />
+                      </>
+                    )}
                   </p>
                 ))}
                 {[...c.messages].reverse().map((x) => (

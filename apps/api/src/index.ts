@@ -17,6 +17,7 @@ import { CRMController } from './crm.controller'
 import { IntegrationsController } from './integrations.controller'
 import { AdmissionsController } from './admissions.controller'
 import { SchoolController } from './school.controller'
+import { FeePapersController } from './feePapers.controller'
 import { FinanceController } from './finance.controller'
 import { PaymentsController } from './payments.controller'
 import { SchoolDayController } from './schoolDay.controller'
@@ -50,6 +51,7 @@ import { PlatformController } from './platform.controller'
     IntegrationsController,
     AdmissionsController,
     SchoolController,
+    FeePapersController,
     FinanceController,
     PaymentsController,
     SchoolDayController,

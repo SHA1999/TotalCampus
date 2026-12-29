@@ -3,6 +3,7 @@ import { crmTests } from './crm-checks.mjs'
 import { academicTests } from './academic-checks.mjs'
 import { erpTests } from './erp-checks.mjs'
 import { previousDuesTests } from './previous-dues-checks.mjs'
+import { termFeeTests } from './term-fee-checks.mjs'
 import { progressionTests } from './progression-checks.mjs'
 import { studentRecordTests } from './student-record-checks.mjs'
 import { financeTests } from './finance-checks.mjs'
@@ -476,6 +477,7 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await schoolTests({ t, call, url, a, b })
   await erpTests({ t, call, url, read, a, b, db: api.db, scoped, sql })
   await previousDuesTests({ t, call, a, b, db: api.db, scoped, sql })
+  await termFeeTests({ t, call, a, b, url, db: api.db, worker, processEvents, scoped, sql })
   await busTests({ t, call, a, b, db: api.db, worker, scoped, sql })
   await matchingTests({ t, call, a, b, db: api.db, scoped, sql, url, worker, processEvents })
   // One school has several branches from here on.

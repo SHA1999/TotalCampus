@@ -75,6 +75,7 @@ export type FamilyBill = {
   outstanding: number
   items: { name: string; amount: number }[]
   payments: {
+    id: string
     kind: 'Payment' | 'Concession'
     method: string | null
     reference: string

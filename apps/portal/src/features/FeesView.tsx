@@ -4,6 +4,7 @@ import type { FamilyBill, FamilyChild, FamilyPayments } from '@campus/contracts'
 import { Button, Dialog, Working } from '@campus/ui'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { firstName } from '@campus/workspace/lib/child'
+import { PaperButton } from '@campus/workspace/features/fees/PaperButton'
 import { usePayment } from '@campus/workspace/features/payments/usePayment'
 
 const state = (bill: FamilyBill, today: string) =>
@@ -205,6 +206,13 @@ function Bill({
                 {pretty(x.posted, true)}
                 {x.reference && ' · ' + x.reference}
               </small>
+              {x.kind === 'Payment' && (
+                <PaperButton
+                  kind="receipt"
+                  id={x.id}
+                  name={`for ${name}, ${exactMoney(x.amount)}`}
+                />
+              )}
             </span>
             <span>−{exactMoney(x.amount)}</span>
           </div>
@@ -213,6 +221,9 @@ function Bill({
           <strong>Balance</strong>
           <strong>{exactMoney(bill.outstanding)}</strong>
         </div>
+      </div>
+      <div className="finance-links">
+        <PaperButton kind="bill" id={bill.id} name={name} />
       </div>
     </article>
   )

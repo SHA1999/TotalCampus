@@ -11,6 +11,8 @@ import { EditablePhoto } from '../photos/Photos'
 import { pretty } from '../../lib/format'
 import { Children } from '../families/KnownFamily'
 import { useFollow } from '../../lib/useFollow'
+import { StudentFees } from '../fees/StudentFees'
+import { useWorkspace } from '../../layouts/workspace'
 import { SignInDetails } from './SignInDetails'
 import {
   EditRelationship,
@@ -145,6 +147,7 @@ export function StudentRecordDialog({
   close: () => void
   refreshRoster: () => Promise<void>
 }) {
+  const { fees } = useWorkspace().data.permissions
   const [record, setRecord] = useState<StudentRecord>()
   const [view, setView] = useState<View>({ kind: 'overview' })
   const [loading, setLoading] = useState(true)
@@ -387,6 +390,7 @@ export function StudentRecordDialog({
                         </p>
                       )}
                     </div>
+                    {fees && <StudentFees studentId={record.id} />}
                     {record.admissionCase && (
                       <a
                         className="text-action"

@@ -408,6 +408,28 @@ See [App access and school roles](app-access.md) for the full permission table.
 **Example:** The office keeps its old dues in a spreadsheet and saves it as a CSV file with admission numbers and amounts. After the mistakes are fixed, one row is ready and is imported.
 **Checks:** an unknown admission number, a name that does not match the number and a balance date in the future are refused before anything is saved.
 
+### FIN-13 Bill a class in three terms at once
+
+**Who:** Accounts Manager. **Where:** **Fee billing** → **New fee plan** → **Families pay**, then **Issue bills**.
+**Example:** The lab fee of ₹3,000 for Class 5 is paid in three terms. The accountant chooses **In 3 terms**, names them, and issues all the instalments at once. Each term has its own bill and due date.
+
+### FIN-14 Let one student pay in two terms and see who has paid
+
+**Who:** Accounts Manager. **Where:** **Fee billing** → **Term fees** → **Set terms**.
+**Example:** Lina asks to pay the lab fee in two parts, ₹2,000 now and ₹1,000 later. The accountant sets the two terms for Tejas. His three unpaid bills are cancelled and two new ones take their place. The page shows each student's terms as paid, due or overdue.
+**Checks:** terms that do not add up to what is owed are refused.
+
+### FIN-15 Remind a family about their fees
+
+**Who:** Accounts Manager. **Where:** **Fee billing** → **Term fees** → **Remind**, also on a bill and under **Collections**.
+**Example:** The accountant reminds Tejas's family about the next term. Nobody in the family is verified yet, so the page says that they could not be reached. Once a guardian is verified, the reminder goes out and the day of it is shown.
+**Checks:** a second reminder on the same day is not sent.
+
+### FIN-16 Download a bill and a receipt as PDF
+
+**Who:** Anybody who can see the bill. **Where:** a bill in **Fee billing**, the student record, **Portal** → **Fees**, the phone app and the payments of an admission case.
+**Example:** The accountant downloads Tejas's Term 1 bill and the receipt of his payment.
+
 ## ERP: the school day
 
 ### SD-01 Add the subjects and rooms the school uses

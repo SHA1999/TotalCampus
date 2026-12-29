@@ -1,18 +1,21 @@
 'use client'
 import { useState } from 'react'
+import { Bell } from 'lucide-react'
 import {
   classTitle,
   type FeeReport,
   type PaymentOrder,
   type RefundCommand,
 } from '@campus/contracts'
-import { DatePicker } from '@campus/ui'
+import { Button, DatePicker } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useQuery } from '@campus/workspace/lib/useQuery'
 import { exactMoney, pretty } from '@campus/workspace/lib/format'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
+import { PaperButton } from '@campus/workspace/features/fees/PaperButton'
+import { ReminderDialog, type Reminder } from './ReminderDialog'
 import { useGst } from './GstSelect'
 
 const daysBefore = (day: string, n: number) =>
@@ -25,6 +28,12 @@ const orderTones: Record<PaymentOrder['status'], string> = {
   Review: 's1',
   Refunded: 's0',
 }
+
+const reminderFor = (list: FeeReport['defaulters']): Reminder => ({
+  bills: list.flatMap((x) => x.billIds),
+  amount: list.reduce((sum, x) => sum + x.overdue, 0),
+  students: list.map((x) => x.student),
+})
 
 type Refund = { order: PaymentOrder; scope: RefundCommand['scope'] }
 
@@ -41,6 +50,7 @@ export function CollectionsPanel({
   const [from, setFrom] = useState(() => daysBefore(today, 6))
   const [to, setTo] = useState(today)
   const [refund, setRefund] = useState<Refund>()
+  const [reminder, setReminder] = useState<Reminder>()
   const { data, error, reload } = useQuery<FeeReport>(
     from > to ? undefined : 'erp/fee-reports?' + new URLSearchParams({ from, to }),
   )
@@ -104,6 +114,7 @@ export function CollectionsPanel({
                       <th>Method</th>
                       <th>Students</th>
                       <th className="amount">Amount</th>
+                      <th aria-label="Actions" />
                     </tr>
                   </thead>
                   <tbody>
@@ -122,6 +133,13 @@ export function CollectionsPanel({
                         </td>
                         <td className="amount" data-label="Amount">
                           {exactMoney(row.amount)}
+                        </td>
+                        <td>
+                          {row.payment && (
+                            <PaperButton kind="receipt" id={row.payment} name={row.voucher}>
+                              Download
+                            </PaperButton>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -291,6 +309,11 @@ export function CollectionsPanel({
               <h2 id="defaulters-title">Overdue fees by student</h2>
               <p>Students with a bill past its due date, largest balance first.</p>
             </div>
+            {canPost && data.defaulters.length > 0 && (
+              <Button variant="secondary" onClick={() => setReminder(reminderFor(data.defaulters))}>
+                <Bell size={16} /> Remind all
+              </Button>
+            )}
           </div>
           {data.defaulters.length ? (
             <div className="table-wrap finance-table">
@@ -301,6 +324,7 @@ export function CollectionsPanel({
                     <th>Guardian</th>
                     <th>Oldest due</th>
                     <th className="amount">Overdue</th>
+                    <th aria-label="Actions" />
                   </tr>
                 </thead>
                 <tbody>
@@ -333,6 +357,17 @@ export function CollectionsPanel({
                       <td className="amount" data-label="Overdue">
                         {exactMoney(row.overdue)}
                       </td>
+                      <td>
+                        {canPost && (
+                          <button
+                            className="text-action"
+                            aria-label={`Remind the family of ${row.student}`}
+                            onClick={() => setReminder(reminderFor([row]))}
+                          >
+                            Remind
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -344,6 +379,16 @@ export function CollectionsPanel({
         </section>
       )}
 
+      {reminder && (
+        <ReminderDialog
+          {...reminder}
+          close={() => setReminder(undefined)}
+          done={(message) => {
+            setReminder(undefined)
+            changed(message)
+          }}
+        />
+      )}
       {refund && (
         <RefundDialog
           {...refund}

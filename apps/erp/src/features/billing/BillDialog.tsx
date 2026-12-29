@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Bell } from 'lucide-react'
 import {
   className,
   classTitle,
@@ -24,11 +25,13 @@ import {
   toRupees,
   useReport,
 } from '@campus/workspace/features/forms/shared'
+import { PaperButton } from '@campus/workspace/features/fees/PaperButton'
+import { ReminderDialog } from './ReminderDialog'
 import { StatusBadge } from './StatusBadge'
 import { BillSheet } from './BillSheet'
 import { BillGoodsList, HandOverDialog, TakeBackDialog, type Returned } from './BillGoods'
 
-type View = 'Payment' | 'Concession' | 'Cancel' | 'Hand over' | FeePayment
+type View = 'Payment' | 'Concession' | 'Cancel' | 'Hand over' | 'Remind' | FeePayment
 
 export function BillDialog({
   id,
@@ -65,6 +68,16 @@ export function BillDialog({
         path={`erp/bills/${id}/cancel`}
         close={back}
         done={() => done('Bill cancelled')}
+      />
+    )
+  if (bill && view === 'Remind')
+    return (
+      <ReminderDialog
+        bills={[bill.id]}
+        amount={bill.outstanding}
+        students={[bill.student]}
+        close={back}
+        done={done}
       />
     )
   if (bill && view === 'Hand over')
@@ -114,6 +127,16 @@ export function BillDialog({
                 <p className="finance-copy">
                   Billed {pretty(bill.issued, true)}, due {pretty(bill.due, true)}
                 </p>
+                {bill.status !== 'Cancelled' && (
+                  <div className="finance-links">
+                    <PaperButton kind="bill" id={bill.id} name={bill.voucher} />
+                    {canPost && bill.outstanding > 0 && (
+                      <button className="text-action" onClick={() => setView('Remind')}>
+                        <Bell size={13} aria-hidden /> Send reminder
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
               <StatusBadge status={bill.status} />
             </div>
@@ -165,6 +188,9 @@ export function BillDialog({
                           'Reversed'
                         ) : (
                           <>
+                            {payment.kind === 'Payment' && (
+                              <PaperButton kind="receipt" id={payment.id} name={payment.voucher} />
+                            )}
                             {payment.kind === 'Payment' && (
                               <button
                                 className="text-action"

@@ -1,6 +1,6 @@
 import type { BillStatus } from '@campus/contracts'
 
-const tones: Record<BillStatus, string> = {
+export const tones: Record<BillStatus, string> = {
   Unpaid: 's0',
   'Part paid': 's1',
   Paid: 's4',

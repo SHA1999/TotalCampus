@@ -14,7 +14,7 @@ import {
 import { sql, type Tx } from '@campus/database'
 import { Problem } from '../base'
 import { channelsReady, messageRule, placeMessage } from '../messaging'
-import { chargeStudents, planGoods, instalmentShare } from '../billing'
+import { chargeStudents, exactShare, planGoods, instalmentShare } from '../billing'
 import { concessions, digest, lockLedger, post, receivable, schoolToday } from '../ledger'
 import { feeAdvances } from '../onlineFees'
 import { askGateway, paymentGateway } from '../gateways'
@@ -280,7 +280,8 @@ export async function quoteFee(tx: Tx, c: CaseRow) {
       sql`SELECT name,account,amount,gst FROM campus.fee_plan_items WHERE plan_id=${plan.id} ORDER BY line`,
     )
     const { rows: parts } = await tx.execute(
-      sql`SELECT label,share FROM campus.fee_instalments WHERE plan_id=${plan.id} ORDER BY line`,
+      sql`SELECT x.label,${exactShare} AS share FROM campus.fee_instalments x
+        JOIN campus.fee_plans p ON (p.school_id,p.id)=(x.school_id,x.plan_id) WHERE x.plan_id=${plan.id} ORDER BY x.line`,
     )
     const shares = parts.map((p) => Number(p.share))
     const lines = items
