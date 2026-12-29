@@ -3,8 +3,10 @@ import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 
+// A phone that stopped answering must not hold the test for ever.
+const limits = { maxBuffer: 64 * 1024 * 1024, timeout: 120_000 }
 export const adb = (...args) =>
-  execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: 'pipe' })
+  execFileSync('adb', args, { ...limits, encoding: 'utf8', stdio: 'pipe' })
 export const quiet = (...args) => {
   try {
     return adb(...args)
@@ -118,10 +120,15 @@ export async function clear(label) {
   adb('shell', 'input', 'keyevent', 'KEYCODE_MOVE_END', ...Array(20).fill('KEYCODE_DEL'))
 }
 export const back = () => adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+// A busy emulator can drop the connection for a moment. Then it takes the picture again.
 export async function shot(path) {
-  await delay(900)
-  writeFileSync(
-    path,
-    execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 }),
-  )
+  for (let turn = 1; ; turn++) {
+    await delay(900)
+    try {
+      return writeFileSync(path, execFileSync('adb', ['exec-out', 'screencap', '-p'], limits))
+    } catch (err) {
+      if (turn === 3) throw err
+      quiet('wait-for-device')
+    }
+  }
 }

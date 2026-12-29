@@ -39,12 +39,16 @@ function note(kind, text) {
 const fields = () => read().filter((x) => x.kind === 'EditText' && x.height > 0)
 // Says where the fields and the keyboard are, to see whether the keyboard covers a field.
 function places(when) {
-  const list = fields().map((x) => x.top + '+' + x.height + (x.focused ? ' in use' : ''))
+  const screen = read()
+  const inputs = screen.filter((x) => x.kind === 'EditText')
+  const list = inputs.map((x) => x.top + '+' + x.height + (x.focused ? ' in use' : ''))
   const keyboard = quiet('shell', 'dumpsys', 'window')
     .split('\n')
     .filter((x) => /InsetsSource.*ime/i.test(x))
   const field = list.join(', ') || 'none'
-  note('notice', when + ' Fields: ' + field + ' | Keyboard: ' + (keyboard[0]?.trim() ?? 'none'))
+  const words = screen.flatMap((x) => x.words).join(' | ')
+  const place = keyboard[0]?.match(/frame=\S+ .*visible=\w+/)?.[0] ?? 'none'
+  note('notice', `${when} Fields: ${field}. Keyboard: ${place}. On the screen: ${words}`)
 }
 async function fillSignIn(who, password) {
   const [first] = fields()
@@ -212,6 +216,8 @@ try {
   await shot(shots + '/failure.png').catch(() => undefined)
   const words = read().flatMap((x) => x.words)
   note('error', String(err.stack).slice(0, 1500) + '\nOn the screen: ' + words.join(' | '))
+  const memory = existsSync('/proc/meminfo') ? readFileSync('/proc/meminfo', 'utf8') : ''
+  note('notice', 'Devices: ' + quiet('devices') + memory.split('\n').slice(0, 3).join(', '))
   if (existsSync(shots + '/expo.log'))
     console.error(readFileSync(shots + '/expo.log', 'utf8').slice(-4000))
   console.error(quiet('logcat', '-d', '-t', '200', '*:W'))
