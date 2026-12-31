@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Deployment console · CampusWeave</title>
+    <link rel="stylesheet" href="/fleet.css" />
+    <script src="/fleet.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a class="brand" href="#"
+          ><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="#cc4821" />
+            <path fill="white" d="M5 14 18 7l13 7-13 7zM10 19l8 4 8-4v6l-8 4-8-4z" /></svg
+          >CampusWeave</a
+        >
+        <a href="#schools">Schools</a>
+        <a href="#activity">Activity</a>
+        <span class="demo">Local demo</span>
+      </nav>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <small>Deployment console</small>
+          <h1>Fleet overview</h1>
+        </div>
+        <button id="add" class="primary" disabled>
+          <span aria-hidden="true">＋</span> Add school
+        </button>
+      </div>
+      <p id="notice" role="status">Connecting to the deployment engine…</p>
+      <div id="summary" class="panel"></div>
+      <section class="panel" id="schools">
+        <div class="bar">
+          <h2>Schools</h2>
+          <input
+            type="search"
+            id="search"
+            placeholder="Search schools or domains"
+            aria-label="Search schools or domains"
+          />
+          <select id="filter" aria-label="Filter by health">
+            <option value="">All statuses</option>
+            <option>Online</option>
+            <option>Pending</option>
+            <option>Offline</option>
+          </select>
+          <button id="refresh" aria-label="Refresh fleet" title="Refresh fleet">↻</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>School</th>
+              <th>Branches</th>
+              <th>Health</th>
+              <th>Release</th>
+              <th>Active slot</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="empty" id="empty" hidden>No schools found.</p>
+      </section>
+      <section id="activity" class="panel">
+        <div class="bar"><h2>Deployment activity</h2></div>
+        <div id="events"></div>
+      </section>
+      <footer>Fictional schools · Changes apply only to local demo services.</footer>
+    </main>
+    <dialog aria-labelledby="title">
+      <form id="operation">
+        <h2 id="title"></h2>
+        <div id="fields"></div>
+        <p role="alert" id="failure"></p>
+        <div class="buttons">
+          <button id="cancel" type="button">Cancel</button
+          ><button class="primary" id="apply"></button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

@@ -94,3 +94,7 @@ To repeat discovery, place clean Git checkouts named `frappe`, `crm`, `education
 ## Release limits
 
 Sign-in, roles and sessions have separate development and production settings, described in [Keycloak sign-in](docs/keycloak.md) with their limits. The built-in sign-in and the audit log are described in [security](docs/security.md). Hosting of the app and its database, finer resource checks, backups, privacy controls and production operations remain open. Fee billing records payments in a local ledger. There is no payment gateway, bank reconciliation, tax handling or ERPNext integration. The LMS links to outside video meetings, does not scan uploaded files and has no college programmes. Its sample Learning page still previews one lesson per class.
+
+## Deployment operations
+
+See the [Master Admin and deployment plan](docs/fleet-plan.md) and [local fleet lab](infra/fleet/README.md) for a separate, fictional deployment exercise.
