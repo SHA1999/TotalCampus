@@ -204,6 +204,28 @@ test('A server takes a release, refuses a broken one and goes back', async (t) =
     assert.match(list, /TABLE DATA campus schools/)
   })
 
+  await step('A copy that fails leaves nothing behind on the disk', async () => {
+    const names = () => readdirSync(join(folder, 'backups'))
+    const before = names()
+    // From an agent that was stopped in the middle.
+    writeFileSync(join(folder, 'backups', 'old.dump.new'), 'half')
+    writeFileSync(join(folder, 'backups', 'old.identity.dump'), 'no school beside it')
+    const database = project + '-database-1'
+    execFileSync('docker', ['exec', database, 'chmod', '-x', '/usr/lib/postgresql/17/bin/pg_dump'])
+    try {
+      await assert.rejects(driver.backup(), /could not be copied/)
+    } finally {
+      execFileSync('docker', [
+        'exec',
+        database,
+        'chmod',
+        '+x',
+        '/usr/lib/postgresql/17/bin/pg_dump',
+      ])
+    }
+    assert.deepEqual(names(), before)
+  })
+
   await step('A page that was open before finds its scripts in the old slot', async () => {
     // Only the first release has this script.
     const old = await fetch(site + '/_next/static/chunks/old.js')

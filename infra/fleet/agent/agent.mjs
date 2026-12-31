@@ -83,6 +83,7 @@ export function createAgent({ driver, store, outcome, owner, releaseKey, linger 
   // The owner chose other apps for the school. The same release starts with them beside the open one. If that
   // fails, the school keeps what it has, the portal goes on showing the difference, and it is tried again.
   let waitUntil = 0
+  let copyFrom = 0
   async function change(apps) {
     const state = store.read()
     const list = (x) => [...(x ?? [])].sort().join()
@@ -106,10 +107,14 @@ export function createAgent({ driver, store, outcome, owner, releaseKey, linger 
       if (backup && store.read().current) await driver.keep(backup)
       if (await change(apps)) return owner.ask(await report())
       await tidy({ driver, store })
-      const copied = now.backupAt ? Date.parse(now.backupAt) : 0
-      if (now.release && Date.now() - copied > day) await driver.backup()
       // Goes on by itself. A large copy must not keep the agent from answering.
       void driver.tend()
+      const copied = now.backupAt ? Date.parse(now.backupAt) : 0
+      if (now.release && Date.now() - copied > day && Date.now() > copyFrom) {
+        // A copy that failed waits a while, so that it does not keep the database busy all day.
+        copyFrom = Date.now() + 900000
+        await driver.backup()
+      }
     },
   }
 }

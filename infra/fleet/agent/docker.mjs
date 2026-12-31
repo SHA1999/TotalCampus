@@ -157,15 +157,20 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
     )
     const file = createWriteStream(name + '.new', { mode: 0o600 })
     child.stdout.pipe(file)
-    const [code] = await Promise.all([
-      new Promise((done) => child.on('close', done)),
-      new Promise((done, fail) => file.on('finish', done).on('error', fail)),
-    ])
-    if (code || !statSync(name + '.new').size) {
+    try {
+      const [code] = await Promise.all([
+        new Promise((done, fail) => child.on('close', done).on('error', fail)),
+        new Promise((done, fail) => file.on('finish', done).on('error', fail)),
+      ])
+      if (code || !statSync(name + '.new').size) throw Error('pg_dump did not finish')
+      renameSync(name + '.new', name)
+    } catch (err) {
+      // For example a full disk. Half a copy would only make that worse.
+      child.kill()
       rmSync(name + '.new', { force: true })
+      console.error(err.message)
       throw Error('The database could not be copied.')
     }
-    renameSync(name + '.new', name)
   }
 
   return {
@@ -311,9 +316,22 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
     },
     // A quick copy on this disk, for a mistake or a database change that went wrong. See docs/backups.md.
     async backup() {
+      // What an agent that was stopped in the middle left behind, and the sign-in without its school.
+      const whole = copies()
+      for (const file of readdirSync(at('backups')))
+        if (
+          file.endsWith('.new') ||
+          (file.endsWith(signInCopy) && !whole.includes(file.replace(signInCopy, '.dump')))
+        )
+          rmSync(at('backups', file), { force: true })
       const name = at('backups', new Date().toISOString().replace(/[:.]/g, '-'))
-      if (identity()) await dump('identity', name + signInCopy)
-      await dump('postgres', name + '.dump')
+      try {
+        if (identity()) await dump('identity', name + signInCopy)
+        await dump('postgres', name + '.dump')
+      } catch (err) {
+        rmSync(name + signInCopy, { force: true })
+        throw err
+      }
       for (const old of copies().slice(0, -keep))
         for (const file of [old, old.replace(/\.dump$/, signInCopy)])
           rmSync(at('backups', file), { force: true })
