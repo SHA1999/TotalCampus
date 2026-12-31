@@ -176,9 +176,12 @@ export function StudentRoster() {
                 <UsersRound size={17} /> Repeated parents ({repeated.length})
               </Button>
             )}
-            <Button variant="secondary" disabled={busy} onClick={() => setSignIns('all')}>
-              <KeyRound size={17} /> Sign-ins
-            </Button>
+            {/* Families have nothing to sign in to without one of these. */}
+            {permissions.installed.some((app) => app === 'Portal' || app === 'LMS') && (
+              <Button variant="secondary" disabled={busy} onClick={() => setSignIns('all')}>
+                <KeyRound size={17} /> Sign-ins
+              </Button>
+            )}
             <Button disabled={busy} onClick={() => setCreating(true)}>
               <Plus size={17} /> Create section
             </Button>

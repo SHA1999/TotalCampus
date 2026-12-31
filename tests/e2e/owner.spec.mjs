@@ -154,50 +154,28 @@ export default function owner(useCase) {
       .waitFor()
   })
 
-  useCase('OWN-05', 'Update a school’s server and go back', async ({ openTab }) => {
-    const { page, school, open, press, dialog, choose, closed, row, see, button, phone } =
-      await openTab()
-    // Releases are signed away from the portal, which only knows the public key.
-    const { publicKey, privateKey } = generateKeyPairSync('ed25519')
-    const releaseKey = publicKey.export({ format: 'pem', type: 'spki' })
-    writeFileSync(join(process.env.TC_HOME, 'release.pub'), releaseKey)
-    const release = (version) =>
-      signRelease(
-        {
-          version,
-          commit: 'a'.repeat(40),
-          image: 'registry.example/campus@sha256:' + 'b'.repeat(64),
-          migration: 110,
-          oldest: 108,
-          built: new Date().toISOString(),
-          notes: 'Made for this test.',
-        },
-        privateKey.export({ format: 'pem', type: 'pkcs8' }),
-      )
-    await school(portal)
-    await open('Deployments')
-    await press('Releases')
-    for (const version of ['1.0.0', '1.1.0']) {
-      await page.locator('input[type=file]').setInputFiles({
-        name: `campusweave-${version}.json`,
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(release(version))),
-      })
-      await row(version).waitFor()
-    }
-
-    await press('Add server')
-    await dialog.getByLabel('Name', { exact: true }).fill('Cedar server')
-    await dialog.getByLabel('Cedar Heights School').click()
-    await dialog.getByRole('button', { name: 'Add server' }).click()
-    const command = await dialog.locator('.fleet-command').innerText()
-    const [, origin, code] = /--portal (\S+) --code (\S+)/.exec(command)
-    await press('Done')
-    await closed()
-    // A real agent joins with the code from the screen, through the address in the command.
-    // Only the installing is pretended.
+  // Releases are signed away from the portal, which only knows the public key.
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+  const releaseKey = publicKey.export({ format: 'pem', type: 'spki' })
+  const release = (version) =>
+    signRelease(
+      {
+        version,
+        commit: 'a'.repeat(40),
+        image: 'registry.example/campus@sha256:' + 'b'.repeat(64),
+        migration: 110,
+        oldest: 108,
+        built: new Date().toISOString(),
+        notes: 'Made for this test.',
+      },
+      privateKey.export({ format: 'pem', type: 'pkcs8' }),
+    )
+  // A real agent joins with the command from the screen. Only the installing is pretended.
+  const joinWith = async (command) => {
+    const [, origin] = /(\S+)\/api\/fleet\/install\.sh/.exec(command)
+    const [, code] = /--code (\S+)/.exec(command)
     const agent = createAgent({
-      driver: practice(),
+      driver: practice({ pace: 20 }),
       store: memoryStore(),
       outcome: memoryStore(null),
       owner: portalOf(await joinPortal(origin + '/api', code)),
@@ -210,11 +188,94 @@ export default function owner(useCase) {
         await wait(300)
       }
     })()
+    return () => {
+      working = false
+      return loop
+    }
+  }
+
+  useCase('OWN-05', 'Set up a school’s own server', async ({ openTab, call }) => {
+    const { page, school, open, press, dialog, choose, closed, row, see, phone } = await openTab()
+    writeFileSync(join(process.env.TC_HOME, 'release.pub'), releaseKey)
+    await school(portal)
+    await open('Deployments')
+    await press('Releases')
+    for (const version of ['1.0.0', '1.1.0']) {
+      await page.locator('input[type=file]').setInputFiles({
+        name: `campusweave-${version}.json`,
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(release(version))),
+      })
+      await row(version).waitFor()
+    }
+
+    await press('Set up a server')
+    await choose(dialog, 'School', 'Cedar Heights School')
+    await dialog.getByLabel('First administrator').fill('Sana Khan')
+    assert.equal(await dialog.getByLabel('Server name').inputValue(), 'Cedar Heights School server')
+    await dialog.getByLabel('Web address').fill('https://cedar.example.com')
+    // This school wants the ERP and the family portal only.
+    assert.ok(await dialog.getByLabel('Operations (ERP)').isDisabled())
+    for (const app of ['CRM', 'HR', 'LMS'])
+      await dialog.getByRole('checkbox', { name: new RegExp('^' + app + '\\b') }).click()
+    await choose(dialog, 'Release', '1.0.0')
+    // The portal says why it cannot reach a server.
+    await dialog.getByLabel('Server address').fill('127.0.0.1')
+    await dialog.getByLabel('Password', { exact: true }).fill('server password')
+    await dialog.getByRole('button', { name: 'Set up server' }).click()
+    await closed()
+    await page
+      .getByRole('heading', { name: 'Cedar Heights School server is not set up yet' })
+      .waitFor()
+    await see('This address belongs to the portal itself or to its provider.')
+    await phone('A server that could not be set up')
+
+    await press('Try again')
+    await choose(dialog, 'Who installs it', 'I run a command on the server')
+    await dialog.getByRole('button', { name: 'Make a new command' }).click()
+    const command = await dialog.locator('.fleet-command').innerText()
+    assert.match(command, /--site https:\/\/cedar\.example\.com /)
+    await press('Done')
+    await closed()
+    const stop = await joinWith(command)
     try {
+      await page
+        .getByRole('heading', { name: 'Cedar Heights School server is ready' })
+        .waitFor({ timeout: 30000 })
       await press('Servers')
-      await row('Cedar server').getByText('Online').waitFor()
+      await row('Cedar Heights School server').getByText('Operations, Family portal').waitFor()
+      await press('Show first password')
+      await dialog.getByText('staff-cedar').waitFor()
+      await dialog.locator('code').getByText('made-up-for-practice').waitFor()
+      await press('Done')
+      await closed()
+      // The school's code now leads the phone app to its own server.
+      const { data } = await call('public/schools/CEDAR')
+      assert.equal(data.server, 'https://cedar.example.com')
+    } finally {
+      await stop()
+    }
+  })
+
+  useCase('OWN-06', 'Update a school’s server and go back', async ({ openTab }) => {
+    const { page, school, open, press, dialog, choose, closed, row, see, button, phone } =
+      await openTab()
+    const name = 'Cedar Heights School server'
+    await school(portal)
+    await open('Deployments')
+    // The server lost its agent. A new code lets it join again.
+    await row(name).getByRole('button', { name: 'Edit' }).click()
+    await press('Make a new code')
+    await dialog.getByRole('button', { name: 'Make a new code' }).click()
+    const command = await dialog.locator('.fleet-command').innerText()
+    await press('Done')
+    await closed()
+    await row(name).getByText('Not joined').waitFor()
+    const stop = await joinWith(command)
+    try {
+      await row(name).getByText('Online').waitFor()
       const runs = (version) =>
-        row('Cedar server')
+        row(name)
           .locator('[data-label=Release]')
           .filter({ hasText: new RegExp('^' + version) })
           .waitFor({ timeout: 30000 })
@@ -232,20 +293,19 @@ export default function owner(useCase) {
       await update('1.1.0')
       await phone('Deployments')
 
-      await press('Roll back Cedar server')
+      await press('Roll back ' + name)
       await dialog.getByLabel('Reason').fill('Reports print twice')
       await dialog.getByRole('button', { name: 'Roll back', exact: true }).click()
       await closed()
       await runs('1.0.0')
       await press('History')
-      await see('Cedar server back to 1.0.0')
+      await see(name + ' back to 1.0.0')
       // The school's own page says where it runs.
       await page.goto(new URL('/platform/schools?school=cedar', page.url()).href)
-      await page.getByText('Cedar server').first().waitFor()
+      await page.getByText(name).first().waitFor()
       assert.equal(await button('Update servers').count(), 0)
     } finally {
-      working = false
-      await loop
+      await stop()
     }
   })
 }

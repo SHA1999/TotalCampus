@@ -78,8 +78,11 @@ const parentTabs: Tab[] = [
   { view: 'fees', label: 'Fees', Icon: WalletCards },
   { view: 'results', label: 'Results', Icon: ChartColumn },
 ]
-const isTab = (parent: boolean, view: View) =>
-  (parent ? parentTabs : studentTabs).some((x) => x.view === view)
+// Without the LMS a student has the same tabs as a parent.
+const tabsOf = ({ parent, learning }: Pick<Phone, 'parent' | 'learning'>) =>
+  parent || !learning ? parentTabs : studentTabs
+const isTab = (phone: Pick<Phone, 'parent' | 'learning'>, view: View) =>
+  tabsOf(phone).some((x) => x.view === view)
 
 const Stack = createNativeStackNavigator<Pages>()
 
@@ -180,6 +183,9 @@ function ChildApp({
   const [at, setAt] = useState<{ view: View; id?: string }>({ view: start ?? 'home' })
   const { view } = at
   const parent = child.relationship !== null
+  // A server from before this choice does not say what it runs.
+  const learning = session.permissions.installed?.includes('LMS') ?? true
+  const tabs = tabsOf({ parent, learning })
   const look = () => {
     const route = pages.getCurrentRoute()
     const { id } = (route?.params ?? {}) as { id?: string }
@@ -204,6 +210,7 @@ function ChildApp({
     record: record.data,
     refresh: record.reload,
     parent,
+    learning,
     all,
     today: family.today,
     school: session.name,
@@ -212,7 +219,7 @@ function ChildApp({
     unread: inbox.data?.unread ?? 0,
     messages: parent ? (messages.data?.threads.filter((x) => x.unread).length ?? 0) : 0,
     tab: false,
-    go: (next, id) => go(next, id, isTab(parent, next)),
+    go: (next, id) => go(next, id, isTab({ parent, learning }, next)),
     back,
     choose,
     toast,
@@ -239,18 +246,14 @@ function ChildApp({
               name={name}
               component={Page}
               // Menu items only fade, because people use them all day.
-              options={isTab(parent, name) ? { animation: 'fade' } : undefined}
+              options={isTab({ parent, learning }, name) ? { animation: 'fade' } : undefined}
             />
           ))}
         </Stack.Navigator>
       </NavigationContainer>
       {/* The live map fills the screen. */}
       {view !== 'chat' && !(view === 'bus' && onMap(bus.data, at.id)) && (
-        <Menu
-          tabs={parent ? parentTabs : studentTabs}
-          active={(parent ? parentTabs : studentTabs).findIndex((x) => x.view === under(view))}
-          go={phone.go}
-        />
+        <Menu tabs={tabs} active={tabs.findIndex((x) => x.view === under(view))} go={phone.go} />
       )}
       {ready && parent && <PhoneTaps school={session.school} />}
       {shown}
@@ -265,7 +268,7 @@ function Page({ route }: { route: RouteProp<ParamListBase> }) {
   const Current = screens[view]
   const { id } = (route.params ?? {}) as { id?: string }
   return (
-    <PhoneContext.Provider value={{ ...phone, id, tab: isTab(phone.parent, view) }}>
+    <PhoneContext.Provider value={{ ...phone, id, tab: isTab(phone, view) }}>
       <Current />
     </PhoneContext.Provider>
   )

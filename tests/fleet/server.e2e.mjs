@@ -4,15 +4,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { generateKeyPairSync } from 'node:crypto'
-import {
-  appendFileSync,
-  cpSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-} from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -97,18 +89,21 @@ test('A server takes a release, refuses a broken one and goes back', async (t) =
   })
 
   const driver = docker({ folder, project, status: 8097, patience: 90 })
-  await driver.setup({ site: 'http://127.0.0.1', http: 8098, https: 8099 })
-  appendFileSync(join(folder, 'app.env'), 'TC_AUTH=local\n')
+  await driver.setup({ site: 'http://127.0.0.1', http: 8098, https: 8099, practice: true })
   const store = fileStore(join(folder, 'state.json'))
   const told = []
   let next = null
+  let apps = null
   const agentOf = (linger) =>
     createAgent({
       driver,
       store,
       linger,
       outcome: memoryStore(null),
-      owner: { ask: async () => next, tell: async (id, progress) => told.push(progress) },
+      owner: {
+        ask: async () => ({ job: next, apps }),
+        tell: async (id, progress) => told.push(progress),
+      },
       releaseKey: publicKey.export({ format: 'pem', type: 'spki' }),
     })
   const agent = agentOf()
@@ -197,7 +192,10 @@ test('A server takes a release, refuses a broken one and goes back', async (t) =
       driver: docker({ folder, project, status: 8097, patience: 25 }),
       store,
       outcome: memoryStore(null),
-      owner: { ask: async () => job('1.2.0'), tell: async (id, progress) => told.push(progress) },
+      owner: {
+        ask: async () => ({ job: job('1.2.0'), apps }),
+        tell: async (id, progress) => told.push(progress),
+      },
       releaseKey: publicKey.export({ format: 'pem', type: 'spki' }),
     })
     await quick.turn()

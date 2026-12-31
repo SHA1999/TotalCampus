@@ -1,0 +1,53 @@
+# Builds the one image that every school server runs and stores it in the GitHub registry. It cannot release
+# anything by itself: a server installs an image only with a note signed by release.key, which is not on GitHub.
+# See docs/fleet.md.
+name: Release image
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, such as 1.4.0
+        required: true
+        type: string
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: release-image
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ inputs.version }}
+      OWNER: ${{ github.repository_owner }}
+      ACTOR: ${{ github.actor }}
+      TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build and store the image
+        run: |
+          set -euo pipefail
+          target="ghcr.io/${OWNER,,}/campusweave"
+          echo "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          if docker manifest inspect "$target:$VERSION" >/dev/null 2>&1; then
+            echo "::error::Version $VERSION is in the registry already. Choose the next one."
+            exit 1
+          fi
+          node tools/fleet.mjs image --version "$VERSION" --push "$target" | tee image.txt
+          image=$(sed -n 's/^Image: //p' image.txt)
+          {
+            echo "### CampusWeave $VERSION is in the registry"
+            echo
+            echo "Sign it on the computer that has \`release.key\`, then add the file under **Deployments → Releases**:"
+            echo
+            echo '```'
+            echo "git fetch origin"
+            echo "pnpm fleet release --version $VERSION --image $image --commit $GITHUB_SHA --notes \"What is new\""
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

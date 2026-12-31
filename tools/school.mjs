@@ -1,6 +1,7 @@
 // Adds and looks after schools. Run it on the server, with the same TC_HOME and TC_AUTH as the API.
 //   pnpm school list
 //   pnpm school add --id green --name "Green Valley School" --admin "Meera Iyer" [--code GREEN] [--local]
+//                                                       with --once, finishes an add that was cut short
 //   pnpm school code --id green --code GVS2027          gives a school another code
 //   pnpm school drop-code --code GREEN                  stops one code
 //   pnpm school server --code OAKS --name "Oaks School" --server https://campus.oaks.example
@@ -24,6 +25,7 @@ const { positionals, values } = parseArgs({
     code: text,
     server: text,
     local: { type: 'boolean' },
+    once: { type: 'boolean' },
   },
 })
 const cmd = positionals[0]
@@ -74,6 +76,11 @@ async function add() {
   const login = 'staff-' + school
   const local = values.local || process.env.TC_AUTH === 'local'
   let password
+  if (values.once) {
+    const { rows } = await client.query("SELECT id FROM campus.schools WHERE id<>'platform'")
+    if (rows.some((r) => r.id === school)) return local ? undefined : account(login, school)
+    if (rows.length) stop('This server already holds another school.')
+  }
   await client.query('BEGIN')
   // Triggers add the accounts, week, periods, grades, leave types, automation member and a code.
   await client.query('INSERT INTO campus.schools(id,name) VALUES ($1,$2)', [school, title])
@@ -118,12 +125,13 @@ async function add() {
     accounts[school] = { login, password }
     put('accounts.json', JSON.stringify(accounts, null, 2))
     console.log(`First administrator: ${login}. The password is in ${join(home, 'accounts.json')}`)
-  } else {
-    // Gives the first administrator a Keycloak account and a password to change at once.
-    const linked = spawnSync(process.execPath, ['tools/keycloak.mjs', 'sync'], { stdio: 'inherit' })
-    if (linked.status) stop('The school is saved. Run pnpm auth:sync to create its administrator.')
-    console.log(`First administrator: ${login}@${school}.`)
-  }
+  } else account(login, school)
+}
+// Gives the first administrator a Keycloak account and a password to change at once.
+function account(login, school) {
+  const linked = spawnSync(process.execPath, ['tools/keycloak.mjs', 'sync'], { stdio: 'inherit' })
+  if (linked.status) stop('The school is saved. Run pnpm auth:sync to create its administrator.')
+  console.log(`First administrator: ${login}@${school}.`)
 }
 
 try {

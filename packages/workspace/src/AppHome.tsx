@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { App } from '@campus/contracts'
 import { useWorkspace } from './layouts/workspace'
-import { allowed, sections } from './layouts/navigation'
+import { allowed, sectionsOf } from './layouts/navigation'
 import { NoticeBoard } from './features/notices/NoticeBoard'
 
 export function AppHome({
@@ -21,7 +21,9 @@ export function AppHome({
   children?: ReactNode
 }) {
   const { data, open } = useWorkspace()
-  const links = showLinks ? sections[app].filter((page) => allowed(page, data.permissions)) : []
+  const links = showLinks
+    ? sectionsOf(app, data.permissions).filter((page) => allowed(page, data.permissions))
+    : []
   return (
     <>
       <header className="heading">

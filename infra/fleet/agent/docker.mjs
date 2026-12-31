@@ -1,6 +1,6 @@
-// The driver for a real server: PostgreSQL, Caddy, two slots for the app and one background worker, as
+// The driver for a real server: PostgreSQL, Caddy, Keycloak, two slots for the app and one background worker, as
 // described in ../stack/compose.yml. `folder` holds the settings of this server and everything it saves.
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import {
   chmodSync,
@@ -9,6 +9,7 @@ import {
   createWriteStream,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   renameSync,
@@ -17,8 +18,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { spawn } from 'node:child_process'
-import { freemem } from 'node:os'
+import { freemem, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { promisify } from 'node:util'
@@ -35,6 +35,15 @@ const settings = (values) =>
   Object.entries(values)
     .map(([k, v]) => `${k}=${v}\n`)
     .join('')
+
+// Runs a program and hands it text that must not show up in the list of processes.
+const feed = (command, args, input, seconds) =>
+  new Promise((done, fail) => {
+    const child = execFile(command, args, { timeout: seconds * 1000 }, (err, out, said) =>
+      err ? fail(Error(said || err.message)) : done(out),
+    )
+    child.stdin.end(input)
+  })
 
 // The entry point sends everyone to one slot. A page that was open before the update asks for scripts of the
 // old release, so while the old slot is still there, whatever the new one lacks comes from it.
@@ -90,15 +99,25 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
         .filter(Boolean)
         .map((line) => line.split(/=(.*)/s).slice(0, 2)),
     )
-  const useImage = (service, release) =>
+  const useImage = (service, release, apps) =>
     save(
       at('images.env'),
       settings({
         ...images(),
         [service + '_IMAGE']: release.image,
         [service + '_RELEASE']: release.version,
+        [service + '_APPS']: (apps ?? []).join(','),
       }),
     )
+  const tool = (seconds, ...args) =>
+    compose(['run', '--rm', '-T', 'tools', 'node', ...args], seconds)
+  // A practice server uses the built-in demo sign-in and has no Keycloak.
+  const identity = () =>
+    existsSync(at('identity.env')) && !!readFileSync(at('identity.env'), 'utf8')
+  const alignRealm = () =>
+    tool(300, 'tools/keycloak.mjs', 'apply').catch(() => {
+      throw Error('The sign-in could not be set up. Nothing was changed.')
+    })
   const reload = () =>
     compose(['exec', '-T', 'edge', 'caddy', 'reload', '--config', '/etc/caddy/Caddyfile'], 60)
   const look = async (path) => {
@@ -115,85 +134,176 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
       await wait(1000)
     }
   }
+  // Each copy is one file for the school and one for the sign-in, with the same beginning.
+  const signInCopy = '.identity.dump'
   const copies = () =>
     readdirSync(at('backups'))
-      .filter((name) => name.endsWith('.dump'))
+      .filter((name) => name.endsWith('.dump') && !name.endsWith(signInCopy))
       .sort()
+  async function dump(database, name) {
+    const child = spawn(
+      'docker',
+      [...base, ...files, 'exec', '-T', 'database'].concat([
+        'pg_dump',
+        '-U',
+        'tc_owner',
+        '-d',
+        database,
+        '-Fc',
+      ]),
+      { stdio: ['ignore', 'pipe', 'inherit'] },
+    )
+    const file = createWriteStream(name + '.new', { mode: 0o600 })
+    child.stdout.pipe(file)
+    const [code] = await Promise.all([
+      new Promise((done) => child.on('close', done)),
+      new Promise((done, fail) => file.on('finish', done).on('error', fail)),
+    ])
+    if (code || !statSync(name + '.new').size) {
+      rmSync(name + '.new', { force: true })
+      throw Error('The database could not be copied.')
+    }
+    renameSync(name + '.new', name)
+  }
 
   return {
-    // Makes the folder, the keys and the settings once. Running it again changes nothing that is there.
-    async setup({ site, http = 80, https = 443 }) {
-      for (const name of ['', 'home', 'edge', 'backups']) mkdirSync(at(name), { recursive: true })
+    // Makes the folder, the keys and the settings. Running it again keeps every key and only brings the files
+    // of the stack and the address up to date.
+    async setup({ site, http = 80, https = 443, practice = false, privateCertificate = false }) {
+      for (const name of ['', 'home', 'edge', 'backups', 'themes', 'trust'])
+        mkdirSync(at(name), { recursive: true })
       for (const name of ['', 'backups']) chmodSync(at(name), 0o700)
       const stack = join(import.meta.dirname, '../stack')
       cpSync(join(stack, 'compose.yml'), at('compose.yml'))
       cpSync(join(stack, 'Caddyfile'), at('edge/Caddyfile'))
+      // Beside the stack on a server, and in its usual place in the repository.
+      const themes = [join(stack, 'themes'), join(stack, '../../keycloak/themes')].find(existsSync)
+      cpSync(themes, at('themes'), { recursive: true })
+      const secret = () => randomBytes(32).toString('hex')
       if (!existsSync(at('home/owner.key'))) {
-        const key = randomBytes(32).toString('hex')
+        const key = secret()
         save(at('home/owner.key'), key)
         save(at('database.env'), settings({ POSTGRES_USER: 'tc_owner', POSTGRES_PASSWORD: key }))
       }
       if (process.getuid?.() === 0)
         for (const name of ['home', 'home/owner.key']) chownSync(at(name), appUser, appUser)
+      if (!existsSync(at('identity.env')))
+        save(
+          at('identity.env'),
+          practice
+            ? ''
+            : settings({
+                KC_DB_URL: 'jdbc:postgresql://database:5432/identity',
+                KC_DB_USERNAME: 'identity',
+                KC_DB_PASSWORD: secret(),
+                KC_BOOTSTRAP_ADMIN_USERNAME: 'campus-admin',
+                KC_BOOTSTRAP_ADMIN_PASSWORD: secret(),
+              }),
+        )
+      const url = new URL(site)
+      const issuer = identity() ? url.origin + '/identity' : ''
+      const before = existsSync(at('server.env')) ? readFileSync(at('server.env'), 'utf8') : ''
+      const now = settings({
+        TC_HOME: '/home/campus',
+        TC_DB_HOST: 'database',
+        TC_STAFF_ONLY: 1,
+        TC_DEMO_SELECTOR: 0,
+        NEXT_TELEMETRY_DISABLED: 1,
+        ...(issuer
+          ? {
+              TC_ENV: 'production',
+              TC_ORIGINS: 'web=' + url.origin,
+              TC_KEYCLOAK_ADMIN_URL: 'http://identity:8080/identity',
+            }
+          : { TC_AUTH: 'local' }),
+        ...(privateCertificate ? { NODE_EXTRA_CA_CERTS: '/home/campus/ca.pem' } : {}),
+      })
+      save(at('server.env'), now)
       if (!existsSync(at('app.env'))) cpSync(join(stack, 'app.env.example'), at('app.env'))
       chmodSync(at('app.env'), 0o600)
       if (!existsSync(at('images.env'))) save(at('images.env'), '')
       if (!existsSync(at('edge/route.caddy'))) writeFileSync(at('edge/route.caddy'), routes({}))
-      if (site || !existsSync(at('site.env')))
-        save(
-          at('site.env'),
-          settings({ SITE: site, HTTP_PORT: http, HTTPS_PORT: https, STATUS_PORT: status }),
+      writeFileSync(at('edge/options.caddy'), privateCertificate ? '{\n\tlocal_certs\n}\n' : '')
+      save(
+        at('site.env'),
+        settings({
+          SITE: url.origin,
+          SITE_HOST: /^[\d.]+$|:/.test(url.hostname) ? 'site.internal' : url.hostname,
+          IDENTITY_URL: issuer,
+          HTTP_PORT: http,
+          HTTPS_PORT: https,
+          STATUS_PORT: status,
+        }),
+      )
+      await compose(['up', '-d', '--wait', 'database', 'edge'], 900)
+      await reload()
+      if (privateCertificate) {
+        const root = '/data/caddy/pki/authorities/local/root.crt'
+        let text
+        await ready(
+          async () => (text = await compose(['exec', '-T', 'edge', 'cat', root], 30)),
+          60,
+          'The certificate was not made.',
         )
-      await compose(['up', '-d', '--wait', 'database', 'edge'], 600)
+        // For the app and for the sign-in, which call each other over https as well.
+        for (const name of ['home', 'trust'])
+          writeFileSync(at(name, 'ca.pem'), text, { mode: 0o644 })
+      }
+      if (issuer) {
+        await identityDatabase()
+        await compose(['up', '-d', '--wait', 'identity'], 900)
+      }
+      // The address changed on a server that is in use.
+      if (before && before !== now && images().TOOLS_IMAGE) {
+        if (issuer) await alignRealm()
+        const running = (await compose(['ps', '--services'])).trim().split('\n')
+        await compose([
+          'up',
+          '-d',
+          '--no-deps',
+          ...running.filter((s) => /blue|green|worker/.test(s)),
+        ])
+      }
     },
-    async fetch(release) {
+    // `registry` is a name and a token that may only read. It is used once and not kept on this server.
+    async fetch(release, registry) {
       const disk = statfsSync(folder)
       if ((disk.bavail * disk.bsize) / 1e9 < 5) throw Error('Less than 5 GB of disk is free.')
-      await run('docker', ['pull', '--quiet', release.image], { timeout: 900000 }).catch((err) => {
-        console.error(err.stderr || err.message)
-        throw Error('The release could not be fetched.')
-      })
-    },
-    // The database only. Files are in object storage, which keeps its own copies. See docs/fleet.md.
-    async backup() {
-      const name = at('backups', new Date().toISOString().replace(/[:.]/g, '-') + '.dump')
-      const child = spawn(
-        'docker',
-        [...base, ...files, 'exec', '-T', 'database'].concat([
-          'pg_dump',
-          '-U',
-          'tc_owner',
-          '-d',
-          'postgres',
-          '-Fc',
-        ]),
-        { stdio: ['ignore', 'pipe', 'inherit'] },
-      )
-      const file = createWriteStream(name + '.new', { mode: 0o600 })
-      child.stdout.pipe(file)
-      const [code] = await Promise.all([
-        new Promise((done) => child.on('close', done)),
-        new Promise((done, fail) => file.on('finish', done).on('error', fail)),
-      ])
-      // A copy that nobody can read is worse than none, so its list of contents is read back.
-      if (code || !statSync(name + '.new').size) {
-        rmSync(name + '.new', { force: true })
-        throw Error('The database could not be copied.')
+      const config = registry && mkdtempSync(join(tmpdir(), 'campus-registry-'))
+      if (registry) {
+        const auth = Buffer.from(`${registry.user}:${registry.token}`).toString('base64')
+        save(join(config, 'config.json'), JSON.stringify({ auths: { [registry.host]: { auth } } }))
       }
-      renameSync(name + '.new', name)
-      for (const old of copies().slice(0, -keep)) rmSync(at('backups', old))
+      const env = { ...process.env, ...(config ? { DOCKER_CONFIG: config } : {}) }
+      await run('docker', ['pull', '--quiet', release.image], { timeout: 1500000, env })
+        .catch((err) => {
+          console.error(err.stderr || err.message)
+          throw Error('The release could not be fetched from the registry.')
+        })
+        .finally(() => config && rmSync(config, { recursive: true, force: true }))
+    },
+    // The databases only. Uploaded files are in `home`, and never change once they are there. See docs/fleet.md.
+    async backup() {
+      const name = at('backups', new Date().toISOString().replace(/[:.]/g, '-'))
+      if (identity()) await dump('identity', name + signInCopy)
+      await dump('postgres', name + '.dump')
+      for (const old of copies().slice(0, -keep))
+        for (const file of [old, old.replace(/\.dump$/, signInCopy)])
+          rmSync(at('backups', file), { force: true })
     },
     async migrate(release) {
       useImage('TOOLS', release)
-      await compose(
-        ['run', '--rm', '-T', 'tools', 'node', 'tools/database.mjs', 'migrate'],
-        1500,
-      ).catch(() => {
+      await tool(1500, 'tools/database.mjs', 'migrate').catch(() => {
         throw Error('The database change did not go through. Nothing was changed.')
       })
     },
-    async start(slot, release, already = false) {
-      useImage(slot.toUpperCase(), release)
+    // Brings the settings of the sign-in to what this release expects.
+    async signIn(release) {
+      useImage('TOOLS', release)
+      if (identity()) await alignRealm()
+    },
+    async start(slot, release, apps, already = false) {
+      useImage(slot.toUpperCase(), release, apps)
       await compose(['up', '-d', '--no-deps', ...(already ? [] : ['--force-recreate']), slot])
       if (already)
         await ready(() => inside(slot, release), patience, `${release.version} did not start.`)
@@ -233,12 +343,39 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
         'The site did not answer after the switch.',
       )
     },
-    async work(release) {
-      useImage('WORKER', release)
+    async work(release, apps) {
+      useImage('WORKER', release, apps)
       await compose(['up', '-d', '--no-deps', 'worker'])
       // One that cannot run stops within seconds and Docker starts it again and again.
       await wait(5000)
       if (!(await working())) throw Error('The background worker does not stay up.')
+    },
+    // Adds the school of this server and its first administrator, once. Returns how that person signs in.
+    async school({ id, name, code, admin }) {
+      if (identity())
+        await ready(
+          () =>
+            tool(
+              60,
+              '-e',
+              `fetch(process.env.KC_HOSTNAME+'/realms/totalcampus').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))`,
+            ).then(() => true),
+          240,
+          'The address does not answer over https yet. Check that it points to this server and that ports 80 and 443 are open.',
+        )
+      await tool(
+        300,
+        ...['tools/school.mjs', 'add', '--once', '--id', id, '--name', name, '--admin', admin],
+        ...['--code', code],
+      ).catch(() => {
+        throw Error('The school could not be added.')
+      })
+      const read = (file) =>
+        existsSync(at('home', file)) ? JSON.parse(readFileSync(at('home', file), 'utf8')) : {}
+      const login = 'staff-' + id
+      if (!identity()) return { login, password: read('accounts.json')[id]?.password ?? '' }
+      const username = `${login}@${id}`
+      return { login: username, password: read('keycloak-accounts.json')[username] ?? '' }
     },
     stop: (slot) => compose(['rm', '--stop', '--force', slot]),
     async health() {
@@ -248,6 +385,12 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
         // Asks for a school that does not exist, which only the database can know.
         test('Database', async () => (await look('/api/public/schools/ZZZZZZZZZZ')).status === 404),
         test('Background work', working),
+        ...(identity()
+          ? [
+              test('Sign-in', async () =>
+                (await look('/identity/realms/totalcampus')).status === 200),
+            ]
+          : []),
       ])
       const disk = statfsSync(folder)
       const [last] = existsSync(at('backups')) ? copies().slice(-1) : []
@@ -260,6 +403,20 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
     },
   }
 
+  // The sign-in keeps its accounts in a database of its own, which its user alone may open.
+  async function identityDatabase() {
+    const password = /^KC_DB_PASSWORD=(\w+)$/m.exec(readFileSync(at('identity.env'), 'utf8'))[1]
+    const psql = [...base, ...files, 'exec', '-T', 'database', 'psql', '-U', 'tc_owner']
+    await feed(
+      'docker',
+      [...psql, '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q'],
+      `SELECT 'CREATE ROLE identity LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='identity')\\gexec
+       ALTER ROLE identity PASSWORD '${password}';
+       SELECT 'CREATE DATABASE identity OWNER identity' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname='identity')\\gexec
+       REVOKE ALL ON DATABASE identity FROM PUBLIC;`,
+      60,
+    )
+  }
   // Every web app and the API answer, and they are the build that was asked for.
   async function inside(slot, release) {
     await compose(['exec', '-T', slot, 'node', 'infra/fleet/image/check.mjs', release.version], 60)

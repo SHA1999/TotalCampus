@@ -43,7 +43,7 @@ export function portal(identity) {
     return post(identity.api + path, body, { 'x-campus-agent': signed(identity, path, body) })
   }
   return {
-    ask: async (report) => (await send('/fleet/poll', { report })).job,
+    ask: (report) => send('/fleet/poll', { report }),
     tell: (job, progress) => send('/fleet/jobs/' + job, progress),
   }
 }

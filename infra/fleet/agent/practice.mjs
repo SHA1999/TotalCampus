@@ -17,7 +17,12 @@ export function practice({ pace = 0, log = [] } = {}) {
       backupAt = new Date().toISOString()
     },
     migrate: (r) => act('migrate', r.migration),
-    start: (slot, r) => act('start', slot, r.version),
+    signIn: () => act('signIn'),
+    start: (slot, r, apps) => act('start', slot, r.version, apps ?? null),
+    async school({ id }) {
+      await act('school', id)
+      return { login: 'staff-' + id, password: 'made-up-for-practice' }
+    },
     async check(slot, r) {
       await act('check', slot, r.version)
       if (/fails its checks/.test(r.notes))

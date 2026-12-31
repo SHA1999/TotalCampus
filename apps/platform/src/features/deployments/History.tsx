@@ -3,11 +3,11 @@ import { time, when } from '@campus/workspace/lib/format'
 import { plural } from '../shared/Shared'
 import { jobLabel, titleOf } from './text'
 
-export function Steps({ job: j }: { job: FleetJob }) {
-  if (!j.steps.length) return <p className="fleet-note">Nothing has happened here yet.</p>
+export function StepList({ steps }: { steps: FleetJob['steps'] }) {
+  if (!steps.length) return <p className="fleet-note">Nothing has happened here yet.</p>
   return (
     <ol className="fleet-steps">
-      {j.steps.map((s) => (
+      {steps.map((s) => (
         <li key={s.at + s.text}>
           <time dateTime={s.at}>{time(s.at)}</time>
           {s.text}
@@ -44,7 +44,7 @@ export function History({ rollouts }: { rollouts: FleetRollout[] }) {
                     {j.serverName}: {jobLabel[j.status].toLowerCase()}
                   </h3>
                   {j.error && <p className="fleet-error">{j.error}</p>}
-                  {j.steps.length > 0 && <Steps job={j} />}
+                  {j.steps.length > 0 && <StepList steps={j.steps} />}
                 </div>
               ))}
             </details>

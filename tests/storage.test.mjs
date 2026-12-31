@@ -44,7 +44,7 @@ test('Settings are checked before anything starts', () => {
         STORAGE_DIRECTORY: temp,
         TC_ENV: 'production',
       }),
-    /offline demos/,
+    /STORAGE_SINGLE_SERVER=1/,
   )
   const oci = {
     STORAGE_PROVIDER: 'oci',

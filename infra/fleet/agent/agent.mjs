@@ -14,7 +14,7 @@ import { join, portal } from './portal.mjs'
 import { readRelease } from './release.mjs'
 import { empty, install, tidy } from './update.mjs'
 
-export const agentVersion = '1'
+export const agentVersion = '2'
 const day = 86400000
 
 export const fileStore = (file) => ({
@@ -29,7 +29,7 @@ export const memoryStore = (state = empty) => ({
 // `outcome` keeps the end of a job that the portal has not heard yet, so it is never done twice.
 export function createAgent({ driver, store, outcome, owner, releaseKey, linger }) {
   const report = async () => {
-    const { current, previous, slot, schema } = store.read()
+    const { current, previous, slot, schema, apps } = store.read()
     const { checks, ...numbers } = await driver.health()
     return {
       agent: agentVersion,
@@ -38,6 +38,7 @@ export function createAgent({ driver, store, outcome, owner, releaseKey, linger 
       slot,
       migration: schema?.migration ?? null,
       oldest: schema?.oldest ?? null,
+      apps: current ? (apps ?? null) : null,
       // A server that has no release yet is fine as it is.
       healthy: !current || checks.every((c) => c.ok),
       checks: current ? checks : [],
@@ -48,8 +49,9 @@ export function createAgent({ driver, store, outcome, owner, releaseKey, linger 
     await owner.tell(end.job, { ...end.progress, report: await report() })
     outcome.write(null)
   }
-  async function work(job) {
+  async function work(job, apps) {
     const steps = []
+    let account = null
     const step = async (text) => {
       steps.push({ at: new Date().toISOString(), text })
       const progress = { status: 'Running', steps, error: '', report: await report() }
@@ -60,22 +62,44 @@ export function createAgent({ driver, store, outcome, owner, releaseKey, linger 
     try {
       const release = readRelease(job, releaseKey)
       if (release.version !== job.release) throw Error('The portal sent another release.')
-      await install({ driver, store, release, kind: job.kind, step, linger })
+      const { kind, registry } = job
+      await install({ driver, store, release, kind, step, linger, apps, registry })
+      if (job.school) {
+        await step(`Adding ${job.school.name} and its first administrator`)
+        account = await driver.school(job.school)
+      }
     } catch (err) {
       error = String(err.message).split('\n')[0].slice(0, 200)
       steps.push({ at: new Date().toISOString(), text: 'Stopped' })
     }
-    const progress = { status: error ? 'Failed' : 'Done', steps, error }
+    const progress = { status: error ? 'Failed' : 'Done', steps, error, account }
     outcome.write({ job: job.id, progress })
     await tell(outcome.read())
+  }
+  // The owner chose other apps for the school. The same release starts with them beside the open one. If that
+  // fails, the school keeps what it has, the portal goes on showing the difference, and it is tried again.
+  let waitUntil = 0
+  async function change(apps) {
+    const state = store.read()
+    const list = (x) => [...(x ?? [])].sort().join()
+    if (!state.current || !apps || list(apps) === list(state.apps) || Date.now() < waitUntil) return
+    const step = async (text) => console.log(text)
+    try {
+      await install({ driver, store, release: state.current, kind: 'Update', step, linger, apps })
+    } catch (err) {
+      waitUntil = Date.now() + 900000
+      throw err
+    }
+    return true
   }
   return {
     report,
     async turn() {
       if (outcome.read()) return tell(outcome.read())
       const now = await report()
-      const job = await owner.ask(now)
-      if (job) return work(job)
+      const { job, apps } = await owner.ask(now)
+      if (job) return work(job, apps)
+      if (await change(apps)) return owner.ask(await report())
       await tidy({ driver, store })
       const copied = now.backupAt ? Date.parse(now.backupAt) : 0
       if (now.release && Date.now() - copied > day) await driver.backup()
@@ -96,6 +120,10 @@ async function main() {
       project: text,
       http: text,
       https: text,
+      // The demo sign-in, for trying things out.
+      practice: { type: 'boolean' },
+      // For a school whose server cannot be reached from the internet. Its devices must trust `home/ca.pem`.
+      'private-certificate': { type: 'boolean' },
     },
   })
   const folder = v.folder ?? '/opt/campusweave'
@@ -107,19 +135,25 @@ async function main() {
   }
   switch (positionals[0]) {
     case 'setup':
-      if (!v.site)
+      if (!URL.canParse(v.site))
         stop('--site: give the address of the school, such as https://school.example.com')
-      await driver.setup({ site: v.site, http: v.http, https: v.https })
-      return console.log(
-        `Ready. Check ${at('app.env')} and put release.pub in ${folder}. Then join.`,
-      )
+      if (!v.practice && !v.site.startsWith('https://'))
+        stop('--site: a real school needs an address that starts with https://.')
+      await driver.setup({
+        site: v.site,
+        http: v.http,
+        https: v.https,
+        practice: v.practice,
+        privateCertificate: v['private-certificate'],
+      })
+      return console.log(`Ready. Put release.pub in ${folder}, then join.`)
     case 'join': {
       if (!existsSync(at('release.pub')))
         stop(`Put the public release key in ${at('release.pub')} first.`)
       const url = new URL(v.portal ?? stop('--portal: give the address of the owner portal.'))
       if (url.protocol !== 'https:' && url.hostname !== '127.0.0.1')
         stop('The portal must use https.')
-      const code = (v.code ?? '').replace(/[\s-]/g, '').toUpperCase()
+      const code = (v.code ?? process.env.CAMPUS_CODE ?? '').replace(/[\s-]/g, '').toUpperCase()
       const identity = await join(url.origin + '/api', code)
       save(at('identity.json'), JSON.stringify(identity))
       return console.log(`This server is now ${identity.name}. Start the agent with: run`)

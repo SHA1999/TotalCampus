@@ -4,7 +4,7 @@ After=docker.service network-online.target
 Requires=docker.service
 
 [Service]
-ExecStart=/usr/bin/node /opt/campusweave-agent/agent/agent.mjs run --folder /opt/campusweave
+ExecStart=/opt/campusweave-agent/node /opt/campusweave-agent/agent/agent.mjs run --folder /opt/campusweave
 Restart=always
 RestartSec=10
 # An update that has begun may finish first.

@@ -234,6 +234,7 @@ export async function fleetTests({ t, call, a, url, temp, db, scoped, sql }) {
       'fetch',
       'backup',
       'migrate',
+      'signIn',
       'start',
       'check',
       'route',
@@ -391,5 +392,138 @@ export async function fleetTests({ t, call, a, url, temp, db, scoped, sql }) {
     await assert.rejects(three.turn(), /not known/)
     await ok(call(`platform/fleet/servers/${three.id}/remove`, owner, {}))
     assert.ok(!(await see()).servers.some((s) => s.id === three.id))
+  })
+
+  await t.test('A new school gets its own server from one form', async () => {
+    const id = randomUUID()
+    const form = {
+      id,
+      name: 'Lakeview machine',
+      environment: 'Live',
+      address: 'https://lakeview.example.com',
+      school: 'lakeview',
+      admin: 'Asha Nair',
+      apps: ['ERP', 'Portal'],
+      release: '1.1.0',
+      privateCertificate: false,
+      connection: null,
+    }
+    const setUp = (token, more = {}) =>
+      call('platform/fleet/setups', token, { ...form, ...more, id: more.id ?? id })
+    await fails(403, setUp(manager))
+    await fails(403, setUp(a))
+    await fails(400, setUp(owner, { apps: ['CRM'] }), /needs the ERP/)
+    await fails(400, setUp(owner, { address: 'https://lakeview.example.com/x;reboot' }), /address/)
+    await fails(400, setUp(owner, { school: 'maple' }), /already on Maple machine/)
+    await fails(400, setUp(owner, { release: '1.3.0' }), /withdrawn/)
+    const { command } = await ok(setUp(owner))
+    assert.match(
+      command,
+      /install\.sh \| sudo sh -s -- --site https:\/\/lakeview\.example\.com --code /,
+    )
+    await fails(409, setUp(owner))
+    const mine = async () =>
+      (await ok(call('platform/fleet', owner))).servers.find((s) => s.id === id)
+    assert.deepEqual([(await mine()).setup.status, (await mine()).apps], ['Manual', form.apps])
+
+    // The script brings everything along but no code and no secret key.
+    const script = await fetch(url + '/fleet/install.sh').then((r) => r.text())
+    assert.match(script, /agent\/agent\.mjs/)
+    assert.match(script, /stack\/compose\.yml/)
+    assert.ok(!/@(PORTAL|SITE|CODE|FLAGS|FILES)@/.test(script))
+    assert.ok(!script.includes(command.split('--code ')[1]) && !script.includes('PRIVATE KEY'))
+
+    // A new command makes the one before it worthless.
+    await fails(403, call('platform/fleet/setups/' + id, manager, { connection: null }))
+    const next = await ok(call('platform/fleet/setups/' + id, owner, { connection: null }))
+    const codeIn = (text) => text.split('--code ')[1].trim()
+    await assert.rejects(join(url, codeIn(command)))
+    const identity = await join(url, codeIn(next.command))
+    const driver = practice()
+    const agent = createAgent({
+      driver,
+      store: memoryStore(),
+      outcome: memoryStore(null),
+      owner: portal(identity),
+      releaseKey: open,
+    })
+    await agent.turn()
+    const now = await mine()
+    assert.deepEqual([now.release, now.running, now.setup.account], ['1.1.0', form.apps, true])
+    assert.deepEqual(
+      driver.log.filter(([name]) => ['start', 'school'].includes(name)),
+      [
+        ['start', 'blue', '1.1.0', form.apps],
+        ['school', 'lakeview'],
+      ],
+    )
+    // Only an owner sees the password, and it is nowhere else.
+    const account = { login: 'staff-lakeview', password: 'made-up-for-practice' }
+    await fails(403, call(`platform/fleet/setups/${id}/account`, manager, {}))
+    assert.ok(!JSON.stringify(await see()).includes(account.password))
+    await assert.rejects(
+      asTeam('staff-platform', sql`SELECT account FROM campus.fleet_setups`),
+      (err) => err.cause?.code === '42501',
+    )
+    assert.deepEqual(await ok(call(`platform/fleet/setups/${id}/account`, owner, {})), account)
+    // The code of the school now leads the phone app to the new server.
+    const school = await ok(call('platform/schools/lakeview', viewer))
+    assert.equal(school.server.name, 'Lakeview machine')
+    assert.ok(school.account.codes.length)
+    const found = await ok(call('public/schools/' + school.account.codes[0]))
+    assert.equal(found.server, 'https://lakeview.example.com')
+
+    // The school wants HR later. The same release starts again with it.
+    await ok(
+      call('platform/fleet/servers', owner, {
+        ...server(now.name, 'Live', { address: now.address, schools: ['lakeview'] }),
+        id,
+        version: now.version,
+        apps: ['ERP', 'HRMS', 'Portal'],
+      }),
+    )
+    await agent.turn()
+    assert.deepEqual([...(await mine()).running].sort(), ['ERP', 'HRMS', 'Portal'])
+    assert.equal(driver.log.filter(([name]) => name === 'school').length, 1)
+  })
+
+  await t.test('The portal never connects to itself, and says why a setup stopped', async () => {
+    const id = randomUUID()
+    await ok(
+      call('platform/fleet/setups', owner, {
+        id,
+        name: 'Wrong machine',
+        environment: 'Test',
+        address: 'https://wrong.example.com',
+        school: null,
+        admin: '',
+        apps: ['ERP'],
+        release: '1.1.0',
+        privateCertificate: false,
+        connection: {
+          host: '127.0.0.1',
+          port: 22,
+          user: 'root',
+          password: 'not-kept-anywhere',
+          privateKey: '',
+          passphrase: '',
+        },
+      }),
+    )
+    let setup
+    for (let i = 0; i < 50 && setup?.status !== 'Failed'; i++) {
+      await new Promise((done) => setTimeout(done, 100))
+      setup = (await see()).servers.find((s) => s.id === id).setup
+    }
+    assert.match(setup.error, /belongs to the portal itself/)
+    const kept = await asTeam(
+      'staff-platform',
+      sql`SELECT to_jsonb(steps)::text||error AS all
+      FROM campus.fleet_setups WHERE server_id=${id}`,
+    )
+    assert.ok(!kept.rows[0].all.includes('not-kept-anywhere'))
+    // Removing a server that never ran takes its waiting first release along.
+    await ok(call(`platform/fleet/servers/${id}/remove`, owner, {}))
+    assert.equal((await rollout(setup.rollout)).status, 'Cancelled')
   })
 }

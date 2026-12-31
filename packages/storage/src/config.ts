@@ -112,7 +112,10 @@ export function storageConfig(env: Record<string, string | undefined>): StorageC
     const directory = need('STORAGE_DIRECTORY')
     if (directory && !isAbsolute(directory))
       problems.push('STORAGE_DIRECTORY must be an absolute path')
-    if (production) problems.push('the filesystem provider is for offline demos and tests only')
+    // Fine when the whole app runs on one machine, which the setting confirms. A second machine would not
+    // see these files. They are only as safe as the copies of that machine, see docs/fleet.md.
+    if (production && env.STORAGE_SINGLE_SERVER !== '1')
+      problems.push('the filesystem provider needs STORAGE_SINGLE_SERVER=1 in production')
     return finish({ provider, directory })
   }
   if (provider) problems.push('STORAGE_PROVIDER must be minio, oci or filesystem')

@@ -3,7 +3,7 @@
 x-app: &app
   init: true
   restart: unless-stopped
-  env_file: [app.env]
+  env_file: [server.env, app.env]
   volumes: ['./home:/home/campus']
   networks: [campus]
   cap_drop: [ALL]
@@ -46,25 +46,73 @@ services:
       # For the agent only.
       - '127.0.0.1:${STATUS_PORT:-8091}:8091'
     volumes:
+      # The agent writes route.caddy and options.caddy here.
       - ./edge:/etc/caddy:ro
       - certificates:/data
-    networks: [campus]
+    networks:
+      campus:
+        # The app and the sign-in reach each other under the public address without leaving this machine, so
+        # it makes no difference how the provider routes a server's own address.
+        aliases: ['${SITE_HOST}']
     logging: *logging
+  # Sign-in. Only the pages of the school's realm are public, see Caddyfile. Its own database is in `database`.
+  identity:
+    image: ${IDENTITY_IMAGE:-quay.io/keycloak/keycloak:26.8.3}@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
+    command: [start]
+    restart: unless-stopped
+    profiles: [identity]
+    env_file: [identity.env]
+    environment:
+      KC_DB: postgres
+      KC_HOSTNAME: ${IDENTITY_URL:-}
+      KC_HEALTH_ENABLED: 'true'
+      KC_HTTP_ENABLED: 'true'
+      KC_HTTP_RELATIVE_PATH: /identity
+      KC_PROXY_HEADERS: xforwarded
+      JAVA_OPTS_KC_HEAP: -Xms128m -Xmx640m
+    volumes:
+      - ./themes:/opt/keycloak/themes:ro
+      # Holds the certificate of a school without a public address, and is empty otherwise.
+      - ./trust:/opt/keycloak/conf/truststores:ro
+    networks: [campus]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    logging: *logging
+    healthcheck:
+      # The image has no curl. Bash asks the management port, which answers 503 until Keycloak is ready.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /identity/health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          head -n 1 <&3 | grep -q ' 200 '
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+  # TC_APPS are the apps that this school uses. Each slot keeps its own list, so a change goes the same way
+  # as an update: beside the one that is open.
   blue:
     <<: *app
     image: ${BLUE_IMAGE:-none}
+    environment: { TC_APPS: '${BLUE_APPS:-}' }
   green:
     <<: *app
     image: ${GREEN_IMAGE:-none}
+    environment: { TC_APPS: '${GREEN_APPS:-}' }
   worker:
     <<: *app
     image: ${WORKER_IMAGE:-none}
     command: ['node', 'apps/worker/dist/index.js']
+    environment: { TC_APPS: '${WORKER_APPS:-}' }
   # Database changes and commands such as `pnpm school add`.
   tools:
     <<: *app
     image: ${TOOLS_IMAGE:-none}
     restart: 'no'
+    # The tools also look after the sign-in, so only they know its administrator.
+    env_file: [server.env, app.env, identity.env]
+    environment: { KC_HOSTNAME: '${IDENTITY_URL:-}' }
     profiles: [tools]
 networks:
   campus: {}

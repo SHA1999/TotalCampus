@@ -128,7 +128,8 @@ test('Default dev starts shell, every product, API and worker', () => {
 test('Every server checks the sign-in before it serves a page', () => {
   for (const app of ['web', ...Object.keys(zones)]) {
     const source = readFileSync('apps/' + app + '/src/proxy.ts', 'utf8')
-    assert.match(source, /guard as proxy/, app)
+    // The shell also turns away from apps that the school did not take, and then does the same.
+    assert.match(source, app === 'web' ? /guardShell as proxy/ : /guard as proxy/, app)
     // Only the API, static files and the three kinds of public page are left out.
     const matcher = /matcher: \[?['"]([^'"]+)['"]/.exec(source)?.[1]
     const covered = new RegExp('^' + matcher.replaceAll('\\\\', '\\') + '$')

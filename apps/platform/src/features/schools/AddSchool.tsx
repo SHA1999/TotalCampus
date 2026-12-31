@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Check, Copy } from 'lucide-react'
 import type { PlatformPlan, PlatformSettings, SchoolAdded } from '@campus/contracts'
-import { Button, Dialog, Select } from '@campus/ui'
+import { Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { useQuery } from '@campus/workspace/lib/useQuery'
+import { Handover } from '../shared/Handover'
 
 const idOf = (name: string) =>
   name
@@ -26,7 +26,7 @@ export function AddSchool({
   done: () => void
   show: (school: string) => void
 }) {
-  const { token } = useWorkspace()
+  const { token, sso } = useWorkspace()
   const plans = useQuery<PlatformPlan[]>('platform/plans').data
   const settings = useQuery<PlatformSettings>('platform/settings').data
   const [name, setName] = useState('')
@@ -36,12 +36,19 @@ export function AddSchool({
   if (added)
     return (
       <Handover
-        added={added}
+        title={added.name + ' is ready'}
+        address={window.location.origin}
+        login={sso ? `${added.login}@${added.school}` : added.login}
+        password={added.password}
+        action="Open the school’s account"
         close={() => {
           close()
           show(added.school)
         }}
-      />
+      >
+        <strong>The password is not shown again.</strong>
+        {sso && ' They choose their own password when they first sign in.'}
+      </Handover>
     )
   const shownId = id ?? idOf(name)
   return (
@@ -154,42 +161,5 @@ export function AddSchool({
         />
       </label>
     </ActionDialog>
-  )
-}
-
-// The only time the password can be seen, so closing this is a choice and not a slip.
-function Handover({ added, close }: { added: SchoolAdded & { name: string }; close: () => void }) {
-  const { sso } = useWorkspace()
-  const [copied, setCopied] = useState(false)
-  const username = sso ? `${added.login}@${added.school}` : added.login
-  const text = `${added.name}\nAddress: ${window.location.origin}\nUsername: ${username}\nPassword: ${added.password}`
-  return (
-    <Dialog title={added.name + ' is ready'} close={close}>
-      <div className="owner-handover">
-        <p>
-          Give these details to the first administrator in person or by phone.{' '}
-          <strong>The password is not shown again.</strong>
-          {sso && ' They choose their own password when they first sign in.'}
-        </p>
-        <dl>
-          <dt>Username</dt>
-          <dd>{username}</dd>
-          <dt>Password</dt>
-          <dd>
-            <code>{added.password}</code>
-          </dd>
-        </dl>
-      </div>
-      <footer>
-        <Button
-          variant="secondary"
-          onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
-        >
-          {copied ? <Check size={15} /> : <Copy size={15} />}
-          {copied ? 'Copied' : 'Copy details'}
-        </Button>
-        <Button onClick={close}>Open the school’s account</Button>
-      </footer>
-    </Dialog>
   )
 }

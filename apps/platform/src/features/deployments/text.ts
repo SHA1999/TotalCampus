@@ -1,4 +1,4 @@
-import type { FleetRollout, JobStatus } from '@campus/contracts'
+import type { FleetRollout, JobStatus, ServerApp } from '@campus/contracts'
 
 export const clock = (hour: number) => `${hour % 12 || 12} ${hour % 24 < 12 ? 'AM' : 'PM'}`
 export const hours = ({ from, hours }: { from: number; hours: number }) =>
@@ -24,3 +24,14 @@ export const groups = (r: FleetRollout) =>
     wave,
     jobs: r.jobs.filter((j) => j.wave === wave),
   }))
+// The names are those of the tabs that the school sees.
+export const appText: Record<ServerApp, { name: string; about: string }> = {
+  ERP: { name: 'Operations (ERP)', about: 'Students, classes, fees and accounts. Always there.' },
+  CRM: { name: 'CRM', about: 'Enquiries, follow-ups and campaigns' },
+  HRMS: { name: 'HR', about: 'Staff attendance, leave and payroll' },
+  LMS: { name: 'LMS', about: 'Lessons, quizzes and training' },
+  Portal: { name: 'Family portal', about: 'Parents and students, also on the phone' },
+  Platform: { name: 'Owner portal', about: 'Only on your own server' },
+}
+export const appNames = (apps: ServerApp[]) =>
+  apps.map((app) => appText[app].name.replace(' (ERP)', '')).join(', ')

@@ -103,10 +103,10 @@ jobs:
           name: keycloak-screens
           path: .local/keycloak-screens
           include-hidden-files: true
-  # Installs the real app on a server in Docker, updates it while it is in use and rolls it back.
+  # Sets up a school on an empty machine over SSH, and updates a server while it is in use and rolls it back.
   fleet:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -114,8 +114,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      # A new server asks for 15 GB of free disk, and the runner's own tools take most of it.
+      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+      - run: docker build -q -f infra/fleet/image/Dockerfile -t campusweave:test . && docker builder prune -af > /dev/null
       # As on a real server, where the agent hands its folder to the user inside the image.
-      - run: sudo "$(which node)" --test tests/fleet/server.e2e.mjs
+      - run: sudo TC_FLEET_IMAGE=campusweave:test "$(which node)" --test --test-concurrency=1 tests/fleet/*.e2e.mjs
   # Builds the Android test app and uses it on an emulator.
   android:
     runs-on: ubuntu-latest

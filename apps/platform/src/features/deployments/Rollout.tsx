@@ -7,7 +7,7 @@ import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { useWork } from '@campus/workspace/lib/useWork'
 import { when } from '@campus/workspace/lib/format'
 import { plural } from '../shared/Shared'
-import { Steps } from './History'
+import { StepList } from './History'
 import { groups, hours, jobLabel, jobTone, titleOf } from './text'
 
 const said: Record<RolloutAction, string> = {
@@ -123,7 +123,7 @@ export function Rollout({
                       )}
                       {j.error && <small className="fleet-error">{j.error}</small>}
                     </summary>
-                    <Steps job={j} />
+                    <StepList steps={j.steps} />
                   </details>
                 </li>
               ))}

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { roles } from '../packages/contracts/dist/index.js'
+import { appsOf, roles } from '../packages/contracts/dist/index.js'
+import { openZones, zones } from '../packages/workspace/zones.mjs'
 import { permissions } from '../packages/domain/dist/permissions.js'
 
 test('Each membership profile opens only its assigned apps', () => {
@@ -50,4 +51,22 @@ test('Each membership profile opens only its assigned apps', () => {
   const teacher = permissions(['Course Creator', 'Employee', 'Education User'])
   assert.deepEqual(teacher.apps, ['ERP', 'LMS', 'HRMS'])
   assert.ok(teacher.lessons && !teacher.grade && !teacher.fees && !teacher.crmRead)
+})
+
+test('A school that runs only the ERP still admits students and sends messages', () => {
+  const alone = permissions(['Admin'], appsOf('ERP'))
+  assert.deepEqual(alone.apps, ['ERP'])
+  assert.deepEqual(
+    [alone.crmWrite, alone.fees, alone.teach, alone.hrManage],
+    [true, true, false, false],
+  )
+  assert.deepEqual(permissions(['HR Manager', 'Course Creator'], appsOf('ERP')).apps, [])
+  assert.deepEqual(permissions(['Parent'], appsOf('ERP,Portal')).apps, ['Portal'])
+  assert.deepEqual(appsOf('LMS,ERP'), ['ERP', 'LMS'])
+  assert.deepEqual(appsOf(''), appsOf(undefined))
+  assert.throws(() => appsOf('CRM'), /must hold ERP/)
+  assert.throws(() => appsOf('ERP,Shop'), /must hold ERP/)
+  assert.deepEqual(openZones('ERP'), ['crm', 'erp', 'portal'])
+  assert.deepEqual(openZones('ERP,LMS'), ['crm', 'erp', 'lms', 'portal'])
+  assert.deepEqual(openZones(''), Object.keys(zones))
 })

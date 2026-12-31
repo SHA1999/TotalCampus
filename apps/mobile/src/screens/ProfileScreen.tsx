@@ -12,7 +12,8 @@ import { Sheet } from './Sheet'
 import { Card, Icon, Initial, List, Pill, Row, Screen } from './ui'
 
 export function ProfileScreen() {
-  const { person, child, parent, family, unread, messages, school, go, choose } = usePhone()
+  const { person, child, parent, learning, family, unread, messages, school, go, choose } =
+    usePhone()
   const { account, signOut } = useWorkspace()
   const several = useSchools().list.length > 1
   const [details, setDetails] = useState(false)
@@ -57,7 +58,7 @@ export function ProfileScreen() {
               open={() => go('messages')}
             />
           )}
-          {parent && (
+          {parent && learning && (
             <Row
               start={<Icon name="lessons" />}
               title="Lessons"
@@ -80,8 +81,12 @@ export function ProfileScreen() {
           <Row
             start={<Icon name="timetable" />}
             title="Open the full website"
-            sub={parent ? 'Everything in the family portal' : 'Courses and class discussions'}
-            open={() => website(parent ? '/portal' : '/lms')}
+            sub={
+              parent || !learning
+                ? 'Everything in the family portal'
+                : 'Courses and class discussions'
+            }
+            open={() => website(parent || !learning ? '/portal' : '/lms')}
           />
         </List>
       </Card>

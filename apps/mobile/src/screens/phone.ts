@@ -11,6 +11,8 @@ export type Phone = {
   // Loads the student's record again after a change.
   refresh: () => Promise<void>
   parent: boolean
+  // Whether this school has lessons and homework online. Some schools use only the ERP.
+  learning: boolean
   // Whether Home shows all children of this parent together.
   all: boolean
   today: string

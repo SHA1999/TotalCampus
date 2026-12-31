@@ -1,5 +1,5 @@
 // Run inside a slot before anyone is sent to it: is this the right build, and does every part answer?
-import { webPort, zones } from '../../../packages/workspace/zones.mjs'
+import { openZones, webPort, zones } from '../../../packages/workspace/zones.mjs'
 
 const expected = process.argv[2]
 const fail = (message) => {
@@ -20,5 +20,5 @@ await Promise.all([
   look(webPort + '/api/public/schools/ZZZZZZZZZZ', 404),
   look(webPort + '/m', 200),
   look(webPort + '/signed-out', 200),
-  ...Object.values(zones).map(({ port }) => look(port + '/signed-out', 200)),
+  ...openZones().map((app) => look(zones[app].port + '/signed-out', 200)),
 ])

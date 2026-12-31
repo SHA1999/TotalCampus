@@ -54,7 +54,11 @@ export const monthlyPrice = (
 ) => Math.round(((plan.base + plan.perStudent * students) * (100 - discount)) / 100)
 
 async function schoolAccounts(tx: Tx, school: string | null = null): Promise<SchoolAccount[]> {
-  const { rows } = await tx.execute(sql`SELECT u.*,a.status,a.reason,a.discount,a.trial_ends::text,
+  const { rows } = await tx.execute(sql`SELECT u.*,
+      -- A school on its own server keeps its code, which the directory then sends there.
+      CASE WHEN u.codes='{}' THEN coalesce((SELECT ARRAY[f.code] FROM campus.fleet_setups f
+        JOIN campus.fleet_servers s ON s.id=f.server_id AND NOT s.retired
+        WHERE f.school_id=u.school LIMIT 1),'{}') ELSE u.codes END AS codes,a.status,a.reason,a.discount,a.trial_ends::text,
       a.manager,t.name AS manager_name,a.contact,a.phone,a.email,a.city,a.note,a.joined,a.version,
       p.id AS plan_id,p.name AS plan_name,p.base,p.per_student,p.student_limit
     FROM campus.platform_usage(${school}::text) u
@@ -104,7 +108,7 @@ async function schoolAccounts(tx: Tx, school: string | null = null): Promise<Sch
     seen: iso(r.seen),
   }))
 }
-async function schoolAccount(tx: Tx, input: unknown) {
+export async function schoolAccount(tx: Tx, input: unknown) {
   const id = schoolId.safeParse(input)
   const [found] = id.success ? await schoolAccounts(tx, id.data) : []
   if (!found) throw none()

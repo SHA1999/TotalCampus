@@ -26,6 +26,7 @@ const openRoutes = [
   /^POST \/auth\/app\/token$/,
   // A server joins the owner portal with a one-time code. After that it signs its requests.
   /^POST \/fleet\/join$/,
+  /^GET \/fleet\/install.sh$/,
 ]
 export function routes() {
   const found = []

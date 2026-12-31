@@ -6,29 +6,28 @@ import { request } from '@campus/api-client'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 
-// The only time the code can be seen.
-export function CodeDialog({
+// The only time the code in the command can be seen.
+export function CommandDialog({
   name,
-  code,
+  command,
   close,
 }: {
   name: string
-  code: string
+  command: string
   close: () => void
 }) {
   const [copied, setCopied] = useState(false)
-  const command = `node agent/agent.mjs join --portal ${window.location.origin} --code ${code}`
   return (
-    <Dialog title={`Join ${name}`} close={close} size="wide">
+    <Dialog title={`Install ${name}`} close={close} size="wide">
       <div className="owner-handover">
         <p>
-          Run this on the server after its setup. The code works once, for an hour.{' '}
-          <strong>It is not shown again.</strong>
+          Run this on the server. It installs everything that is missing and works once, for an
+          hour. <strong>It is not shown again.</strong>
         </p>
         <pre className="fleet-command">
           <code>{command}</code>
         </pre>
-        <p>The server appears as online here half a minute after its agent starts.</p>
+        <p>The server appears here by itself when it is ready to work.</p>
       </div>
       <footer>
         <Button
@@ -43,19 +42,35 @@ export function CodeDialog({
     </Dialog>
   )
 }
-export function NewCode({ server: s, close }: { server: FleetServer; close: () => void }) {
+export function NewCode({
+  server: s,
+  close,
+  made: tell,
+}: {
+  server: FleetServer
+  close: () => void
+  made: () => void
+}) {
   const { token } = useWorkspace()
   const [made, setMade] = useState<Made>()
-  if (made) return <CodeDialog name={s.name} code={made.code} close={close} />
+  if (made)
+    return (
+      <CommandDialog
+        name={s.name}
+        command={`curl -fsSL ${window.location.origin}/api/fleet/install.sh | sudo sh -s -- --site ${s.address || 'https://school.example.com'} --code ${made.code}`}
+        close={close}
+      />
+    )
   return (
     <ActionDialog
       title={`New code for ${s.name}?`}
       action="Make a new code"
       destructive
       close={close}
-      submit={async () =>
+      submit={async () => {
         setMade(await request<Made>(`platform/fleet/servers/${s.id}/code`, token, {}))
-      }
+        tell()
+      }}
     >
       <p className="full finance-copy">
         For a server that was rebuilt, or whose key may be in the wrong hands. The agent that is

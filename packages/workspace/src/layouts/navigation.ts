@@ -148,9 +148,34 @@ export const sections: Record<App, Page[]> = {
   Platform: ['Schools', 'Plans', 'Invoices', 'Deployments', 'Team', 'Activity', 'Portal settings'],
 }
 
+// What a school needs from the CRM pages even when it has no CRM: admitting students, answering families
+// and connecting SMS, email and WhatsApp. They then belong to the ERP.
+const officePages = [
+  'Admissions',
+  'Applications',
+  'Support',
+  'CRM settings',
+] as const satisfies Page[]
+const withoutCRM = (p: Permissions) => !p.installed.includes('CRM')
+export const sectionsOf = (app: App, p: Permissions): Page[] =>
+  app === 'ERP' && withoutCRM(p) ? [...sections.ERP, ...officePages] : sections[app]
+// The app whose sidebar and tab a page shows. The server that builds the page stays the same.
+export const shownApp = (app: App | undefined, p: Permissions) =>
+  app === 'CRM' && withoutCRM(p) ? 'ERP' : app
+export const pageLabel = (page: Page, p: Permissions) =>
+  page === 'CRM settings' && withoutCRM(p) ? 'Messages and connections' : page
+export const groupsOf = (p: Permissions) =>
+  withoutCRM(p)
+    ? [
+        ...erpGroups,
+        ...navGroups.slice(4),
+        { label: 'Office', pages: ['Admissions', 'Support', 'CRM settings'] as const },
+      ]
+    : navGroups
+
 // The sidebar's headed groups, in order. A heading shows only when the
 // signed-in person may open at least one page under it.
-export const navGroups: { label?: string; pages: readonly Page[] }[] = [
+const navGroups: { label?: string; pages: readonly Page[] }[] = [
   // Online applications are a tab of Admissions, so they have no entry of their own.
   { label: 'Pipeline', pages: ['Leads', 'Follow-ups', 'Admissions'] },
   { label: 'CRM', pages: crmPages },
@@ -173,6 +198,9 @@ export function owner(page: Page): App | undefined {
   )
 }
 export function allowed(page: Page, p: Permissions) {
+  const app = owner(page)
+  if (app && !isSetting(page) && !p.installed.includes(app) && !sectionsOf('ERP', p).includes(page))
+    return false
   switch (page) {
     case 'Apps':
       return true

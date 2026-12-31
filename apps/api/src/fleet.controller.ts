@@ -1,22 +1,43 @@
-import { Body, Controller, Get, Headers, Param, Post, Req } from '@nestjs/common'
+import { Body, Controller, Get, Header, Headers, Param, Post, Req } from '@nestjs/common'
 import {
   addRelease,
   agentAsks,
   agentTells,
   asAgent,
   changeRollout,
+  continueSetup,
+  firstAccountOf,
   fleet,
+  identityMode,
+  installer,
   joinFleet,
   newServerCode,
   retireServer,
   rollBack,
   saveServer,
+  setUpServer,
+  type SetupWork,
   startRollout,
   withdrawRelease,
 } from '@campus/domain'
 import type { Tx } from '@campus/database'
+import { provider } from './gate'
 import { spend, type Visitor } from './limits'
 import { db, failure, run } from './session'
+
+// The address that a server calls. With Keycloak it is the configured one, whatever the request says.
+type Asked = Visitor & { headers: Record<string, string | string[] | undefined> }
+const portalOf = (req: Asked) =>
+  identityMode() === 'keycloak'
+    ? provider().settings.apps.web!.origin
+    : 'http://' +
+      String(req.headers['x-forwarded-host'] ?? req.headers.host).replace(/[^\w.:-]/g, '')
+// The answer goes out first. The page then follows the steps.
+const begin = async (work: Promise<SetupWork>, portal: string) => {
+  const { started, install } = await work
+  if (install) void install(db, portal)
+  return started
+}
 
 // Which release each server runs and how the next one gets there. For the company's own team.
 @Controller('platform/fleet')
@@ -26,6 +47,33 @@ export class DeploymentsController {
   }
   @Post('servers') server(@Headers('authorization') auth: string, @Body() body: unknown) {
     return run(auth, (tx) => saveServer(tx, body))
+  }
+  @Post('setups') setup(
+    @Headers('authorization') auth: string,
+    @Req() req: Asked,
+    @Body() body: unknown,
+  ) {
+    return begin(
+      run(auth, (tx) => setUpServer(tx, body, portalOf(req))),
+      portalOf(req),
+    )
+  }
+  @Post('setups/:id') again(
+    @Headers('authorization') auth: string,
+    @Req() req: Asked,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return begin(
+      run(auth, (tx) => continueSetup(tx, id, body, portalOf(req))),
+      portalOf(req),
+    )
+  }
+  @Post('setups/:id/account') account(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+  ) {
+    return run(auth, (tx) => firstAccountOf(tx, id))
   }
   @Post('servers/:id/code') code(@Headers('authorization') auth: string, @Param('id') id: string) {
     return run(auth, (tx) => newServerCode(tx, id))
@@ -68,6 +116,17 @@ const agent = <T>(path: string, signature: string, req: Signed, work: (tx: Tx) =
   asAgent(db, { path, header: signature, body: req.rawBody }, work).catch(failure)
 @Controller('fleet')
 export class AgentsController {
+  // The same for everyone, and nothing in it is secret. The code that lets a server join is not in it.
+  @Get('install.sh') @Header('Content-Type', 'text/x-shellscript; charset=utf-8') script(
+    @Req() req: Asked,
+  ) {
+    spend(req, 'fleet-install', 60)
+    try {
+      return installer(portalOf(req))
+    } catch (err) {
+      return failure(err)
+    }
+  }
   @Post('join') join(@Req() req: Visitor, @Body() body: unknown) {
     spend(req, 'fleet-join', 10)
     return joinFleet(db, body).catch(failure)

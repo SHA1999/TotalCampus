@@ -1308,11 +1308,17 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 **Example:** Neha adds Arun Das as a Viewer. Arun sees every school and changes nothing.
 **Checks:** the last owner cannot step down.
 
-### OWN-05 Update a school’s server and go back
+### OWN-05 Set up a school’s own server
+
+**Who:** Owner. **Where:** Owner portal → **Deployments** → **Set up a server**.
+**Example:** Cedar Heights School rents a server and wants the ERP and the family portal only. Neha enters the school, its web address, the two apps and the server’s details. The portal cannot reach the server and says why, so she runs one command on it instead. The server joins, installs the release and adds the school. Neha reads the first administrator’s password from the page and passes it on.
+**Checks:** the password can be seen for ten minutes only. The school’s code leads the phone app to the new server. The agent, its key and its signed requests are real and only the installing is pretended. `pnpm test:fleet` installs on an empty Ubuntu machine over SSH.
+
+### OWN-06 Update a school’s server and go back
 
 **Who:** Owner. **Where:** Owner portal → **Deployments**.
-**Example:** Neha adds the signed files of two releases, then a server for Cedar Heights School. The page shows a command once, and the server joins with it. Neha asks for an update, approves it as the only owner and sees the server move to the new release. Reports print twice, so Neha rolls the server back.
-**Checks:** the agent, its key and its signed requests are real; only the installing is pretended. `pnpm test:fleet` installs real releases on a server in Docker.
+**Example:** The server of Cedar Heights School was rebuilt, so Neha makes a new code and it joins again. She asks for an update, approves it as the only owner and sees the server move to the new release. Reports print twice, so Neha rolls the server back.
+**Checks:** `pnpm test:fleet` updates and rolls back real releases in Docker.
 
 ## Not covered by browser tests yet
 

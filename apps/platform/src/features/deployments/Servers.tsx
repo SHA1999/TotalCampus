@@ -1,10 +1,16 @@
 import { useState } from 'react'
-import { newerThan, type Fleet, type FleetServer, type PlatformRole } from '@campus/contracts'
+import {
+  newerThan,
+  schoolApps,
+  type Fleet,
+  type FleetServer,
+  type PlatformRole,
+} from '@campus/contracts'
 import { pretty, when } from '@campus/workspace/lib/format'
 import { RollBack } from './RollBack'
 import { ServerDialog } from './ServerDialog'
 import { NewCode, RemoveServer } from './ServerCode'
-import { hours } from './text'
+import { appNames, hours } from './text'
 
 const tone = { Waiting: 's2', Online: 's4', Unwell: 's5', Silent: 's5' } as const
 const label = {
@@ -22,7 +28,7 @@ export function Servers({
 }: {
   fleet: Fleet
   role: PlatformRole | null
-  changed: (message: string) => void
+  changed: (message?: string) => void
 }) {
   const [action, setAction] = useState<Action>()
   const { servers } = fleet
@@ -34,9 +40,7 @@ export function Servers({
   }
   if (!servers.length)
     return (
-      <p className="finance-empty">
-        No servers yet. A server can hold one large school or several small ones.
-      </p>
+      <p className="finance-empty">No servers yet. Each school gets its own, at any provider.</p>
     )
   return (
     <>
@@ -66,7 +70,15 @@ export function Servers({
                     </small>
                   </td>
                   <td data-label="Schools" className="wrap">
-                    <div>{s.schools.map((x) => x.name).join(', ') || 'None'}</div>
+                    <div>
+                      {s.schools.map((x) => x.name).join(', ') || 'None'}
+                      <small>
+                        {s.apps.length < schoolApps.length ? appNames(s.apps) : 'All apps'}
+                        {s.running && [...s.running].sort().join() !== [...s.apps].sort().join()
+                          ? ', changing now'
+                          : ''}
+                      </small>
+                    </div>
                   </td>
                   <td data-label="State">
                     <div>
@@ -148,7 +160,9 @@ export function Servers({
         />
       )}
       {action?.kind === 'back' && <RollBack server={action.server} close={close} done={done} />}
-      {action?.kind === 'code' && <NewCode server={action.server} close={close} />}
+      {action?.kind === 'code' && (
+        <NewCode server={action.server} close={close} made={() => changed()} />
+      )}
       {action?.kind === 'remove' && (
         <RemoveServer server={action.server} close={close} done={done} />
       )}

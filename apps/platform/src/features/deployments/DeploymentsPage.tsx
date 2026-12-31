@@ -11,8 +11,9 @@ import { Loading, plural } from '../shared/Shared'
 import { History } from './History'
 import { Releases } from './Releases'
 import { Rollout } from './Rollout'
-import { ServerDialog } from './ServerDialog'
 import { Servers } from './Servers'
+import { Setup } from './Setup'
+import { SetUpServer } from './SetUpServer'
 import { StartUpdate } from './StartUpdate'
 import '../shared/owner.css'
 import './deployments.css'
@@ -34,12 +35,16 @@ export function DeploymentsPage() {
   useFollow(moving, reload, 30000)
   if (!data) return <Loading {...{ error, reload }} label="Deployments" />
   const role = workspace.permissions.platform
-  const current = data.rollouts.filter((r) => open(r.status))
+  const settingUp = data.servers.filter((s) => s.setup)
+  const first = new Set(settingUp.map((s) => s.setup!.rollout))
+  const current = data.rollouts.filter((r) => open(r.status) && !first.has(r.id))
   const ended = data.rollouts.filter((r) => !open(r.status))
   const latest = data.releases.find((r) => !r.withdrawn)
-  const done = (message: string) => {
-    setDialog(undefined)
-    setNotice(message)
+  const done = (message?: string) => {
+    if (message) {
+      setDialog(undefined)
+      setNotice(message)
+    }
     void reload()
   }
   return (
@@ -53,7 +58,7 @@ export function DeploymentsPage() {
           {role === 'Owner' && (
             <Button variant="secondary" onClick={() => setDialog('server')}>
               <Plus size={16} />
-              Add server
+              Set up a server
             </Button>
           )}
           {role !== 'Viewer' && (
@@ -68,6 +73,15 @@ export function DeploymentsPage() {
         </div>
       </header>
       {error && <div role="alert">{error}</div>}
+      {settingUp.map((s) => (
+        <Setup
+          key={s.id}
+          server={s}
+          rollout={data.rollouts.find((r) => r.id === s.setup!.rollout)}
+          role={role}
+          changed={done}
+        />
+      ))}
       {current.map((r) => (
         <Rollout key={r.id} rollout={r} servers={data.servers} role={role} changed={done} />
       ))}
@@ -89,11 +103,7 @@ export function DeploymentsPage() {
         {view === 'History' && <History rollouts={ended} />}
       </section>
       {dialog === 'server' && (
-        <ServerDialog
-          servers={data.servers}
-          close={() => setDialog(undefined)}
-          done={() => void reload()}
-        />
+        <SetUpServer fleet={data} close={() => setDialog(undefined)} done={done} />
       )}
       {dialog === 'update' && (
         <StartUpdate fleet={data} close={() => setDialog(undefined)} done={done} />
@@ -106,7 +116,7 @@ export function DeploymentsPage() {
 // What someone should know first: a server in trouble, then servers that are behind.
 function finding(servers: FleetServer[], latest?: string) {
   if (!servers.length)
-    return 'Add the first server to see which release it runs and update it here.'
+    return 'Set up the first server to see which release it runs and update it here.'
   const names = (list: FleetServer[]) =>
     list.length === 1 ? list[0].name : plural(list.length, 'server')
   const silent = servers.filter((s) => s.state === 'Silent')
@@ -115,6 +125,10 @@ function finding(servers: FleetServer[], latest?: string) {
   if (silent.length)
     return `${names(silent)} ${silent.length === 1 ? 'has' : 'have'} stopped reporting.`
   if (!latest) return 'No release yet. Add one to install it on your servers.'
+  const stuck = servers.filter((s) => s.setup?.status === 'Failed' && !s.release)
+  if (stuck.length) return `${names(stuck)} could not be set up.`
+  const fresh = servers.filter((s) => s.setup && !s.release)
+  if (fresh.length) return `${names(fresh)} ${fresh.length === 1 ? 'is' : 'are'} being set up.`
   const behind = servers.filter((s) => !s.release || newerThan(latest, s.release))
   return behind.length
     ? `${behind.length} of ${plural(servers.length, 'server')} ${behind.length === 1 ? 'does' : 'do'} not run ${latest} yet.`

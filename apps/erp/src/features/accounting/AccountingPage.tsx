@@ -128,7 +128,9 @@ export function AccountingPage() {
       <section className="panel" aria-label={view}>
         <div className="toolbar no-print">
           <Tabs
-            values={views}
+            values={views.filter(
+              (v) => v !== 'Payroll' || workspace.permissions.installed.includes('HRMS'),
+            )}
             value={view}
             select={(next) => {
               setAccount(undefined)

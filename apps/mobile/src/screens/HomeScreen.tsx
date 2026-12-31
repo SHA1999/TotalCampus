@@ -73,6 +73,9 @@ export function HomeScreen() {
   const { data: found } = usePolled<FamilyBuses>(busesPath, 20, useIsFocused())
   const live = found?.buses.filter((x) => x.trip && (all || x.children.includes(child.id))) ?? []
   const children = family.children.filter((x) => x.active)
+  const shortcuts = (parent ? parentShortcuts : studentShortcuts).filter(
+    (x) => phone.learning || !['lessons', 'work'].includes(x.view),
+  )
   return (
     <Screen
       home
@@ -111,7 +114,7 @@ export function HomeScreen() {
       {all && <Children buses={live} />}
       <Card title="My school">
         <Box style={styles.grid}>
-          {(parent ? parentShortcuts : studentShortcuts).map((x) => {
+          {shortcuts.map((x) => {
             const unread = x.view === 'messages' ? phone.messages : 0
             return (
               <Press
@@ -149,8 +152,9 @@ export function HomeScreen() {
 }
 
 function OneChild() {
-  const { child, parent } = usePhone()
+  const { child, parent, learning } = usePhone()
   const { data, error, reload } = useData<Learning>('learning/students/' + child.id)
+  if (!parent && !learning) return null
   if (!data) return <Pending error={error} reload={reload} />
   return parent ? <ChildToday learning={data} /> : <DueSoon learning={data} />
 }

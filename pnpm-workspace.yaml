@@ -13,3 +13,6 @@ allowBuilds:
   unrs-resolver: false
   esbuild: false
   "@scarf/scarf": false
+  # Only faster ways to do what Node already does.
+  ssh2: false
+  cpu-features: false

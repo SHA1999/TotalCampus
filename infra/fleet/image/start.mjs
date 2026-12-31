@@ -1,6 +1,6 @@
-// Runs one slot: the API and every web app. If one of them stops, all stop, and Docker starts the slot again.
+// Runs one slot: the API and the web apps that TC_APPS names. If one of them stops, all stop, and Docker starts the slot again.
 import { spawn } from 'node:child_process'
-import { webPort, zones } from '../../../packages/workspace/zones.mjs'
+import { openZones, webPort, zones } from '../../../packages/workspace/zones.mjs'
 
 const next = (app, port, host = '127.0.0.1') => [
   'apps/' + app,
@@ -10,7 +10,7 @@ const parts = [
   ['.', ['apps/api/dist/index.js']],
   // Only the shell is reached from outside this container.
   next('web', webPort, '0.0.0.0'),
-  ...Object.entries(zones).map(([app, { port }]) => next(app, port)),
+  ...openZones().map((app) => next(app, zones[app].port)),
 ]
 const children = parts.map(([cwd, args]) =>
   spawn(process.execPath, args, { cwd, stdio: 'inherit' }),

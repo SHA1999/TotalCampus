@@ -9,6 +9,7 @@ import {
   newerThan,
   releaseCommand,
   releaseManifest,
+  registryFile,
   releaseVersion,
   rollbackCommand,
   rolloutActionCommand,
@@ -17,6 +18,7 @@ import {
   wavesOf,
   withdrawCommand,
   type AgentJob,
+  type AgentWork,
   type Fleet,
   type FleetJob,
   type FleetRelease,
@@ -28,34 +30,44 @@ import {
 import { home, scoped, sql, type DB, type Tx } from '@campus/database'
 import { log as serverLog } from '@campus/monitoring'
 import { invalid, Problem } from './base'
+import { seal } from './cipher'
 import { conflict } from './conflict'
 import { logTeam, team } from './platform'
 
 // Deployments in the owner portal: the servers, the signed releases and how a release reaches one group of
 // servers after another. Migration 110 repeats the checks on roles, approval and what an agent may do.
 const iso = (value: unknown) => (value ? new Date(String(value)).toISOString() : null)
-const none = () => new Problem(404, 'That record no longer exists.')
-const lock = (tx: Tx) => tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('campus.fleet'))`)
+export const noServer = () => new Problem(404, 'That record no longer exists.')
+export const lockFleet = (tx: Tx) =>
+  tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('campus.fleet'))`)
 const settle = (tx: Tx) => tx.execute(sql`SELECT campus.fleet_settle()`)
 
 // The public half of the key that signs releases. The private half never comes near this server.
-function releaseKey() {
+export function releaseKey() {
   const path = join(home, 'release.pub')
   return existsSync(path) ? createPublicKey(readFileSync(path, 'utf8')) : undefined
 }
 
-async function servers(tx: Tx): Promise<FleetServer[]> {
+export async function servers(tx: Tx): Promise<FleetServer[]> {
   const { rows } =
     await tx.execute(sql`SELECT s.id,s.name,s.environment,s.address,s.window_from,s.window_hours,
       s.hold_until::text,s.hold_reason,s.version,s.seen,s.release,s.previous,s.slot,s.migration,s.oldest,
-      s.checks,s.disk_free,s.memory_free,s.backup_at,
+      s.checks,s.disk_free,s.memory_free,s.backup_at,s.apps,s.running,
+      CASE WHEN u.server_id IS NOT NULL AND (s.release IS NULL OR u.server_id IN (SELECT campus.fleet_accounts()))
+        THEN jsonb_build_object('host',u.host,'steps',u.steps,'rollout',u.rollout_id,'school',u.school_id,
+          'account',u.server_id IN (SELECT campus.fleet_accounts()),
+          -- The portal says something every half minute while it is connected.
+          'status',CASE WHEN u.status='Connecting' AND u.touched < now()-interval '2 minutes' THEN 'Failed' ELSE u.status END,
+          'error',CASE WHEN u.status='Connecting' AND u.touched < now()-interval '2 minutes'
+            THEN 'The portal was interrupted. Try again.' ELSE u.error END) END AS setup,
       CASE WHEN s.public_key IS NULL OR s.seen IS NULL THEN 'Waiting'
         WHEN s.seen < now()-interval '5 minutes' THEN 'Silent'
         WHEN s.healthy THEN 'Online' ELSE 'Unwell' END AS state,
       coalesce((SELECT jsonb_agg(jsonb_build_object('school',u.school,'name',u.name) ORDER BY u.name)
         FROM campus.fleet_schools f JOIN campus.platform_names() u ON u.school=f.school_id
         WHERE f.server_id=s.id),'[]') AS schools
-    FROM campus.fleet_servers s WHERE NOT s.retired ORDER BY s.environment,s.name`)
+    FROM campus.fleet_servers s LEFT JOIN campus.fleet_setups u ON u.server_id=s.id
+    WHERE NOT s.retired ORDER BY s.environment,s.name`)
   return rows.map((r) => ({
     id: String(r.id),
     name: String(r.name),
@@ -69,6 +81,9 @@ async function servers(tx: Tx): Promise<FleetServer[]> {
     holdUntil: r.hold_until as string | null,
     holdReason: String(r.hold_reason),
     version: Number(r.version),
+    apps: r.apps as FleetServer['apps'],
+    running: r.running as FleetServer['running'],
+    setup: r.setup as FleetServer['setup'],
     state: r.state as FleetServer['state'],
     seen: iso(r.seen),
     release: r.release as string | null,
@@ -82,7 +97,7 @@ async function servers(tx: Tx): Promise<FleetServer[]> {
     backupAt: iso(r.backup_at),
   }))
 }
-async function releases(tx: Tx) {
+export async function releases(tx: Tx) {
   const { rows } = await tx.execute(sql`SELECT version,commit,migration,oldest,built,notes,withdrawn
     FROM campus.fleet_releases`)
   return rows
@@ -151,22 +166,22 @@ export async function fleet(tx: Tx): Promise<Fleet> {
 const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const newCode = () => Array.from({ length: 20 }, () => letters[randomInt(letters.length)]).join('')
 const hash = (text: string) => createHash('sha256').update(text).digest('hex')
-async function codeFor(tx: Tx, server: string): Promise<ServerCode> {
+export async function codeFor(tx: Tx, server: string): Promise<ServerCode> {
   const code = newCode()
   await tx.execute(sql`UPDATE campus.fleet_servers SET code_hash=${hash(code)},public_key=NULL,
     code_until=now()+interval '1 hour' WHERE id=${server}`)
   return { id: server, code }
 }
-async function serverOf(tx: Tx, input: unknown) {
+export async function serverOf(tx: Tx, input: unknown) {
   const id = validId.safeParse(input)
   const found = id.success && (await servers(tx)).find((s) => s.id === id.data)
-  if (!found) throw none()
+  if (!found) throw noServer()
   return found
 }
 export async function saveServer(tx: Tx, input: unknown): Promise<ServerCode | { id: string }> {
   await team(tx, 'Owner')
   const c = serverCommand.parse(input)
-  await lock(tx)
+  await lockFleet(tx)
   const all = await servers(tx)
   const old = all.find((s) => s.id === c.id)
   if (all.some((s) => s.id !== c.id && s.name.toLowerCase() === c.name.toLowerCase()))
@@ -178,16 +193,16 @@ export async function saveServer(tx: Tx, input: unknown): Promise<ServerCode | {
     const saved = await tx.execute(sql`UPDATE campus.fleet_servers SET name=${c.name},
         environment=${c.environment},address=${c.address},window_from=${c.window?.from ?? null},
         window_hours=${c.window?.hours ?? null},hold_until=${c.holdUntil}::date,
-        hold_reason=${c.holdUntil ? c.holdReason : ''},version=version+1
+        hold_reason=${c.holdUntil ? c.holdReason : ''},apps=${sql.param(c.apps)}::text[],version=version+1
       WHERE id=${c.id} AND version=${c.version} AND NOT retired`)
     if (!saved.rowCount) throw conflict()
   } else if (!old)
     await tx.execute(sql`INSERT INTO campus.fleet_servers(id,name,environment,address,window_from,window_hours,
-        hold_until,hold_reason)
+        hold_until,hold_reason,apps)
       VALUES(${c.id},${c.name},${c.environment},${c.address},${c.window?.from ?? null},${c.window?.hours ?? null},
-        ${c.holdUntil}::date,${c.holdUntil ? c.holdReason : ''})`)
+        ${c.holdUntil}::date,${c.holdUntil ? c.holdReason : ''},${sql.param(c.apps)}::text[])`)
   const known = (await tx.execute(sql`SELECT school FROM campus.platform_names()`)).rows
-  if (c.schools.some((s) => !known.some((k) => k.school === s))) throw none()
+  if (c.schools.some((s) => !known.some((k) => k.school === s))) throw noServer()
   // A school is on one server, so choosing it here takes it from where it was.
   await tx.execute(sql`DELETE FROM campus.fleet_schools WHERE server_id=${c.id}`)
   for (const school of new Set(c.schools)) {
@@ -197,12 +212,14 @@ export async function saveServer(tx: Tx, input: unknown): Promise<ServerCode | {
     )
   }
   await logTeam(tx, `${old ? 'Changed' : 'Added'} the server ${c.name}`)
+  if (old && [...old.apps].sort().join() !== [...c.apps].sort().join())
+    await logTeam(tx, `Chose the apps of ${c.name}: ${c.apps.join(', ')}`)
   return old ? { id: c.id } : codeFor(tx, c.id)
 }
 // A new code also shuts out the agent that is there now, for a server that was rebuilt or lost.
 export async function newServerCode(tx: Tx, id: unknown) {
   await team(tx, 'Owner')
-  await lock(tx)
+  await lockFleet(tx)
   const server = await serverOf(tx, id)
   await busy(tx, server)
   await logTeam(tx, `Made a new code for the server ${server.name}`)
@@ -210,17 +227,31 @@ export async function newServerCode(tx: Tx, id: unknown) {
 }
 export async function retireServer(tx: Tx, id: unknown) {
   await team(tx, 'Owner')
-  await lock(tx)
+  await lockFleet(tx)
   const server = await serverOf(tx, id)
   await busy(tx, server)
-  if (server.schools.length) throw invalid('Move its schools to another server first.')
+  if (server.release && server.schools.length)
+    throw invalid('Move its schools to another server first.')
+  // One that never ran anything takes its first release and its school with it.
+  if (!server.release) {
+    await tx.execute(sql`UPDATE campus.fleet_jobs j SET status='Skipped' FROM campus.fleet_rollouts r
+      WHERE r.id=j.rollout_id AND j.server_id=${server.id} AND j.status IN ('Queued','Failed')
+        AND r.status IN ('Waiting','Running','Paused')`)
+    await tx.execute(sql`UPDATE campus.fleet_rollouts SET status='Cancelled',version=version+1,
+        reason='The server was removed.'
+      WHERE status IN ('Waiting','Running','Paused')
+        AND id IN (SELECT rollout_id FROM campus.fleet_setups WHERE server_id=${server.id})`)
+    await tx.execute(sql`DELETE FROM campus.fleet_schools WHERE server_id=${server.id}`)
+  }
   await tx.execute(sql`UPDATE campus.fleet_servers SET retired=true,public_key=NULL,code_hash=NULL,
     version=version+1 WHERE id=${server.id}`)
   await logTeam(tx, `Removed the server ${server.name}`)
   return { id: server.id }
 }
 // Refuses while an update on this server is under way or still to come.
-async function busy(tx: Tx, server: { id: string; name: string }) {
+async function busy(tx: Tx, server: FleetServer) {
+  // Its first release waits for it to join, which is no reason to keep a new server from anything.
+  if (server.state === 'Waiting' && !server.release) return
   const [row] = (
     await tx.execute(sql`SELECT r.release FROM campus.fleet_jobs j JOIN campus.fleet_rollouts r ON r.id=j.rollout_id
       WHERE j.server_id=${server.id} AND r.status IN ('Waiting','Running','Paused')
@@ -263,11 +294,11 @@ export async function withdrawRelease(tx: Tx, input: unknown, body: unknown) {
   await team(tx, 'Owner')
   const { reason } = withdrawCommand.parse(body)
   const version = releaseVersion.safeParse(input)
-  if (!version.success) throw none()
-  await lock(tx)
+  if (!version.success) throw noServer()
+  await lockFleet(tx)
   const done = await tx.execute(sql`UPDATE campus.fleet_releases SET withdrawn=${reason}
     WHERE version=${version.data} AND withdrawn IS NULL`)
-  if (!done.rowCount) throw none()
+  if (!done.rowCount) throw noServer()
   await tx.execute(sql`UPDATE campus.fleet_rollouts SET status='Paused',version=version+1,
     reason=${`Release ${version.data} was withdrawn.`} WHERE release=${version.data} AND kind='Update' AND status='Running'`)
   await logTeam(tx, `Withdrew release ${version.data}: ${reason}`)
@@ -277,17 +308,17 @@ export async function withdrawRelease(tx: Tx, input: unknown, body: unknown) {
 export async function startRollout(tx: Tx, input: unknown): Promise<FleetRollout> {
   const { login } = await team(tx, 'Owner', 'Manager')
   const c = rolloutCommand.parse(input)
-  await lock(tx)
+  await lockFleet(tx)
   // A retry of a lost answer finds the update already there.
   const [again] = await rollouts(tx, c.id)
   if (again) return again
   const release = (await releases(tx)).find((r) => r.version === c.release)
-  if (!release) throw none()
+  if (!release) throw noServer()
   if (release.withdrawn) throw invalid(`Release ${release.version} was withdrawn.`)
   const all = await servers(tx)
   const chosen = [...new Set(c.servers)].map((id) => {
     const server = all.find((s) => s.id === id)
-    if (!server) throw none()
+    if (!server) throw noServer()
     return server
   })
   const today = String(
@@ -319,7 +350,7 @@ export async function startRollout(tx: Tx, input: unknown): Promise<FleetRollout
 }
 const names = (list: { name: string }[]) =>
   list.length <= 3 ? list.map((s) => s.name).join(', ') : `${list.length} servers`
-const addJob = (tx: Tx, rollout: string, server: FleetServer, wave: number) =>
+export const addJob = (tx: Tx, rollout: string, server: FleetServer, wave: number) =>
   tx.execute(sql`INSERT INTO campus.fleet_jobs(id,rollout_id,server_id,wave,from_release)
     VALUES(${randomUUID()},${rollout},${server.id},${wave},${server.release})`)
 
@@ -327,7 +358,7 @@ const addJob = (tx: Tx, rollout: string, server: FleetServer, wave: number) =>
 export async function rollBack(tx: Tx, input: unknown): Promise<FleetRollout> {
   const { login } = await team(tx, 'Owner', 'Manager')
   const c = rollbackCommand.parse(input)
-  await lock(tx)
+  await lockFleet(tx)
   const [again] = await rollouts(tx, c.id)
   if (again) return again
   const server = await serverOf(tx, c.server)
@@ -362,12 +393,12 @@ export async function changeRollout(tx: Tx, id: unknown, input: unknown): Promis
   const { login } = await team(tx, 'Owner', 'Manager')
   const c = rolloutActionCommand.parse(input)
   const parsed = validId.safeParse(id)
-  await lock(tx)
+  await lockFleet(tx)
   const [row] = parsed.success
     ? (await tx.execute(sql`SELECT asked_by FROM campus.fleet_rollouts WHERE id=${parsed.data}`))
         .rows
     : []
-  if (!row) throw none()
+  if (!row) throw noServer()
   const [old] = await rollouts(tx, parsed.data)
   if (old.version !== c.version || !from[c.action].includes(old.status)) throw conflict()
   const failed = old.jobs.filter((j) => j.status === 'Failed')
@@ -471,22 +502,44 @@ export async function asAgent<T>(db: DB, request: SignedRequest, work: (tx: Tx) 
     return work(tx)
   })
 }
-export async function agentAsks(tx: Tx, input: unknown): Promise<{ job: AgentJob | null }> {
+// Where the images are and a token that may only read them, if the registry is private: registry.json in
+// TC_HOME with host, user and token. It goes to a server with its work, so no server has to keep it.
+function registry() {
+  const path = join(home, 'registry.json')
+  return existsSync(path) ? registryFile.parse(JSON.parse(readFileSync(path, 'utf8'))) : null
+}
+export async function agentAsks(tx: Tx, input: unknown): Promise<AgentWork> {
   const { report } = agentPoll.parse(input)
   const [row] = (
     await tx.execute(sql`SELECT * FROM campus.fleet_poll(${JSON.stringify(report)}::jsonb)`)
   ).rows
-  return { job: (row as unknown as AgentJob) ?? null }
+  const [duty] = (
+    await tx.execute(sql`SELECT * FROM campus.fleet_duty(${row ? String(row.id) : null}::uuid)`)
+  ).rows
+  const { apps, school, name, code, admin } = duty as Record<string, never>
+  return {
+    apps,
+    job: row
+      ? {
+          ...(row as unknown as AgentJob),
+          registry: registry(),
+          school: school ? { id: school, name, code, admin } : null,
+        }
+      : null,
+  }
 }
 export async function agentTells(tx: Tx, id: unknown, input: unknown) {
   const c = agentProgress.parse(input)
   const parsed = validId.safeParse(id)
-  if (!parsed.success) throw none()
+  if (!parsed.success) throw noServer()
   const [row] = (
     await tx.execute(sql`SELECT campus.fleet_progress(${parsed.data},${c.status},${JSON.stringify(c.steps)}::jsonb,
       ${c.error},${JSON.stringify(c.report)}::jsonb) AS status`)
   ).rows
-  if (!row.status) throw none()
+  if (!row.status) throw noServer()
   if (row.status === 'Failed') serverLog.error('An update failed on a server')
+  if (row.status === 'Done')
+    await tx.execute(sql`SELECT campus.fleet_opened(${parsed.data},
+      ${c.account && seal('fleet:first-account', Buffer.from(JSON.stringify(c.account))).toString('base64')})`)
   return { status: String(row.status) }
 }

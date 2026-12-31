@@ -20,6 +20,7 @@ import {
   paths,
   allowed,
   owner,
+  shownApp,
   settingsPages,
   isSetting,
   tabName,
@@ -342,7 +343,9 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   const settings = isSetting(pending && pending !== 'Apps' ? pending : section)
   const bare = home || settings
   // Settings pages belong to no app, so no tab is marked there.
-  const tab = settings ? undefined : ((pending ? owner(pending) : app) ?? 'Apps')
+  const tab = settings
+    ? undefined
+    : (shownApp(pending ? owner(pending) : app, data.permissions) ?? 'Apps')
   const settingLinks = settingsPages.filter((page) => allowed(page, data.permissions))
   const session = {
     data,
@@ -524,7 +527,18 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
         />
       )}
       {!bare && app && (
-        <Sidebar {...{ app, data, token, section, pending, open, setDrawer, compact }} />
+        <Sidebar
+          {...{
+            app: shownApp(app, data.permissions)!,
+            data,
+            token,
+            section,
+            pending,
+            open,
+            setDrawer,
+            compact,
+          }}
+        />
       )}
       <main>
         {pending && (

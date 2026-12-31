@@ -45,7 +45,7 @@ import {
 import { type App, type Workspace } from '@campus/contracts'
 import { Tooltip } from '@campus/ui'
 import { OwnAvatar } from '../features/photos/Photos'
-import { navGroups, sections, settingsPages, allowed, Page } from './navigation'
+import { groupsOf, pageLabel, sectionsOf, settingsPages, allowed, Page } from './navigation'
 import { Logo } from './Logo'
 
 const icons: Record<Exclude<Page, 'Apps' | App | (typeof settingsPages)[number]>, LucideIcon> = {
@@ -209,15 +209,15 @@ export function Sidebar({
         {/* The family portal has an Overview of its own inside the page. */}
         {allowed(app, pms) && item(app, LayoutDashboard, app === 'Portal' ? app : 'Overview')}
         {section !== 'Apps' &&
-          navGroups.map(({ label, pages }) => {
+          groupsOf(pms).map(({ label, pages }) => {
             const shown = pages.filter(
-              (p) => sections[app].includes(p) && allowed(p, pms),
+              (p) => sectionsOf(app, pms).includes(p) && allowed(p, pms),
             ) as (keyof typeof icons)[]
             if (!shown.length) return null
             return (
               <div key={label ?? pages[0]}>
                 {label && <small className="group">{label}</small>}
-                {shown.map((p) => item(p, icons[p]))}
+                {shown.map((p) => item(p, icons[p], pageLabel(p, pms)))}
               </div>
             )
           })}

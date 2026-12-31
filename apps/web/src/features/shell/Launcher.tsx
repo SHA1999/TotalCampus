@@ -11,7 +11,7 @@ import {
   UserCog,
 } from 'lucide-react'
 
-import { allowed, sections } from '@campus/workspace/layouts/navigation'
+import { allowed, sectionsOf } from '@campus/workspace/layouts/navigation'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 
 import campus from '@campus/workspace/layouts/campus.svg'
@@ -48,7 +48,9 @@ export function Launcher() {
         {apps.map((app) => {
           const item = catalog[app]
           const { icon: Icon, name, tone, description } = item
-          const count = sections[app].filter((page) => allowed(page, data.permissions)).length
+          const count = sectionsOf(app, data.permissions).filter((page) =>
+            allowed(page, data.permissions),
+          ).length
           return (
             <button
               key={app}

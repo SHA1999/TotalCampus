@@ -38,7 +38,7 @@
     "test:load": "node tests/load/run.mjs",
     "test:storage": "node --test tests/storage/*.e2e.mjs",
     "test:keycloak": "node --test tests/keycloak/keycloak.e2e.mjs",
-    "test:fleet": "node --test tests/fleet/server.e2e.mjs",
+    "test:fleet": "node --test --test-concurrency=1 tests/fleet/*.e2e.mjs",
     "reference": "turbo run build --filter=@campus/contracts && node tools/reference.mjs",
     "analyze": "python3 tools/analyze.py",
     "format": "prettier --write \"apps/mobile/*.{ts,js}\" \"apps/web/phone.mjs\" \"apps/**/src/**/*.{ts,tsx,css}\" \"packages/**/src/**/*.{ts,tsx,css}\" \"packages/ui/styles.css\" \"tools/*.mjs\" \"tests/*.mjs\" \"tests/e2e/*.mjs\" \"tests/android/*.mjs\" \"tests/keycloak/*.mjs\" \"tests/storage/*.mjs\" \"tests/fleet/*.mjs\" \"tests/load/*.{ts,mjs}\" \"infra/**/*.mjs\"",

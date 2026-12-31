@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { schoolApps, serverApps, type ServerApp } from './products'
 import { schoolId } from './schools'
 
 // The servers that run CampusWeave, the releases they can run, and how a release reaches them.
@@ -44,6 +45,10 @@ export const withdrawCommand = z.strictObject({ reason })
 
 export const environments = ['Test', 'Live'] as const
 export type Environment = (typeof environments)[number]
+const appList = z
+  .array(z.enum(serverApps))
+  .max(serverApps.length)
+  .refine((list) => list.includes('ERP'), 'Every school needs the ERP. The other apps build on it.')
 export const serverCommand = z
   .strictObject({
     id: z.uuid(),
@@ -58,6 +63,8 @@ export const serverCommand = z
         .max(200),
     ]),
     schools: z.array(schoolId).max(200),
+    // What the server runs. A change starts the same release again with the new list.
+    apps: appList.default([...schoolApps]),
     // The hours in India when an update may start. Nothing means any time.
     window: z
       .strictObject({
@@ -73,6 +80,69 @@ export const serverCommand = z
     message: 'Say why updates wait, such as board exams.',
     path: ['holdReason'],
   })
+// How the portal reaches a new server, once, to install the agent. It is used and forgotten: never stored,
+// never logged. Every later contact comes from the server.
+export const serverConnection = z
+  .strictObject({
+    host: z
+      .string()
+      .trim()
+      .max(253)
+      .regex(
+        /^[A-Za-z0-9]([A-Za-z0-9.:-]*[A-Za-z0-9])?$/,
+        'Enter the IP address or the name of the server.',
+      ),
+    port: z.number().int().min(1).max(65535),
+    user: z
+      .string()
+      .trim()
+      .regex(
+        /^[a-z_][a-z0-9_-]{0,31}$/,
+        'Enter the user name on the server, such as root or ubuntu.',
+      ),
+    // With a key, this is the password for sudo if that user needs one.
+    password: line(200),
+    privateKey: z.string().max(20000),
+    passphrase: line(200),
+  })
+  .refine((c) => c.password || c.privateKey.trim(), {
+    message: 'Enter the password or the private key.',
+    path: ['password'],
+  })
+export type ServerConnection = z.infer<typeof serverConnection>
+export const setupCommand = z
+  .strictObject({
+    id: z.uuid(),
+    name: line(60).min(2),
+    environment: z.enum(environments),
+    address: z
+      .string()
+      .max(200)
+      .regex(
+        /^https:\/\/[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/,
+        'Enter the address of the school, such as https://school.example.com.',
+      ),
+    // Added on the new server with its first administrator, unless this server is for something else.
+    school: schoolId.nullable(),
+    admin: line(120),
+    apps: appList,
+    release: releaseVersion,
+    // The server makes its own certificate, for a school whose server the internet cannot reach.
+    privateCertificate: z.boolean(),
+    // Nothing means that somebody runs the command on the server.
+    connection: serverConnection.nullable(),
+  })
+  .refine((s) => !s.school || s.admin.length >= 2, {
+    message: 'Enter the name of the first administrator.',
+    path: ['admin'],
+  })
+export type SetupCommand = z.infer<typeof setupCommand>
+export const setupAgain = z.strictObject({ connection: serverConnection.nullable() })
+export const registryFile = z.strictObject({
+  host: z.string().regex(/^[a-z0-9.-]+(:\d+)?$/),
+  user: line(100).min(1),
+  token: line(500).min(1),
+})
 export const rolloutCommand = z.strictObject({
   id: z.uuid(),
   release: releaseVersion,
@@ -110,6 +180,8 @@ export const agentReport = z.strictObject({
   diskFree: z.number().int().min(0).max(100).nullable(),
   memoryFree: z.number().int().min(0).max(10_000_000).nullable(),
   backupAt: z.iso.datetime().nullable(),
+  // The apps that run now. Nothing means all of them, or an agent from before this choice.
+  apps: z.array(z.enum(serverApps)).max(serverApps.length).nullable().default(null),
 })
 export type AgentReport = z.infer<typeof agentReport>
 export const agentEnrolment = z.strictObject({
@@ -118,10 +190,13 @@ export const agentEnrolment = z.strictObject({
   key: z.string().regex(/^[A-Za-z0-9_-]{59}$/),
 })
 export const agentPoll = z.strictObject({ report: agentReport })
+export const firstAccount = z.strictObject({ login: line(80), password: line(80) })
 export const agentProgress = z.strictObject({
   status: z.enum(['Running', 'Done', 'Failed']),
   steps: z.array(z.strictObject({ at: z.iso.datetime(), text })).max(40),
   error: text,
+  // The first administrator of a new school, said once.
+  account: firstAccount.nullable().default(null),
   report: agentReport,
 })
 export type AgentJob = {
@@ -130,11 +205,28 @@ export type AgentJob = {
   release: string
   manifest: string
   signature: string
+  // For a new server.
+  school: { id: string; name: string; code: string; admin: string } | null
+  // A name and a token that may only read the images.
+  registry: { host: string; user: string; token: string } | null
 }
+export type AgentWork = { job: AgentJob | null; apps: ServerApp[] }
 
 export type RolloutKind = 'Update' | 'Rollback'
 export type RolloutStatus = 'Waiting' | 'Running' | 'Paused' | 'Done' | 'Cancelled'
 export type JobStatus = 'Queued' | 'Running' | 'Done' | 'Failed' | 'Skipped'
+// Manual waits for somebody to run the command. Connected waits for the server to join.
+export type ServerSetup = {
+  status: 'Manual' | 'Connecting' | 'Connected' | 'Failed'
+  host: string
+  steps: { at: string; text: string }[]
+  error: string
+  // Its first release.
+  rollout: string
+  school: string | null
+  // Whether the password of the first administrator is here to be seen.
+  account: boolean
+}
 export type FleetServer = {
   id: string
   name: string
@@ -145,6 +237,11 @@ export type FleetServer = {
   holdUntil: string | null
   holdReason: string
   version: number
+  apps: ServerApp[]
+  // What it runs now, when that is known.
+  running: ServerApp[] | null
+  // Until the first release is there.
+  setup: ServerSetup | null
   // Waiting has never reported. Silent has not for five minutes.
   state: 'Waiting' | 'Online' | 'Unwell' | 'Silent'
   seen: string | null
@@ -205,6 +302,9 @@ export type Fleet = {
 }
 // The code is shown once and works for an hour.
 export type ServerCode = { id: string; code: string }
+// What to run on the server, or nothing when the portal does it.
+export type ServerSetupStarted = { id: string; command: string | null }
+export type FirstAccount = { login: string; password: string }
 
 export const newerThan = (a: string, b: string) => {
   const [x, y] = [a, b].map((v) => v.split('.').map(Number))

@@ -1,7 +1,7 @@
 // Releases and practice servers for the Deployments page of the owner portal. See docs/fleet.md.
 //   pnpm fleet keys
 //   pnpm fleet image --version 1.4.0 --push ghcr.io/you/campusweave
-//   pnpm fleet release --version 1.4.0 --image ghcr.io/you/campusweave@sha256:... --oldest 108 --notes "..."
+//   pnpm fleet release --version 1.4.0 --image ghcr.io/you/campusweave@sha256:... --commit a1b2c3d --oldest 108 --notes "..."
 //   pnpm fleet practice --servers 4
 import { execFileSync } from 'node:child_process'
 import { generateKeyPairSync, randomUUID } from 'node:crypto'
@@ -26,6 +26,7 @@ const { positionals, values: v } = parseArgs({
     push: text,
     servers: text,
     out: text,
+    commit: text,
   },
 })
 const home = resolve(process.env.TC_HOME || '.local/demo')
@@ -87,19 +88,31 @@ release.pub goes into TC_HOME of the owner portal and into the folder of each ag
   release() {
     const version = need('version', semver, 'use a version such as 1.4.0.')
     const image = need('image', /@sha256:[0-9a-f]{64}$/, 'give the image with its sha256 digest.')
+    // The code that the image was built from, which need not be what is checked out here.
+    const commit = git('rev-parse', '--verify', '--quiet', (v.commit ?? 'HEAD') + '^{commit}')
+    const built = git('ls-tree', '--name-only', commit, migrations + '/')
+      .split('\n')
+      .filter((f) => f.endsWith('.sql'))
+      .map((path) => {
+        const name = path.slice(migrations.length + 1)
+        return { path, name, n: parseInt(name, 10) }
+      })
+    const last = Math.max(...built.map((f) => f.n))
     // Without a promise there is no way back across a database change.
-    const oldest = Number(v.oldest ?? latest)
-    if (!Number.isInteger(oldest) || oldest < 1 || oldest > latest)
-      stop(`--oldest: a number up to ${latest}.`)
-    for (const file of files.filter((f) => parseInt(f, 10) > oldest))
-      if (risky.test(readFileSync(join(migrations, file), 'utf8')))
-        console.warn(`Look at ${file}: it changes or removes something an older release may use.`)
+    const oldest = Number(v.oldest ?? last)
+    if (!Number.isInteger(oldest) || oldest < 1 || oldest > last)
+      stop(`--oldest: a number up to ${last}.`)
+    for (const file of built.filter((f) => f.n > oldest))
+      if (risky.test(git('show', `${commit}:${file.path}`)))
+        console.warn(
+          `Look at ${file.name}: it changes or removes something an older release may use.`,
+        )
     const made = signRelease(
       {
         version,
-        commit: git('rev-parse', 'HEAD'),
+        commit,
         image,
-        migration: latest,
+        migration: last,
         oldest,
         built: new Date().toISOString(),
         notes: (v.notes ?? '').trim(),
@@ -175,6 +188,7 @@ release.pub goes into TC_HOME of the owner portal and into the folder of each ag
             previous: null,
             schema: { migration: first.migration, oldest: first.oldest },
             retire: null,
+            apps: ['ERP', 'CRM', 'HRMS', 'LMS', 'Portal'],
           }),
           outcome,
           owner: portal(identity),

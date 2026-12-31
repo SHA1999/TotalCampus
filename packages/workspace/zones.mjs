@@ -9,6 +9,13 @@ export const zones = {
   // The company's own portal. Schools never open it.
   platform: { port: webPort + 6, paths: ['platform'] },
 }
+// The pages of these apps answer only when the server runs them. The school settings and admissions live in
+// crm, and applying and family sign-in in portal, so those two are always there.
+const optional = { lms: 'LMS', hrms: 'HRMS', platform: 'Platform' }
+export const openZones = (apps = process.env.TC_APPS) =>
+  Object.keys(zones).filter(
+    (name) => !apps || !optional[name] || apps.split(',').includes(optional[name]),
+  )
 const apiPort = Number(process.env.TC_API_PORT || 4010)
 const api = { source: '/api/:path*', destination: 'http://127.0.0.1:' + apiPort + '/:path*' }
 const basics = [

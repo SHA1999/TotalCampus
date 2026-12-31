@@ -17,7 +17,7 @@ import { pipeline } from 'node:stream/promises'
 import type { FilesystemConfig } from './config'
 import { checkKey, KeyError, StorageError, type ObjectStorage, type UploadOptions } from './types'
 
-// Keeps objects in a folder, for the demo and tests that run without Docker. Refused in production.
+// Keeps objects in a folder: for a school with one server of its own, and for the demo and tests.
 export function filesystemStorage({ directory }: FilesystemConfig): ObjectStorage {
   const objects = join(directory, 'objects')
   const uploads = join(directory, 'uploads')

@@ -1,12 +1,28 @@
+# Written by the agent: the certificates of a school without a public address.
+import options.caddy
 # The agent writes route.caddy at every update.
 import route.caddy
 
+(identity) {
+	handle /identity/* {
+		@public path /identity/realms/totalcampus /identity/realms/totalcampus/* /identity/resources/*
+		handle @public {
+			reverse_proxy identity:8080
+		}
+		handle {
+			respond 404
+		}
+	}
+}
+
 {$SITE} {
+	import identity
 	import campus
 }
 
-# What the agent looks at. compose.yml opens it to this machine only.
+# What the agent looks at, and how the sign-in reaches the app. compose.yml opens it to this machine only.
 :8091 {
 	import release
+	import identity
 	import campus
 }

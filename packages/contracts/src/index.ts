@@ -232,6 +232,8 @@ export const apps = ['CRM', 'ERP', 'LMS', 'HRMS', 'Portal', 'Platform'] as const
 export type App = (typeof apps)[number]
 export type Permissions = {
   apps: App[]
+  // What this server runs at all, whoever is signed in.
+  installed: App[]
   profiles: import('./crm').Role[]
   schoolAdmin: boolean
   crmAdmin: boolean
@@ -285,6 +287,7 @@ export type Workspace = {
 export const id = z.uuid()
 export type Lesson = { title: string; text: string; question: string }
 export * from './notifications'
+export * from './products'
 export * from './crmToday'
 export * from './photos'
 export * from './school'

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { FleetServer, PlatformOverview, ServerCode } from '@campus/contracts'
+import type { FleetServer, PlatformOverview } from '@campus/contracts'
 import { Checkbox, DatePicker, Dialog, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
@@ -7,7 +7,7 @@ import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { useQuery } from '@campus/workspace/lib/useQuery'
 import { day } from '@campus/workspace/lib/format'
-import { CodeDialog } from './ServerCode'
+import { AppChoice } from './SetUpServer'
 import { clock } from './text'
 
 const any = 'any'
@@ -18,20 +18,19 @@ export function ServerDialog({
   done,
   other,
 }: {
-  server?: FleetServer
+  server: FleetServer
   servers: FleetServer[]
   close: () => void
   done: () => void
-  other?: (kind: 'code' | 'remove') => void
+  other: (kind: 'code' | 'remove') => void
 }) {
   const { token } = useWorkspace()
   const overview = useQuery<PlatformOverview>('platform')
-  const [schools, setSchools] = useState(s?.schools.map((x) => x.school) ?? [])
-  const [environment, setEnvironment] = useState<string>(s?.environment ?? 'Live')
-  const [start, setStart] = useState(s?.window ? String(s.window.from) : any)
-  const [made, setMade] = useState<{ name: string; code: string }>()
-  if (made) return <CodeDialog {...made} close={close} />
-  const title = s ? 'Edit ' + s.name : 'Add a server'
+  const [schools, setSchools] = useState(s.schools.map((x) => x.school))
+  const [environment, setEnvironment] = useState<string>(s.environment)
+  const [start, setStart] = useState(s.window ? String(s.window.from) : any)
+  const [apps, setApps] = useState(s.apps)
+  const title = 'Edit ' + s.name
   if (!overview.data)
     return (
       <Dialog title={title} close={close}>
@@ -43,27 +42,27 @@ export function ServerDialog({
       </Dialog>
     )
   const elsewhere = (school: string) =>
-    servers.find((x) => x.id !== s?.id && x.schools.some((y) => y.school === school))?.name
+    servers.find((x) => x.id !== s.id && x.schools.some((y) => y.school === school))?.name
   return (
     <ActionDialog
       title={title}
-      action={s ? 'Save server' : 'Add server'}
+      action="Save server"
       size="wide"
       close={close}
-      submit={async (form, requestId) => {
+      submit={async (form) => {
         const field = (key: string) => String(form.get(key) ?? '').trim()
-        const answer = await request<ServerCode | { id: string }>('platform/fleet/servers', token, {
-          id: s?.id ?? requestId,
-          version: s?.version ?? 0,
+        await request('platform/fleet/servers', token, {
+          id: s.id,
+          version: s.version,
           name: field('name'),
           environment,
           address: field('address').replace(/\/+$/, ''),
           schools,
+          apps,
           window: start === any ? null : { from: Number(start), hours: Number(field('hours')) },
           holdUntil: field('holdUntil') || null,
           holdReason: field('holdReason'),
         })
-        if ('code' in answer) setMade({ name: field('name'), code: answer.code })
         done()
       }}
     >
@@ -74,7 +73,7 @@ export function ServerDialog({
           required
           minLength={2}
           maxLength={60}
-          defaultValue={s?.name}
+          defaultValue={s.name}
           autoComplete="off"
         />
       </label>
@@ -84,7 +83,7 @@ export function ServerDialog({
           label="Used for"
           value={environment}
           onChange={setEnvironment}
-          disabled={!!s?.release}
+          disabled={!!s.release}
           options={[
             { value: 'Live', label: 'A live school' },
             { value: 'Test', label: 'Testing only' },
@@ -99,10 +98,11 @@ export function ServerDialog({
           type="url"
           maxLength={200}
           placeholder="https://school.example.com"
-          defaultValue={s?.address}
+          defaultValue={s.address}
           autoComplete="off"
         />
       </label>
+      <AppChoice apps={apps} change={setApps} />
       <fieldset className="full fleet-choice">
         <legend>Schools on this server</legend>
         {overview.data.schools.map((x) => (
@@ -146,7 +146,7 @@ export function ServerDialog({
             required
             min={1}
             max={23}
-            defaultValue={s?.window?.hours ?? 4}
+            defaultValue={s.window?.hours ?? 4}
           />
         </label>
       )}
@@ -154,7 +154,7 @@ export function ServerDialog({
         label="No updates until after"
         name="holdUntil"
         today={day()}
-        defaultValue={s?.holdUntil ?? undefined}
+        defaultValue={s.holdUntil ?? undefined}
       />
       <label>
         Why updates wait
@@ -162,24 +162,18 @@ export function ServerDialog({
           name="holdReason"
           maxLength={200}
           placeholder="Board exams"
-          defaultValue={s?.holdReason}
+          defaultValue={s.holdReason}
           autoComplete="off"
         />
       </label>
-      {s && other && (
-        <div className="full fleet-more">
-          <button type="button" className="text-action" onClick={() => other('code')}>
-            Make a new code
-          </button>
-          <button
-            type="button"
-            className="text-action owner-danger"
-            onClick={() => other('remove')}
-          >
-            Remove server
-          </button>
-        </div>
-      )}
+      <div className="full fleet-more">
+        <button type="button" className="text-action" onClick={() => other('code')}>
+          Make a new code
+        </button>
+        <button type="button" className="text-action owner-danger" onClick={() => other('remove')}>
+          Remove server
+        </button>
+      </div>
     </ActionDialog>
   )
 }

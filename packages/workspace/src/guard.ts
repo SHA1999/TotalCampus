@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import type { CurrentSession } from '@campus/contracts'
+import { appsOf, type CurrentSession, type ServerApp } from '@campus/contracts'
 import { log } from '@campus/monitoring'
 import { allowed, paths, type Page } from './layouts/navigation'
 
@@ -88,4 +88,19 @@ export async function guard(request: NextRequest) {
   const response = NextResponse.next()
   response.headers.set('Cache-Control', 'private, no-store')
   return response
+}
+
+const running = appsOf(process.env.TC_APPS)
+// The apps that a server may leave out. See openZones in packages/workspace/zones.mjs.
+const optional: Record<string, ServerApp> = { lms: 'LMS', hrms: 'HRMS', platform: 'Platform' }
+// The shell guards its own page. The product servers guard theirs, also when a request comes through the
+// shell, which only answers for an app that this server does not run.
+export async function guardShell(request: NextRequest) {
+  const { pathname } = request.nextUrl
+  if (pathname === '/') return guard(request)
+  if (running.includes(optional[pathname.split('/')[1]])) return NextResponse.next()
+  const home = request.nextUrl.clone()
+  home.pathname = '/'
+  home.search = ''
+  return NextResponse.redirect(home, 307)
 }

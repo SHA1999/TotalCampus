@@ -26,7 +26,9 @@ import {
 } from './server'
 import { SignIn } from './SignIn'
 
-const forFamily = ({ permissions: p }: Workspace) => p.family
+// A server from before this choice does not say what it runs.
+const forFamily = ({ permissions: p }: Workspace) =>
+  p.family && (p.installed ?? ['Portal']).some((app) => app === 'Portal' || app === 'LMS')
 const forWork = ({ permissions: p }: Workspace) => p.driver || p.roster || p.fees
 
 const ended = 'Your sign-in has ended. Sign in again.'
