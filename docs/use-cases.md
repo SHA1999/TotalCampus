@@ -1320,6 +1320,12 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 **Example:** The server of Cedar Heights School was rebuilt, so Neha makes a new code and it joins again. She asks for an update, approves it as the only owner and sees the server move to the new release. Reports print twice, so Neha rolls the server back.
 **Checks:** `pnpm test:fleet` updates and rolls back real releases in Docker.
 
+### OWN-07 Keep backups of a school in a chosen store
+
+**Who:** Owner. **Where:** Owner portal → **Deployments** → **Servers** → **Backups**.
+**Example:** The server of Cedar Heights School has no backups away from it. Neha chooses a provider, its bucket and the keys. The first key is wrong and the form says so. With the right one the server makes a full copy, tests it, and the list shows **Backed up**. Neha downloads the recovery file and keeps it in a password manager.
+**Checks:** the form says whether the data stays in India. `pnpm test:fleet` makes real copies in a real S3 store, goes back to a moment before a mistake and brings a lost server back on another machine.
+
 ## Not covered by browser tests yet
 
 | Capability                                                                                         | Why                                                                                                  | Where it is tested instead                                                              |

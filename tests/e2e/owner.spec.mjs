@@ -1,7 +1,8 @@
 import { password } from './harness.mjs'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync } from 'node:crypto'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { s3Store } from '../s3-store.mjs'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { createAgent, memoryStore } from '../../infra/fleet/agent/agent.mjs'
@@ -194,6 +195,25 @@ export default function owner(useCase) {
     }
   }
 
+  const updates = ({ page, press, dialog, choose, closed, row }, name) => {
+    const runs = (version) =>
+      row(name)
+        .locator('[data-label=Release]')
+        .filter({ hasText: new RegExp('^' + version) })
+        .waitFor({ timeout: 30000 })
+    const update = async (version) => {
+      await press('Update servers')
+      await choose(dialog, 'Release', version)
+      await dialog.getByLabel(/^Watch each group/).fill('0')
+      await dialog.getByRole('button', { name: 'Ask for approval' }).click()
+      await closed()
+      await page.getByRole('heading', { name: 'Update to ' + version }).waitFor()
+      await press('Approve and start')
+      await runs(version)
+    }
+    return { runs, update }
+  }
+
   useCase('OWN-05', 'Set up a school’s own server', async ({ openTab, call }) => {
     const { page, school, open, press, dialog, choose, closed, row, see, phone } = await openTab()
     writeFileSync(join(process.env.TC_HOME, 'release.pub'), releaseKey)
@@ -219,6 +239,9 @@ export default function owner(useCase) {
     for (const app of ['CRM', 'HR', 'LMS'])
       await dialog.getByRole('checkbox', { name: new RegExp('^' + app + '\\b') }).click()
     await choose(dialog, 'Release', '1.0.0')
+    // Where backups go has to be chosen. This school decides later.
+    assert.ok(await dialog.getByRole('button', { name: 'Set up server' }).isDisabled())
+    await choose(dialog, 'Database backups', 'None away from the server')
     // The portal says why it cannot reach a server.
     await dialog.getByLabel('Server address').fill('127.0.0.1')
     await dialog.getByLabel('Password', { exact: true }).fill('server password')
@@ -258,8 +281,8 @@ export default function owner(useCase) {
   })
 
   useCase('OWN-06', 'Update a school’s server and go back', async ({ openTab }) => {
-    const { page, school, open, press, dialog, choose, closed, row, see, button, phone } =
-      await openTab()
+    const tab = await openTab()
+    const { page, school, open, press, dialog, closed, row, see, button, phone } = tab
     const name = 'Cedar Heights School server'
     await school(portal)
     await open('Deployments')
@@ -274,21 +297,7 @@ export default function owner(useCase) {
     const stop = await joinWith(command)
     try {
       await row(name).getByText('Online').waitFor()
-      const runs = (version) =>
-        row(name)
-          .locator('[data-label=Release]')
-          .filter({ hasText: new RegExp('^' + version) })
-          .waitFor({ timeout: 30000 })
-      const update = async (version) => {
-        await press('Update servers')
-        await choose(dialog, 'Release', version)
-        await dialog.getByLabel(/^Watch each group/).fill('0')
-        await dialog.getByRole('button', { name: 'Ask for approval' }).click()
-        await closed()
-        await page.getByRole('heading', { name: 'Update to ' + version }).waitFor()
-        await press('Approve and start')
-        await runs(version)
-      }
+      const { runs, update } = updates(tab, name)
       await update('1.0.0')
       await update('1.1.0')
       await phone('Deployments')
@@ -306,6 +315,58 @@ export default function owner(useCase) {
       assert.equal(await button('Update servers').count(), 0)
     } finally {
       await stop()
+    }
+  })
+
+  useCase('OWN-07', 'Keep backups of a school in a chosen store', async ({ openTab }) => {
+    const tab = await openTab()
+    const { page, school, open, press, dialog, choose, closed, row, see, alert, phone } = tab
+    const name = 'Cedar Heights School server'
+    const shop = await s3Store()
+    let stop
+    try {
+      await school(portal)
+      await open('Deployments')
+      await row(name).getByText('No backups').waitFor()
+      await row(name).getByRole('button', { name: 'Edit' }).click()
+      await press('Make a new code')
+      await dialog.getByRole('button', { name: 'Make a new code' }).click()
+      stop = await joinWith(await dialog.locator('.fleet-command').innerText())
+      await press('Done')
+      await closed()
+      await row(name).getByText('Online').waitFor()
+      await updates(tab, name).update('1.1.0')
+
+      await press('Backups of ' + name)
+      await dialog.getByText('The data stays in India.').waitFor()
+      await choose(dialog, 'Provider for the backups', 'Cloudflare R2')
+      await dialog.getByText('Cloudflare does not promise that the data stays in India.').waitFor()
+      await choose(dialog, 'Provider for the backups', 'Another S3 store, such as MinIO')
+      await dialog.getByLabel('Store address for the backups').fill(shop.endpoint)
+      await dialog.getByLabel('Bucket for the backups').fill('cedar-backups')
+      await dialog.getByLabel('Access key for the backups').fill('BADKEY')
+      await dialog.getByLabel('Secret key for the backups').fill('a-made-up-secret')
+      await press('Save backups')
+      await alert('The store for the backups did not accept a trial file.')
+      await dialog.getByLabel('Access key for the backups').fill('GOODKEY')
+      await press('Save backups')
+      await closed()
+      await see('Backups saved. The server starts with a full copy')
+      await row(name).getByText('Backed up').waitFor({ timeout: 30000 })
+      await phone('Servers with backups')
+
+      // Without the recovery file nobody could read the copies if the portal is lost too.
+      await press('Backups of ' + name)
+      await dialog.getByText('Last restore test').waitFor()
+      const saved = page.waitForEvent('download')
+      await press('Download recovery file')
+      const file = JSON.parse(readFileSync(await (await saved).path(), 'utf8'))
+      assert.match(file.encryptionKey, /^[0-9a-f]{64}$/)
+      assert.equal(file.bucket, 'cedar-backups')
+      await phone('Backups of a server')
+    } finally {
+      await stop?.()
+      shop.close()
     }
   })
 }

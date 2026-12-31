@@ -2,8 +2,8 @@
 // a visitor keeps asking for pages, then a broken release, a rollback and a lost agent.
 //   TC_FLEET_IMAGE=campusweave:test pnpm test:fleet      (without it, the image is built first)
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { generateKeyPairSync } from 'node:crypto'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto'
 import {
   cpSync,
   existsSync,
@@ -12,12 +12,13 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
-import { createAgent, fileStore, memoryStore } from '../../infra/fleet/agent/agent.mjs'
+import { createAgent, fileStore, memoryStore, restore } from '../../infra/fleet/agent/agent.mjs'
 import { docker } from '../../infra/fleet/agent/docker.mjs'
 import { signRelease } from '../../infra/fleet/agent/release.mjs'
 
@@ -25,6 +26,10 @@ const sh = (...args) => execFileSync('docker', args, { encoding: 'utf8', maxBuff
 const latest = parseInt(readdirSync('packages/database/migrations').sort().at(-1), 10)
 const registry = '127.0.0.1:5055'
 const project = 'campus-fleet-test'
+// Stands for the store of any provider.
+const storeImage = 'chrislusf/seaweedfs:4.60'
+const second = 'campus-fleet-second'
+const shop = 'campus-fleet-store'
 
 test('A server takes a release, refuses a broken one and goes back', async (t) => {
   const folder = mkdtempSync(join(tmpdir(), 'campus-fleet-'))
@@ -47,11 +52,22 @@ test('A server takes a release, refuses a broken one and goes back', async (t) =
         ...args,
       ],
     )
+  const other = mkdtempSync(join(tmpdir(), 'campus-fleet-'))
   t.after(() => {
-    if (existsSync(join(folder, 'compose.yml')))
-      compose('--profile', 'tools', 'down', '--volumes', '--timeout', '5')
-    sh('rm', '-f', 'campus-fleet-registry')
-    rmSync(folder, { recursive: true, force: true })
+    spawnSync('docker', ['rm', '-f', '-v', 'campus-fleet-registry', shop])
+    for (const [name, at] of [
+      [second, other],
+      [project, folder],
+    ]) {
+      if (existsSync(join(at, 'compose.yml')))
+        sh(
+          ...['compose', '-p', name, '--project-directory', at, '-f', join(at, 'compose.yml')],
+          ...['--env-file', join(at, 'site.env'), '--env-file', join(at, 'images.env')],
+          ...['--profile', 'tools', 'down', '--volumes', '--timeout', '5'],
+        )
+      spawnSync('docker', ['volume', 'rm', '-f', name + '_before_restore'])
+      rmSync(at, { recursive: true, force: true })
+    }
   })
   let base = process.env.TC_FLEET_IMAGE
   if (!base) {
@@ -246,14 +262,159 @@ test('A server takes a release, refuses a broken one and goes back', async (t) =
       )
     assert.deepEqual(seen(), { provider: 'filesystem', directory: '/home/campus/files' })
     const bucket = {
-      endpoint: `https://${'c'.repeat(32)}.r2.cloudflarestorage.com`,
-      ...{ bucket: 'campusweave-green-0a1b2c3d', accessKey: 'key', secretKey: 'secret' },
+      ...{ provider: 's3', region: 'ap-south-1', endpoint: 'https://s3.ap-south-1.amazonaws.com' },
+      ...{ bucket: 'campusweave-green-0a1b2c3d', accessKey: 'key', secretKey: 'sec/ret+key=' },
     }
     await assert.rejects(driver.files({ ...bucket, bucket: 'x\nTC_ENV=other' }), /no sense/)
+    const disk = readFileSync(join(folder, 'files.env'), 'utf8')
     await driver.files(bucket)
     assert.equal(statSync(join(folder, 'files.env')).mode & 0o777, 0o600)
-    const { provider, region, ...now } = seen()
-    assert.deepEqual([provider, region], ['r2', 'auto'])
-    assert.deepEqual(now, { ...bucket, forcePathStyle: true })
+    assert.deepEqual(seen(), { ...bucket, forcePathStyle: true })
+    // Nobody has that bucket.
+    writeFileSync(join(folder, 'files.env'), disk)
+  })
+
+  // SeaweedFS stands for any store that speaks the S3 protocol. The keys look like those of Amazon.
+  const keys = { accessKey: 'AKIAEXAMPLE', secretKey: 'wJalr/XUtnFEMI+K7MDENG=' }
+  const settings = {
+    ...{ endpoint: `http://${shop}:8333`, region: 'ap-south-1', bucket: 'school-backups', ...keys },
+    ...{ prefix: 'campusweave/green-0a1b2c3d', encryptionKey: randomBytes(32).toString('hex') },
+    keepDays: 7,
+  }
+  const sql = (query) =>
+    compose('exec', '-T', 'database', 'psql', '-U', 'tc_owner', '-d', 'postgres', '-Atqc', query)
+  const schools = () => sql(`SELECT string_agg(id,',' ORDER BY id) FROM campus.schools`)
+  const until = async (test, message) => {
+    for (let i = 0; !(await test()); i++) {
+      assert.ok(i < 60, message)
+      await wait(1000)
+    }
+  }
+  // A finished piece of the journal, as it comes by itself every five minutes.
+  const shipped = async () => {
+    const file = sql('SELECT pg_walfile_name(pg_switch_wal())')
+    await until(
+      () => sql('SELECT last_archived_wal FROM pg_stat_archiver') >= file,
+      'The change did not reach the store',
+    )
+  }
+  const say = async (text) => t.diagnostic(text)
+
+  await step('Copies go to a store, and a wrong key is noticed', async () => {
+    writeFileSync(
+      join(other, 'store.json'),
+      JSON.stringify({
+        identities: [
+          {
+            ...{ name: 'school', actions: ['Admin', 'Read', 'Write', 'List'] },
+            credentials: [keys],
+          },
+        ],
+      }),
+    )
+    sh(
+      ...['run', '-d', '--name', shop, '--network', project + '_campus'],
+      ...['-v', join(other, 'store.json') + ':/store.json:ro', storeImage],
+      ...[
+        'server',
+        '-s3',
+        '-s3.config=/store.json',
+        '-dir=/data',
+        '-ip.bind=0.0.0.0',
+        '-volume.max=20',
+      ],
+      '-master.volumeSizeLimitMB=256',
+    )
+    const make = () =>
+      spawnSync('docker', ['exec', '-i', shop, 'weed', 'shell'], {
+        input: 's3.bucket.create -name school-backups\ns3.bucket.list\n',
+        encoding: 'utf8',
+      }).stdout
+    await until(() => /school-backups/.test(make()), 'The store does not start')
+    await driver.tend()
+    assert.deepEqual((await driver.health()).copies.last, null)
+    const wrong = { revision: randomUUID(), settings: { ...settings, secretKey: 'wrong' } }
+    await assert.rejects(driver.keep(wrong), /did not accept a trial file/)
+    assert.match((await driver.health()).copies.problem, /did not accept a trial file/)
+    const revision = randomUUID()
+    await driver.keep({ revision, settings })
+    assert.equal(statSync(join(folder, 'backup/backup.env')).mode & 0o777, 0o400)
+    // First the full copy, then the test of it. The agent starts both by itself.
+    await driver.tend()
+    const { last, ...first } = (await driver.health()).copies
+    assert.ok(last, first.problem)
+    await driver.tend()
+    const { copies } = await driver.health()
+    assert.deepEqual([copies.revision, copies.problem, !!copies.tested], [revision, '', true])
+  })
+
+  await step('Nothing in the store can be read without the key', async () => {
+    const found = spawnSync(
+      'docker',
+      ['exec', shop, 'grep', '-rlE', 'Green Valley|PGDMP', '/data'],
+      {
+        encoding: 'utf8',
+      },
+    )
+    assert.equal(found.stdout, '')
+  })
+
+  await step('A mistake is undone by going back to the moment before it', async () => {
+    const before = schools()
+    sql(`CREATE TABLE campus.kept(n int); INSERT INTO campus.kept VALUES(1)`)
+    await wait(1500)
+    const time = new Date().toISOString()
+    await wait(1500)
+    sql(`UPDATE campus.schools SET name='Wrong name' WHERE id='green'; DROP TABLE campus.kept`)
+    await shipped()
+    // Without --replace it only looks.
+    const seen = await restore({ driver, store, step: say, time })
+    assert.equal(seen.schools, before.split(',').length)
+    assert.equal(sql(`SELECT name FROM campus.schools WHERE id='green'`), 'Wrong name')
+    const begun = Date.now()
+    await restore({ driver, store, step: say, time, replace: true })
+    t.diagnostic(`restored in ${Math.round((Date.now() - begun) / 1000)} seconds`)
+    assert.equal(sql(`SELECT name FROM campus.schools WHERE id='green'`), 'Green Valley School')
+    assert.equal(sql('SELECT n FROM campus.kept'), '1')
+    assert.equal((await fetch(site + '/api/public/schools/GREEN')).status, 200)
+    // The copies go on in the same place, on the new line of history.
+    sql(`INSERT INTO campus.kept VALUES(2)`)
+    await driver.tend()
+    assert.equal((await driver.health()).copies.problem, '')
+    sql(`INSERT INTO campus.kept VALUES(3)`)
+    await shipped()
+  })
+
+  await step('A lost server comes back on another machine from the recovery file', async () => {
+    compose('stop')
+    const next = docker({ folder: other, project: second, status: 8094, patience: 90 })
+    await next.setup({ site: 'http://127.0.0.1', http: 8095, https: 8096, practice: true })
+    const state = fileStore(join(other, 'state.json'))
+    const end = []
+    await createAgent({
+      driver: next,
+      store: state,
+      outcome: memoryStore(null),
+      owner: {
+        ask: async () => ({ job: job('1.1.0'), apps }),
+        tell: async (id, progress) => end.push(progress),
+      },
+      releaseKey: publicKey.export({ format: 'pem', type: 'spki' }),
+    }).turn()
+    assert.equal(end.at(-1).status, 'Done', end.at(-1).error)
+    sh('network', 'connect', second + '_campus', shop)
+    await restore({ driver: next, store: state, step: say, recovery: settings, replace: true })
+    const found = await fetch('http://127.0.0.1:8095/api/public/schools/GREEN')
+    assert.equal(found.status, 200)
+    const rows = sh(
+      ...['exec', second + '-database-1', 'psql', '-U', 'tc_owner', '-d', 'postgres', '-Atqc'],
+      'SELECT string_agg(n::text,$$,$$ ORDER BY n) FROM campus.kept',
+    )
+    assert.equal(rows, '1,2,3')
+    for (const name of ['owner.key', 'accounts.json'])
+      assert.equal(
+        readFileSync(join(other, 'home', name), 'utf8'),
+        readFileSync(join(folder, 'home', name), 'utf8'),
+      )
   })
 })

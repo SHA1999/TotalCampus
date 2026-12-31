@@ -20,6 +20,7 @@ const run = (args, input) =>
 const latest = parseInt(readdirSync('packages/database/migrations').sort().at(-1), 10)
 const project = 'campus-portal-test'
 const machine = 'campus-new-server'
+const shop = 'campus-portal-store'
 const [open, locked] = ['campus-registry-open', 'campus-registry-locked']
 const portal = 'http://127.0.0.1:8198'
 const site = 'https://green.school.test'
@@ -37,7 +38,7 @@ test('An empty server of any provider becomes the server of a school', async (t)
     ])
   const inside = (command) => run(['exec', machine, 'sh', '-c', command])
   t.after(() => {
-    spawnSync('docker', ['rm', '-f', '-v', machine, open, locked])
+    spawnSync('docker', ['rm', '-f', '-v', machine, open, locked, shop])
     try {
       compose('--profile', 'tools', 'down', '--volumes', '--timeout', '5')
     } catch {
@@ -362,5 +363,84 @@ CMD ["/sbin/init"]
         break
       if (Date.now() > end) assert.fail(JSON.stringify(now))
     }
+  })
+
+  await step('The school and its sign-in go back to a moment before a mistake', async () => {
+    const keys = { accessKey: 'AKIAEXAMPLE', secretKey: 'wJalr/XUtnFEMI+K7MDENG=' }
+    const config = {
+      identities: [
+        { name: 'school', actions: ['Admin', 'Read', 'Write', 'List'], credentials: [keys] },
+      ],
+    }
+    run([
+      ...['run', '-d', '--name', shop, '--network', project + '_campus', '--entrypoint', 'sh'],
+      ...['chrislusf/seaweedfs:4.60', '-c'],
+      `echo '${JSON.stringify(config)}' > /store.json && exec weed server -s3 -s3.config=/store.json -dir=/data -ip.bind=0.0.0.0 -volume.max=20 -master.volumeSizeLimitMB=256`,
+    ])
+    const make = 's3.bucket.create -name school-backups\ns3.bucket.list\n'
+    for (
+      let i = 0;
+      !/school-backups/.test(
+        spawnSync('docker', ['exec', '-i', shop, 'weed', 'shell'], {
+          input: make,
+          encoding: 'utf8',
+        }).stdout,
+      );
+      i++
+    ) {
+      assert.ok(i < 60, 'The store does not start')
+      await wait(1000)
+    }
+    const ip = run([
+      ...['inspect', '-f', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}', shop],
+    ])
+    const settings = {
+      ...{ endpoint: `http://${ip}:8333`, region: 'us-east-1', bucket: 'school-backups', ...keys },
+      ...{ prefix: 'campusweave/green-1', encryptionKey: randomBytes(32).toString('hex') },
+      keepDays: 7,
+    }
+    // The portal gives these settings to the agent. It takes only stores with https, so the test does it here.
+    inside('systemctl stop campusweave-agent')
+    run(
+      [
+        ...['exec', '-i', machine, '/opt/campusweave-agent/node', '--input-type=module', '-'],
+        JSON.stringify({ revision: randomUUID(), settings }),
+      ],
+      `const { docker } = await import('/opt/campusweave-agent/agent/docker.mjs')
+       const driver = docker({ folder: '/opt/campusweave' })
+       await driver.keep(JSON.parse(process.argv[2]))
+       await driver.tend()
+       const { copies } = await driver.health()
+       if (!copies.last) throw Error(copies.problem)`,
+    )
+    const sql = (database, query) =>
+      run(
+        [
+          ...['exec', '-i', machine, 'docker', 'exec', '-i', 'campusweave-database-1'],
+          ...['psql', '-U', 'tc_owner', '-d', database, '-Atq'],
+        ],
+        query,
+      )
+    const passwords = sql('identity', 'SELECT count(*) FROM credential')
+    assert.ok(Number(passwords) > 0)
+    await wait(1500)
+    const time = new Date().toISOString()
+    await wait(1500)
+    sql('identity', 'DELETE FROM credential')
+    sql('postgres', `UPDATE campus.schools SET name='Wrong name' WHERE id='green'`)
+    sql('postgres', 'SELECT pg_switch_wal()')
+    await wait(4000)
+    const said = inside(
+      `set -a; . /etc/environment; /opt/campusweave-agent/node /opt/campusweave-agent/agent/agent.mjs restore --folder /opt/campusweave --time ${time} --replace 2>&1 || true`,
+    )
+    assert.match(said, /last change is from 20\S+Z[^]*The school is open again/)
+    assert.equal(sql('identity', 'SELECT count(*) FROM credential'), passwords)
+    assert.equal(
+      sql('postgres', `SELECT name FROM campus.schools WHERE id='green'`),
+      'Green Valley School',
+    )
+    const realm = `curl -sk -o /dev/null -w '%{http_code}' --resolve green.school.test:443:127.0.0.1 ${site}/identity/realms/totalcampus`
+    assert.equal(inside(realm), '200')
+    assert.equal(inside('systemctl is-active campusweave-agent'), 'active')
   })
 })

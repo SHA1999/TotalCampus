@@ -168,7 +168,7 @@ export function ServerDialog({
       </label>
       <p className="full finance-copy">
         {s.bucket
-          ? `Uploaded files are in the Cloudflare R2 bucket ${s.bucket}.`
+          ? `Uploaded files are in the bucket ${s.bucket} at ${s.bucketPlace ?? 'Cloudflare R2'}.`
           : 'Uploaded files are on the server itself, unless its own settings say otherwise.'}
       </p>
       <div className="full fleet-more">

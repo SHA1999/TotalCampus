@@ -1,3 +1,4 @@
+import { s3Store } from './s3-store.mjs'
 import assert from 'node:assert/strict'
 import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto'
 import { rmSync, writeFileSync } from 'node:fs'
@@ -493,7 +494,7 @@ export async function fleetTests({ t, call, a, url, temp, db, scoped, sql }) {
       const account = 'c'.repeat(32)
       const form = (more) => ({
         ...{ id: randomUUID(), environment: 'Test', school: null, admin: '', apps: ['ERP'] },
-        ...{ release: '1.1.0', privateCertificate: false, connection: null, ...more },
+        ...{ release: '1.1.0', privateCertificate: false, connection: null, files: 'r2', ...more },
       })
       const before = await see()
       assert.deepEqual([before.buckets, before.servers.filter((s) => s.bucket)], [false, []])
@@ -575,6 +576,7 @@ export async function fleetTests({ t, call, a, url, temp, db, scoped, sql }) {
         await agent.turn()
         assert.deepEqual(given, [
           {
+            ...{ provider: 'r2', region: 'auto' },
             endpoint: `https://${account}.r2.cloudflarestorage.com`,
             ...{ bucket, accessKey: 'key0', secretKey: secret },
           },
@@ -593,6 +595,114 @@ export async function fleetTests({ t, call, a, url, temp, db, scoped, sql }) {
       }
     },
   )
+
+  await t.test('An owner chooses the stores for files and backups at any provider', async () => {
+    const shop = await s3Store()
+    const { objects, endpoint } = shop
+    const place = (bucket, more = {}) => ({
+      ...{ kind: 'other', region: '', account: '', endpoint, bucket },
+      ...{ accessKey: 'GOODKEY', secretKey: 'se/cret+key=', ...more },
+    })
+    const id = randomUUID()
+    const form = {
+      ...{ id, name: 'Store machine', environment: 'Test', address: 'https://store.example.com' },
+      ...{ school: null, admin: '', apps: ['ERP'], release: '1.1.0' },
+      ...{ privateCertificate: false, connection: null },
+      files: place('school-files'),
+      backups: { ...place('school-backups'), keepDays: 30 },
+    }
+    const setUp = (more) => call('platform/fleet/setups', owner, { ...form, ...more })
+    const mine = async (token = viewer) =>
+      (await ok(call('platform/fleet', token))).servers.find((s) => s.id === id)
+    try {
+      await fails(
+        400,
+        setUp({ backups: { ...place('school-files'), keepDays: 30 } }),
+        /another bucket/i,
+      )
+      await fails(400, setUp({ files: place('school-files', { accessKey: 'BAD' }) }), /the files/)
+      const bad = place('school-backups', { accessKey: 'BAD' })
+      await fails(400, setUp({ backups: { ...bad, keepDays: 30 } }), /the backups/)
+      await fails(400, setUp({ files: place('x', { endpoint: 'http://10.0.0.1' }) }))
+      const aws = { kind: 'aws', endpoint: '', region: '' }
+      await fails(400, setUp({ files: place('school-files', aws) }), /region/)
+      const { command } = await ok(setUp({}))
+      // The trial objects are gone again.
+      assert.equal(objects.size, 0)
+      const seen = await mine()
+      assert.deepEqual([seen.bucket, seen.backup.state], ['school-files', 'Starting'])
+      assert.equal(seen.backup.bucket, 'school-backups')
+      assert.ok(!JSON.stringify(await see()).includes('se/cret'))
+      await assert.rejects(
+        asTeam('staff-platform', sql`SELECT sealed FROM campus.fleet_backups`),
+        (err) => err.cause?.code === '42501',
+      )
+      await assert.rejects(
+        asTeam('fleetmanager', sql`SELECT campus.fleet_backup_keys(${id})`),
+        (err) => err.cause?.code === '42501',
+      )
+
+      const driver = practice()
+      const given = { files: [], keep: [] }
+      const { keep } = driver
+      driver.files = async (files) => void given.files.push(files)
+      driver.keep = async (wanted) => (given.keep.push(wanted.settings), keep(wanted))
+      const agent = createAgent({
+        driver,
+        store: memoryStore(),
+        outcome: memoryStore(null),
+        owner: portal(await join(url, command.split('--code ')[1].trim())),
+        releaseKey: open,
+      })
+      // First the release, then the settings for the backups, once.
+      for (let i = 0; i < 4; i++) await agent.turn()
+      const shared = {
+        endpoint,
+        region: 'us-east-1',
+        accessKey: 'GOODKEY',
+        secretKey: 'se/cret+key=',
+      }
+      assert.deepEqual(given.files, [{ provider: 's3', bucket: 'school-files', ...shared }])
+      assert.equal(given.keep.length, 1)
+      const [{ encryptionKey, ...rest }] = given.keep
+      assert.match(encryptionKey, /^[0-9a-f]{64}$/)
+      assert.deepEqual(rest, {
+        ...{ ...shared, bucket: 'school-backups', keepDays: 30 },
+        prefix: `campusweave/store-machine-${id.slice(0, 8)}`,
+      })
+      const working = (await mine()).backup
+      assert.deepEqual([working.state, !!working.last, !!working.tested], ['Working', true, true])
+
+      // Only an owner gets the recovery file, and it says what the server has.
+      const recovery = 'platform/fleet/servers/' + id + '/recovery'
+      await fails(403, call(recovery, manager, {}))
+      assert.deepEqual(await ok(call(recovery, owner, {})), { ...rest, encryptionKey })
+
+      const change = (store, expected, token = owner) =>
+        call(`platform/fleet/servers/${id}/backups`, token, { expected, store })
+      const kept = { ...form.backups, accessKey: '', secretKey: '', keepDays: 90 }
+      await fails(403, change(kept, working.revision, manager))
+      await fails(409, change(kept, randomUUID()))
+      // The keys that are kept never go to another address.
+      const away = { ...kept, endpoint: 'https://s3.example.org' }
+      await fails(400, change(away, working.revision), /access key/)
+      await fails(400, change({ ...kept, bucket: 'school-files' }, working.revision), /bucket/)
+      await ok(change(kept, working.revision))
+      assert.equal((await mine()).backup.state, 'Starting')
+      await agent.turn()
+      assert.deepEqual(given.keep.at(-1), { ...rest, encryptionKey, keepDays: 90 })
+      const { revision } = (await mine()).backup
+      await ok(change(null, revision))
+      await agent.turn()
+      await agent.turn()
+      assert.deepEqual([given.keep.length, given.keep.at(-1)], [3, null])
+      assert.equal((await mine()).backup.state, 'Off')
+      // The copies that are in the store can still be opened.
+      assert.equal((await ok(call(recovery, owner, {}))).encryptionKey, encryptionKey)
+    } finally {
+      shop.close()
+    }
+  })
 
   await t.test('The portal never connects to itself, and says why a setup stopped', async () => {
     const id = randomUUID()

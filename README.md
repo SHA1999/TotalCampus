@@ -80,7 +80,8 @@ pnpm verify
 
 - [Current workflows, design differences and release priorities](docs/first-workflows.md)
 - [Profile photos: where they show, who can change and see them](docs/profile-photos.md)
-- [Object storage: Cloudflare R2, settings, moving existing files and limits](docs/object-storage.md)
+- [Object storage: choice of store, settings, moving existing files and limits](docs/object-storage.md)
+- [Backups: copies of a school's database in a store that you choose, and putting them back](docs/backups.md)
 - [Keycloak sign-in: design, settings, production deployment and limits](docs/keycloak.md)
 - API and database reference: run `pnpm reference` and open `.local/reference/index.html`. It shows every route in Swagger UI and every table with its columns, links and access rules. `openapi.json` beside it opens in Postman and other tools. It is made from the controllers, contracts and migrations, so a new route or table needs no extra work
 - [Logs, numbers and alerts of a server](docs/monitoring.md)

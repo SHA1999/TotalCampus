@@ -7,6 +7,7 @@ import {
   type PlatformRole,
 } from '@campus/contracts'
 import { pretty, when } from '@campus/workspace/lib/format'
+import { Backups, BackupState } from './Backups'
 import { RollBack } from './RollBack'
 import { ServerDialog } from './ServerDialog'
 import { NewCode, RemoveServer } from './ServerCode'
@@ -19,7 +20,7 @@ const label = {
   Unwell: 'Not well',
   Silent: 'Not reporting',
 } as const
-type Action = { kind: 'edit' | 'back' | 'code' | 'remove'; server: FleetServer }
+type Action = { kind: 'edit' | 'backups' | 'back' | 'code' | 'remove'; server: FleetServer }
 
 export function Servers({
   fleet,
@@ -53,7 +54,7 @@ export function Servers({
               <th>State</th>
               <th>Release</th>
               <th>Free</th>
-              <th>Last copy</th>
+              <th>Backups</th>
               <th aria-label="Actions" />
             </tr>
           </thead>
@@ -112,8 +113,8 @@ export function Servers({
                       </div>
                     )}
                   </td>
-                  <td data-label="Last copy">
-                    {s.seen && (s.backupAt ? when(s.backupAt) : 'None')}
+                  <td data-label="Backups" className="wrap">
+                    <BackupState server={s} />
                   </td>
                   <td>
                     <div className="owner-row-actions">
@@ -124,6 +125,15 @@ export function Servers({
                           onClick={() => setAction({ kind: 'back', server: s })}
                         >
                           Roll back
+                        </button>
+                      )}
+                      {role === 'Owner' && (
+                        <button
+                          className="text-action"
+                          aria-label={'Backups of ' + s.name}
+                          onClick={() => setAction({ kind: 'backups', server: s })}
+                        >
+                          Backups
                         </button>
                       )}
                       {role === 'Owner' && (
@@ -159,6 +169,7 @@ export function Servers({
           other={(kind) => setAction({ kind, server: action.server })}
         />
       )}
+      {action?.kind === 'backups' && <Backups server={action.server} close={close} done={done} />}
       {action?.kind === 'back' && <RollBack server={action.server} close={close} done={done} />}
       {action?.kind === 'code' && (
         <NewCode server={action.server} close={close} made={() => changed()} />

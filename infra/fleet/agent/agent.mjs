@@ -4,17 +4,19 @@
 //   node agent.mjs join   --folder /opt/campusweave --portal https://campusweave.example.com --code ABCD...
 //   node agent.mjs run    --folder /opt/campusweave
 //   node agent.mjs status --folder /opt/campusweave
+//   node agent.mjs restore --folder /opt/campusweave [--time 2026-12-31T10:30:00+05:30] [--replace]
+import { execFile } from 'node:child_process'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join as path } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
-import { parseArgs } from 'node:util'
+import { parseArgs, promisify } from 'node:util'
 import { docker, save } from './docker.mjs'
 import { join, portal } from './portal.mjs'
 import { readRelease } from './release.mjs'
 import { empty, install, tidy } from './update.mjs'
 
-export const agentVersion = '3'
+export const agentVersion = '4'
 const day = 86400000
 
 export const fileStore = (file) => ({
@@ -99,14 +101,46 @@ export function createAgent({ driver, store, outcome, owner, releaseKey, linger 
     async turn() {
       if (outcome.read()) return tell(outcome.read())
       const now = await report()
-      const { job, apps } = await owner.ask(now)
+      const { job, apps, backup } = await owner.ask(now)
       if (job) return work(job, apps)
+      if (backup && store.read().current) await driver.keep(backup)
       if (await change(apps)) return owner.ask(await report())
       await tidy({ driver, store })
       const copied = now.backupAt ? Date.parse(now.backupAt) : 0
       if (now.release && Date.now() - copied > day) await driver.backup()
+      // Goes on by itself. A large copy must not keep the agent from answering.
+      void driver.tend()
     },
   }
+}
+
+// Goes back to a moment, or to the newest copy on a new machine. The copy is rebuilt and read in full before
+// anything here changes.
+export async function restore({ driver, store, step, time, recovery, from, replace }) {
+  const { current, slot, apps } = store.read()
+  if (!current) throw Error('Install a release on this server first.')
+  await step('Rebuilding the copy beside the database')
+  const found = await driver.rehearse({ time, recovery, from })
+  await step(
+    `The copy is complete. Its last change is from ${found.until}, with ${found.schools} school(s)`,
+  )
+  if (!replace) {
+    await driver.forget(found)
+    await step('Nothing was changed. Run this again with --replace to put it in place')
+    return found
+  }
+  await driver.replace(found, step)
+  await step('Opening the school')
+  // The copy may be older than this release.
+  await driver.migrate(current)
+  await driver.signIn(current)
+  await driver.start(slot, current, apps)
+  await driver.check(slot, current)
+  await driver.route(store.read())
+  await driver.verify(current)
+  await driver.work(current, apps)
+  await step('The school is open again')
+  return found
 }
 
 async function main() {
@@ -122,6 +156,12 @@ async function main() {
       project: text,
       http: text,
       https: text,
+      // For a restore: the moment to go back to, the file with the store if the portal is lost, and which copies.
+      time: text,
+      recovery: text,
+      from: text,
+      // Without it a restore only shows what it would bring back.
+      replace: { type: 'boolean' },
       // The demo sign-in, for trying things out.
       practice: { type: 'boolean' },
       // For a school whose server cannot be reached from the internet. Its devices must trust `home/ca.pem`.
@@ -162,6 +202,29 @@ async function main() {
     }
     case 'status':
       return console.log(JSON.stringify(fileStore(at('state.json')).read(), null, 2))
+    case 'restore': {
+      const time = v.time && new Date(v.time)
+      if (time && (isNaN(time) || !/(Z|[+-]\d\d:?\d\d)$/.test(v.time)))
+        stop('--time: give the moment with its time zone, such as 2026-12-31T10:30:00+05:30.')
+      const service = (what) =>
+        promisify(execFile)('systemctl', [what, 'campusweave-agent']).catch(() => {})
+      // One at a time. The agent would otherwise start its own work in the middle.
+      await service('stop')
+      try {
+        await restore({
+          driver,
+          store: fileStore(at('state.json')),
+          step: async (text) => console.log('== ' + text),
+          time: time?.toISOString(),
+          recovery: v.recovery && JSON.parse(readFileSync(v.recovery, 'utf8')),
+          from: v.from,
+          replace: v.replace,
+        })
+      } finally {
+        await service('start')
+      }
+      return
+    }
     case 'run': {
       if (!existsSync(at('identity.json'))) stop('Join the portal first.')
       const agent = createAgent({
@@ -188,10 +251,11 @@ async function main() {
         // Not all servers at the same moment.
         for (let i = 0; running && i < 20 + Math.random() * 10; i++) await wait(1000)
       }
-      return
+      // A copy that is under way starts again later. It must not hold up a restart of the machine.
+      process.exit(0)
     }
     default:
-      stop('Expected setup, join, run or status. See docs/fleet.md.')
+      stop('Expected setup, join, run, status or restore. See docs/fleet.md.')
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)

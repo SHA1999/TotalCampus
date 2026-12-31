@@ -1,6 +1,6 @@
 # Object storage
 
-PostgreSQL keeps the record of each file: its name, type, size, owner, school and object key. The contents are in object storage. Servers use [Cloudflare R2](https://developers.cloudflare.com/r2/), with a private bucket and a key of its own for each server. A developer's computer uses a folder. No server and no computer runs a storage program of its own: MinIO, which did this before, is gone. Use fictional data only in the demo.
+PostgreSQL keeps the record of each file: its name, type, size, owner, school and object key. The contents are in object storage. For each school server you choose where that is: its own disk, or a private bucket at Amazon, DigitalOcean, Oracle, Cloudflare R2 or any other S3 store. A developer's computer uses a folder. Moving every server to R2 is on hold since 31 December 2026, because a school's data may have to stay in India and [Cloudflare does not promise that](https://developers.cloudflare.com/r2/reference/data-location/). Copies of the database are in [backups](backups.md). Use fictional data only in the demo.
 
 ## On a developer's computer
 
@@ -15,6 +15,12 @@ There is nothing to start. `pnpm dev` keeps files in `.local/demo/files`. If an 
 | `pnpm storage:clean`   | Delete stored files that no record uses and that are over a day old                                            |
 | `pnpm storage:prepare` | Part of `pnpm dev`: takes files over from MinIO and PostgreSQL, if there are any                               |
 
+## A school server from the owner portal
+
+**Deployments → Set up a server** asks where uploaded files go. For a store, make a private bucket and a key that opens only this bucket at the provider first, then enter the provider, region, bucket and keys. The portal tries them with a small file before it goes on. The server gets the settings with its first job and keeps them in `files.env`. The portal forgets the keys then.
+
+On the server's own disk the files are encrypted too, but they are lost with the machine: the database backups do not include them.
+
 ## Cloudflare R2
 
 ### Once: the account
@@ -22,7 +28,7 @@ There is nothing to start. `pnpm dev` keeps files in `.local/demo/files`. If an 
 1. Turn on R2 on the [R2 page](https://dash.cloudflare.com/?to=/:account/r2/overview) of the Cloudflare account. It needs a payment method. In December 2026 the first 10 GB, 1 million writes and 10 million reads a month were free, a GB more cost $0.0185 a month from 1 January 2027, and downloads were free ([prices](https://developers.cloudflare.com/r2/pricing/)). The free part is for the whole account and not for each school.
 2. Make an [account API token](https://dash.cloudflare.com/?to=/:account/api-tokens) with **Workers R2 Storage: Edit** and **Account API Tokens: Edit**. This token can make other tokens, so treat it like the password of the account. Allow it only from the address of the server that uses it (**Client IP Address Filtering**). A Cloudflare account that holds nothing but files is safer still, because the token then cannot reach your domains.
 
-### A school server from the owner portal
+### A bucket made by the portal
 
 Put the account and the token in `cloudflare.json` in `TC_HOME` of the owner portal, readable only by the app:
 
@@ -30,7 +36,7 @@ Put the account and the token in `cloudflare.json` in `TC_HOME` of the owner por
 { "account": "0123456789abcdef0123456789abcdef", "token": "...", "location": "apac" }
 ```
 
-**Deployments → Set up a server** then makes a bucket such as `campusweave-green-0a1b2c3d` near the `location` (`apac`, `weur`, `eeur`, `enam`, `wnam` or `oc`) and a key that opens only this bucket. The server gets both with its first job and keeps them in `files.env`. The portal forgets the key then. The token never leaves the portal. Without `cloudflare.json` a new server keeps its files on its own disk, and the form says so.
+The form then also offers **In a new bucket of our Cloudflare R2 account**. The portal makes a bucket such as `campusweave-green-0a1b2c3d` near the `location` (`apac`, `weur`, `eeur`, `enam`, `wnam` or `oc`) and a key that opens only this bucket. The server gets both with its first job and keeps them in `files.env`. The portal forgets the key then. The token never leaves the portal.
 
 Removing a server from the portal leaves its bucket and key as they are, because the school may still use the machine. When it no longer does, delete the bucket and the token of the same name at Cloudflare.
 

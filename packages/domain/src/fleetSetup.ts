@@ -4,12 +4,15 @@ import { join, resolve } from 'node:path'
 import {
   firstAccount,
   id as validId,
+  placeName,
   setupAgain,
   setupCommand,
   wavesOf,
+  type FileStore,
   type FirstAccount,
   type ServerConnection,
   type ServerSetupStarted,
+  type SetupCommand,
 } from '@campus/contracts'
 import { onRollback, scoped, sql, type DB, type Tx } from '@campus/database'
 import { dropBucket, makeBucket, Refused, runScript, SshProblem } from '@campus/integrations'
@@ -28,6 +31,7 @@ import {
   serverOf,
   servers,
 } from './fleet'
+import { startBackups, storeOf, tryStore } from './fleetBackups'
 import { logTeam, schoolAccount, team } from './platform'
 
 // Setting up a new server from the owner portal, at any provider. The portal runs one script on it over SSH,
@@ -61,10 +65,12 @@ export async function setUpServer(tx: Tx, input: unknown, portal: string): Promi
   if (place) throw invalid(`This school is already on ${place.name}.`)
   const school = c.school ? await schoolAccount(tx, c.school) : null
   if (school && !school.codes.length) throw invalid('Give this school a code first.')
-  const files = await bucketFor(tx, c.school ?? 'test')
-  await tx.execute(sql`INSERT INTO campus.fleet_servers(id,name,environment,address,apps,files_bucket,files_key)
+  const files = await filesFor(tx, c)
+  await tx.execute(sql`INSERT INTO campus.fleet_servers(id,name,environment,address,apps,files_bucket,files_place,
+      files_key)
     VALUES(${c.id},${c.name},${c.environment},${c.address},${sql.param(c.apps)}::text[],
-      ${files?.bucket ?? null},${files?.accessKey ?? null})`)
+      ${files?.bucket ?? null},${typeof c.files === 'string' ? files && 'Cloudflare R2' : placeName(c.files)},
+      ${c.files === 'r2' ? files!.accessKey : null})`)
   if (c.school)
     await tx.execute(
       sql`INSERT INTO campus.fleet_schools(school_id,server_id) VALUES(${c.school},${c.id})`,
@@ -83,16 +89,24 @@ export async function setUpServer(tx: Tx, input: unknown, portal: string): Promi
       ${c.connection ? 'Connecting' : 'Manual'},${c.connection?.host ?? ''},
       ${files && seal('fleet:files', Buffer.from(JSON.stringify(files))).toString('base64')})`)
   await logTeam(tx, `Started setting up the server ${c.name}`, c.school)
+  if (c.backups) await startBackups(tx, server, c.backups)
   const { code } = await codeFor(tx, c.id)
   const known = { login, site: c.address, code, privateCertificate: c.privateCertificate }
   return begin(c.id, known, c.connection, portal)
 }
 
-// A private bucket for this server alone, with a key that opens no other. Without a Cloudflare account the
-// server keeps its files on its own disk.
+// Where the server keeps its files. Nothing means on its own disk.
+async function filesFor(tx: Tx, c: SetupCommand): Promise<FileStore | null> {
+  if (c.files === 'disk') return null
+  if (c.files === 'r2') return bucketFor(tx, c.school ?? 'test')
+  const store = storeOf(c.files)
+  await tryStore(store, 'files')
+  return { provider: c.files.kind === 'cloudflare' ? 'r2' : 's3', ...store }
+}
+// A private bucket in the company's own Cloudflare account, for this server alone, with a key that opens no other.
 async function bucketFor(tx: Tx, school: string) {
   const settings = cloudflare()
-  if (!settings) return null
+  if (!settings) throw invalid('This portal has no Cloudflare account. See docs/object-storage.md.')
   // The end keeps it apart from the bucket of an earlier server of the same school.
   const name = `campusweave-${school.replace(/[^a-z0-9]+/g, '-').slice(0, 40)}-${randomBytes(4).toString('hex')}`
   const made = await makeBucket(settings, name).catch((err) => {

@@ -4,6 +4,7 @@ import {
   agentAsks,
   agentTells,
   asAgent,
+  changeBackups,
   changeRollout,
   continueSetup,
   firstAccountOf,
@@ -12,6 +13,7 @@ import {
   installer,
   joinFleet,
   newServerCode,
+  recoveryFile,
   retireServer,
   rollBack,
   saveServer,
@@ -77,6 +79,19 @@ export class DeploymentsController {
   }
   @Post('servers/:id/code') code(@Headers('authorization') auth: string, @Param('id') id: string) {
     return run(auth, (tx) => newServerCode(tx, id))
+  }
+  @Post('servers/:id/backups') backups(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => changeBackups(tx, id, body))
+  }
+  @Post('servers/:id/recovery') recovery(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+  ) {
+    return run(auth, (tx) => recoveryFile(tx, id))
   }
   @Post('servers/:id/remove') remove(
     @Headers('authorization') auth: string,

@@ -1,6 +1,14 @@
 import { z } from 'zod'
 import { schoolApps, serverApps, type ServerApp } from './products'
 import { schoolId } from './schools'
+import {
+  backupCommand,
+  placeOf,
+  storeCommand,
+  storePlace,
+  type BackupSettings,
+  type ServerBackup,
+} from './stores'
 
 // The servers that run CampusWeave, the releases they can run, and how a release reaches them.
 // See docs/fleet.md.
@@ -131,11 +139,25 @@ export const setupCommand = z
     privateCertificate: z.boolean(),
     // Nothing means that somebody runs the command on the server.
     connection: serverConnection.nullable(),
+    // Where people's uploads go: the disk of the server, a new bucket in the company's own Cloudflare account, or
+    // a bucket at any provider.
+    files: z.union([z.literal('disk'), z.literal('r2'), storeCommand]).default('disk'),
+    // Where copies of the database go. Nothing means that there are none away from the server.
+    backups: backupCommand.nullable().default(null),
   })
   .refine((s) => !s.school || s.admin.length >= 2, {
     message: 'Enter the name of the first administrator.',
     path: ['admin'],
   })
+  // Cleaning up the files would take the copies for files that nobody uses.
+  .refine(
+    (s) =>
+      typeof s.files === 'string' ||
+      !s.backups ||
+      placeOf(s.files).endpoint !== placeOf(s.backups).endpoint ||
+      s.files.bucket !== s.backups.bucket,
+    { message: 'Use another bucket for the backups than for the files.', path: ['backups'] },
+  )
 export type SetupCommand = z.infer<typeof setupCommand>
 export const setupAgain = z.strictObject({ connection: serverConnection.nullable() })
 export const registryFile = z.strictObject({
@@ -151,12 +173,11 @@ export const cloudflareFile = z.strictObject({
   location: z.enum(bucketPlaces).default('apac'),
 })
 export type CloudflareFile = z.infer<typeof cloudflareFile>
-// The bucket of one school and the only key that opens it.
+// The bucket of one school and a key that opens it.
 export const fileStore = z.strictObject({
-  endpoint: z.url({ protocol: /^https$/ }),
-  bucket: z.string().regex(/^[a-z0-9][a-z0-9-]{1,62}$/),
-  accessKey: z.string().regex(/^\w+$/),
-  secretKey: z.string().regex(/^\w+$/),
+  provider: z.enum(['r2', 's3']).default('r2'),
+  region: z.string().default('auto'),
+  ...storePlace,
 })
 export type FileStore = z.infer<typeof fileStore>
 export const rolloutCommand = z.strictObject({
@@ -198,6 +219,17 @@ export const agentReport = z.strictObject({
   backupAt: z.iso.datetime().nullable(),
   // The apps that run now. Nothing means all of them, or an agent from before this choice.
   apps: z.array(z.enum(serverApps)).max(serverApps.length).nullable().default(null),
+  // The copies away from the server. `until` is the moment up to which every change is there.
+  copies: z
+    .strictObject({
+      revision: z.uuid().nullable(),
+      last: z.iso.datetime().nullable(),
+      until: z.iso.datetime().nullable(),
+      tested: z.iso.datetime().nullable(),
+      problem: line(200),
+    })
+    .nullable()
+    .default(null),
 })
 export type AgentReport = z.infer<typeof agentReport>
 export const agentEnrolment = z.strictObject({
@@ -228,7 +260,12 @@ export type AgentJob = {
   // Where a new server keeps its files. Nothing means on its own disk.
   files: FileStore | null
 }
-export type AgentWork = { job: AgentJob | null; apps: ServerApp[] }
+// `backup` is there when the server has other settings for its copies than the portal wants.
+export type AgentWork = {
+  job: AgentJob | null
+  apps: ServerApp[]
+  backup: { revision: string; settings: BackupSettings | null } | null
+}
 
 export type RolloutKind = 'Update' | 'Rollback'
 export type RolloutStatus = 'Waiting' | 'Running' | 'Paused' | 'Done' | 'Cancelled'
@@ -256,8 +293,11 @@ export type FleetServer = {
   holdReason: string
   version: number
   apps: ServerApp[]
-  // Its bucket in Cloudflare R2. Nothing means that the server was not given one here.
+  // The bucket for its files and where that is. Nothing means that they are on the server itself.
   bucket: string | null
+  bucketPlace: string | null
+  // Copies of the database away from the server. Nothing means that none were ever chosen.
+  backup: ServerBackup | null
   // What it runs now, when that is known.
   running: ServerApp[] | null
   // Until the first release is there.

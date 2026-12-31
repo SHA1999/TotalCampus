@@ -27,8 +27,13 @@ services:
       - -ctimezone=Asia/Kolkata
       - -clog_error_verbosity=terse
       - -clog_min_error_statement=panic
+      # Every finished piece of the journal goes to the store for backups, at the latest after five minutes.
+      # Without a store the script does nothing. See docs/backups.md.
+      - -carchive_mode=on
+      - -carchive_timeout=300
+      - -carchive_command=/bin/sh /backup/copies-archive.sh %p
     shm_size: 256m
-    volumes: ['database:/var/lib/postgresql/data']
+    volumes: ['database:/var/lib/postgresql/data', './backup:/backup']
     networks: [campus]
     logging: *logging
     healthcheck:
@@ -114,8 +119,20 @@ services:
     env_file: [server.env, files.env, app.env, identity.env]
     environment: { KC_HOSTNAME: '${IDENTITY_URL:-}' }
     profiles: [tools]
+  # Rebuilds a copy of the database in a volume of its own, to test it or to go back to it.
+  rebuild:
+    image: postgres:17-bookworm
+    user: postgres
+    restart: 'no'
+    entrypoint: ['/bin/sh', '/backup/copies-rebuild.sh']
+    volumes: ['rebuilt:/var/lib/postgresql/data', './backup:/backup']
+    networks: [campus]
+    shm_size: 256m
+    logging: *logging
+    profiles: [tools]
 networks:
   campus: {}
 volumes:
   database: {}
+  rebuilt: {}
   certificates: {}

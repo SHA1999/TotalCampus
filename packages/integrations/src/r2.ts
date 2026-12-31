@@ -52,6 +52,8 @@ export async function makeBucket(settings: CloudflareFile, bucket: string): Prom
       ],
     })
     return {
+      provider: 'r2',
+      region: 'auto',
       endpoint: `https://${settings.account}.r2.cloudflarestorage.com`,
       bucket,
       accessKey: key.id,

@@ -22,6 +22,7 @@ import { freemem, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { promisify } from 'node:util'
+import { copies as away } from './copies.mjs'
 
 const run = promisify(execFile)
 // The user inside the app's image.
@@ -134,6 +135,7 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
       await wait(1000)
     }
   }
+  const far = away({ folder, project, compose, image: () => images().TOOLS_IMAGE })
   // Each copy is one file for the school and one for the sign-in, with the same beginning.
   const signInCopy = '.identity.dump'
   const copies = () =>
@@ -176,6 +178,7 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
       const stack = join(import.meta.dirname, '../stack')
       cpSync(join(stack, 'compose.yml'), at('compose.yml'))
       cpSync(join(stack, 'Caddyfile'), at('edge/Caddyfile'))
+      far.setup(stack)
       // Beside the stack on a server, and in its usual place in the repository.
       const themes = [join(stack, 'themes'), join(stack, '../../keycloak/themes')].find(existsSync)
       cpSync(themes, at('themes'), { recursive: true })
@@ -276,15 +279,16 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
       }
     },
     // From the first job of a new server, before anything was saved. A setting in app.env still wins.
-    async files({ endpoint, bucket, accessKey, secretKey }) {
+    async files({ provider, endpoint, region, bucket, accessKey, secretKey }) {
       const values = {
-        STORAGE_PROVIDER: 'r2',
+        STORAGE_PROVIDER: provider,
         STORAGE_ENDPOINT: endpoint,
+        STORAGE_REGION: region,
         STORAGE_BUCKET: bucket,
         STORAGE_ACCESS_KEY: accessKey,
         STORAGE_SECRET_KEY: secretKey,
       }
-      if (!Object.values(values).every((v) => /^[\w.:/-]+$/.test(v)))
+      if (!Object.values(values).every((v) => /^[\w.:/+=~@-]+$/.test(v)))
         throw Error('The portal sent a bucket that makes no sense.')
       save(at('files.env'), settings(values))
     },
@@ -305,7 +309,7 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
         })
         .finally(() => config && rmSync(config, { recursive: true, force: true }))
     },
-    // The databases only. Uploaded files are in `home`, and never change once they are there. See docs/fleet.md.
+    // A quick copy on this disk, for a mistake or a database change that went wrong. See docs/backups.md.
     async backup() {
       const name = at('backups', new Date().toISOString().replace(/[:.]/g, '-'))
       if (identity()) await dump('identity', name + signInCopy)
@@ -422,7 +426,59 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
         diskFree: Math.round((disk.bavail / disk.blocks) * 100),
         memoryFree: Math.round(available() / 1048576),
         backupAt: last ? statSync(at('backups', last)).mtime.toISOString() : null,
+        copies: await far.health(),
       }
+    },
+    // Copies away from this server.
+    keep: far.keep,
+    tend: far.tend,
+    // Rebuilds the copies as they were at `time`, or the newest, and says what is in them. Changes nothing.
+    async rehearse({ time, recovery, from }) {
+      const { settings, place } = await far.source({ recovery, from })
+      const found = await far.rebuild({ settings, time })
+      return { ...found, place, keys: await far.fetchKeys(settings, time && Date.parse(time)) }
+    },
+    async forget({ keys }) {
+      rmSync(keys, { force: true })
+      await far.clear()
+    },
+    // Puts what was rebuilt in the place of the database, together with its keys. What was there stays in a
+    // volume and a file of its own.
+    async replace({ place, keys }, step) {
+      await step('Closing the school')
+      await compose(['stop', 'worker', 'blue', 'green', ...(identity() ? ['identity'] : [])], 180)
+      await compose(['stop', 'database'], 180)
+      const before = project + '_before_restore'
+      await step(`Keeping the old database in the volume ${before}`)
+      const move = `set -e
+        find /before -mindepth 1 -delete; cp -a /now/. /before/
+        find /now -mindepth 1 -delete; cp -a /rebuilt/. /now/; sync`
+      const volumes = [
+        ...['-v', project + '_database:/now', '-v', before + ':/before'],
+        ...['-v', far.volume + ':/rebuilt'],
+      ]
+      await run(
+        'docker',
+        ['run', '--rm', ...volumes, '--entrypoint', 'sh', 'postgres:17-bookworm', '-c', move],
+        { timeout: 6 * 3600000 },
+      )
+      await step('Putting back the keys')
+      const old = ['home', 'identity.env', 'database.env', 'files.env', 'app.env']
+      await run('tar', [
+        '-C',
+        folder,
+        '--exclude=home/files',
+        '-cf',
+        at('before-restore.tar'),
+        ...old,
+      ])
+      chmodSync(at('before-restore.tar'), 0o600)
+      await run('tar', ['-C', folder, '-xpf', keys])
+      rmSync(keys)
+      far.resume(place)
+      await far.clear()
+      await step('Starting the database and the sign-in')
+      await compose(['up', '-d', '--wait', 'database', ...(identity() ? ['identity'] : [])], 900)
     },
   }
 

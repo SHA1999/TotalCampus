@@ -20,6 +20,7 @@ import {
   wavesOf,
   withdrawCommand,
   type AgentJob,
+  type AgentReport,
   type AgentWork,
   type Fleet,
   type FleetJob,
@@ -35,6 +36,7 @@ import { log as serverLog } from '@campus/monitoring'
 import { invalid, Problem } from './base'
 import { seal, unseal } from './cipher'
 import { conflict } from './conflict'
+import { backupFor, backupState, type BackupRow } from './fleetBackups'
 import { logTeam, team } from './platform'
 
 // Deployments in the owner portal: the servers, the signed releases and how a release reaches one group of
@@ -61,7 +63,10 @@ export async function servers(tx: Tx): Promise<FleetServer[]> {
   const { rows } =
     await tx.execute(sql`SELECT s.id,s.name,s.environment,s.address,s.window_from,s.window_hours,
       s.hold_until::text,s.hold_reason,s.version,s.seen,s.release,s.previous,s.slot,s.migration,s.oldest,
-      s.checks,s.disk_free,s.memory_free,s.backup_at,s.apps,s.running,s.files_bucket,
+      s.checks,s.disk_free,s.memory_free,s.backup_at,s.apps,s.running,s.files_bucket,s.files_place,s.copies,
+      CASE WHEN b.server_id IS NOT NULL THEN jsonb_build_object('revision',b.revision,'active',b.active,
+        'kind',b.kind,'region',b.region,'account',b.account,'endpoint',b.endpoint,'bucket',b.bucket,
+        'keepDays',b.keep_days) END AS backup,
       CASE WHEN u.server_id IS NOT NULL AND (s.release IS NULL OR u.server_id IN (SELECT campus.fleet_accounts()))
         THEN jsonb_build_object('host',u.host,'steps',u.steps,'rollout',u.rollout_id,'school',u.school_id,
           'account',u.server_id IN (SELECT campus.fleet_accounts()),
@@ -76,6 +81,7 @@ export async function servers(tx: Tx): Promise<FleetServer[]> {
         FROM campus.fleet_schools f JOIN campus.platform_names() u ON u.school=f.school_id
         WHERE f.server_id=s.id),'[]') AS schools
     FROM campus.fleet_servers s LEFT JOIN campus.fleet_setups u ON u.server_id=s.id
+      LEFT JOIN campus.fleet_backups b ON b.server_id=s.id
     WHERE NOT s.retired ORDER BY s.environment,s.name`)
   return rows.map((r) => ({
     id: String(r.id),
@@ -92,6 +98,8 @@ export async function servers(tx: Tx): Promise<FleetServer[]> {
     version: Number(r.version),
     apps: r.apps as FleetServer['apps'],
     bucket: r.files_bucket as string | null,
+    bucketPlace: r.files_place as string | null,
+    backup: backupState(r.backup as BackupRow | null, r.copies as AgentReport['copies']),
     running: r.running as FleetServer['running'],
     setup: r.setup as FleetServer['setup'],
     state: r.state as FleetServer['state'],
@@ -264,6 +272,8 @@ export async function retireServer(tx: Tx, id: unknown) {
     const [row] = (
       await tx.execute(sql`SELECT files_key FROM campus.fleet_servers WHERE id=${server.id}`)
     ).rows
+    // A bucket that an owner made is theirs. Only one that the portal made has a key here.
+    if (!row.files_key) return { id: server.id }
     await dropBucket(settings, { bucket: server.bucket, key: String(row.files_key) }).catch((err) =>
       serverLog.error('The bucket of a removed server is still there', { err }),
     )
@@ -541,6 +551,7 @@ export async function agentAsks(tx: Tx, input: unknown): Promise<AgentWork> {
   const { apps, school, name, code, admin, files } = duty as Record<string, never>
   return {
     apps,
+    backup: await backupFor(tx, report),
     job: row
       ? {
           ...(row as unknown as AgentJob),

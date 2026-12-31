@@ -16,6 +16,7 @@ import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { useQuery } from '@campus/workspace/lib/useQuery'
 import { CommandDialog } from './ServerCode'
+import { backupFrom, KeepDays, StoreFields, storeFrom } from './Store'
 import { appText } from './text'
 
 const none = 'none'
@@ -42,6 +43,8 @@ export function SetUpServer({
   const [apps, setApps] = useState<ServerApp[]>([...schoolApps])
   const [way, setWay] = useState('portal')
   const [hidden, setHidden] = useState(false)
+  const [files, setFiles] = useState('disk')
+  const [backups, setBackups] = useState('')
   const [made, setMade] = useState<{ name: string; command: string }>()
   if (made) return <CommandDialog {...made} close={close} />
   const title = 'Set up a server'
@@ -71,7 +74,7 @@ export function SetUpServer({
       title={title}
       action="Set up server"
       size="wide"
-      disabled={!school}
+      disabled={!school || !backups}
       close={close}
       submit={async (form, id) => {
         const field = (key: string) => String(form.get(key) ?? '').trim()
@@ -86,6 +89,8 @@ export function SetUpServer({
           release: version,
           privateCertificate: hidden,
           connection: way === 'portal' ? connectionOf(form) : null,
+          files: files === 'store' ? storeFrom(form, 'files') : files,
+          backups: backups === 'store' ? backupFrom(form) : null,
         })
         if (command) setMade({ name: field('name'), command })
         done(command ? undefined : 'Setting up the server')
@@ -166,6 +171,53 @@ export function SetUpServer({
         </small>
       </label>
       {way === 'portal' && <Connection />}
+      <label className="full">
+        Uploaded files
+        <Select
+          label="Uploaded files"
+          value={files}
+          onChange={setFiles}
+          options={[
+            { value: 'disk', label: 'On the server’s own disk' },
+            { value: 'store', label: 'In an S3 store that I choose' },
+            ...(fleet.buckets
+              ? [{ value: 'r2', label: 'In a new bucket of our Cloudflare R2 account' }]
+              : []),
+          ]}
+        />
+        <small>
+          {files === 'disk'
+            ? 'They stay where the server is. The database backups do not include them.'
+            : files === 'r2'
+              ? 'Encrypted before they leave the server. Cloudflare does not promise that they stay in India.'
+              : 'Encrypted before they leave the server.'}
+        </small>
+      </label>
+      {files === 'store' && <StoreFields name="files" what="files" />}
+      <label className="full">
+        Database backups
+        <Select
+          label="Database backups"
+          value={backups}
+          onChange={setBackups}
+          placeholder="Choose where they go"
+          options={[
+            { value: 'store', label: 'In an S3 store that I choose' },
+            { value: none, label: 'None away from the server' },
+          ]}
+        />
+        <small>
+          {backups === none
+            ? 'If the server is lost, the school’s records are lost with it. You can add backups later.'
+            : 'A full copy each day and every change within about five minutes, encrypted on the server first.'}
+        </small>
+      </label>
+      {backups === 'store' && (
+        <>
+          <StoreFields name="backups" what="backups" />
+          <KeepDays />
+        </>
+      )}
       <label className="full check fleet-hidden">
         <Checkbox checked={hidden} onCheckedChange={(on) => setHidden(on === true)} />
         <span>
@@ -178,11 +230,6 @@ export function SetUpServer({
       <p className="full finance-copy">
         Use an empty server from any provider, with Ubuntu 24.04, at least 4 GB of memory and ports
         80 and 443 open. Take 2 processors and 8 GB for about 1,000 students.
-      </p>
-      <p className="full finance-copy">
-        {fleet.buckets
-          ? 'Uploaded files go to a new private bucket in your Cloudflare R2 account, with a key that opens only this one. They are encrypted before they leave the server.'
-          : 'Uploaded files stay on the server itself, because Cloudflare R2 is not connected to this portal yet. Connect it first if they should go there.'}
       </p>
     </ActionDialog>
   )

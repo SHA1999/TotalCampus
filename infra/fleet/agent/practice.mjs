@@ -9,6 +9,7 @@ export function practice({ pace = 0, log = [] } = {}) {
   }
   let open
   let backupAt = null
+  let copies = { revision: null, last: null, until: null, tested: null, problem: '' }
   return {
     log,
     fetch: (r) => act('fetch', r.version),
@@ -20,6 +21,15 @@ export function practice({ pace = 0, log = [] } = {}) {
     signIn: () => act('signIn'),
     start: (slot, r, apps) => act('start', slot, r.version, apps ?? null),
     files: ({ bucket }) => act('files', bucket),
+    async keep({ revision, settings }) {
+      await act('keep', settings?.bucket ?? null)
+      copies = { ...copies, revision, last: null, until: null, tested: null }
+    },
+    async tend() {
+      if (!copies.revision || copies.last) return
+      const now = new Date().toISOString()
+      copies = { ...copies, last: now, until: now, tested: now }
+    },
     async school({ id }) {
       await act('school', id)
       return { login: 'staff-' + id, password: 'made-up-for-practice' }
@@ -47,6 +57,7 @@ export function practice({ pace = 0, log = [] } = {}) {
         diskFree: 64,
         memoryFree: 3100,
         backupAt,
+        copies,
       }
     },
   }

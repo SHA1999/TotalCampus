@@ -24,7 +24,7 @@ What decides the design:
 4. **One image for everybody**, in the GitHub registry and named by its digest, with two places on each server and an exchange of traffic between them. A setting of the server says which apps run. The ERP is always one of them.
 5. **Groups with a stop.** Test servers, then 2, 8, 20 and the rest. A failure pauses everything after it.
 6. **Way back by rule.** Database changes only add. Each release says the oldest database change that it and its predecessors accept, and a rollback never restores a database.
-7. **Files in Cloudflare R2**, decided by Shashank on 31 December 2026. Each server gets a private bucket and a key that opens only this bucket. The app encrypts files before they leave the server. No server runs a storage program such as MinIO.
+7. **Files in Cloudflare R2**, decided by Shashank on 31 December 2026. Each server gets a private bucket and a key that opens only this bucket. The app encrypts files before they leave the server. No server runs a storage program such as MinIO. _Changed the same evening: the store is chosen for each server, see [decision 2](0002-database-backups.md)._
 
 ## Options considered
 

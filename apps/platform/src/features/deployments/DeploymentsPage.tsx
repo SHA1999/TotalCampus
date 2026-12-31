@@ -27,11 +27,13 @@ export function DeploymentsPage() {
   const [view, setView] = useState<(typeof views)[number]>('Servers')
   const [dialog, setDialog] = useState<'server' | 'update'>()
   const { setNotice, toast } = useNotice()
-  // Something happens by itself while an update runs or a new server is about to join.
+  // Something happens by itself while an update runs, a new server is about to join or a first copy is made.
   const moving =
     !!data &&
     (data.rollouts.some((r) => r.status === 'Running') ||
-      data.servers.some((s) => s.state === 'Waiting'))
+      data.servers.some(
+        (s) => s.state === 'Waiting' || (s.state === 'Online' && s.backup?.state === 'Starting'),
+      ))
   useFollow(moving, reload, 30000)
   if (!data) return <Loading {...{ error, reload }} label="Deployments" />
   const role = workspace.permissions.platform
