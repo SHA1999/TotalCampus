@@ -4,7 +4,6 @@ import {
   CreateMultipartUploadCommand,
   DeleteObjectCommand,
   GetObjectCommand,
-  HeadBucketCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
@@ -13,7 +12,7 @@ import {
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import type { Readable } from 'node:stream'
-import type { MinioConfig } from './config'
+import type { S3Config } from './config'
 import {
   checkKey,
   KeyError,
@@ -23,13 +22,18 @@ import {
   type ObjectStorage,
 } from './types'
 
-// MinIO speaks the S3 protocol, so an AWS S3 provider can reuse this adapter with its own settings.
-export function minioStorage(config: MinioConfig): ObjectStorage {
+// Cloudflare R2, and every other store that speaks the S3 protocol.
+export function s3Storage(config: S3Config): ObjectStorage {
+  const name = config.provider === 'r2' ? 'Cloudflare R2' : 'The S3 store'
   const client = new S3Client({
     endpoint: config.endpoint,
     region: config.region,
     forcePathStyle: config.forcePathStyle,
     credentials: { accessKeyId: config.accessKey, secretAccessKey: config.secretKey },
+    // R2 does not know every checksum that the SDK would add by itself. The files carry their own check,
+    // because the app seals them before they get here.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
     requestHandler: { connectionTimeout: 5000, requestTimeout: 60000 },
   })
   const Bucket = config.bucket
@@ -39,12 +43,15 @@ export function minioStorage(config: MinioConfig): ObjectStorage {
       return await op()
     } catch (err) {
       if (err instanceof KeyError) throw err
-      const { name, $metadata } = err as { name?: string; $metadata?: { httpStatusCode?: number } }
-      if (name === 'NoSuchKey' || name === 'NotFound')
+      const { name: code, $metadata } = err as {
+        name?: string
+        $metadata?: { httpStatusCode?: number }
+      }
+      if (code === 'NoSuchKey' || code === 'NotFound')
         throw new StorageError('missing', 'The object does not exist.', err)
       throw new StorageError(
         'unavailable',
-        `MinIO request failed: ${name ?? 'error'} ${$metadata?.httpStatusCode ?? ''}`.trim(),
+        `${name} refused a request: ${code ?? 'error'} ${$metadata?.httpStatusCode ?? ''}`.trim(),
         err,
       )
     }
@@ -60,14 +67,15 @@ export function minioStorage(config: MinioConfig): ObjectStorage {
       }
     })
   return {
-    provider: 'minio',
+    provider: config.provider,
     async check() {
       try {
-        await client.send(new HeadBucketCommand({ Bucket }))
+        // Listing needs the same right that the app needs later, so a key that only sees the bucket fails here.
+        await client.send(new ListObjectsV2Command({ Bucket, MaxKeys: 1 }))
       } catch (err) {
         throw new StorageError(
           'unavailable',
-          `Cannot open the bucket ${Bucket} at ${config.endpoint}. Check that MinIO is running and the settings are right.`,
+          `Cannot open the bucket ${Bucket} at ${config.endpoint}. Check the address, the bucket and its key.`,
           err,
         )
       }

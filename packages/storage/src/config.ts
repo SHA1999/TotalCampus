@@ -1,8 +1,9 @@
 import { accessSync, constants } from 'node:fs'
 import { isAbsolute } from 'node:path'
 
-export type MinioConfig = {
-  provider: 'minio'
+// Cloudflare R2, or another store that speaks the S3 protocol.
+export type S3Config = {
+  provider: 'r2' | 's3'
   endpoint: string
   bucket: string
   region: string
@@ -35,7 +36,7 @@ export type OciConfig = {
   | { auth: Exclude<(typeof ociAuthModes)[number], 'api_key'> }
 )
 export type FilesystemConfig = { provider: 'filesystem'; directory: string }
-export type StorageConfig = MinioConfig | OciConfig | FilesystemConfig
+export type StorageConfig = S3Config | OciConfig | FilesystemConfig
 
 // Reads and checks the settings. Every problem is reported at once, and never a secret value.
 export function storageConfig(env: Record<string, string | undefined>): StorageConfig {
@@ -63,8 +64,10 @@ export function storageConfig(env: Record<string, string | undefined>): StorageC
     else if (production && url.protocol !== 'https:')
       problems.push(name + ' must use https in production')
   }
-  const provider = need('STORAGE_PROVIDER')
-  if (provider === 'minio') {
+  const said = need('STORAGE_PROVIDER')
+  // The first servers call it minio. They open as before, until their files have moved.
+  const provider = said === 'minio' ? 's3' : said
+  if (provider === 'r2' || provider === 's3') {
     const endpoint = need('STORAGE_ENDPOINT')
     if (endpoint) address('STORAGE_ENDPOINT', endpoint)
     const style = env.STORAGE_FORCE_PATH_STYLE?.trim() || 'true'
@@ -74,7 +77,7 @@ export function storageConfig(env: Record<string, string | undefined>): StorageC
       provider,
       endpoint,
       bucket: bucket('STORAGE_BUCKET'),
-      region: env.STORAGE_REGION?.trim() || 'us-east-1',
+      region: env.STORAGE_REGION?.trim() || (provider === 'r2' ? 'auto' : 'us-east-1'),
       accessKey: need('STORAGE_ACCESS_KEY'),
       secretKey: need('STORAGE_SECRET_KEY'),
       forcePathStyle: style === 'true',
@@ -118,6 +121,6 @@ export function storageConfig(env: Record<string, string | undefined>): StorageC
       problems.push('the filesystem provider needs STORAGE_SINGLE_SERVER=1 in production')
     return finish({ provider, directory })
   }
-  if (provider) problems.push('STORAGE_PROVIDER must be minio, oci or filesystem')
+  if (provider) problems.push('STORAGE_PROVIDER must be r2, s3, oci or filesystem')
   return finish({ provider: 'filesystem', directory: '' })
 }

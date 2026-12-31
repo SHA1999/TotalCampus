@@ -14,7 +14,7 @@ import { join, portal } from './portal.mjs'
 import { readRelease } from './release.mjs'
 import { empty, install, tidy } from './update.mjs'
 
-export const agentVersion = '2'
+export const agentVersion = '3'
 const day = 86400000
 
 export const fileStore = (file) => ({
@@ -63,6 +63,8 @@ export function createAgent({ driver, store, outcome, owner, releaseKey, linger 
       const release = readRelease(job, releaseKey)
       if (release.version !== job.release) throw Error('The portal sent another release.')
       const { kind, registry } = job
+      // The bucket and the key of a new server. It keeps them, and the portal forgets the key afterwards.
+      if (job.files) await driver.files(job.files)
       await install({ driver, store, release, kind, step, linger, apps, registry })
       if (job.school) {
         await step(`Adding ${job.school.name} and its first administrator`)

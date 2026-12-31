@@ -12,8 +12,8 @@ mkdirSync('.local', { recursive: true })
 const temp = mkdtempSync(resolve('.local/test-storage-'))
 test.after(() => rmSync(temp, { recursive: true, force: true }))
 
-const minio = {
-  STORAGE_PROVIDER: 'minio',
+const r2 = {
+  STORAGE_PROVIDER: 'r2',
   STORAGE_ENDPOINT: 'http://localhost:9000',
   STORAGE_BUCKET: 'school-platform',
   STORAGE_ACCESS_KEY: 'app',
@@ -23,20 +23,23 @@ test('Settings are checked before anything starts', () => {
   assert.throws(() => storageConfig({}), /STORAGE_PROVIDER is not set/)
   assert.throws(
     () => storageConfig({ STORAGE_PROVIDER: 'ftp' }),
-    /must be minio, oci or filesystem/,
+    /must be r2, s3, oci or filesystem/,
   )
-  const config = storageConfig(minio)
-  assert.equal(config.region, 'us-east-1')
+  const config = storageConfig(r2)
+  assert.equal(config.region, 'auto')
   assert.equal(config.forcePathStyle, true)
+  // The name from the first servers still opens their files.
+  const old = storageConfig({ ...r2, STORAGE_PROVIDER: 'minio' })
+  assert.deepEqual([old.provider, old.region], ['s3', 'us-east-1'])
   // Every problem at once, by name, and never a secret.
   assert.throws(
-    () => storageConfig({ ...minio, STORAGE_ENDPOINT: 'minio', STORAGE_BUCKET: '' }),
+    () => storageConfig({ ...r2, STORAGE_ENDPOINT: 'cloudflare', STORAGE_BUCKET: '' }),
     (err) =>
       /STORAGE_ENDPOINT must be/.test(err.message) &&
       /STORAGE_BUCKET is not set/.test(err.message) &&
       !err.message.includes('very-secret'),
   )
-  assert.throws(() => storageConfig({ ...minio, TC_ENV: 'production' }), /must use https/)
+  assert.throws(() => storageConfig({ ...r2, TC_ENV: 'production' }), /must use https/)
   assert.throws(
     () =>
       storageConfig({
@@ -65,7 +68,7 @@ test('Settings are checked before anything starts', () => {
 test('The offline provider keeps the storage contract', async (t) => {
   const store = await openStorage({ provider: 'filesystem', directory: resolve(temp, 'files') })
   await providerContract(t, store, { signed: false })
-  await assert.rejects(store.signedDownloadUrl('a', { seconds: 5 }), /need MinIO or OCI/)
+  await assert.rejects(store.signedDownloadUrl('a', { seconds: 5 }), /need R2, S3 or OCI/)
 })
 
 // A small stand-in for the OCI Object Storage API. It checks the request shape and that every call is

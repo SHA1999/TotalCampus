@@ -21,11 +21,11 @@ pnpm dev
 
 Sign in as `staff-maple@maple` or `staff-cedar@cedar`. The generated passwords are in `.local/demo/keycloak-accounts.json`. Without Docker, run `pnpm dev:local` instead.
 
-One `pnpm dev` starts Keycloak (8180), MinIO (9000, with its console on 9001), the shell (3000), CRM (3001), ERP (3002), LMS (3003), HRMS (3004), Portal (3005), the owner portal (3006), API (4010) and worker. Each web server binds to loopback. Use the shell to switch apps under one origin. Each product port also opens directly.
+One `pnpm dev` starts Keycloak (8180), the shell (3000), CRM (3001), ERP (3002), LMS (3003), HRMS (3004), Portal (3005), the owner portal (3006), API (4010) and worker. Each web server binds to loopback. Use the shell to switch apps under one origin. Each product port also opens directly.
 
 Open [127.0.0.1:3000](http://127.0.0.1:3000) when the web app and API are ready. Next.js reloads web changes. The first visit to each page is slow in this mode, because Next.js builds the page then. For TypeScript server or shared package edits run `pnpm watch:server` in a second terminal, or restart `pnpm dev` to rebuild. For a build without watchers run `pnpm build` then `pnpm start`. Both use Keycloak unless `TC_AUTH=local` is set.
 
-Stop the app with Ctrl+C and run `pnpm db:stop`, `pnpm auth:stop` and `pnpm storage:stop` to stop PostgreSQL, Keycloak and MinIO. Uploaded files stay in a Docker volume. The demo database persists in `.local/demo`. Setup applies migrations and seeds an empty database once. For a second, fresh demo, set `TC_HOME` to a new absolute directory outside source control and `TC_DB_PORT` to a free port before first startup. Use the same environment when stopping it.
+Stop the app with Ctrl+C and run `pnpm db:stop` and `pnpm auth:stop` to stop PostgreSQL and Keycloak. Uploaded files are in `.local/demo/files`. The demo database persists in `.local/demo`. Setup applies migrations and seeds an empty database once. For a second, fresh demo, set `TC_HOME` to a new absolute directory outside source control and `TC_DB_PORT` to a free port before first startup. Use the same environment when stopping it.
 
 ## Try the full flow
 
@@ -53,8 +53,8 @@ See [the code structure and shared UI guide](docs/code-structure.md) for routes,
 | packages/api-client                     | Same-origin browser requests and API error handling                                                         |
 | infra/keycloak                          | Keycloak image, Compose files, realm, roles and sign-in page                                                |
 | packages/integrations                   | Keycloak, Gmail, WhatsApp, Twilio, Exotel, recording downloads and signature checks                         |
-| infra/storage                           | MinIO Compose file, bucket setup and example settings                                                       |
-| packages/storage                        | One object storage interface with MinIO, OCI and offline providers                                          |
+| infra/storage                           | Example settings for file storage                                                                           |
+| packages/storage                        | One object storage interface: Cloudflare R2, S3, OCI or a folder                                            |
 | packages/contracts                      | Shared Zod input schemas and TypeScript response types                                                      |
 | packages/domain                         | Admission, validation, enrolment, fee and activity rules                                                    |
 | packages/database                       | Drizzle, pg, numbered SQL migrations, roles, RLS and synthetic seed                                         |
@@ -72,7 +72,7 @@ Use Python 3.12+ for the inventory tests. For UI tests use an installed Chromium
 pnpm verify
 ```
 
-`pnpm test:storage` tests file storage with a real MinIO in Docker. `pnpm test:keycloak` tests sign-in and access with real Keycloak accounts. Both need Docker and run separately. The other suites use the built-in sign-in.
+`pnpm test:storage` tests file storage with Cloudflare's local version of R2, which it downloads. `pnpm test:keycloak` tests sign-in and access with real Keycloak accounts and needs Docker. Both run separately. The other suites use the built-in sign-in.
 
 `pnpm verify` runs the build, PostgreSQL and HTTP integration tests, static inventory tests and the Chromium journey. The tests use temporary databases and leave the regular demo database alone. The integration tests add 500 synthetic pupils per school with repeated enquiry IDs to check isolation and balances. This is a correctness test. No concurrent-user capacity has been established. Browser screenshots go to `.local/`. The GitHub Actions workflow runs the same checks on pushes and pull requests once installed in a remote repository.
 
@@ -80,7 +80,7 @@ pnpm verify
 
 - [Current workflows, design differences and release priorities](docs/first-workflows.md)
 - [Profile photos: where they show, who can change and see them](docs/profile-photos.md)
-- [Object storage: settings, moving existing files, production on OCI and limits](docs/object-storage.md)
+- [Object storage: Cloudflare R2, settings, moving existing files and limits](docs/object-storage.md)
 - [Keycloak sign-in: design, settings, production deployment and limits](docs/keycloak.md)
 - API and database reference: run `pnpm reference` and open `.local/reference/index.html`. It shows every route in Swagger UI and every table with its columns, links and access rules. `openapi.json` beside it opens in Postman and other tools. It is made from the controllers, contracts and migrations, so a new route or table needs no extra work
 - [Logs, numbers and alerts of a server](docs/monitoring.md)

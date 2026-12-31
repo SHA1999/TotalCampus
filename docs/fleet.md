@@ -13,7 +13,7 @@ with release.key          and history                     checks the signature w
                                                           installs, reports back
 ```
 
-- A **server** holds one school. It has everything on it: database, web apps, API, background worker, sign-in (Keycloak), certificates and uploaded files. It uses no service of a cloud provider, so a rented machine, DigitalOcean, Google Cloud or a computer in the school all work the same. If the portal is away, the school notices nothing.
+- A **server** holds one school. It has everything on it: database, web apps, API, background worker, sign-in (Keycloak) and certificates. Uploaded files are in a private Cloudflare R2 bucket of its own. It uses no service of the provider that it runs at, so a rented machine, DigitalOcean, Google Cloud or a computer in the school all work the same. If the portal is away, the school notices nothing.
 - An **agent** on each server calls the portal. The portal connects to a server once, to install that agent, and forgets how. After that it cannot send the server a command. All it can do is name a release that you signed.
 - A **release** is one image with everything in it, named by its digest, with a signed note: version, commit, the database change it needs and the oldest database change that it, and the releases that worked with it, still accept.
 
@@ -74,6 +74,10 @@ The images are in the GitHub registry, `ghcr.io/<owner>/campusweave`. Look at **
 
 The portal sends it along with each piece of work. A server uses it to fetch the image and does not keep it. Another registry works the same way.
 
+### Once: Cloudflare R2 for files
+
+Put `cloudflare.json` in `TC_HOME` of the owner portal, as in [object storage](object-storage.md#once-the-account). Each new server then gets a bucket and a key that opens only this bucket. Without it, files stay on the server's own disk.
+
 ### For each release
 
 1. On GitHub choose **Actions → Release image → Run workflow** and type a version such as 1.4.0. It builds the image, stores it and shows the next command.
@@ -113,7 +117,7 @@ It is one image for everybody. The server's `TC_APPS`, such as `ERP,Portal`, dec
 
 ### Settings of one server
 
-`/opt/campusweave/app.env` is yours: storage, monitoring and other options, with an explanation at each. The agent never changes it. Files are kept encrypted on the server's own disk. To keep them in [object storage](object-storage.md) of any provider instead, change it there before the school has files.
+`/opt/campusweave/app.env` is yours: storage, monitoring and other options. The agent never changes it, and it wins over the rest. Where files are kept is in `files.env`: the R2 bucket that the portal made, or the server's own disk. To move a server that has files, see [object storage](object-storage.md#moving-a-server-that-has-files), and put the new settings in `app.env`.
 
 ## When something goes wrong
 
@@ -131,7 +135,7 @@ An agent that stops in the middle of an update carries on from where it was. It 
 
 ## Copies of the database
 
-The agent saves one every day and one before each database change, in `/opt/campusweave/backups`, and keeps the last seven. Each copy is two files, one for the school and one for the sign-in. **They are on the same machine**, so they help after a mistake and not after a lost disk. Before a real school depends on a server, copy `backups` and `home` (it holds the uploaded files, and the keys that unlock them and the bank and tax numbers) to another place every day, and practise putting them back:
+The agent saves one every day and one before each database change, in `/opt/campusweave/backups`, and keeps the last seven. Each copy is two files, one for the school and one for the sign-in. **They are on the same machine**, so they help after a mistake and not after a lost disk. Before a real school depends on a server, copy `backups` and `home` (it holds the keys that unlock the uploaded files and the bank and tax numbers, and without R2 the files themselves) to another place every day, and practise putting them back:
 
 ```
 docker compose --env-file site.env --env-file images.env exec -T database pg_restore -U tc_owner -d <an empty database> < backups/<file>.dump
@@ -146,9 +150,10 @@ An update runs the old and the new app on one database for a while, so a migrati
 | Part                                                     | Where                                                                                                      |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Pages                                                    | `apps/platform/src/features/deployments`                                                                   |
-| Rules, groups and approval                               | `packages/domain/src/fleet.ts`, `packages/contracts/src/fleet.ts` and migrations 110 and 111               |
+| Rules, groups and approval                               | `packages/domain/src/fleet.ts`, `packages/contracts/src/fleet.ts` and migrations 110 to 112                |
 | API for the team (`platform/fleet`) and agents (`fleet`) | `apps/api/src/fleet.controller.ts`                                                                         |
 | Setting up a server                                      | `packages/domain/src/fleetSetup.ts`, `packages/integrations/src/ssh.ts`, `infra/fleet/install.sh`          |
+| Bucket and key for a server                              | `packages/integrations/src/r2.ts`                                                                          |
 | Which apps run                                           | `packages/contracts/src/products.ts`, `packages/workspace/zones.mjs`, `packages/domain/src/permissions.ts` |
 | Agent                                                    | `infra/fleet/agent`: `update.mjs` holds the order of the steps and `docker.mjs` the work in Docker         |
 | Image and server                                         | `infra/fleet/image`, `infra/fleet/stack`                                                                   |
@@ -160,6 +165,7 @@ Each request of an agent is signed with a key that is made on its server and nev
 
 ## Not done yet
 
+- A try with a real R2 bucket. R2 was not turned on in the Cloudflare account yet.
 - Copies away from the machine, copies of files, and a tested restore of a whole server.
 - Two-step sign-in or a fresh sign-in before an approval. Until then, turn on two-step sign-in for every owner.
 - A message to you when an update pauses or a server goes silent. The page shows it.

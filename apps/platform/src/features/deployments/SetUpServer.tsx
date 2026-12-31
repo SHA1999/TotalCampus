@@ -179,6 +179,11 @@ export function SetUpServer({
         Use an empty server from any provider, with Ubuntu 24.04, at least 4 GB of memory and ports
         80 and 443 open. Take 2 processors and 8 GB for about 1,000 students.
       </p>
+      <p className="full finance-copy">
+        {fleet.buckets
+          ? 'Uploaded files go to a new private bucket in your Cloudflare R2 account, with a key that opens only this one. They are encrypted before they leave the server.'
+          : 'Uploaded files stay on the server itself, because Cloudflare R2 is not connected to this portal yet. Connect it first if they should go there.'}
+      </p>
     </ActionDialog>
   )
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { generateKeyPairSync, randomUUID } from 'node:crypto'
-import { writeFileSync } from 'node:fs'
+import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto'
+import { rmSync, writeFileSync } from 'node:fs'
 import { join as path } from 'node:path'
 import { createAgent, memoryStore } from '../infra/fleet/agent/agent.mjs'
 import { join, portal, signed } from '../infra/fleet/agent/portal.mjs'
@@ -486,6 +486,113 @@ export async function fleetTests({ t, call, a, url, temp, db, scoped, sql }) {
     assert.deepEqual([...(await mine()).running].sort(), ['ERP', 'HRMS', 'Portal'])
     assert.equal(driver.log.filter(([name]) => name === 'school').length, 1)
   })
+
+  await t.test(
+    'A new server gets a bucket of its own, and only that server gets the key',
+    async () => {
+      const account = 'c'.repeat(32)
+      const form = (more) => ({
+        ...{ id: randomUUID(), environment: 'Test', school: null, admin: '', apps: ['ERP'] },
+        ...{ release: '1.1.0', privateCertificate: false, connection: null, ...more },
+      })
+      const before = await see()
+      assert.deepEqual([before.buckets, before.servers.filter((s) => s.bucket)], [false, []])
+      writeFileSync(
+        path(temp, 'cloudflare.json'),
+        JSON.stringify({ account, token: 'may-make-keys' }),
+      )
+      // Cloudflare as its API reference describes it.
+      const buckets = new Set()
+      const keys = new Map()
+      let off = true
+      const native = globalThis.fetch
+      globalThis.fetch = async (to, init) => {
+        const base = `https://api.cloudflare.com/client/v4/accounts/${account}/`
+        if (!String(to).startsWith(base)) return native(to, init)
+        assert.equal(init.headers.Authorization, 'Bearer may-make-keys')
+        const what = `${init.method} ${String(to).slice(base.length)}`
+        const body = init.body && JSON.parse(init.body)
+        const reply = (result) => Response.json({ success: true, errors: [], result })
+        if (what === 'GET tokens/permission_groups')
+          return reply([
+            { id: 'group-all', name: 'Workers R2 Storage Write' },
+            { id: 'group-one', name: 'Workers R2 Storage Bucket Item Write' },
+          ])
+        if (what === 'POST r2/buckets') {
+          if (off)
+            return Response.json(
+              { success: false, errors: [{ code: 10042, message: 'Please enable R2' }] },
+              { status: 403 },
+            )
+          buckets.add(body.name)
+          return reply(body)
+        }
+        if (what === 'POST tokens') {
+          const id = 'key' + keys.size
+          keys.set(id, body.policies)
+          return reply({ id, value: 'value-of-' + id })
+        }
+        const [, kind, name] = /^DELETE (tokens|r2\/buckets)\/(.+)$/.exec(what)
+        assert.ok((kind === 'tokens' ? keys : buckets).delete(name))
+        return reply(null)
+      }
+      try {
+        const refused = form({ name: 'Bucket machine', address: 'https://bucket.example.com' })
+        await fails(400, call('platform/fleet/setups', owner, refused), /R2 is not turned on/)
+        off = false
+        const { command } = await ok(call('platform/fleet/setups', owner, refused))
+        assert.equal(buckets.size, 1)
+        const [bucket] = buckets
+        assert.match(bucket, /^campusweave-test-[0-9a-f]{8}$/)
+        const [policies] = keys.values()
+        assert.deepEqual(policies, [
+          {
+            effect: 'allow',
+            resources: { [`com.cloudflare.edge.r2.bucket.${account}_default_${bucket}`]: '*' },
+            permission_groups: [{ id: 'group-one' }],
+          },
+        ])
+        const secret = createHash('sha256').update('value-of-key0').digest('hex')
+        const seen = await see()
+        assert.equal(seen.servers.find((s) => s.id === refused.id).bucket, bucket)
+        assert.ok(!JSON.stringify(seen).includes(secret))
+        await assert.rejects(
+          asTeam('staff-platform', sql`SELECT files FROM campus.fleet_setups`),
+          (err) => err.cause?.code === '42501',
+        )
+        const identity = await join(url, command.split('--code ')[1].trim())
+        const driver = practice()
+        const given = []
+        driver.files = async (files) => void given.push(files)
+        const agent = createAgent({
+          driver,
+          store: memoryStore(),
+          outcome: memoryStore(null),
+          owner: portal(identity),
+          releaseKey: open,
+        })
+        await agent.turn()
+        await agent.turn()
+        assert.deepEqual(given, [
+          {
+            endpoint: `https://${account}.r2.cloudflarestorage.com`,
+            ...{ bucket, accessKey: 'key0', secretKey: secret },
+          },
+        ])
+        // One that ran keeps its bucket. One that never did takes it along.
+        await ok(call(`platform/fleet/servers/${refused.id}/remove`, owner, {}))
+        assert.equal(buckets.size, 1)
+        const unused = form({ name: 'Unused machine', address: 'https://unused.example.com' })
+        await ok(call('platform/fleet/setups', owner, unused))
+        assert.equal(buckets.size, 2)
+        await ok(call(`platform/fleet/servers/${unused.id}/remove`, owner, {}))
+        assert.deepEqual([[...buckets], [...keys.keys()]], [[bucket], ['key0']])
+      } finally {
+        globalThis.fetch = native
+        rmSync(path(temp, 'cloudflare.json'))
+      }
+    },
+  )
 
   await t.test('The portal never connects to itself, and says why a setup stopped', async () => {
     const id = randomUUID()

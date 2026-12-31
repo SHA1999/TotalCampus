@@ -49,7 +49,7 @@ export function filesystemStorage({ directory }: FilesystemConfig): ObjectStorag
     return join(uploads, upload)
   }
   const unsigned = () => {
-    throw Error('Signed addresses need MinIO or OCI. The filesystem provider has none.')
+    throw Error('Signed addresses need R2, S3 or OCI. The filesystem provider has none.')
   }
   return {
     provider: 'filesystem',

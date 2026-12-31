@@ -219,6 +219,16 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
         ...(privateCertificate ? { NODE_EXTRA_CA_CERTS: '/home/campus/ca.pem' } : {}),
       })
       save(at('server.env'), now)
+      // On this disk, until the portal sends a bucket.
+      if (!existsSync(at('files.env')))
+        save(
+          at('files.env'),
+          settings({
+            STORAGE_PROVIDER: 'filesystem',
+            STORAGE_DIRECTORY: '/home/campus/files',
+            STORAGE_SINGLE_SERVER: 1,
+          }),
+        )
       if (!existsSync(at('app.env'))) cpSync(join(stack, 'app.env.example'), at('app.env'))
       chmodSync(at('app.env'), 0o600)
       if (!existsSync(at('images.env'))) save(at('images.env'), '')
@@ -264,6 +274,19 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
           ...running.filter((s) => /blue|green|worker/.test(s)),
         ])
       }
+    },
+    // From the first job of a new server, before anything was saved. A setting in app.env still wins.
+    async files({ endpoint, bucket, accessKey, secretKey }) {
+      const values = {
+        STORAGE_PROVIDER: 'r2',
+        STORAGE_ENDPOINT: endpoint,
+        STORAGE_BUCKET: bucket,
+        STORAGE_ACCESS_KEY: accessKey,
+        STORAGE_SECRET_KEY: secretKey,
+      }
+      if (!Object.values(values).every((v) => /^[\w.:/-]+$/.test(v)))
+        throw Error('The portal sent a bucket that makes no sense.')
+      save(at('files.env'), settings(values))
     },
     // `registry` is a name and a token that may only read. It is used once and not kept on this server.
     async fetch(release, registry) {

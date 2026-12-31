@@ -19,11 +19,12 @@ What decides the design:
 ## Decision
 
 1. **One portal.** Deployments is a page of the owner portal. The lab's Python console stays a lab.
-2. **A server for each school, at any provider.** It has its own database, app, worker, sign-in, files and certificates. It needs an empty Linux machine and no service of a cloud.
+2. **A server for each school, at any provider.** It has its own database, app, worker, sign-in and certificates. It needs an empty Linux machine and no service of the provider.
 3. **One connection to begin, then servers ask.** The portal connects once over SSH, with details that it does not keep, and installs an agent. From then on the agent calls the portal over HTTPS, and installs only a release signed with a key that the portal does not have. A command to paste does the same where the portal cannot connect.
 4. **One image for everybody**, in the GitHub registry and named by its digest, with two places on each server and an exchange of traffic between them. A setting of the server says which apps run. The ERP is always one of them.
 5. **Groups with a stop.** Test servers, then 2, 8, 20 and the rest. A failure pauses everything after it.
 6. **Way back by rule.** Database changes only add. Each release says the oldest database change that it and its predecessors accept, and a rollback never restores a database.
+7. **Files in Cloudflare R2**, decided by Shashank on 31 December 2026. Each server gets a private bucket and a key that opens only this bucket. The app encrypts files before they leave the server. No server runs a storage program such as MinIO.
 
 ## Options considered
 
@@ -63,11 +64,24 @@ The price is an `e2-standard-2` in Mumbai at list price in December 2026, from [
 - **B.** For: a standard with everything in it. Against: too much for one person to run, and a school still needs one database.
 - **C.** For: a school keeps working without the portal. Against: our own agent, about 700 lines, that we have to maintain.
 
+### Where uploaded files are
+
+| Dimension   | A: MinIO on each server            | B: the server's own disk           | C: Cloudflare R2, a bucket for each server, chosen        |
+| ----------- | ---------------------------------- | ---------------------------------- | --------------------------------------------------------- |
+| Complexity  | One more program to run and update | None                               | A key for each server                                     |
+| Cost        | Memory and disk of the server      | Disk of the server                 | 10 GB free for the account, then about $0.02 a GB a month |
+| Scalability | Ends with the disk                 | Ends with the disk                 | No limit that a school reaches                            |
+| Familiarity | In use on the test site            | In use on the first school servers | Same protocol as MinIO                                    |
+
+- **A.** For: nothing leaves the server. Against: MinIO publishes no new community images, and the files are lost with the machine.
+- **B.** For: the least to look after. Against: the files are lost with the machine.
+- **C.** For: small servers, and the files survive a lost machine. Against: a school depends on Cloudflare for its files, the token in the portal has to be guarded well, and without `media.key` the files cannot be opened.
+
 ## Trade-off analysis
 
 **Isolation against cost** is decided for isolation. A small school then pays for a machine that it hardly uses. A 4 GB machine is the smallest that works. An idle server used about 1.3 GB in the rehearsal, half of it for the sign-in.
 
-**Any provider against managed services.** Nothing depends on a cloud, so the same script works everywhere. The price is that copies, disks and the machine itself are ours or the school's to look after.
+**Any provider against managed services.** Nothing depends on the provider of the machine, so the same script works everywhere. Files are the one exception, and any store with the S3 protocol or the server's own disk can take the place of R2. The price is that copies, disks and the machine itself are ours or the school's to look after.
 
 **Differences from the plan.** The plan asks for client certificates between agent and portal. Signed requests with a key made on the server do the same without a certificate authority to run. The plan has separate roles for deploying and approving. The existing Owner and Manager roles cover it, with approval by another owner. The plan starts with 2 schools, and test servers now go before them.
 
@@ -102,4 +116,5 @@ To look at again:
 5. [ ] Run the GitHub build once, make the registry private, and keep `release.key` in a safe place
 6. [ ] A message when an update pauses or a server goes silent
 7. [ ] Rehearse on a real machine at two providers
-8. [ ] Plan the move of the present live site, on a day that Shashank chooses
+8. [ ] Turn on R2, try a real bucket, and move the files of the live test site
+9. [ ] Plan the move of the present live site, on a day that Shashank chooses

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { globSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
@@ -10,14 +11,15 @@ import {
   type ServerConnection,
   type ServerSetupStarted,
 } from '@campus/contracts'
-import { scoped, sql, type DB, type Tx } from '@campus/database'
-import { runScript, SshProblem } from '@campus/integrations'
+import { onRollback, scoped, sql, type DB, type Tx } from '@campus/database'
+import { dropBucket, makeBucket, Refused, runScript, SshProblem } from '@campus/integrations'
 import { log as serverLog } from '@campus/monitoring'
 import { invalid, Problem } from './base'
-import { unseal } from './cipher'
+import { seal, unseal } from './cipher'
 import { conflict } from './conflict'
 import {
   addJob,
+  cloudflare,
   codeFor,
   lockFleet,
   noServer,
@@ -59,8 +61,10 @@ export async function setUpServer(tx: Tx, input: unknown, portal: string): Promi
   if (place) throw invalid(`This school is already on ${place.name}.`)
   const school = c.school ? await schoolAccount(tx, c.school) : null
   if (school && !school.codes.length) throw invalid('Give this school a code first.')
-  await tx.execute(sql`INSERT INTO campus.fleet_servers(id,name,environment,address,apps)
-    VALUES(${c.id},${c.name},${c.environment},${c.address},${sql.param(c.apps)}::text[])`)
+  const files = await bucketFor(tx, c.school ?? 'test')
+  await tx.execute(sql`INSERT INTO campus.fleet_servers(id,name,environment,address,apps,files_bucket,files_key)
+    VALUES(${c.id},${c.name},${c.environment},${c.address},${sql.param(c.apps)}::text[],
+      ${files?.bucket ?? null},${files?.accessKey ?? null})`)
   if (c.school)
     await tx.execute(
       sql`INSERT INTO campus.fleet_schools(school_id,server_id) VALUES(${c.school},${c.id})`,
@@ -74,13 +78,32 @@ export async function setUpServer(tx: Tx, input: unknown, portal: string): Promi
   await tx.execute(sql`UPDATE campus.fleet_rollouts SET status='Running',approved_by=${login},version=version+1
     WHERE id=${rollout}`)
   await tx.execute(sql`INSERT INTO campus.fleet_setups(server_id,school_id,admin,code,rollout_id,
-      private_certificate,status,host)
+      private_certificate,status,host,files)
     VALUES(${c.id},${c.school},${c.admin},${school?.codes[0] ?? null},${rollout},${c.privateCertificate},
-      ${c.connection ? 'Connecting' : 'Manual'},${c.connection?.host ?? ''})`)
+      ${c.connection ? 'Connecting' : 'Manual'},${c.connection?.host ?? ''},
+      ${files && seal('fleet:files', Buffer.from(JSON.stringify(files))).toString('base64')})`)
   await logTeam(tx, `Started setting up the server ${c.name}`, c.school)
   const { code } = await codeFor(tx, c.id)
   const known = { login, site: c.address, code, privateCertificate: c.privateCertificate }
   return begin(c.id, known, c.connection, portal)
+}
+
+// A private bucket for this server alone, with a key that opens no other. Without a Cloudflare account the
+// server keeps its files on its own disk.
+async function bucketFor(tx: Tx, school: string) {
+  const settings = cloudflare()
+  if (!settings) return null
+  // The end keeps it apart from the bucket of an earlier server of the same school.
+  const name = `campusweave-${school.replace(/[^a-z0-9]+/g, '-').slice(0, 40)}-${randomBytes(4).toString('hex')}`
+  const made = await makeBucket(settings, name).catch((err) => {
+    throw err instanceof Refused ? invalid(err.message) : err
+  })
+  onRollback(tx, () =>
+    dropBucket(settings, { bucket: made.bucket, key: made.accessKey }).catch((err) =>
+      serverLog.error('A new bucket was left over', { err }),
+    ),
+  )
+  return made
 }
 
 // Another try, with the same or other details, for a server that has not joined yet.

@@ -19,6 +19,7 @@ export function practice({ pace = 0, log = [] } = {}) {
     migrate: (r) => act('migrate', r.migration),
     signIn: () => act('signIn'),
     start: (slot, r, apps) => act('start', slot, r.version, apps ?? null),
+    files: ({ bucket }) => act('files', bucket),
     async school({ id }) {
       await act('school', id)
       return { login: 'staff-' + id, password: 'made-up-for-practice' }

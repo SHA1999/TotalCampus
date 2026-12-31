@@ -1,41 +1,78 @@
 # Object storage
 
-PostgreSQL keeps the record of each file: its name, type, size, owner, school and object key. The contents are in object storage. MinIO is used for development, Oracle Cloud Infrastructure (OCI) Object Storage for production. Use fictional data only in the demo.
+PostgreSQL keeps the record of each file: its name, type, size, owner, school and object key. The contents are in object storage. Servers use [Cloudflare R2](https://developers.cloudflare.com/r2/), with a private bucket and a key of its own for each server. A developer's computer uses a folder. No server and no computer runs a storage program of its own: MinIO, which did this before, is gone. Use fictional data only in the demo.
 
-## Start it
+## On a developer's computer
 
-You need Docker Desktop, or Docker Engine with Compose. `pnpm dev` starts MinIO together with the rest. The first run generates keys in `.local/storage/storage.env`, creates the private bucket `school-platform` and a key for the application that can use only that bucket, and moves any files still in PostgreSQL.
+There is nothing to start. `pnpm dev` keeps files in `.local/demo/files`. If an earlier version kept them in MinIO, `pnpm dev` copies them over once, compares each and says how to remove the old container.
 
-| Command              | What it does                                                                                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm storage:start` | Start MinIO, create the bucket, write the app's settings to `.local/demo/storage.env` and move old files. Safe to repeat |
-| `pnpm storage:stop`  | Stop the container and keep its files                                                                                    |
-| `pnpm storage:reset` | Delete the development container **and every file in it**                                                                |
-| `pnpm storage:move`  | Move file contents still in PostgreSQL                                                                                   |
-| `pnpm storage:check` | Compare the records with the stored files and change nothing                                                             |
-| `pnpm storage:clean` | Delete stored files that no record uses and that are over a day old                                                      |
+| Command                | What it does                                                                                                   |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `pnpm storage:bucket`  | Make a private R2 bucket with a key that opens only this one, and write the settings to a file                 |
+| `pnpm storage:copy`    | Copy every file from one store to another, read each copy back and compare it. Deletes nothing. Safe to repeat |
+| `pnpm storage:move`    | Move file contents still in PostgreSQL                                                                         |
+| `pnpm storage:check`   | Compare the records with the stored files and change nothing                                                   |
+| `pnpm storage:clean`   | Delete stored files that no record uses and that are over a day old                                            |
+| `pnpm storage:prepare` | Part of `pnpm dev`: takes files over from MinIO and PostgreSQL, if there are any                               |
 
-The API is at http://127.0.0.1:9000 and the console at http://127.0.0.1:9001. The console sign-in is `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD` in `.local/storage/storage.env`. Files are kept in a Docker volume, so they survive a restart. If a port is taken, set `TC_STORAGE_PORT` and `TC_STORAGE_CONSOLE_PORT` before the first start.
+## Cloudflare R2
 
-To run Compose by hand, copy `infra/storage/storage.env.example`, fill it in and run:
+### Once: the account
+
+1. Turn on R2 on the [R2 page](https://dash.cloudflare.com/?to=/:account/r2/overview) of the Cloudflare account. It needs a payment method. In December 2026 the first 10 GB, 1 million writes and 10 million reads a month were free, a GB more cost $0.0185 a month from 1 January 2027, and downloads were free ([prices](https://developers.cloudflare.com/r2/pricing/)). The free part is for the whole account and not for each school.
+2. Make an [account API token](https://dash.cloudflare.com/?to=/:account/api-tokens) with **Workers R2 Storage: Edit** and **Account API Tokens: Edit**. This token can make other tokens, so treat it like the password of the account. Allow it only from the address of the server that uses it (**Client IP Address Filtering**). A Cloudflare account that holds nothing but files is safer still, because the token then cannot reach your domains.
+
+### A school server from the owner portal
+
+Put the account and the token in `cloudflare.json` in `TC_HOME` of the owner portal, readable only by the app:
+
+```json
+{ "account": "0123456789abcdef0123456789abcdef", "token": "...", "location": "apac" }
+```
+
+**Deployments → Set up a server** then makes a bucket such as `campusweave-green-0a1b2c3d` near the `location` (`apac`, `weur`, `eeur`, `enam`, `wnam` or `oc`) and a key that opens only this bucket. The server gets both with its first job and keeps them in `files.env`. The portal forgets the key then. The token never leaves the portal. Without `cloudflare.json` a new server keeps its files on its own disk, and the form says so.
+
+Removing a server from the portal leaves its bucket and key as they are, because the school may still use the machine. When it no longer does, delete the bucket and the token of the same name at Cloudflare.
+
+### Any other server
+
+Put `CLOUDFLARE_API_TOKEN` in `.local/integrations.env` and run:
 
 ```
-docker compose --env-file .local/storage.env -f infra/storage/compose.yml up --detach
+pnpm storage:bucket --name campusweave-test --out .local/r2-test.env
 ```
 
-The apps run on the host and use the loopback port. An app container that joins the network `totalcampus-storage` reaches MinIO at `http://minio:9000`.
+It adds random characters to the name, writes the settings to that file and checks that the key works. Without `--out` it writes `storage.env` in `TC_HOME`, which `pnpm dev` uses from then on. If the token sees more than one account, add `CLOUDFLARE_ACCOUNT_ID`.
 
-`pnpm dev:local` needs no Docker. It keeps files in `.local/demo/files` through a third provider, `filesystem`, which is refused in production. The next `pnpm storage:start` copies those files to MinIO. Files added in MinIO do not open in `pnpm dev:local`.
+### Moving a server that has files
+
+Works for MinIO, a folder and any other store in the table below. `old.env` and `new.env` hold the `STORAGE_` settings of each.
+
+1. `pnpm storage:bucket --name <name> --out new.env`
+2. While the school works: `pnpm storage:copy --from old.env --to new.env`
+3. Stop the API and the worker, and run the same command again. It copies only what came in meanwhile.
+4. Replace the `STORAGE_` settings of the API and the worker with those in `new.env` and start them. They refuse to start if the bucket does not open.
+5. `pnpm storage:check` with the new settings. It should report 0 missing. Then open a few files in the app.
+6. Keep the old store for a week or so. To go back, copy from `new.env` to `old.env` first, because of the files that were added since.
+
+On a school server run them inside its tools container, with the two files in `/opt/campusweave/home`:
+
+```
+docker compose --env-file site.env --env-file images.env run --rm tools node tools/storage.mjs copy --from /home/campus/old.env --to /home/campus/new.env
+```
 
 ## Settings
 
-The API and the worker read these at startup. They list every missing setting by name, then open the bucket, and stop if either step fails. `STORAGE_PROVIDER` in the environment overrides the generated local settings.
+The API and the worker read these at startup. They list every missing setting by name, then open the bucket, and stop if either step fails. `STORAGE_PROVIDER` in the environment wins over `storage.env` in `TC_HOME`.
 
-| Provider     | Settings                                                                                                                                                                                                              |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `minio`      | `STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`. Optional: `STORAGE_REGION` (`us-east-1`), `STORAGE_FORCE_PATH_STYLE` (`true`). With `TC_ENV=production` the endpoint must use https |
-| `oci`        | `OCI_NAMESPACE`, `OCI_REGION`, `OCI_BUCKET` and `OCI_AUTH`                                                                                                                                                            |
-| `filesystem` | `STORAGE_DIRECTORY`, for the offline demo and tests. A [school server](fleet.md) with only one machine uses it too, with `STORAGE_SINGLE_SERVER=1`                                                                    |
+| Provider     | Settings                                                                                                                                                                                                                    |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `r2`         | `STORAGE_ENDPOINT` (`https://<account>.r2.cloudflarestorage.com`), `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`                                                                                             |
+| `s3`         | The same four, for any other store that speaks the S3 protocol. Optional: `STORAGE_REGION` (`us-east-1`), `STORAGE_FORCE_PATH_STYLE` (`true`). `minio` is the old name and still works, for a server that has not moved yet |
+| `oci`        | `OCI_NAMESPACE`, `OCI_REGION`, `OCI_BUCKET` and `OCI_AUTH`, for Oracle Cloud                                                                                                                                                |
+| `filesystem` | `STORAGE_DIRECTORY`. In production also `STORAGE_SINGLE_SERVER=1`, for a [school server](fleet.md) without a bucket                                                                                                         |
+
+With `TC_ENV=production` an endpoint must use https.
 
 `OCI_AUTH` chooses how OCI knows the server:
 
@@ -48,7 +85,7 @@ The API and the worker read these at startup. They list every missing setting by
 
 Prefer one of the last three in OCI, because there is no key to store.
 
-## Production on OCI
+## Oracle Cloud instead
 
 1. Create a private bucket. Turn on object versioning if you need to recover deleted files, and then add a lifecycle rule that removes old versions. Without that rule, files deleted for retention stay in the old versions.
 2. Give the app access to this bucket only, for example for a dynamic group:
@@ -99,17 +136,16 @@ Because files are encrypted by the app, a signed address would give the browser 
 
 The `payload` columns stay, empty, until every environment has moved. A later migration can then drop them. To go back to an older release after the move, restore the backup, because older code cannot read object storage.
 
-The tools use the local database that `tools/database.mjs` manages. Hosting the school database in production is not packaged yet, and the move will need its connection settings then.
-
 ## Add a provider
 
-Write an adapter for `ObjectStorage`, add its settings to `config.ts` and a case to `openStorage`, then run `tests/storage/contract.mjs` against it. AWS S3 uses the same protocol as MinIO, so `minio.ts` is the starting point.
+Write an adapter for `ObjectStorage`, add its settings to `config.ts` and a case to `openStorage`, then run `tests/storage/contract.mjs` against it. A store that speaks the S3 protocol needs no adapter: use `s3`.
 
 ## Tests and limits
 
-`pnpm test` runs the provider contract on the offline provider and on a stand-in for the OCI API, and the full API journey on the offline provider. `pnpm test:storage` runs the contract on a real MinIO in Docker, with an outage and a restart.
+`pnpm test` runs the provider contract on the offline provider and on a stand-in for the OCI API, and the full API journey on the offline provider. `pnpm test:storage` runs it on Cloudflare's own local version of R2 (Wrangler), with a copy from another store, an outage and a restart. With `TC_TEST_STORAGE_ENV=<settings file>` it uses a real, empty bucket instead.
 
 - The OCI provider has not been run against a real OCI tenancy. Test the credentials and the policy in a trial bucket first.
-- MinIO no longer publishes new community images. The pinned September 2025 image is for development on loopback only.
+- R2 itself has not been tried yet, because it was not turned on in the account when this was built. Cloudflare calls its local version experimental. Run the test on a real bucket before a server uses one.
+- A copy in R2 is not a backup. R2 keeps no older versions, so a file that is deleted is gone.
 - Uploads are not scanned for viruses.
 - There is no tool to rotate `media.key`.

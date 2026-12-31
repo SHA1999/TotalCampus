@@ -80,13 +80,13 @@ loki.process "app" {
 	}
 }
 
-// Keycloak and MinIO run in Docker, which writes to the journal as well. See setup.sh.
+// Keycloak runs in Docker, which writes to the journal as well. See setup.sh.
 loki.relabel "containers" {
 	forward_to = []
 
 	rule {
 		source_labels = ["__journal_container_name"]
-		regex         = ".*(keycloak-keycloak|storage-minio).*"
+		regex         = ".*keycloak-keycloak.*"
 		action        = "keep"
 	}
 
@@ -95,13 +95,6 @@ loki.relabel "containers" {
 		regex         = ".*keycloak-keycloak.*"
 		target_label  = "service"
 		replacement   = "keycloak"
-	}
-
-	rule {
-		source_labels = ["__journal_container_name"]
-		regex         = ".*storage-minio.*"
-		target_label  = "service"
-		replacement   = "minio"
 	}
 }
 
@@ -162,29 +155,6 @@ loki.process "containers" {
 		stage.template {
 			source   = "safe"
 			template = "{\"level\":\"error\",\"service\":\"keycloak\",\"event\":\"Keycloak error\",\"reason\":\"{{ .part }}\"}"
-		}
-
-		stage.output {
-			source = "safe"
-		}
-	}
-
-	stage.match {
-		selector            = "{service=\"minio\"} !~ \"^ *Error: \""
-		action              = "drop"
-		drop_counter_reason = "routine"
-	}
-
-	stage.match {
-		selector = "{service=\"minio\"}"
-
-		stage.static_labels {
-			values = {level = "error"}
-		}
-
-		stage.template {
-			source   = "safe"
-			template = "{\"level\":\"error\",\"service\":\"minio\",\"event\":\"File storage error\"}"
 		}
 
 		stage.output {
@@ -477,12 +447,6 @@ prometheus.exporter.blackbox "parts" {
 	target {
 		name    = "keycloak"
 		address = "http://127.0.0.1:8180/realms/totalcampus"
-		module  = "http"
-	}
-
-	target {
-		name    = "file storage"
-		address = "http://127.0.0.1:9000/minio/health/live"
 		module  = "http"
 	}
 

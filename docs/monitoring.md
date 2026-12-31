@@ -6,7 +6,7 @@ A CampusWeave server sends its logs and numbers to [Grafana Cloud](https://grafa
 flowchart LR
   subgraph Server
     A["API, worker and web apps"] --> J["Journal of the server"]
-    K["Keycloak, MinIO, PostgreSQL"] --> J
+    K["Keycloak, PostgreSQL"] --> J
     J --> C["Collector (Grafana Alloy)"]
     N["Numbers of the API and the worker"] --> C
     H["Processor, memory, disk, services"] --> C
@@ -25,7 +25,7 @@ flowchart LR
 1. `packages/monitoring` writes only the facts listed in its type `Facts`. An unknown field is dropped.
 2. An address is written as its pattern, such as `/leads/:id`, never as it was asked for.
 3. An error is written as its class, its code and the lines of our code it came from. Its message can repeat what a person typed, so it is left out.
-4. The collector passes a line of our programs only in this format. From Keycloak, MinIO and PostgreSQL it sends the kind of event and nothing else. Then it hides anything that looks like an email address, a mobile number or a key.
+4. The collector passes a line of our programs only in this format. From Keycloak and PostgreSQL it sends the kind of event and nothing else. Then it hides anything that looks like an email address, a mobile number or a key.
 5. A number has a school as its label, never a person, a bus or a record. A school is counted only after its sign-in was checked, so nobody can invent schools.
 
 The whole text of an error stays on the server: `journalctl -u campus-api`.

@@ -3,7 +3,7 @@
 x-app: &app
   init: true
   restart: unless-stopped
-  env_file: [server.env, app.env]
+  env_file: [server.env, files.env, app.env]
   volumes: ['./home:/home/campus']
   networks: [campus]
   cap_drop: [ALL]
@@ -111,7 +111,7 @@ services:
     image: ${TOOLS_IMAGE:-none}
     restart: 'no'
     # The tools also look after the sign-in, so only they know its administrator.
-    env_file: [server.env, app.env, identity.env]
+    env_file: [server.env, files.env, app.env, identity.env]
     environment: { KC_HOSTNAME: '${IDENTITY_URL:-}' }
     profiles: [tools]
 networks:

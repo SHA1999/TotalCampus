@@ -166,6 +166,11 @@ export function ServerDialog({
           autoComplete="off"
         />
       </label>
+      <p className="full finance-copy">
+        {s.bucket
+          ? `Uploaded files are in the Cloudflare R2 bucket ${s.bucket}.`
+          : 'Uploaded files are on the server itself, unless its own settings say otherwise.'}
+      </p>
       <div className="full fleet-more">
         <button type="button" className="text-action" onClick={() => other('code')}>
           Make a new code

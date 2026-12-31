@@ -143,6 +143,22 @@ export const registryFile = z.strictObject({
   user: line(100).min(1),
   token: line(500).min(1),
 })
+// cloudflare.json in TC_HOME of the portal: where the buckets of the schools are made. See docs/object-storage.md.
+export const bucketPlaces = ['apac', 'weur', 'eeur', 'enam', 'wnam', 'oc'] as const
+export const cloudflareFile = z.strictObject({
+  account: z.string().regex(/^[0-9a-f]{32}$/),
+  token: line(500).min(1),
+  location: z.enum(bucketPlaces).default('apac'),
+})
+export type CloudflareFile = z.infer<typeof cloudflareFile>
+// The bucket of one school and the only key that opens it.
+export const fileStore = z.strictObject({
+  endpoint: z.url({ protocol: /^https$/ }),
+  bucket: z.string().regex(/^[a-z0-9][a-z0-9-]{1,62}$/),
+  accessKey: z.string().regex(/^\w+$/),
+  secretKey: z.string().regex(/^\w+$/),
+})
+export type FileStore = z.infer<typeof fileStore>
 export const rolloutCommand = z.strictObject({
   id: z.uuid(),
   release: releaseVersion,
@@ -209,6 +225,8 @@ export type AgentJob = {
   school: { id: string; name: string; code: string; admin: string } | null
   // A name and a token that may only read the images.
   registry: { host: string; user: string; token: string } | null
+  // Where a new server keeps its files. Nothing means on its own disk.
+  files: FileStore | null
 }
 export type AgentWork = { job: AgentJob | null; apps: ServerApp[] }
 
@@ -238,6 +256,8 @@ export type FleetServer = {
   holdReason: string
   version: number
   apps: ServerApp[]
+  // Its bucket in Cloudflare R2. Nothing means that the server was not given one here.
+  bucket: string | null
   // What it runs now, when that is known.
   running: ServerApp[] | null
   // Until the first release is there.
@@ -295,6 +315,8 @@ export type FleetRollout = {
 export type Fleet = {
   // False until the public half of the signing key is on this server.
   signing: boolean
+  // Whether a new server gets a bucket for its files in Cloudflare R2.
+  buckets: boolean
   servers: FleetServer[]
   releases: FleetRelease[]
   // Open ones first, then the latest that ended.

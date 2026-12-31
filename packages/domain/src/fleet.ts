@@ -5,6 +5,8 @@ import {
   agentEnrolment,
   agentPoll,
   agentProgress,
+  cloudflareFile,
+  fileStore,
   id as validId,
   newerThan,
   releaseCommand,
@@ -28,9 +30,10 @@ import {
   type ServerCode,
 } from '@campus/contracts'
 import { home, scoped, sql, type DB, type Tx } from '@campus/database'
+import { dropBucket } from '@campus/integrations'
 import { log as serverLog } from '@campus/monitoring'
 import { invalid, Problem } from './base'
-import { seal } from './cipher'
+import { seal, unseal } from './cipher'
 import { conflict } from './conflict'
 import { logTeam, team } from './platform'
 
@@ -48,11 +51,17 @@ export function releaseKey() {
   return existsSync(path) ? createPublicKey(readFileSync(path, 'utf8')) : undefined
 }
 
+// The Cloudflare account that holds the buckets of the schools: cloudflare.json in TC_HOME.
+export function cloudflare() {
+  const path = join(home, 'cloudflare.json')
+  return existsSync(path) ? cloudflareFile.parse(JSON.parse(readFileSync(path, 'utf8'))) : null
+}
+
 export async function servers(tx: Tx): Promise<FleetServer[]> {
   const { rows } =
     await tx.execute(sql`SELECT s.id,s.name,s.environment,s.address,s.window_from,s.window_hours,
       s.hold_until::text,s.hold_reason,s.version,s.seen,s.release,s.previous,s.slot,s.migration,s.oldest,
-      s.checks,s.disk_free,s.memory_free,s.backup_at,s.apps,s.running,
+      s.checks,s.disk_free,s.memory_free,s.backup_at,s.apps,s.running,s.files_bucket,
       CASE WHEN u.server_id IS NOT NULL AND (s.release IS NULL OR u.server_id IN (SELECT campus.fleet_accounts()))
         THEN jsonb_build_object('host',u.host,'steps',u.steps,'rollout',u.rollout_id,'school',u.school_id,
           'account',u.server_id IN (SELECT campus.fleet_accounts()),
@@ -82,6 +91,7 @@ export async function servers(tx: Tx): Promise<FleetServer[]> {
     holdReason: String(r.hold_reason),
     version: Number(r.version),
     apps: r.apps as FleetServer['apps'],
+    bucket: r.files_bucket as string | null,
     running: r.running as FleetServer['running'],
     setup: r.setup as FleetServer['setup'],
     state: r.state as FleetServer['state'],
@@ -156,6 +166,7 @@ export async function fleet(tx: Tx): Promise<Fleet> {
   await settle(tx)
   return {
     signing: !!releaseKey(),
+    buckets: !!cloudflare(),
     servers: await servers(tx),
     releases: await releases(tx),
     rollouts: await rollouts(tx),
@@ -246,6 +257,17 @@ export async function retireServer(tx: Tx, id: unknown) {
   await tx.execute(sql`UPDATE campus.fleet_servers SET retired=true,public_key=NULL,code_hash=NULL,
     version=version+1 WHERE id=${server.id}`)
   await logTeam(tx, `Removed the server ${server.name}`)
+  // Its bucket is still empty. One that a school used stays, and so does its key, because the machine goes on
+  // working as it is.
+  const settings = cloudflare()
+  if (!server.release && server.bucket && settings) {
+    const [row] = (
+      await tx.execute(sql`SELECT files_key FROM campus.fleet_servers WHERE id=${server.id}`)
+    ).rows
+    await dropBucket(settings, { bucket: server.bucket, key: String(row.files_key) }).catch((err) =>
+      serverLog.error('The bucket of a removed server is still there', { err }),
+    )
+  }
   return { id: server.id }
 }
 // Refuses while an update on this server is under way or still to come.
@@ -516,13 +538,18 @@ export async function agentAsks(tx: Tx, input: unknown): Promise<AgentWork> {
   const [duty] = (
     await tx.execute(sql`SELECT * FROM campus.fleet_duty(${row ? String(row.id) : null}::uuid)`)
   ).rows
-  const { apps, school, name, code, admin } = duty as Record<string, never>
+  const { apps, school, name, code, admin, files } = duty as Record<string, never>
   return {
     apps,
     job: row
       ? {
           ...(row as unknown as AgentJob),
           registry: registry(),
+          files: files
+            ? fileStore.parse(
+                JSON.parse(unseal('fleet:files', Buffer.from(files, 'base64')).toString()),
+              )
+            : null,
           school: school ? { id: school, name, code, admin } : null,
         }
       : null,

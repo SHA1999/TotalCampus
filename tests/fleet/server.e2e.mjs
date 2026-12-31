@@ -4,7 +4,15 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { generateKeyPairSync } from 'node:crypto'
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -226,5 +234,26 @@ test('A server takes a release, refuses a broken one and goes back', async (t) =
     assert.equal(compose('ps', '-q', state.retire.slot), '')
     assert.equal((await fetch(site + '/signed-out')).status, 200)
     assert.equal((await fetch(site + '/_next/static/chunks/nothing.js')).status, 404)
+  })
+
+  await step('The app takes the bucket that the portal sent, and nothing before it', async () => {
+    const seen = () =>
+      JSON.parse(
+        compose(
+          ...['run', '--rm', '-T', 'tools', 'node', '-e'],
+          `console.log(JSON.stringify(require('./packages/domain/dist/index.js').storageSettings()))`,
+        ),
+      )
+    assert.deepEqual(seen(), { provider: 'filesystem', directory: '/home/campus/files' })
+    const bucket = {
+      endpoint: `https://${'c'.repeat(32)}.r2.cloudflarestorage.com`,
+      ...{ bucket: 'campusweave-green-0a1b2c3d', accessKey: 'key', secretKey: 'secret' },
+    }
+    await assert.rejects(driver.files({ ...bucket, bucket: 'x\nTC_ENV=other' }), /no sense/)
+    await driver.files(bucket)
+    assert.equal(statSync(join(folder, 'files.env')).mode & 0o777, 0o600)
+    const { provider, region, ...now } = seen()
+    assert.deepEqual([provider, region], ['r2', 'auto'])
+    assert.deepEqual(now, { ...bucket, forcePathStyle: true })
   })
 })

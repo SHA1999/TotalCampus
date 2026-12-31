@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 import { home, onRollback, sql, type Tx } from '@campus/database'
@@ -14,20 +14,15 @@ import { log } from '@campus/monitoring'
 import { Problem } from './base'
 import { seal, unseal } from './cipher'
 
-// The environment wins. Otherwise pnpm storage:start has written the local settings to TC_HOME, and the
-// offline demo (TC_AUTH=local) keeps its files in TC_HOME so that it needs no Docker.
+// The environment wins. On a developer's computer storage.env in TC_HOME is next, which pnpm storage:bucket
+// writes, and without it files are in a folder of TC_HOME.
 export function storageSettings() {
   if (process.env.STORAGE_PROVIDER || process.env.TC_ENV === 'production')
     return storageConfig(process.env)
-  if (process.env.TC_AUTH === 'local')
-    return storageConfig({ STORAGE_PROVIDER: 'filesystem', STORAGE_DIRECTORY: join(home, 'files') })
-  let local
-  try {
-    local = parseEnv(readFileSync(join(home, 'storage.env'), 'utf8'))
-  } catch {
-    throw Error('Object storage is not set up. Run pnpm storage:start, or set STORAGE_PROVIDER.')
-  }
-  return storageConfig(local)
+  const own = join(home, 'storage.env')
+  if (process.env.TC_AUTH !== 'local' && existsSync(own))
+    return storageConfig(parseEnv(readFileSync(own, 'utf8')))
+  return storageConfig({ STORAGE_PROVIDER: 'filesystem', STORAGE_DIRECTORY: join(home, 'files') })
 }
 
 let store: ObjectStorage | undefined
