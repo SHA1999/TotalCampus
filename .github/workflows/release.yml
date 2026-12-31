@@ -39,8 +39,8 @@ jobs:
             echo "::error::Version $VERSION is in the registry already. Choose the next one."
             exit 1
           fi
-          node tools/fleet.mjs image --version "$VERSION" --push "$target" | tee image.txt
-          image=$(sed -n 's/^Image: //p' image.txt)
+          node tools/fleet.mjs image --version "$VERSION" --push "$target" | tee "$RUNNER_TEMP/image.txt"
+          image=$(sed -n 's/^Image: //p' "$RUNNER_TEMP/image.txt")
           {
             echo "### CampusWeave $VERSION is in the registry"
             echo
