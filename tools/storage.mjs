@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseEnv } from 'node:util'
 import pg from 'pg'
+import { databaseHost } from './schools.mjs'
 
 const commands = ['start', 'stop', 'reset', 'move', 'check', 'clean']
 const cmd = process.argv[2]
@@ -79,7 +80,7 @@ async function withStores(work) {
   const store = await connectStorage()
   const read = (name) => readFileSync(join(home, name), 'utf8').trim()
   const client = new pg.Client({
-    host: '127.0.0.1',
+    host: databaseHost(read),
     port: Number(read('port')),
     database: 'postgres',
     user: 'tc_owner',

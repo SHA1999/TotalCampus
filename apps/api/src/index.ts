@@ -40,6 +40,7 @@ import { LeadImportController } from './leadImport.controller'
 import { PhotosController } from './photos.controller'
 import { AiController } from './ai.controller'
 import { PlatformController } from './platform.controller'
+import { AgentsController, DeploymentsController } from './fleet.controller'
 
 @Module({
   controllers: [
@@ -75,6 +76,8 @@ import { PlatformController } from './platform.controller'
     PhotosController,
     AiController,
     PlatformController,
+    DeploymentsController,
+    AgentsController,
   ],
 })
 class ApiModule {}

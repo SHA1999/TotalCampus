@@ -40,6 +40,8 @@ const areas = {
   NotificationsController: 'Alerts and messages',
   AiController: 'AI',
   PlatformController: 'Owner portal',
+  DeploymentsController: 'Deployments',
+  AgentsController: 'Deployments',
 }
 const words = (name) =>
   name

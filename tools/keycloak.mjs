@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path'
 import { parseEnv } from 'node:util'
 import pg from 'pg'
 import { zones, webPort } from '../packages/workspace/zones.mjs'
+import { databaseHost } from './schools.mjs'
 
 const commands = ['start', 'stop', 'reset', 'apply', 'sync']
 const cmd = process.argv[2]
@@ -145,7 +146,7 @@ async function sync() {
   const admin = keycloakAdmin(settings)
   const read = (name) => readFileSync(join(home, name), 'utf8').trim()
   const client = new pg.Pool({
-    host: '127.0.0.1',
+    host: databaseHost(read),
     port: Number(read('port')),
     database: 'postgres',
     user: 'tc_owner',

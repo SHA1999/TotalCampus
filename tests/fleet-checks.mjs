@@ -1,0 +1,395 @@
+import assert from 'node:assert/strict'
+import { generateKeyPairSync, randomUUID } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
+import { join as path } from 'node:path'
+import { createAgent, memoryStore } from '../infra/fleet/agent/agent.mjs'
+import { join, portal, signed } from '../infra/fleet/agent/portal.mjs'
+import { practice } from '../infra/fleet/agent/practice.mjs'
+import { signRelease } from '../infra/fleet/agent/release.mjs'
+
+// Deployments in the owner portal, with real agents that pretend to install.
+export async function fleetTests({ t, call, a, url, temp, db, scoped, sql }) {
+  const ok = async (promise) => {
+    const result = await promise
+    assert.ok([200, 201].includes(result.status), JSON.stringify(result.data))
+    return result.data
+  }
+  const fails = async (status, promise, message) => {
+    const result = await promise
+    assert.equal(result.status, status, JSON.stringify(result.data))
+    if (message) assert.match(result.data.message, message)
+  }
+  const password = 'platformpassphrase1'
+  const owner = (await ok(call('demo', null, { school: 'platform' }))).token
+  const signIn = async (login) =>
+    (await ok(call('login', null, { school: 'platform', login, password }))).token
+  const person = (login, role, active = true) =>
+    call('platform/team', owner, { login, name: login + ' name', role, active, password })
+  await ok(person('fleetmanager', 'Manager'))
+  await ok(person('fleetviewer', 'Viewer'))
+  const manager = await signIn('fleetmanager')
+  const viewer = await signIn('fleetviewer')
+
+  const pair = () => {
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+    return {
+      open: publicKey.export({ format: 'pem', type: 'spki' }),
+      secret: privateKey.export({ format: 'pem', type: 'pkcs8' }),
+    }
+  }
+  const { open, secret } = pair()
+  const manifest = (version, migration, more = {}) => ({
+    version,
+    commit: 'a'.repeat(40),
+    image: 'registry.example/campus@sha256:' + 'b'.repeat(64),
+    migration,
+    oldest: 100,
+    built: new Date().toISOString(),
+    notes: '',
+    ...more,
+  })
+  const server = (name, environment, more = {}) => ({
+    id: randomUUID(),
+    version: 0,
+    name,
+    environment,
+    address: '',
+    schools: [],
+    window: null,
+    holdUntil: null,
+    holdReason: '',
+    ...more,
+  })
+  const see = () => ok(call('platform/fleet', viewer))
+  const rollout = async (id) => (await see()).rollouts.find((r) => r.id === id)
+  const act = async (token, id, action, reason = '') =>
+    call('platform/fleet/updates/' + id, token, {
+      version: (await rollout(id)).version,
+      action,
+      reason,
+    })
+  const start = (token, release, list, observe = 0) =>
+    call('platform/fleet/updates', token, {
+      id: randomUUID(),
+      release,
+      servers: list.map((x) => x.id),
+      observe,
+    })
+  const asTeam = (user, query) =>
+    scoped(db, { school: 'platform', user }, (tx) => tx.execute(query))
+  const add = async (entry) => {
+    const { code } = await ok(call('platform/fleet/servers', owner, entry))
+    const identity = await join(url, code)
+    const driver = practice()
+    const store = memoryStore()
+    const agent = createAgent({
+      driver,
+      store,
+      outcome: memoryStore(null),
+      owner: portal(identity),
+      releaseKey: open,
+    })
+    return { ...entry, code, identity, driver, store, ...agent }
+  }
+  let test, one, two, three
+
+  await t.test('Only owners add releases, and only signed ones', async () => {
+    const release = (m, key = secret) => signRelease(m, key)
+    await fails(400, call('platform/fleet/releases', owner, release(manifest('1.0.0', 108))), /key/)
+    writeFileSync(path(temp, 'release.pub'), open)
+    await fails(403, call('platform/fleet/releases', manager, release(manifest('1.0.0', 108))))
+    const strange = release(manifest('1.0.0', 108), pair().secret)
+    await fails(400, call('platform/fleet/releases', owner, strange), /not signed/)
+    const changed = release(manifest('1.0.0', 108))
+    changed.manifest = changed.manifest.replace('1.0.0', '9.0.0')
+    await fails(400, call('platform/fleet/releases', owner, changed), /not signed/)
+    // A tag is not enough, even when it is signed.
+    const loose = release(manifest('1.0.0', 108, { image: 'registry.example/campus:latest' }))
+    await fails(400, call('platform/fleet/releases', owner, loose))
+    const first = release(manifest('1.0.0', 108))
+    await ok(call('platform/fleet/releases', owner, first))
+    await ok(call('platform/fleet/releases', owner, first))
+    const twin = release(manifest('1.0.0', 109))
+    await fails(409, call('platform/fleet/releases', owner, twin), /already called/)
+    for (const m of [
+      manifest('1.1.0', 109),
+      manifest('1.2.0', 110, { notes: 'unwell later' }),
+      manifest('1.3.0', 110, { notes: 'fails its checks' }),
+      manifest('1.10.0', 111, { oldest: 111 }),
+    ])
+      await ok(call('platform/fleet/releases', owner, release(m)))
+    assert.deepEqual(
+      (await see()).releases.map((r) => r.version),
+      ['1.10.0', '1.3.0', '1.2.0', '1.1.0', '1.0.0'],
+    )
+  })
+
+  await t.test('A code joins one server once, and schools see nothing', async () => {
+    await fails(403, call('platform/fleet/servers', manager, server('Sneaky', 'Test')))
+    for (const p of ['platform/fleet', 'platform/fleet/servers'])
+      await fails(403, call(p, a, p.endsWith('s') ? server('Sneaky', 'Test') : undefined))
+    test = await add(server('Trial machine', 'Test'))
+    one = await add(server('Maple machine', 'Live', { schools: ['maple'] }))
+    two = await add(server('Shared one', 'Live', { schools: ['cedar', 'lakeview'] }))
+    three = await add(server('Shared two', 'Live'))
+    await assert.rejects(join(url, test.code), /used already/)
+    await fails(409, call('platform/fleet/servers', owner, server('trial MACHINE', 'Test')))
+    const text = JSON.stringify(await see())
+    assert.ok(!text.includes(test.code))
+    assert.equal((await see()).servers.find((s) => s.id === one.id).state, 'Waiting')
+    for (const x of [test, one, two, three]) await x.turn()
+    const now = await see()
+    assert.ok(now.servers.every((s) => s.state === 'Online' && s.release === null))
+    assert.equal((await ok(call('platform/schools/maple', viewer))).server.name, 'Maple machine')
+    // A school reads none of the tables, and nobody reads the hash of a code.
+    const asSchool = (query) =>
+      scoped(db, { school: 'maple', user: 'staff-maple' }, (tx) => tx.execute(query))
+    assert.equal((await asSchool(sql`SELECT id FROM campus.fleet_servers`)).rows.length, 0)
+    await assert.rejects(
+      asSchool(sql`SELECT * FROM campus.fleet_poll('{}')`),
+      (err) => err.cause?.code === '42501',
+    )
+    await assert.rejects(
+      asTeam('staff-platform', sql`SELECT code_hash FROM campus.fleet_servers`),
+      (err) => err.cause?.code === '42501',
+    )
+    // Not even an owner writes what an agent reports.
+    await assert.rejects(
+      asTeam('staff-platform', sql`UPDATE campus.fleet_servers SET release='1.1.0'`),
+      (err) => err.cause?.code === '42501',
+    )
+  })
+
+  await t.test('A copied, changed or old request of an agent is refused', async () => {
+    const body = JSON.stringify({ report: await one.report() })
+    const send = (header, text = body, to = '/fleet/poll') =>
+      fetch(url + to, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-campus-agent': header },
+        body: text,
+      }).then((r) => r.status)
+    const good = signed(one.identity, '/fleet/poll', body)
+    assert.equal(await send(good), 201)
+    assert.equal(await send(good), 401)
+    assert.equal(await send(signed(one.identity, '/fleet/poll', body), body + ' '), 401)
+    assert.equal(await send(signed(one.identity, '/fleet/jobs/' + randomUUID(), body)), 401)
+    assert.equal(await send(signed({ ...two.identity, id: one.id }, '/fleet/poll', body)), 401)
+    assert.equal(await send(''), 401)
+    const [id, stamp, signature] = signed(one.identity, '/fleet/poll', body).split('.')
+    assert.equal(await send([id, stamp - 200000, signature].join('.')), 401)
+  })
+
+  const everyone = () => [test, one, two, three]
+  await t.test('An update waits for approval and then goes group by group', async () => {
+    await fails(403, start(viewer, '1.0.0', [test]))
+    const asked = await ok(start(manager, '1.0.0', everyone()))
+    assert.equal(asked.status, 'Waiting')
+    assert.deepEqual(
+      asked.jobs.map((j) => [j.wave, j.serverName]),
+      [
+        [1, 'Trial machine'],
+        [2, 'Maple machine'],
+        [2, 'Shared one'],
+        [3, 'Shared two'],
+      ].sort((x, y) => x[0] - y[0]),
+    )
+    await fails(409, start(manager, '1.0.0', [one]), /already part/)
+    for (const x of everyone()) await x.turn()
+    assert.ok((await rollout(asked.id)).jobs.every((j) => j.status === 'Queued'))
+    await fails(403, act(manager, asked.id, 'approve'), /Another owner/)
+    // The database refuses as well, whoever asks.
+    for (const change of [
+      sql`UPDATE campus.fleet_rollouts SET status='Running' WHERE id=${asked.id}`,
+      sql`UPDATE campus.fleet_rollouts SET approved_by='staff-platform' WHERE id=${asked.id}`,
+    ])
+      await assert.rejects(asTeam('fleetmanager', change), (err) => err.cause?.code === '42501')
+    await ok(act(owner, asked.id, 'approve'))
+    // Later groups get nothing until the ones before them are through.
+    for (const x of [three, two, one]) await x.turn()
+    assert.ok(everyone().every((x) => x.store.read().current === null))
+    await test.turn()
+    await three.turn()
+    assert.equal(three.store.read().current, null)
+    await one.turn()
+    await two.turn()
+    await three.turn()
+    const done = await rollout(asked.id)
+    assert.deepEqual([done.status, done.approvedBy], ['Done', 'Neha Kapoor'])
+    assert.ok((await see()).servers.every((s) => s.release === '1.0.0' && s.slot === 'blue'))
+    assert.ok(done.jobs.every((j) => j.steps.length > 3 && j.finished))
+  })
+
+  await t.test('An owner approves their own update only when there is no other owner', async () => {
+    await ok(person('secondowner', 'Owner'))
+    const asked = await ok(start(owner, '1.1.0', [one]))
+    await fails(403, act(owner, asked.id, 'approve'), /Another owner/)
+    await ok(act(await signIn('secondowner'), asked.id, 'approve'))
+    await one.turn()
+    assert.equal((await rollout(asked.id)).status, 'Done')
+    await ok(person('secondowner', 'Owner', false))
+    // The database is copied and changed before the new release starts, and the old one stops last.
+    const steps = one.driver.log.map(([name]) => name)
+    const last = steps.slice(steps.lastIndexOf('fetch'))
+    assert.deepEqual(last, [
+      'fetch',
+      'backup',
+      'migrate',
+      'start',
+      'check',
+      'route',
+      'verify',
+      'work',
+    ])
+  })
+
+  await t.test('A group has to run well before the next one starts', async () => {
+    const asked = await ok(start(manager, '1.1.0', [test, two], 60))
+    await ok(act(owner, asked.id, 'approve'))
+    await test.turn()
+    await two.turn()
+    assert.equal(two.store.read().current.version, '1.0.0')
+    assert.equal((await rollout(asked.id)).status, 'Running')
+    await fails(
+      409,
+      call('platform/fleet/updates/' + asked.id, manager, {
+        version: 1,
+        action: 'pause',
+        reason: '',
+      }),
+    )
+    await ok(act(manager, asked.id, 'cancel', 'Fees are due this week'))
+    await two.turn()
+    assert.equal(two.store.read().current.version, '1.0.0')
+    const ended = await rollout(asked.id)
+    assert.deepEqual(
+      [ended.status, ...ended.jobs.map((j) => j.status)],
+      ['Cancelled', 'Done', 'Skipped'],
+    )
+  })
+
+  await t.test('A release that fails stops the update and changes nothing', async () => {
+    const asked = await ok(start(manager, '1.3.0', [test, two]))
+    await ok(act(owner, asked.id, 'approve'))
+    await test.turn()
+    await two.turn()
+    const stopped = await rollout(asked.id)
+    assert.equal(stopped.status, 'Paused')
+    assert.match(stopped.reason, /Trial machine did not finish/)
+    assert.match(stopped.jobs[0].error, /old one stayed open/)
+    assert.equal(test.store.read().current.version, '1.1.0')
+    assert.equal(two.store.read().current.version, '1.0.0')
+    await fails(400, act(manager, asked.id, 'resume'), /failed/)
+    await ok(act(manager, asked.id, 'retry'))
+    await test.turn()
+    assert.equal((await rollout(asked.id)).status, 'Paused')
+    await ok(call('platform/fleet/releases/1.3.0/withdraw', owner, { reason: 'Does not start' }))
+    await fails(400, act(manager, asked.id, 'retry'), /withdrawn/)
+    await ok(act(manager, asked.id, 'cancel'))
+    await fails(400, start(manager, '1.3.0', [test]), /withdrawn/)
+  })
+
+  await t.test('A server that turns unwell stops the rest, and goes back at once', async () => {
+    const asked = await ok(start(manager, '1.2.0', [test, two]))
+    await ok(act(owner, asked.id, 'approve'))
+    await test.turn()
+    await two.turn()
+    const stopped = await rollout(asked.id)
+    assert.equal(stopped.status, 'Paused')
+    assert.match(stopped.reason, /Trial machine is not well/)
+    assert.equal(two.store.read().current.version, '1.0.0')
+    await fails(400, act(manager, asked.id, 'resume'), /still not well/)
+    const back = { id: randomUUID(), server: test.id, expected: '1.2.0', reason: 'Pages fail' }
+    await fails(403, call('platform/fleet/rollbacks', viewer, back))
+    await fails(409, call('platform/fleet/rollbacks', manager, { ...back, expected: '1.1.0' }))
+    await ok(call('platform/fleet/rollbacks', manager, back))
+    await ok(call('platform/fleet/rollbacks', manager, back))
+    await test.turn()
+    assert.equal((await rollout(back.id)).status, 'Done')
+    const now = (await see()).servers.find((s) => s.id === test.id)
+    // The database keeps its newer shape, which the older release can work on.
+    assert.deepEqual([now.release, now.migration, now.state], ['1.1.0', 110, 'Online'])
+    await ok(act(manager, asked.id, 'cancel'))
+  })
+
+  await t.test(
+    'There is no way back over a database change that breaks older releases',
+    async () => {
+      await ok(start(manager, '1.10.0', [test]))
+      await test.turn()
+      assert.equal(test.store.read().current.version, '1.10.0')
+      const back = { id: randomUUID(), server: test.id, expected: '1.10.0', reason: 'Try it' }
+      await fails(400, call('platform/fleet/rollbacks', manager, back), /newer release/)
+      await fails(400, start(manager, '1.1.0', [test]), /Roll it back/)
+    },
+  )
+
+  await t.test('Updates wait for the agreed hours and for the end of a hold', async () => {
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format()
+    const hour = Number(
+      new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit' }).format(),
+    )
+    const entry = (await see()).servers.find((s) => s.id === two.id)
+    const change = async (more) => {
+      const { version } = (await see()).servers.find((s) => s.id === two.id)
+      return call('platform/fleet/servers', owner, {
+        ...server(entry.name, 'Live', { schools: ['cedar'] }),
+        id: two.id,
+        version,
+        ...more,
+      })
+    }
+    await fails(400, change({ holdUntil: today }), /Say why/)
+    await fails(400, change({ environment: 'Test' }), /stays/)
+    await ok(change({ holdUntil: today, holdReason: 'Board exams' }))
+    await fails(400, start(manager, '1.1.0', [two]), /Board exams/)
+    await ok(change({ window: { from: (hour + 3) % 24, hours: 2 } }))
+    const asked = await ok(start(manager, '1.1.0', [two]))
+    await ok(act(owner, asked.id, 'approve'))
+    await two.turn()
+    assert.equal(two.store.read().current.version, '1.0.0')
+    await ok(change({ window: { from: (hour + 23) % 24, hours: 4 } }))
+    await two.turn()
+    assert.equal(two.store.read().current.version, '1.1.0')
+    // The school that was left out has no server now.
+    assert.equal((await ok(call('platform/schools/lakeview', viewer))).server, null)
+  })
+
+  await t.test(
+    'An agent that loses its answer or restarts does not do the work twice',
+    async () => {
+      const asked = await ok(start(manager, '1.1.0', [three]))
+      await ok(act(owner, asked.id, 'approve'))
+      // The agent stops after traffic moved. The new one gets the same job and only finishes it.
+      const verify = three.driver.verify
+      await new Promise((moved) => {
+        three.driver.verify = () => {
+          moved()
+          return new Promise(() => {})
+        }
+        void three.turn()
+      })
+      three.driver.verify = verify
+      const again = createAgent({
+        driver: three.driver,
+        store: three.store,
+        outcome: memoryStore(null),
+        owner: portal(three.identity),
+        releaseKey: open,
+      })
+      const starts = () => three.driver.log.filter(([name]) => name === 'start').length
+      const before = starts()
+      await again.turn()
+      assert.equal(starts(), before)
+      assert.equal((await rollout(asked.id)).status, 'Done')
+    },
+  )
+
+  await t.test('A new code shuts the old agent out, and a removed server is gone', async () => {
+    await fails(400, call(`platform/fleet/servers/${two.id}/remove`, owner, {}), /Move its schools/)
+    await fails(403, call(`platform/fleet/servers/${three.id}/code`, manager, {}))
+    await ok(call(`platform/fleet/servers/${three.id}/code`, owner, {}))
+    await assert.rejects(three.turn(), /not known/)
+    await ok(call(`platform/fleet/servers/${three.id}/remove`, owner, {}))
+    assert.ok(!(await see()).servers.some((s) => s.id === three.id))
+  })
+}

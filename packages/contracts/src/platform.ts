@@ -182,6 +182,8 @@ export type SchoolDetail = {
   growth: Growth
   // Which optional services are set up. Never the keys.
   connected: { name: string; provider: string | null }[]
+  // The server it runs on, once someone has said so on the Deployments page.
+  server: { name: string; release: string | null } | null
   invoices: PlatformInvoice[]
   activity: PlatformLogEntry[]
 }

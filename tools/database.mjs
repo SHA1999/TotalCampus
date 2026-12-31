@@ -3,13 +3,17 @@ import { join, resolve } from 'node:path'
 import { randomBytes, createHash, scryptSync } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import pg from 'pg'
-import { openPlatform, writeSchools } from './schools.mjs'
+import { databaseHost, openPlatform, writeSchools } from './schools.mjs'
 const home = resolve(process.env.TC_HOME || '.local/demo')
 const cluster = join(home, 'postgres')
 const cmd = process.argv[2]
-if (!['start', 'stop', 'seed'].includes(cmd)) throw new Error('Expected start, stop or seed')
+if (!['start', 'stop', 'seed', 'migrate'].includes(cmd))
+  throw new Error('Expected start, stop, seed or migrate')
+// `migrate` is for a server whose PostgreSQL runs in a container of its own. It changes the database while
+// the school works, so it waits only briefly for a lock and otherwise leaves everything as it was.
+const outside = cmd === 'migrate'
 const platform = process.platform === 'win32' ? 'windows' : process.platform
-const tools = await import('@embedded-postgres/' + platform + '-' + process.arch)
+const tools = outside ? {} : await import('@embedded-postgres/' + platform + '-' + process.arch)
 const secret = () => randomBytes(32).toString('hex')
 mkdirSync(home, { recursive: true, mode: 0o700 })
 const put = (name, contents) => writeFileSync(join(home, name), contents, { mode: 0o600 })
@@ -28,7 +32,13 @@ const storedMode = existsSync(join(home, 'mode'))
     : mode
 if (mode !== storedMode) throw Error('Use a separate, fresh TC_HOME for each access mode.')
 if (!existsSync(join(home, 'mode'))) put('mode', mode)
-if (!existsSync(join(cluster, 'PG_VERSION'))) {
+if (outside) {
+  if (!existsSync(join(home, 'owner.key'))) throw new Error('No owner.key in ' + home)
+  for (const name of ['app.key', 'worker.key', 'session.key'])
+    if (!existsSync(join(home, name))) put(name, secret())
+  put('host', process.env.TC_DB_HOST || '127.0.0.1')
+  put('port', String(Number(process.env.TC_DB_PORT || 5432)))
+} else if (!existsSync(join(cluster, 'PG_VERSION'))) {
   if (cmd !== 'start') throw new Error('Run pnpm db:start first.')
   put('owner.key', secret())
   put('app.key', secret())
@@ -73,12 +83,15 @@ const logging =
           .join(' '),
       ]
     : []
-if (!running()) ctl('start', '-l', join(home, 'database.log'), '-w', ...logging)
-const config = { host: '127.0.0.1', port: Number(read('port')), database: 'postgres' }
+if (!outside && !running()) ctl('start', '-l', join(home, 'database.log'), '-w', ...logging)
+const config = { host: databaseHost(read), port: Number(read('port')), database: 'postgres' }
 const client = new pg.Client({ ...config, user: 'tc_owner', password: read('owner.key') })
 await client.connect()
 try {
   await client.query('BEGIN')
+  // Two at once would both try the same change.
+  await client.query("SELECT pg_advisory_xact_lock(hashtext('campus.migrations'))")
+  if (outside) await client.query("SET LOCAL lock_timeout='15s'")
   for (const [user, file] of [
     ['campus_api', 'app.key'],
     ['campus_worker', 'worker.key'],
@@ -105,6 +118,7 @@ try {
     if (old && old.digest !== digest) throw Error('Applied migration changed: ' + file)
     if (!old) {
       await client.query(source)
+      if (outside) console.log('Applied ' + file)
       await client.query('INSERT INTO public.migrations VALUES ($1,$2)', [file, digest])
     }
   }
@@ -158,7 +172,11 @@ try {
     'worker.json',
     JSON.stringify({ ...config, user: 'campus_worker', password: read('worker.key') }),
   )
-  console.log('Local demo database ready on loopback port ' + config.port)
+  console.log(
+    outside
+      ? 'Database is up to date.'
+      : 'Local demo database ready on loopback port ' + config.port,
+  )
 } finally {
   await client.end()
 }

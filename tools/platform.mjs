@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import pg from 'pg'
-import { openPlatform, writeSchools } from './schools.mjs'
+import { databaseHost, openPlatform, writeSchools } from './schools.mjs'
 
 const text = { type: 'string' }
 const { positionals, values } = parseArgs({
@@ -33,7 +33,7 @@ const owner = need('owner', 'give the name of the first owner.')
 const local = values.local || process.env.TC_AUTH === 'local'
 
 const client = new pg.Client({
-  host: '127.0.0.1',
+  host: databaseHost(read),
   port: Number(read('port')),
   database: 'postgres',
   user: 'tc_owner',

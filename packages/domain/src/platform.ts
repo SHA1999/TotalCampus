@@ -30,16 +30,17 @@ import { denied, invalid, member, Problem } from './base'
 import { conflict } from './conflict'
 import { identityMode } from './identity'
 import { hashPassword } from './security'
+import { serverOfSchool } from './fleet'
 
 // The owner portal: the company's view of every school. Migration 093 repeats each of these checks.
-async function team(tx: Tx, ...roles: PlatformRole[]) {
+export async function team(tx: Tx, ...roles: PlatformRole[]) {
   const { login, permissions } = await member(tx)
   const role = permissions.platform
   if (!role || (roles.length && !roles.includes(role))) throw denied()
   return { login, role }
 }
 const manages = (tx: Tx) => team(tx, 'Owner', 'Manager')
-const log = (tx: Tx, action: string, school: string | null = null) =>
+export const logTeam = (tx: Tx, action: string, school: string | null = null) =>
   tx.execute(sql`INSERT INTO campus.platform_log(actor,school_id,action)
     VALUES(campus.user_ctx(),${school},${action.slice(0, 300)})`)
 const none = () => new Problem(404, 'That record no longer exists.')
@@ -192,6 +193,7 @@ export async function platformSchool(tx: Tx, id: unknown): Promise<SchoolDetail>
       { name: 'Calls and SMS', provider: one('Twilio', 'Exotel', 'MSG91') },
       { name: 'AI', provider: set.ai as string | null },
     ],
+    server: await serverOfSchool(tx, school),
     invoices: await invoices(tx, school),
     activity: await entries(tx, 20, school),
   }
@@ -214,7 +216,7 @@ export async function addSchool(tx: Tx, input: unknown): Promise<SchoolAdded> {
   await tx.execute(sql`UPDATE campus.school_accounts SET plan_id=${c.planId},contact=${c.admin},
       phone=${c.phone},email=${c.email},city=${c.city},trial_ends=current_date+${c.trialDays}::int
     WHERE school_id=${c.id}`)
-  await log(tx, `Added the school with a ${c.trialDays}-day trial`, c.id)
+  await logTeam(tx, `Added the school with a ${c.trialDays}-day trial`, c.id)
   return { school: c.id, login: 'staff-' + c.id, password: secret }
 }
 async function planOf(tx: Tx, id: string | null, kept?: string) {
@@ -255,7 +257,7 @@ export async function saveSchoolAccount(tx: Tx, id: unknown, input: unknown) {
         : 'Left the account without a manager'),
   ].filter((x): x is string => !!x)
   for (const change of changes.length ? changes : ['Changed the contact details'])
-    await log(tx, change, old.school)
+    await logTeam(tx, change, old.school)
   return platformSchool(tx, old.school)
 }
 // Pausing closes every door of the school at its next request. Records stay as they are.
@@ -279,7 +281,7 @@ export async function setSchoolState(tx: Tx, id: unknown, input: unknown) {
     Paused: 'Paused the school: ' + c.reason,
     Closed: 'Closed the account: ' + c.reason,
   }[c.status]
-  await log(tx, done, old.school)
+  await logTeam(tx, done, old.school)
   return platformSchool(tx, old.school)
 }
 
@@ -313,7 +315,7 @@ export async function savePlan(tx: Tx, input: unknown) {
     : await tx.execute(sql`INSERT INTO campus.platform_plans(id,name,about,base,per_student,student_limit)
         VALUES(${c.id},${c.name},${c.about},${c.base},${c.perStudent},${c.studentLimit})
         ON CONFLICT DO NOTHING`)
-  if (saved.rowCount) await log(tx, `${c.version ? 'Changed' : 'Added'} the ${c.name} plan`)
+  if (saved.rowCount) await logTeam(tx, `${c.version ? 'Changed' : 'Added'} the ${c.name} plan`)
   // A retry of a new plan finds it already there.
   else if (c.version) throw conflict()
   return platformPlans(tx)
@@ -355,7 +357,7 @@ export async function issueInvoice(tx: Tx, input: unknown): Promise<PlatformInvo
     FROM campus.platform_plans p,(SELECT 'CW-'||to_char(current_date-interval '3 months','YYYY')||'-' AS prefix) y
     WHERE p.id=${account.plan.id}`)
   const made = (await invoices(tx, c.school)).find((x) => x.id === c.id)!
-  await log(tx, `Issued invoice ${made.number}`, c.school)
+  await logTeam(tx, `Issued invoice ${made.number}`, c.school)
   return made
 }
 async function changeInvoice(tx: Tx, id: unknown, set: ReturnType<typeof sql>, action: string) {
@@ -366,7 +368,7 @@ async function changeInvoice(tx: Tx, id: unknown, set: ReturnType<typeof sql>, a
       WHERE id=${parsed.data} AND status='Issued' RETURNING number,school_id`)
   ).rows
   if (!row) throw new Problem(409, 'This invoice is already paid or cancelled.')
-  await log(tx, `${action} invoice ${row.number}`, String(row.school_id))
+  await logTeam(tx, `${action} invoice ${row.number}`, String(row.school_id))
   return (await invoices(tx, String(row.school_id))).find((x) => x.id === parsed.data)!
 }
 export async function payInvoice(tx: Tx, id: unknown, input: unknown) {
@@ -417,7 +419,7 @@ export async function saveOperator(tx: Tx, input: unknown) {
   await tx.execute(
     sql`SELECT campus.save_operator(${c.login},${c.name},${c.role},${c.active},${hashed})`,
   )
-  await log(
+  await logTeam(
     tx,
     !old
       ? `Added ${c.name} to the team as ${c.role}`
@@ -449,6 +451,6 @@ export async function savePlatformSettings(tx: Tx, input: unknown) {
       address=${c.address},gstin=${c.gstin},gst=${c.gst},trial_days=${c.trialDays},due_days=${c.dueDays},
       version=version+1 WHERE version=${c.version}`)
   if (!saved.rowCount) throw conflict()
-  await log(tx, 'Changed the portal settings')
+  await logTeam(tx, 'Changed the portal settings')
   return platformSettings(tx)
 }

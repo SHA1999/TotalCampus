@@ -1,0 +1,12 @@
+# The agent writes route.caddy at every update.
+import route.caddy
+
+{$SITE} {
+	import campus
+}
+
+# What the agent looks at. compose.yml opens it to this machine only.
+:8091 {
+	import release
+	import campus
+}

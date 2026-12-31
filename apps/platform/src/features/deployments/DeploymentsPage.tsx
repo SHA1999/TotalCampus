@@ -1,0 +1,118 @@
+'use client'
+import { useState } from 'react'
+import { ArrowUpFromLine, Plus } from 'lucide-react'
+import { newerThan, type Fleet, type FleetServer } from '@campus/contracts'
+import { Button, Tabs } from '@campus/ui'
+import { useNotice } from '@campus/workspace/features/forms/shared'
+import { useWorkspace } from '@campus/workspace/layouts/workspace'
+import { useFollow } from '@campus/workspace/lib/useFollow'
+import { useQuery } from '@campus/workspace/lib/useQuery'
+import { Loading, plural } from '../shared/Shared'
+import { History } from './History'
+import { Releases } from './Releases'
+import { Rollout } from './Rollout'
+import { ServerDialog } from './ServerDialog'
+import { Servers } from './Servers'
+import { StartUpdate } from './StartUpdate'
+import '../shared/owner.css'
+import './deployments.css'
+
+const views = ['Servers', 'Releases', 'History'] as const
+const open = (status: string) => ['Waiting', 'Running', 'Paused'].includes(status)
+
+export function DeploymentsPage() {
+  const { data: workspace, version } = useWorkspace()
+  const { data, error, reload } = useQuery<Fleet>('platform/fleet', version)
+  const [view, setView] = useState<(typeof views)[number]>('Servers')
+  const [dialog, setDialog] = useState<'server' | 'update'>()
+  const { setNotice, toast } = useNotice()
+  const moving = data?.rollouts.some((r) => r.status === 'Running') ?? false
+  useFollow(moving, reload, 30000)
+  if (!data) return <Loading {...{ error, reload }} label="Deployments" />
+  const role = workspace.permissions.platform
+  const current = data.rollouts.filter((r) => open(r.status))
+  const ended = data.rollouts.filter((r) => !open(r.status))
+  const latest = data.releases.find((r) => !r.withdrawn)
+  const done = (message: string) => {
+    setDialog(undefined)
+    setNotice(message)
+    void reload()
+  }
+  return (
+    <div className="owner">
+      <header className="heading">
+        <div>
+          <h1>Deployments</h1>
+          <p>{finding(data.servers, latest?.version)}</p>
+        </div>
+        <div className="finance-actions">
+          {role === 'Owner' && (
+            <Button variant="secondary" onClick={() => setDialog('server')}>
+              <Plus size={16} />
+              Add server
+            </Button>
+          )}
+          {role !== 'Viewer' && (
+            <Button
+              disabled={!latest || !data.servers.some((s) => s.state !== 'Waiting')}
+              onClick={() => setDialog('update')}
+            >
+              <ArrowUpFromLine size={16} />
+              Update servers
+            </Button>
+          )}
+        </div>
+      </header>
+      {error && <div role="alert">{error}</div>}
+      {current.map((r) => (
+        <Rollout key={r.id} rollout={r} servers={data.servers} role={role} changed={done} />
+      ))}
+      <section className="panel" aria-label={view}>
+        <div className="toolbar">
+          <Tabs
+            values={[...views]}
+            value={view}
+            select={(v) => setView(v as typeof view)}
+            counts={{
+              Servers: data.servers.length,
+              Releases: data.releases.length,
+              History: ended.length,
+            }}
+          />
+        </div>
+        {view === 'Servers' && <Servers fleet={data} role={role} changed={done} />}
+        {view === 'Releases' && <Releases fleet={data} role={role} changed={done} />}
+        {view === 'History' && <History rollouts={ended} />}
+      </section>
+      {dialog === 'server' && (
+        <ServerDialog
+          servers={data.servers}
+          close={() => setDialog(undefined)}
+          done={() => void reload()}
+        />
+      )}
+      {dialog === 'update' && (
+        <StartUpdate fleet={data} close={() => setDialog(undefined)} done={done} />
+      )}
+      {toast}
+    </div>
+  )
+}
+
+// What someone should know first: a server in trouble, then servers that are behind.
+function finding(servers: FleetServer[], latest?: string) {
+  if (!servers.length)
+    return 'Add the first server to see which release it runs and update it here.'
+  const names = (list: FleetServer[]) =>
+    list.length === 1 ? list[0].name : plural(list.length, 'server')
+  const silent = servers.filter((s) => s.state === 'Silent')
+  const unwell = servers.filter((s) => s.state === 'Unwell')
+  if (unwell.length) return `${names(unwell)} ${unwell.length === 1 ? 'is' : 'are'} not well.`
+  if (silent.length)
+    return `${names(silent)} ${silent.length === 1 ? 'has' : 'have'} stopped reporting.`
+  if (!latest) return 'No release yet. Add one to install it on your servers.'
+  const behind = servers.filter((s) => !s.release || newerThan(latest, s.release))
+  return behind.length
+    ? `${behind.length} of ${plural(servers.length, 'server')} ${behind.length === 1 ? 'does' : 'do'} not run ${latest} yet.`
+    : `Every server runs ${latest}, the newest release.`
+}

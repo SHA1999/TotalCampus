@@ -23,6 +23,7 @@ pnpm platform setup --name "Your company" --owner "Your name"
 | Schools         | Every account with its plan and price, students against the plan’s limit, how many of its people used it this week and what to look at. Open one for its figures, connected services, invoices and history      |
 | Plans           | A fixed price, a price per student, or both, before GST, and an optional limit on students                                                                                                                      |
 | Invoices        | What is overdue, still to come and received this financial year. Issue an invoice for 1 to 12 months, print it, record its payment or cancel it. Unpaid ones come first. Numbers run without gaps for each year |
+| Deployments     | Every server, the release it runs and whether it is well. Update servers in groups, approve, pause and roll back. See [school servers and updates](fleet.md)                                                    |
 | Team            | The people who use the portal and their roles                                                                                                                                                                   |
 | Activity        | Every change the team made. No line can be edited or deleted                                                                                                                                                    |
 | Portal settings | Your company's name, address and GSTIN on invoices, the GST rate, the length of a trial and the time to pay                                                                                                     |
@@ -40,11 +41,11 @@ Use these rules for a new list on these pages, so that no page fills up with zer
 
 ## Roles
 
-| Role    | May                                                                                    |
-| ------- | -------------------------------------------------------------------------------------- |
-| Owner   | Everything, including the team, the settings, and closing a school or opening it again |
-| Manager | Add and pause schools, change plans and accounts, and handle invoices                  |
-| Viewer  | Look at everything and change nothing                                                  |
+| Role    | May                                                                                                                      |
+| ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Owner   | Everything, including the team, the settings, closing a school or opening it again, adding servers and approving updates |
+| Manager | Add and pause schools, change plans and accounts, handle invoices, ask for updates and roll back                         |
+| Viewer  | Look at everything and change nothing                                                                                    |
 
 There is always at least one owner. The database refuses to remove the last one.
 

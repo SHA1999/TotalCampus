@@ -1,5 +1,13 @@
 import { password } from './harness.mjs'
 import assert from 'node:assert/strict'
+import { generateKeyPairSync } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+import { createAgent, memoryStore } from '../../infra/fleet/agent/agent.mjs'
+import { join as joinPortal, portal as portalOf } from '../../infra/fleet/agent/portal.mjs'
+import { practice } from '../../infra/fleet/agent/practice.mjs'
+import { signRelease } from '../../infra/fleet/agent/release.mjs'
 
 const portal = 'CampusWeave (owner portal)'
 
@@ -29,7 +37,9 @@ export default function owner(useCase) {
     // Totals only: no name of a student or a parent reaches this page.
     assert.equal(await page.getByText('Aarav Sharma').count(), 0)
     await page.setViewportSize({ width: 390, height: 844 })
-    for (const path of ['', '/schools', '/plans', '/invoices', '/team', '/activity', '/settings']) {
+    for (const path of [
+      ...['', '/schools', '/deployments', '/plans', '/invoices', '/team', '/activity', '/settings'],
+    ]) {
       await page.goto(new URL('/platform' + path, page.url()).href)
       await page.getByRole('heading', { level: 1 }).waitFor()
       await page.waitForFunction(() => !document.querySelector('.workspace-loading'))
@@ -142,5 +152,95 @@ export default function owner(useCase) {
       .getByText(/Neha Kapoor/)
       .first()
       .waitFor()
+  })
+
+  useCase('OWN-05', 'Update a school’s server and go back', async ({ openTab }) => {
+    const { page, school, open, press, dialog, choose, closed, row, see, button, phone } =
+      await openTab()
+    // Releases are signed away from the portal, which only knows the public key.
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+    const releaseKey = publicKey.export({ format: 'pem', type: 'spki' })
+    writeFileSync(join(process.env.TC_HOME, 'release.pub'), releaseKey)
+    const release = (version) =>
+      signRelease(
+        {
+          version,
+          commit: 'a'.repeat(40),
+          image: 'registry.example/campus@sha256:' + 'b'.repeat(64),
+          migration: 110,
+          oldest: 108,
+          built: new Date().toISOString(),
+          notes: 'Made for this test.',
+        },
+        privateKey.export({ format: 'pem', type: 'pkcs8' }),
+      )
+    await school(portal)
+    await open('Deployments')
+    await press('Releases')
+    for (const version of ['1.0.0', '1.1.0']) {
+      await page.locator('input[type=file]').setInputFiles({
+        name: `campusweave-${version}.json`,
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(release(version))),
+      })
+      await row(version).waitFor()
+    }
+
+    await press('Add server')
+    await dialog.getByLabel('Name', { exact: true }).fill('Cedar server')
+    await dialog.getByLabel('Cedar Heights School').click()
+    await dialog.getByRole('button', { name: 'Add server' }).click()
+    const command = await dialog.locator('.fleet-command').innerText()
+    const [, origin, code] = /--portal (\S+) --code (\S+)/.exec(command)
+    await press('Done')
+    await closed()
+    // A real agent joins with the code from the screen, through the address in the command.
+    // Only the installing is pretended.
+    const agent = createAgent({
+      driver: practice(),
+      store: memoryStore(),
+      outcome: memoryStore(null),
+      owner: portalOf(await joinPortal(origin, code)),
+      releaseKey,
+    })
+    let working = true
+    const loop = (async () => {
+      while (working) {
+        await agent.turn()
+        await wait(300)
+      }
+    })()
+    try {
+      await press('Servers')
+      await row('Cedar server').getByText('Online').waitFor()
+      const update = async (version) => {
+        await press('Update servers')
+        await choose(dialog, 'Release', version)
+        await dialog.getByLabel(/^Watch each group/).fill('0')
+        await dialog.getByRole('button', { name: 'Ask for approval' }).click()
+        await closed()
+        await page.getByRole('heading', { name: 'Update to ' + version }).waitFor()
+        await press('Approve and start')
+        await row('Cedar server').getByText(version, { exact: true }).waitFor({ timeout: 30000 })
+      }
+      await update('1.0.0')
+      await update('1.1.0')
+      await phone('Deployments')
+
+      await press('Roll back Cedar server')
+      await dialog.getByLabel('Reason').fill('Reports print twice')
+      await dialog.getByRole('button', { name: 'Roll back', exact: true }).click()
+      await closed()
+      await row('Cedar server').getByText('1.0.0', { exact: true }).waitFor({ timeout: 30000 })
+      await press('History')
+      await see('Cedar server back to 1.0.0')
+      // The school's own page says where it runs.
+      await page.goto(new URL('/platform/schools?school=cedar', page.url()).href)
+      await page.getByText('Cedar server').first().waitFor()
+      assert.equal(await button('Update servers').count(), 0)
+    } finally {
+      working = false
+      await loop
+    }
   })
 }

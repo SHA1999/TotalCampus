@@ -126,6 +126,15 @@ export function SchoolView({ school }: { school: string }) {
               {x.phone && <a href={'tel:' + x.phone}>{x.phone}</a>}
               {x.email && <a href={'mailto:' + x.email}>{x.email}</a>}
             </dd>
+            {data.server && (
+              <>
+                <dt>Runs on</dt>
+                <dd>
+                  {data.server.name}
+                  {data.server.release && `, release ${data.server.release}`}
+                </dd>
+              </>
+            )}
             <dt>Joined</dt>
             <dd>{x.joined ? pretty(x.joined, true) : 'Before this portal'}</dd>
             <dt>Last used</dt>

@@ -1,6 +1,6 @@
 # Master Admin fleet lab
 
-Use this to rehearse a school release without connecting to a real ERP, cloud account or school database. The [implementation plan](../../docs/fleet-plan.md) separates this lab from the production work. The company [owner portal](../../docs/platform.md) remains unchanged.
+Use this to rehearse a school release without connecting to a real ERP, cloud account or school database. The [implementation plan](../../docs/fleet-plan.md) separates this lab from the production work. The company [owner portal](../../docs/platform.md) does not use this lab. Its real deployments are in `agent`, `image` and `stack` beside this file, see [school servers and updates](../../docs/fleet.md).
 
 ## Start locally
 

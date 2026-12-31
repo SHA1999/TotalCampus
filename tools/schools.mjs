@@ -1,5 +1,14 @@
 import { randomBytes, scryptSync } from 'node:crypto'
 
+// This machine, unless `tools/database.mjs migrate` wrote down where PostgreSQL is.
+export function databaseHost(read) {
+  try {
+    return read('host')
+  } catch {
+    return '127.0.0.1'
+  }
+}
+
 // The names for the offline sign-in form. The API itself cannot list schools.
 export async function writeSchools(client, put) {
   const found = await client.query("SELECT to_regclass('campus.schools') AS found")

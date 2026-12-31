@@ -1,0 +1,18 @@
+[Unit]
+Description=CampusWeave agent
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+ExecStart=/usr/bin/node /opt/campusweave-agent/agent/agent.mjs run --folder /opt/campusweave
+Restart=always
+RestartSec=10
+# An update that has begun may finish first.
+TimeoutStopSec=1800
+KillMode=mixed
+NoNewPrivileges=true
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

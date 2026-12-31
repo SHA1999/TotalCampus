@@ -1308,6 +1308,12 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 **Example:** Neha adds Arun Das as a Viewer. Arun sees every school and changes nothing.
 **Checks:** the last owner cannot step down.
 
+### OWN-05 Update a school’s server and go back
+
+**Who:** Owner. **Where:** Owner portal → **Deployments**.
+**Example:** Neha adds the signed files of two releases, then a server for Cedar Heights School. The page shows a command once, and the server joins with it. Neha asks for an update, approves it as the only owner and sees the server move to the new release. Reports print twice, so Neha rolls the server back.
+**Checks:** the agent, its key and its signed requests are real; only the installing is pretended. `pnpm test:fleet` installs real releases on a server in Docker.
+
 ## Not covered by browser tests yet
 
 | Capability                                                                                         | Why                                                                                                  | Where it is tested instead                                                              |

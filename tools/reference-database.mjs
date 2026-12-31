@@ -25,7 +25,7 @@ const areas = [
   ['Learning', [2, 17, 18, 51, 52, 57, 75, 85]],
   ['Messages and alerts', [21, 50, 76, 78, 80, 86]],
   ['Files', [42, 43]],
-  ['Owner portal and running the service', [93, 94, 95]],
+  ['Owner portal and running the service', [93, 94, 95, 110]],
 ]
 // The first migration made tables for every app at once.
 const first = {

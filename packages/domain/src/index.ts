@@ -28,6 +28,7 @@ export {
 } from './gateways'
 export * from './events'
 export * from './platform'
+export * from './fleet'
 export * from './academics'
 export * from './schoolProfile'
 export { listBranches, saveBranch } from './branches'

@@ -11,7 +11,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import pg from 'pg'
-import { writeSchools } from './schools.mjs'
+import { databaseHost, writeSchools } from './schools.mjs'
 
 const text = { type: 'string' }
 const { positionals, values } = parseArgs({
@@ -53,7 +53,7 @@ if (!['list', 'add', 'code', 'drop-code', 'server'].includes(cmd))
 if (!existsSync(join(home, 'owner.key'))) stop('No database in ' + home + '. Run pnpm db:start.')
 
 const client = new pg.Client({
-  host: '127.0.0.1',
+  host: databaseHost(read),
   port: Number(read('port')),
   database: 'postgres',
   user: 'tc_owner',

@@ -1,5 +1,7 @@
 # CampusWeave deployment and Master Admin plan
 
+> **What is built now (31 December 2026):** the agent, signed releases, updates in groups, approval and rollback are part of the [owner portal](fleet.md). [Decision 1](decisions/0001-school-deployments.md) records where that differs from this plan and why. Of the steps below, off-site copies, a tested restore, required two-step sign-in, creating servers automatically, alerts and moving an existing school are still open. The rest of this page describes the plan and the local lab as they were.
+
 **Baseline** — TotalCampus at `522da36`. The runnable school demo shares PostgreSQL and uses Keycloak, Next.js, Nest, a worker and object storage. The existing [owner portal](platform.md) manages accounts, team access, plans and invoices. A branch count in the fleet demo is inventory metadata. It grants no access and creates no tenant, database, fee or invoice.
 
 ## Decision and ownership

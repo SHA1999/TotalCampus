@@ -110,6 +110,7 @@ export const paths = {
   Schools: '/platform/schools',
   Plans: '/platform/plans',
   Invoices: '/platform/invoices',
+  Deployments: '/platform/deployments',
   Team: '/platform/team',
   Activity: '/platform/activity',
   'Portal settings': '/platform/settings',
@@ -144,7 +145,7 @@ export const sections: Record<App, Page[]> = {
   LMS: ['My classes', 'Classwork', 'Courses', 'Library'],
   HRMS: ['Staff', 'Staff attendance', 'Staff leave', 'Payroll', 'Staff reports', 'My HR'],
   Portal: [],
-  Platform: ['Schools', 'Plans', 'Invoices', 'Team', 'Activity', 'Portal settings'],
+  Platform: ['Schools', 'Plans', 'Invoices', 'Deployments', 'Team', 'Activity', 'Portal settings'],
 }
 
 // The sidebar's headed groups, in order. A heading shows only when the
@@ -230,6 +231,7 @@ export function allowed(page: Page, p: Permissions) {
     case 'Schools':
     case 'Plans':
     case 'Invoices':
+    case 'Deployments':
     case 'Team':
     case 'Activity':
     case 'Portal settings':

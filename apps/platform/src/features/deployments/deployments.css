@@ -1,0 +1,183 @@
+.fleet-rollout {
+  display: grid;
+  gap: 18px;
+  padding: 22px 24px;
+}
+.fleet-rollout[data-state='Paused'] {
+  border-color: var(--danger);
+}
+.fleet-rollout > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px 32px;
+}
+.fleet-rollout > header > div:first-child {
+  flex: 1 1 320px;
+}
+.fleet-rollout h2 + p,
+.fleet-note {
+  color: var(--sub);
+  font-size: 13px;
+}
+/* Groups run one after another, so they stand side by side in that order and wrap on a phone. */
+.fleet-waves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px 28px;
+}
+.fleet-waves h3 {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--edge);
+  font-size: 13.5px;
+}
+.fleet-waves > li[data-begun] h3 {
+  border-color: var(--owner-blue);
+}
+.fleet-waves > li[data-failed] h3 {
+  border-color: var(--danger);
+}
+.fleet-waves h3 small {
+  color: var(--sub);
+  font-weight: 450;
+}
+.fleet-waves ul {
+  max-height: 340px;
+  overflow-y: auto;
+}
+.fleet-waves > li > ul > li + li,
+.owner .fleet-history > li + li {
+  border-top: 1px solid var(--edge);
+}
+.fleet-waves summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 12px;
+  padding: 10px 2px;
+  font-size: 13.5px;
+  cursor: pointer;
+  list-style: none;
+}
+.fleet-waves summary b {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.fleet-waves summary small {
+  grid-column: 1/-1;
+  color: var(--sub);
+  font-size: 12px;
+}
+.fleet-waves summary:hover b,
+.fleet-history summary:hover b {
+  text-decoration: underline;
+}
+.owner .fleet-error {
+  color: var(--danger);
+  font-size: 13px;
+}
+.owner .fleet-steps {
+  display: grid;
+  gap: 5px;
+  padding: 2px 0 12px;
+  color: var(--secondary-ink);
+  font-size: 12.5px;
+}
+.fleet-steps li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 8px;
+}
+.fleet-steps time {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.owner .fleet-history {
+  padding: 4px 20px 10px;
+}
+.fleet-history summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  align-items: baseline;
+  padding: 13px 0;
+  font-size: 13.5px;
+  cursor: pointer;
+  list-style: none;
+}
+.fleet-history summary span {
+  flex: 1 1 160px;
+  color: var(--secondary-ink);
+}
+.fleet-history summary small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.fleet-past {
+  padding: 8px 0 4px;
+}
+.fleet-past h3 {
+  margin-bottom: 5px;
+  font-size: 13px;
+}
+.fleet-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  padding: 14px 20px;
+}
+.fleet-add p {
+  flex: 1 1 260px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.fleet-free[data-low] {
+  color: var(--danger);
+  font-weight: 620;
+}
+.owner-row-actions .fleet-when {
+  flex-basis: 100%;
+  max-width: 230px;
+  margin-left: auto;
+  text-align: right;
+  white-space: normal;
+}
+.fleet-choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px 18px;
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-y: auto;
+}
+.fleet-choice legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 560;
+}
+.fleet-choice small {
+  display: block;
+}
+.fleet-more {
+  display: flex;
+  gap: 18px;
+}
+.fleet-command {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--shade);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

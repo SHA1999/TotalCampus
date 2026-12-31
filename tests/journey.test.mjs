@@ -20,6 +20,7 @@ import { securityTests } from './security-checks.mjs'
 import { onlineFeeTests } from './online-fee-checks.mjs'
 import { paymentTests } from './payment-checks.mjs'
 import { platformTests } from './platform-checks.mjs'
+import { fleetTests } from './fleet-checks.mjs'
 import { notificationTests } from './notification-checks.mjs'
 import { supportTests } from './support-checks.mjs'
 import { admissionTests } from './admission-checks.mjs'
@@ -490,4 +491,5 @@ test('Two-school admission journey with an isolated Postgres cluster', async (t)
   await familySignInTests({ t, call, families, api: api.db, worker, processEvents, scoped, sql })
   await monitoringTests({ t, call, a, b, api: api.db, worker, sql })
   await platformTests({ t, call, a, b, db: api.db, scoped, sql })
+  await fleetTests({ t, call, a, url, temp, db: api.db, scoped, sql })
 })

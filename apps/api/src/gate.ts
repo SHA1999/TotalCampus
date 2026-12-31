@@ -139,9 +139,9 @@ export function checkOrigin(request: FastifyRequest) {
     throw new HttpException('This request did not come from a CampusWeave page.', 403)
 }
 
-// A provider signature or a one-time link protects these. They never carry a staff session.
+// A provider signature, the key of a server's agent or a one-time link protects these. They never carry a staff session.
 const open =
-  /^\/(health|public\/|hooks\/|auth\/oidc\/|auth\/app\/|auth\/family\/|learning\/media\/|fee-files\/)/
+  /^\/(health|public\/|fleet\/|hooks\/|auth\/oidc\/|auth\/app\/|auth\/family\/|learning\/media\/|fee-files\/)/
 
 // Turns a session cookie or a Keycloak access token into the internal ticket the controllers read.
 // The phone app sends its own ticket. Any other ticket in a header is read as a token and refused.
