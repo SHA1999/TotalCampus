@@ -24,6 +24,8 @@ const openRoutes = [
   // The phone app: a sealed cookie and a one-time code with its proof.
   /^GET \/auth\/app\/(login|callback)$/,
   /^POST \/auth\/app\/token$/,
+  // A server joins the owner portal with a one-time code. After that it signs its requests.
+  /^POST \/fleet\/join$/,
 ]
 export function routes() {
   const found = []

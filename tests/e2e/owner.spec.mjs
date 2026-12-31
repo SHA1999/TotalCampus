@@ -200,7 +200,7 @@ export default function owner(useCase) {
       driver: practice(),
       store: memoryStore(),
       outcome: memoryStore(null),
-      owner: portalOf(await joinPortal(origin, code)),
+      owner: portalOf(await joinPortal(origin + '/api', code)),
       releaseKey,
     })
     let working = true
@@ -213,6 +213,11 @@ export default function owner(useCase) {
     try {
       await press('Servers')
       await row('Cedar server').getByText('Online').waitFor()
+      const runs = (version) =>
+        row('Cedar server')
+          .locator('[data-label=Release]')
+          .filter({ hasText: new RegExp('^' + version) })
+          .waitFor({ timeout: 30000 })
       const update = async (version) => {
         await press('Update servers')
         await choose(dialog, 'Release', version)
@@ -221,7 +226,7 @@ export default function owner(useCase) {
         await closed()
         await page.getByRole('heading', { name: 'Update to ' + version }).waitFor()
         await press('Approve and start')
-        await row('Cedar server').getByText(version, { exact: true }).waitFor({ timeout: 30000 })
+        await runs(version)
       }
       await update('1.0.0')
       await update('1.1.0')
@@ -231,7 +236,7 @@ export default function owner(useCase) {
       await dialog.getByLabel('Reason').fill('Reports print twice')
       await dialog.getByRole('button', { name: 'Roll back', exact: true }).click()
       await closed()
-      await row('Cedar server').getByText('1.0.0', { exact: true }).waitFor({ timeout: 30000 })
+      await runs('1.0.0')
       await press('History')
       await see('Cedar server back to 1.0.0')
       // The school's own page says where it runs.
