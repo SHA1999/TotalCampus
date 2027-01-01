@@ -2,6 +2,8 @@
 
 **Deployments** in the [owner portal](platform.md) shows every server that runs CampusWeave, which release it has and whether it is well. A new school gets its own server from one form, at any provider, and new releases are installed and taken back from there. The reasons for this design are in [decision 1](decisions/0001-school-deployments.md).
 
+The portal itself is started as in [the company's own server](first-server.md).
+
 Nothing here has touched the live site. It was built and tried on made-up servers only. See [what is not done yet](#not-done-yet).
 
 ## How it works
