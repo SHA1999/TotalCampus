@@ -421,7 +421,8 @@ export default function phoneUseCases(useCase) {
       channel: 'In-app',
       enabled: true,
     })
-    const day = `${Number(today.slice(0, 4)) + 1}-03-24`
+    // In the school year that ends in March, also from January on.
+    const day = `${Number(today.slice(0, 4)) + (Number(today.slice(5, 7)) > 3 ? 1 : 0)}-03-31`
     const leave = { id: randomUUID(), from: day, to: day, reason: 'Family visit' }
     await ok(`portal/students/${children[0].id}/leave`, suresh, leave)
     await ok('erp/leave/' + leave.id, admin, { status: 'Rejected', version: 1 })
