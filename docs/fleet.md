@@ -15,7 +15,7 @@ with release.key          and history                     checks the signature w
 
 - A **server** holds one school. It has everything on it: database, web apps, API, background worker, sign-in (Keycloak) and certificates. Uploaded files are on its own disk or in a store that you choose. Its database is [copied away from it](backups.md) to another one. It uses no service of the provider that it runs at, so a rented machine, DigitalOcean, Google Cloud or a computer in the school all work the same. If the portal is away, the school notices nothing.
 - An **agent** on each server calls the portal. The portal connects to a server once, to install that agent, and forgets how. After that it cannot send the server a command. All it can do is name a release that you signed.
-- A **release** is one image with everything in it, named by its digest, with a signed note: version, commit, the database change it needs and the oldest database change that it, and the releases that worked with it, still accept.
+- A **release** is one image with everything in it, joined from [parts](releases.md), so that only what changed is built and fetched. It is named by its digest, with a signed note: version, commit, the database change it needs and the oldest database change that it, and the releases that worked with it, still accept.
 
 ## An update, step by step
 
@@ -31,7 +31,7 @@ If step 1, 2 or 3 fails, people stay on the old release. If step 4 fails, the ag
 
 Several servers are updated in groups: test servers first, then 2, 8, 20 and the rest. The next group starts only when each server of the last one has been well for the time you choose, 15 minutes at first. One failure, one server that is not well or one that stops reporting pauses the whole update.
 
-A **rollback** sends one server back to its previous release at once. The database stays as it is, so nothing that was entered is lost. It is possible only if the previous release accepts the newer database.
+A **rollback** sends one server back to one of its last five releases at once. You choose which. The database stays as it is, so nothing that was entered is lost. It is possible only if that release accepts the newer database.
 
 ## Who may do what
 
@@ -80,7 +80,7 @@ You choose for each server where its files and backups go, with the keys of that
 
 ### For each release
 
-1. On GitHub choose **Actions → Release image → Run workflow** and type a version such as 1.4.0. It builds the image, stores it and shows the next command.
+1. On GitHub choose **Actions → Release image → Run workflow** and type a version such as 1.4.0. It joins the parts of the newest code to one image, builds the ones that are missing, and shows the next command.
 2. Run that command on the computer that has `release.key`:
    ```
    git fetch origin
@@ -128,7 +128,7 @@ It is one image for everybody. The server's `TC_APPS`, such as `ERP,Portal`, dec
 | Not well               | The line names the part that does not answer. After an update, **Roll back**. Otherwise look at `docker compose logs` on the server                                                                                  |
 | A setup stopped        | Read the reason on the page, correct it and choose **Try again**. More is in `/opt/campusweave/install.log`                                                                                                          |
 | Not reporting          | The agent or the machine is away. The school may still work. Open its address, then look at `journalctl -u campusweave-agent`                                                                                        |
-| No **Roll back**       | There is no earlier release, or it cannot work on the newer database. Make a new release with the correction                                                                                                         |
+| No **Roll back**       | There is no earlier release. If the form offers none, they cannot work on the newer database. Make a new release with the correction                                                                                 |
 | The server was rebuilt | **Edit → Make a new code**, then run the command on it. The old key stops working. Put the [copies back](backups.md#when-the-server-is-lost) before the school uses it                                               |
 | A bad release          | **Releases → Withdraw**. Nobody can install it any more                                                                                                                                                              |
 
@@ -141,6 +141,8 @@ The agent saves one every day and one before each database change, in `/opt/camp
 For that, choose a store under **Database backups** in the form or **Backups** in the line of a server. It then gets a full copy each day and every change within about five minutes, encrypted first and tested each week. A server can go back to any moment of the last 30 days, or come back on another machine. See [backups](backups.md).
 
 ## Rules for database changes
+
+The whole guide is in [releases](releases.md#database-changes).
 
 An update runs the old and the new app on one database for a while, so a migration may only add. To rename or remove something, add the new form in one release, move the data, and remove the old form in a later one, whose `--oldest` then rises. A migration waits at most 15 seconds for a lock and then gives up, so that a busy school is not held up.
 
@@ -157,7 +159,7 @@ An update runs the old and the new app on one database for a while, so a migrati
 | Which apps run                                           | `packages/contracts/src/products.ts`, `packages/workspace/zones.mjs`, `packages/domain/src/permissions.ts` |
 | Agent                                                    | `infra/fleet/agent`: `update.mjs` holds the order of the steps and `docker.mjs` the work in Docker         |
 | Image and server                                         | `infra/fleet/image`, `infra/fleet/stack`                                                                   |
-| Build on GitHub                                          | `.github/workflows/release.yml`                                                                            |
+| Build on GitHub                                          | `.github/workflows/images.yml` and `release.yml`, see [releases](releases.md)                              |
 | Commands                                                 | `tools/fleet.mjs`                                                                                          |
 | Tests                                                    | `tests/fleet-checks.mjs`, `tests/ssh.test.mjs`, `tests/fleet/*.e2e.mjs`, use cases OWN-05 to OWN-07        |
 

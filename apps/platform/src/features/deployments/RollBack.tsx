@@ -1,5 +1,6 @@
 import type { FleetRelease, FleetServer } from '@campus/contracts'
 import { request } from '@campus/api-client'
+import { Select } from '@campus/ui'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { pretty } from '@campus/workspace/lib/format'
@@ -18,8 +19,8 @@ export function RollBack({
   const { token } = useWorkspace()
   const kept = s.kept.flatMap((version) => releases.find((r) => r.version === version) ?? [])
   // A release from before a database change that it does not know cannot be opened again.
-  const fits = (r: FleetRelease) => s.oldest === null || r.migration >= s.oldest
-  const first = kept.find((r) => fits(r) && !r.withdrawn) ?? kept.find(fits)
+  const fitting = kept.filter((r) => s.oldest === null || r.migration >= s.oldest)
+  const tooOld = kept.filter((r) => !fitting.includes(r)).map((r) => r.version)
   return (
     <ActionDialog
       title={`Roll ${s.name} back`}
@@ -31,7 +32,7 @@ export function RollBack({
           id,
           server: s.id,
           expected: s.release,
-          release: String(form.get('release') ?? '') || undefined,
+          release: form.get('release') || undefined,
           reason: String(form.get('reason') ?? '').trim(),
         })
         done('Rollback started')
@@ -44,15 +45,22 @@ export function RollBack({
       </p>
       <label className="full">
         Go back to
-        <select name="release" required defaultValue={first?.version ?? ''}>
-          {!first && <option value="">None of them works on the database as it is now</option>}
-          {kept.map((r) => (
-            <option key={r.version} value={r.version} disabled={!fits(r)}>
-              {r.version}, built {pretty(r.built.slice(0, 10))}
-              {!fits(r) ? ' (the database is too new for it)' : r.withdrawn ? ' (withdrawn)' : ''}
-            </option>
-          ))}
-        </select>
+        <Select
+          label="Go back to"
+          name="release"
+          required
+          placeholder={fitting.length ? undefined : 'No release works on this database'}
+          defaultValue={(fitting.find((r) => !r.withdrawn) ?? fitting[0])?.version}
+          options={fitting.map((r) => ({
+            value: r.version,
+            label: `${r.version}, built ${pretty(r.built.slice(0, 10))}${r.withdrawn ? ' (withdrawn)' : ''}`,
+          }))}
+        />
+        {tooOld.length > 0 && (
+          <small>
+            The database is too new for {tooOld.join(', ')}. Correct it with a new release.
+          </small>
+        )}
       </label>
       <label className="full">
         Reason
