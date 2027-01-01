@@ -14,6 +14,10 @@
 .shell.bare {
   display: block;
 }
+/* Holds the header and sidebar until React draws them, and takes no part in the layout. */
+.frame {
+  display: contents;
+}
 .home .content {
   max-width: 1140px;
 }
@@ -50,7 +54,7 @@ aside {
   align-items: center;
   gap: 7px;
 }
-.brand img {
+.brand svg {
   flex: none;
 }
 :is(.logo-row, .bar) .brand {
@@ -59,7 +63,7 @@ aside {
   font-weight: 730;
   gap: 6px;
 }
-:is(.logo-row, .bar) .brand img {
+:is(.logo-row, .bar) .brand svg {
   width: 32px;
   height: 32px;
 }

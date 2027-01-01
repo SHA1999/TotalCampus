@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import '@fontsource-variable/inter'
+import { showFrame } from './layouts/handoff'
 import { WorkspaceShell } from './layouts/WorkspaceShell'
 import mark from './layouts/campus-weave.svg'
 import '@campus/ui/styles.css'
@@ -28,6 +29,7 @@ export default function Layout({ children, app }: { children: ReactNode; app?: A
       </head>
       <body>
         <WorkspaceShell app={app}>{children}</WorkspaceShell>
+        <script dangerouslySetInnerHTML={{ __html: showFrame }} />
       </body>
     </html>
   )

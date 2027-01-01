@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { setTimeout as delay } from 'node:timers/promises'
 import { schools } from './data.mjs'
 import { origin } from './harness.mjs'
 
@@ -131,8 +132,33 @@ export default function platform(useCase) {
       assert.deepEqual(await marked(), ['Home'])
       assert.ok(await button('Toggle sidebar').isDisabled())
       await app('CRM')
+      // While the next app loads, the header and the sidebar stay, and only the middle waits.
+      await page.route('**/api/workspace', async (route) => {
+        await delay(400)
+        await route.continue()
+      })
+      await page.addInitScript(() => {
+        const look = () => {
+          if (document.querySelector('.shell')) {
+            const tab = document.querySelector('.app-tabs [aria-current=page]')?.textContent
+            const pages = document.querySelectorAll('aside nav button').length
+            const seen = JSON.parse(sessionStorage.getItem('tc-test-frames') ?? '[]')
+            const now = [tab ?? 'no tab', pages].join(' ')
+            if (seen.at(-1) !== now)
+              sessionStorage.setItem('tc-test-frames', JSON.stringify([...seen, now]))
+          }
+          requestAnimationFrame(look)
+        }
+        requestAnimationFrame(look)
+      })
       await press('Operations')
       await heading('ERP')
+      const pages = await page.locator('aside nav button').count()
+      assert.deepEqual(
+        await page.evaluate(() => JSON.parse(sessionStorage.getItem('tc-test-frames'))),
+        ['Operations ' + pages],
+      )
+      await page.unroute('**/api/workspace')
       assert.deepEqual(await marked(), ['Operations'])
       assert.equal(await width(), 208)
       await press('Toggle sidebar')

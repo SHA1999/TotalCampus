@@ -80,8 +80,17 @@ export function EditablePhoto({ name, who, edit }: { name: string; who: string; 
 }
 
 // The signed-in person. The shell shows these outside the workspace context.
-export function OwnAvatar({ data, token }: { data: Workspace; token: string }) {
-  return <Avatar name={data.operator} src={usePhoto(data.photo, token)} />
+// A face from the app before this one stands in until the photo has loaded.
+export function OwnAvatar({
+  data,
+  token,
+  face,
+}: {
+  data: Pick<Workspace, 'operator' | 'photo'>
+  token: string
+  face?: string
+}) {
+  return <Avatar name={data.operator} src={usePhoto(data.photo, token) ?? face} />
 }
 export function AccountCard({
   data,

@@ -73,7 +73,9 @@ Navigation within a product uses the Next.js router. Switching products performs
 
 ### Loading speed
 
-Opening another app shows its loading state at once, because the browser keeps the old page on screen until the other server answers. `layouts/usePreload.ts` gets pages ready before a click. In a production build it prefetches every page in the visible menu. In development Next.js ignores prefetch, so My apps requests each app home and the signed-out page once, one after the other.
+Opening another app changes only the middle of the page. The old page marks the new tab, shows the next app's sidebar and puts `LoadingPanel` in the middle. `layouts/handoff.ts` then passes the header and sidebar on in session storage, and a small script in `Layout.tsx` draws them in the next document before its first paint. They take no clicks until React has loaded. A page opened in another way starts with the logo in an empty header and the same panel. Do not add a full-screen splash or a second loader. The handoff is only for display: the API still decides what the person may open.
+
+`layouts/usePreload.ts` gets pages ready before a click. In a production build it prefetches every page in the visible menu. In development Next.js ignores prefetch, so My apps requests each app home and the signed-out page once, one after the other.
 
 `pnpm dev` uses Turbopack and builds a page the first time someone opens it. That first visit takes seconds, and later visits reuse the result, also after a restart. `pnpm build` still uses webpack. To judge the speed people will see, run `pnpm build` and `pnpm start`, not `pnpm dev`.
 

@@ -47,12 +47,17 @@ async function checkBrand(tab, title = 'School workspace') {
   assert.equal(await tab.title(), 'CampusWeave · ' + title)
   const brand = tab.locator('.brand')
   assert.equal(await brand.textContent(), 'CampusWeave')
-  const mark = brand.locator('img')
-  await mark.evaluate((image) => image.decode())
-  assert.equal(
-    await tab.locator('link[rel="icon"]').getAttribute('href'),
-    await mark.getAttribute('src'),
-  )
+  // The logo is drawn in the page, and the browser tab's icon is a file with the same drawing.
+  const mark = brand.locator('svg')
+  assert.ok(await mark.isVisible())
+  const shapes = await mark.locator('path').evaluateAll((list) => list.map((p) => p.outerHTML))
+  const icon = await tab.evaluate(async () => {
+    const file = await fetch(document.querySelector('link[rel="icon"]').href)
+    const box = document.createElement('div')
+    box.innerHTML = await file.text()
+    return [...box.querySelectorAll('path')].map((p) => p.outerHTML)
+  })
+  assert.deepEqual(shapes, icon)
 }
 
 const productServers = []

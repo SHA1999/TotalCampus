@@ -28,7 +28,8 @@ import {
 } from './navigation'
 import { AppTabs } from './AppTabs'
 import { WorkspaceContext } from './workspace'
-import { Logo } from './Logo'
+import { brand, Logo } from './Logo'
+import { arrive, frameId, leave, type Frame } from './handoff'
 import { fade, still } from './motion'
 import { Sidebar } from './Sidebar'
 import { usePreload } from './usePreload'
@@ -81,10 +82,36 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   // Another app loads as a new document. Until it answers, the browser keeps showing this page.
   const [leaving, setLeaving] = useState<Page>()
   const pending = leaving ?? (navigating ? destination : undefined)
-  // A page that opens fades in, and so does the panel shown while it loads.
+  // What the app before this one showed around the page, until this one has its own workspace.
+  const [frame, setFrame] = useState<Frame>()
+  const [face, setFace] = useState<string>()
+  const signedOn = useRef(false)
+  useLayoutEffect(() => {
+    const last = arrive()
+    if (last) {
+      setFrame(last.frame)
+      setFace(last.face)
+      signedOn.current = last.sso
+    }
+    try {
+      // Every app is a document of its own, so the collapsed sidebar is remembered between them.
+      setCompact(localStorage.getItem('tc-sidebar') === 'icons')
+    } catch {
+      // The sidebar starts open when browser storage is disabled.
+    }
+  }, [])
+  // The tabs and the sidebar already show the next app by now, so that is what it takes over.
+  const shell = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!leaving) return
+    if (data) leave(paths[leaving], shell.current, data, sso)
+    window.location.assign(paths[leaving])
+  }, [leaving])
+  // A page that opens fades in, and so does the panel shown while it loads. The panel does not fade
+  // in again when the next app goes on with it.
   const middle = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
-    if (!still()) middle.current?.animate({ opacity: [0, 1] }, fade)
+    if (data && !still()) middle.current?.animate({ opacity: [0, 1] }, fade)
   }, [section, pending, !data])
   usePreload(app, section, data?.permissions)
   // Mail and requests arrive while the CRM is open, so their counts are looked up every minute.
@@ -122,7 +149,6 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     }
     if (leaving || owner(page) !== app) {
       setLeaving(page)
-      window.location.assign(paths[page])
       return
     }
     setDestination(page)
@@ -176,14 +202,6 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
       if (sequence.current === step) setBusy(false)
     }
   }
-  // Every app is a document of its own, so the collapsed sidebar is remembered between them.
-  useEffect(() => {
-    try {
-      setCompact(localStorage.getItem('tc-sidebar') === 'icons')
-    } catch {
-      // The sidebar starts open when browser storage is disabled.
-    }
-  }, [])
   function collapse() {
     setCompact(!compact)
     try {
@@ -208,7 +226,11 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     }
     window.addEventListener(sessionEnded, signIn)
     document.addEventListener('visibilitychange', check)
-    request<{ mode: string; demo?: boolean }>('health')
+    // An app opened from another one already knows how this person signed in.
+    const health: Promise<{ mode: string; demo?: boolean }> = signedOn.current
+      ? Promise.resolve({ mode: 'keycloak' })
+      : request('health')
+    health
       .then(async (r) => {
         if (r.mode === 'keycloak') {
           keycloak = true
@@ -257,13 +279,6 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   useEffect(() => {
     if (toPlatform) window.location.replace(paths.Platform)
   }, [toPlatform])
-  if (toPlatform)
-    return (
-      <div className="loading">
-        <Logo />
-        <p>Opening the owner portal…</p>
-      </div>
-    )
   if (!data && requireLogin && !sso)
     return (
       <div className="loading">
@@ -275,23 +290,21 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
         </section>
       </div>
     )
-  if (!data)
+  if (!data && error)
     return (
       <div className="loading">
         <Logo />
-        {error ? (
-          <>
-            <ThemeSelector />
-            <div role="alert">{error}</div>
-            <Button variant="secondary" onClick={() => load(sso ? undefined : 'maple')}>
-              Try again
-            </Button>
-          </>
-        ) : (
-          <p>Opening school workspace…</p>
-        )}
+        <ThemeSelector />
+        <div role="alert">{error}</div>
+        <Button variant="secondary" onClick={() => load(sso ? undefined : 'maple')}>
+          Try again
+        </Button>
       </div>
     )
+  const view = data ?? frame
+  // Someone who removes their photo sees their initials.
+  const standIn = !data || data.photo ? face : undefined
+  if (!view || toPlatform) return <EmptyFrame app={app} section={section} />
 
   // A password change returns a new token. Keep the current page.
   async function renew(next: string) {
@@ -317,6 +330,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     sessionStorage.removeItem('tc-session')
     sequence.current++
     setToken('')
+    setFrame(undefined)
     setLogin(false)
     setData(undefined)
     setRequireLogin(true)
@@ -333,8 +347,9 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
       Security and sessions
     </button>
   )
-  const accountCard = <AccountCard data={data} token={token} refresh={() => load()} />
+  const accountCard = data && <AccountCard data={data} token={token} refresh={() => load()} />
   const accountMenu = () => {
+    if (!data) return
     if (sso) setAccount(true)
     else if (data.crm.staffOnly || sessionStorage.getItem('tc-staff')) setLogin(true)
     else {
@@ -343,17 +358,18 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     }
   }
   // My apps is a launcher: the app cards are the navigation, so it has no sidebar.
-  const home = !app
+  // On the way to another app, the header and sidebar are already the next one's.
+  const within = leaving ? owner(leaving) : app
+  const home = !within
   // My apps and the school settings pages belong to the main shell, so they have no app sidebar.
-  // Going back to My apps keeps the settings frame until the new page replaces it.
-  const settings = isSetting(pending && pending !== 'Apps' ? pending : section)
+  const settings = isSetting(pending ?? section)
   const bare = home || settings
   // Settings pages belong to no app, so no tab is marked there.
   const tab = settings
     ? undefined
-    : (shownApp(pending ? owner(pending) : app, data.permissions) ?? 'Apps')
-  const settingLinks = settingsPages.filter((page) => allowed(page, data.permissions))
-  const session = {
+    : (shownApp(pending ? owner(pending) : app, view.permissions) ?? 'Apps')
+  const settingLinks = settingsPages.filter((page) => allowed(page, view.permissions))
+  const session = data && {
     data,
     open,
     token,
@@ -404,7 +420,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
         <Dialog title="Sign in" close={() => setLogin(false)}>
           {accountCard}
           <StaffLogin submit={(t) => load(undefined, t)} close={() => setLogin(false)} />
-          {(data.crm.staffOnly || sessionStorage.getItem('tc-staff')) && (
+          {(data?.crm.staffOnly || sessionStorage.getItem('tc-staff')) && (
             <footer>
               {security(() => setLogin(false))}
               <button className="text-action" onClick={() => void signOut()}>
@@ -423,7 +439,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
               <button key={id} disabled={busy} onClick={() => load(id)}>
                 <SchoolIcon size={20} />
                 {name}
-                {id === data.school ? <Check size={18} /> : <ArrowRight size={18} />}
+                {id === data?.school ? <Check size={18} /> : <ArrowRight size={18} />}
               </button>
             ))}
             <button
@@ -443,6 +459,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   )
   return (
     <div
+      ref={shell}
       className={
         'shell ' +
         (bare ? 'bare ' : '') +
@@ -478,24 +495,25 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           {sso ? (
             // With single sign-on the account belongs to one school, so there is nothing to choose.
             <div className="school-name">
-              <SchoolTile name={data.name} />
-              <strong>{data.name}</strong>
+              <SchoolTile name={view.name} />
+              <strong>{view.name}</strong>
             </div>
           ) : (
             <button
               className="school-name"
               onClick={accountMenu}
               aria-label="Switch schools"
-              title={data.name}
+              aria-disabled={!data || undefined}
+              title={view.name}
             >
-              <SchoolTile name={data.name} />
-              <strong>{data.name}</strong>
+              <SchoolTile name={view.name} />
+              <strong>{view.name}</strong>
               <ChevronsUpDown size={15} />
             </button>
           )}
         </div>
-        {!standalone && !data.permissions.platform && (
-          <AppTabs current={tab as AppTab | undefined} permissions={data.permissions} open={open} />
+        {!standalone && !view.permissions.platform && (
+          <AppTabs current={tab as AppTab | undefined} permissions={view.permissions} open={open} />
         )}
         <div className="bar-end">
           <ThemeSelector />
@@ -514,14 +532,20 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
             <button
               aria-label="Refresh data"
               onClick={() => load()}
-              disabled={busy}
+              disabled={busy && !!data}
+              aria-disabled={!data || undefined}
               className="icon"
             >
-              <RefreshCw size={16} className={busy ? 'spin' : ''} />
+              <RefreshCw size={16} className={busy && data ? 'spin' : ''} />
             </button>
           </Tooltip>
-          <button className="own-photo" aria-label="Your account" onClick={accountMenu}>
-            <OwnAvatar data={data} token={token} />
+          <button
+            className="own-photo"
+            aria-label="Your account"
+            aria-disabled={!data || undefined}
+            onClick={accountMenu}
+          >
+            <OwnAvatar data={view} token={token} face={standIn} />
           </button>
         </div>
       </header>
@@ -532,14 +556,15 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           aria-label="Close navigation"
         />
       )}
-      {!bare && app && (
+      {!bare && within && (
         <Sidebar
           {...{
-            app: shownApp(app, data.permissions)!,
-            data,
+            app: shownApp(within, view.permissions)!,
+            data: view,
+            face: standIn,
             token,
-            section,
-            pending,
+            section: leaving ?? section,
+            pending: leaving ? undefined : pending,
             open,
             setDrawer,
             compact,
@@ -547,49 +572,78 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
         />
       )}
       <main ref={middle}>
-        {pending && (
+        {(pending || !data) && (
           <div className="content">
-            <LoadingPanel label={tabName(pending)} />
+            <LoadingPanel label={tabName(pending ?? section)} />
           </div>
         )}
-        <div className="content" hidden={!!pending} aria-busy={!!pending}>
-          {error && (
-            <div role="alert">
-              {error}
-              {!sso && <button onClick={() => setLogin(true)}>Sign in</button>}
-            </div>
-          )}
-          {settings && (
-            <nav className="tabs settings-tabs" aria-label="School settings">
-              {settingLinks.map((page) => (
-                <button
-                  key={page}
-                  aria-current={(pending ?? section) === page ? 'page' : undefined}
-                  onClick={() => open(page)}
-                >
-                  {page}
-                </button>
-              ))}
-            </nav>
-          )}
-          <WorkspaceContext.Provider key={token} value={session}>
-            {!allowed(section, data.permissions) ? (
-              <div className="empty">
-                <p role="alert">You don’t have access to this page at {data.name}.</p>
-                {standalone ? (
-                  <Button onClick={accountMenu}>Switch account</Button>
-                ) : (
-                  <Button onClick={() => open('Apps')}>Back to apps</Button>
-                )}
+        {data && session && (
+          <div className="content" hidden={!!pending} aria-busy={!!pending}>
+            {error && (
+              <div role="alert">
+                {error}
+                {!sso && <button onClick={() => setLogin(true)}>Sign in</button>}
               </div>
-            ) : (
-              children
             )}
-          </WorkspaceContext.Provider>{' '}
-        </div>
+            {settings && (
+              <nav className="tabs settings-tabs" aria-label="School settings">
+                {settingLinks.map((page) => (
+                  <button
+                    key={page}
+                    aria-current={(pending ?? section) === page ? 'page' : undefined}
+                    onClick={() => open(page)}
+                  >
+                    {page}
+                  </button>
+                ))}
+              </nav>
+            )}
+            <WorkspaceContext.Provider key={token} value={session}>
+              {!allowed(section, data.permissions) ? (
+                <div className="empty">
+                  <p role="alert">You don’t have access to this page at {data.name}.</p>
+                  {standalone ? (
+                    <Button onClick={accountMenu}>Switch account</Button>
+                  ) : (
+                    <Button onClick={() => open('Apps')}>Back to apps</Button>
+                  )}
+                </div>
+              ) : (
+                children
+              )}
+            </WorkspaceContext.Provider>{' '}
+          </div>
+        )}
       </main>
       {dialogs}
       <SavingBar />
+    </div>
+  )
+}
+
+// Shown until the workspace is known. An app opened from another one fills it with that one's header
+// and sidebar before the first paint. See handoff.ts.
+function EmptyFrame({ app, section }: { app?: App; section: Page }) {
+  const bare = !app || isSetting(section)
+  const html =
+    `<header class="bar"><div class="bar-start"><div class="brand">${brand}</div></div></header>` +
+    (bare ? '' : '<aside></aside>')
+  return (
+    <div
+      className={'shell ' + (bare ? 'bare ' : '') + (app ? '' : 'home ')}
+      suppressHydrationWarning
+    >
+      <div
+        id={frameId}
+        className="frame"
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+      <main>
+        <div className="content">
+          <LoadingPanel label={tabName(section)} />
+        </div>
+      </main>
     </div>
   )
 }
