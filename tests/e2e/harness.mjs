@@ -204,12 +204,12 @@ export function ui(page) {
     await heading(title)
   }
   const school = async (name) => {
-    await press('Switch schools')
+    await press(/switch schools$/)
     await dialog.getByText(name).click()
     await closed()
   }
   const signIn = async (login, secret = password) => {
-    await press('Switch schools')
+    await press(/switch schools$/)
     await page.getByText('Sign in with a username').click()
     await page.getByLabel('Username').fill(login)
     await page.getByLabel('Password').fill(secret)

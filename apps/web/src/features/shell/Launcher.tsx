@@ -56,6 +56,7 @@ export function Launcher() {
               key={app}
               className="panel app-card"
               aria-label={'Open ' + app}
+              aria-description={name}
               onClick={() => open(app)}
             >
               <span className="app-line">
@@ -90,6 +91,7 @@ export function Launcher() {
                 key={page}
                 className="panel home-tool"
                 aria-label={page}
+                aria-description={hint}
                 onClick={() => open(page)}
               >
                 <Icon size={17} />

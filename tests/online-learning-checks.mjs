@@ -149,6 +149,77 @@ export async function onlineLearningTests({
       assert.ok(cedar.film.equals(own) && !maple.film.equals(own))
     })
 
+    await t.test('An uploaded video has captions that its viewers can read', async () => {
+      const srt =
+        '1\r\n00:00:01,000 --> 00:00:03,500 X1:40 X2:600\r\nछाया क्या है?\r\n\r\n2\r\n0:01:04,000 --> 0:01:05,000\r\nA shadow.\r\n'
+      const vtt = 'WEBVTT - Shadows\n\n00:01.000 --> 00:03.500 align:start\nA shadow is dark.\n'
+      const holder = async (s) =>
+        (
+          await owner.query(
+            'SELECT object_key FROM campus.learning_captions WHERE school_id=$1 AND file_id=$2',
+            [s.school, s.lesson.files[0]],
+          )
+        ).rows[0]?.object_key
+      const read = async (token, id) => {
+        const { captions } = await ok(call('learning/files/' + id, token))
+        const res = captions && (await fetch(url + '/' + captions.path))
+        return res && { ...captions, type: res.headers.get('content-type'), text: await res.text() }
+      }
+      for (const s of schools) {
+        const [id] = s.lesson.files
+        const path = `learning/files/${id}/captions`
+        const save = (token, name, text) => call(path, token, { name, text })
+        assert.equal(await read(s.pupil, id), null)
+        for (const token of [s.pupil, s.parent, s.outsider])
+          await fails(403, save(token, 'a.srt', srt))
+        for (const text of ['Hello', 'WEBVTT\n\nHello', '<script>alert(1)</script>'])
+          await fails(400, save(s.teacher, 'a.vtt', text), /not a captions file/)
+        await fails(400, save(s.teacher, '../a.srt', srt))
+        await fails(400, save(s.teacher, 'a.srt', srt + 'x'.repeat(500_000)))
+        const note = await upload(s.teacher, 'Plain.txt', text)
+        await fails(
+          400,
+          call(`learning/files/${note}/captions`, s.teacher, { name: 'a.srt', text: srt }),
+          /Only a video/,
+        )
+        // Sending it again changes nothing.
+        for (let i = 0; i < 2; i++) await ok(save(s.teacher, 'Shadows.srt', srt))
+        for (const token of [s.pupil, s.parent]) {
+          const found = await read(token, id)
+          assert.equal(found.name, 'Shadows.srt')
+          assert.equal(found.type, 'text/vtt; charset=utf-8')
+          assert.equal(
+            found.text,
+            'WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.500\nछाया क्या है?\n\n2\n00:01:04.000 --> 00:01:05.000\nA shadow.\n',
+          )
+        }
+        // A colleague who may change the lesson may also replace its captions.
+        const old = await holder(s)
+        await ok(save(s.creator, 'Shadows.vtt', vtt))
+        const now = await read(s.pupil, id)
+        assert.match(now.text, /^WEBVTT - Shadows\n\n00:00:01\.000 --> 00:00:03\.500 align:start/)
+        const { rows } = await owner.query(
+          'SELECT 1 FROM campus.object_deletions WHERE object_key=$1',
+          [old],
+        )
+        assert.equal(rows.length, 1)
+        // The address stops working with the lesson.
+        const { captions } = await ok(call('learning/files/' + id, s.pupil))
+        await ok(call('learning/lessons', s.teacher, { ...s.lesson, published: false }))
+        assert.equal((await fetch(url + '/' + captions.path)).status, 404)
+        s.lesson.version++
+        await ok(call('learning/lessons', s.teacher, s.lesson))
+        s.lesson.version++
+      }
+      // Both schools have the same file ID, and each removes only its own captions.
+      const [id] = maple.lesson.files
+      await fails(403, call(`learning/files/${id}/captions/remove`, maple.pupil, {}))
+      for (let i = 0; i < 2; i++)
+        await ok(call(`learning/files/${id}/captions/remove`, maple.teacher, {}))
+      assert.equal(await read(maple.pupil, id), null)
+      assert.equal((await read(cedar.pupil, id)).name, 'Shadows.vtt')
+    })
+
     await t.test('Students hand in files that only their teachers can open', async () => {
       for (const s of schools) {
         const sheet = await upload(s.teacher, 'Sheet.txt', text)
@@ -530,7 +601,7 @@ export async function onlineLearningTests({
         for (const user of ['lmspupil', 'lmsparent'])
           assert.equal(await rows(user, table), 0, table)
       }
-      for (const table of ['files', 'file_parts'])
+      for (const table of ['files', 'file_parts', 'captions'])
         assert.equal(await rows(teacher, table, "school_id='cedar'"), 0, table)
       const denied = (user, statement) =>
         assert.rejects(as(user, statement), (e) => (e.cause ?? e).code === '42501')

@@ -107,59 +107,61 @@ function Day({
   const next = lectures.find((x) => x.day === now.day && lectureState(x, now) === 'Later')
   return (
     <Card label="Classes" style={{ gap: 0 }}>
-      {lectures.map((x) => {
-        const state = lectureState(x, now)
-        const today = x.day === now.day
-        const on = today && state === 'Now'
-        const lit = on || (x === next && !current)
-        return (
-          <View key={x.period} role="listitem" style={[styles.lecture, lit && styles.lit]}>
-            <Txt
-              weight={700}
-              tone={lit ? color.green : color.muted}
-              style={{ width: 46 }}
-              maxFontSizeMultiplier={1.15}
-            >
-              {x.starts ? time(x.starts).replace(/ [ap]m$/, '') : 'P' + x.period}
-            </Txt>
-            <View style={{ flex: 1, gap: 3 }}>
-              <Txt weight={600}>{x.subject}</Txt>
-              <Small>{joined([x.teacher, x.room]) || 'Room not set'}</Small>
-              {!!x.topic && x.topic !== x.subject && <Txt>{x.topic}</Txt>}
-              {!!x.note && <Txt>{x.note}</Txt>}
-              {on && <Small>{count(minutesBetween(now.time, x.ends!), 'minute')} left</Small>}
-              {joinable(x, now) && (
-                <Button
-                  small
-                  role="link"
-                  aria-label={`Join ${x.subject}, period ${x.period}`}
-                  icon={<Video size={16} color={color.white} />}
-                  onPress={() => void Linking.openURL(x.join!)}
-                  style={{ marginTop: 6 }}
-                >
-                  Join class
-                </Button>
-              )}
-              {!!x.recording && <OutsideLink href={x.recording}>Watch the recording</OutsideLink>}
-              <FileList files={x.files} />
+      <View role="list">
+        {lectures.map((x) => {
+          const state = lectureState(x, now)
+          const today = x.day === now.day
+          const on = today && state === 'Now'
+          const lit = on || (x === next && !current)
+          return (
+            <View key={x.period} role="listitem" style={[styles.lecture, lit && styles.lit]}>
+              <Txt
+                weight={700}
+                tone={lit ? color.green : color.muted}
+                style={{ width: 46 }}
+                maxFontSizeMultiplier={1.15}
+              >
+                {x.starts ? time(x.starts).replace(/ [ap]m$/, '') : 'P' + x.period}
+              </Txt>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Txt weight={600}>{x.subject}</Txt>
+                <Small>{joined([x.teacher, x.room]) || 'Room not set'}</Small>
+                {!!x.topic && x.topic !== x.subject && <Txt>{x.topic}</Txt>}
+                {!!x.note && <Txt>{x.note}</Txt>}
+                {on && <Small>{count(minutesBetween(now.time, x.ends!), 'minute')} left</Small>}
+                {joinable(x, now) && (
+                  <Button
+                    small
+                    role="link"
+                    aria-label={`Join ${x.subject}, period ${x.period}`}
+                    icon={<Video size={16} color={color.white} />}
+                    onPress={() => void Linking.openURL(x.join!)}
+                    style={{ marginTop: 6 }}
+                  >
+                    Join class
+                  </Button>
+                )}
+                {!!x.recording && <OutsideLink href={x.recording}>Watch the recording</OutsideLink>}
+                <FileList files={x.files} />
+              </View>
+              <View style={{ alignSelf: 'center' }}>
+                {on ? (
+                  <Pill tone="solid">Now</Pill>
+                ) : x === next ? (
+                  <Pill tone="solid">Next</Pill>
+                ) : (
+                  today &&
+                  state === 'Finished' && (
+                    <View role="img" aria-label="Finished">
+                      <Check size={19} color={color.green} />
+                    </View>
+                  )
+                )}
+              </View>
             </View>
-            <View style={{ alignSelf: 'center' }}>
-              {on ? (
-                <Pill tone="solid">Now</Pill>
-              ) : x === next ? (
-                <Pill tone="solid">Next</Pill>
-              ) : (
-                today &&
-                state === 'Finished' && (
-                  <View role="img" aria-label="Finished">
-                    <Check size={19} color={color.green} />
-                  </View>
-                )
-              )}
-            </View>
-          </View>
-        )
-      })}
+          )
+        })}
+      </View>
     </Card>
   )
 }

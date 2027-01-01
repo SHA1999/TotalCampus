@@ -53,7 +53,7 @@ export default function accessUseCases(useCase) {
     const { page, button, press, signIn } = await openTab()
     await signIn('testemployee')
     await button('Open HRMS').waitFor()
-    await press('Switch schools')
+    await press(/switch schools$/)
     await press('Sign out')
     await page.reload()
     await button('Sign in').waitFor()

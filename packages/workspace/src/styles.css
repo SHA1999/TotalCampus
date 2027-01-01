@@ -446,6 +446,7 @@ h2 {
   font-size: 12.5px;
 }
 .search {
+  border-color: var(--field);
   color: var(--sub);
   max-width: 340px;
   flex: 1;
@@ -743,7 +744,7 @@ fieldset {
   width: 100%;
   border-radius: 7px;
   padding: 10px 11px;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--field);
   background: var(--surface);
   font-size: 13px;
   min-width: 0;

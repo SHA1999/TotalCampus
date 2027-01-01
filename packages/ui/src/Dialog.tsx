@@ -7,14 +7,17 @@ import { Button } from './Button'
 
 // Editors mount on demand, without a Radix Trigger to receive focus on close.
 function useReturnFocus() {
-  const target = useRef<HTMLElement | null>(null)
+  // A field with autoFocus takes the focus before Radix looks, and then it does not call onOpenAutoFocus.
+  // So what had the focus is already noted while the dialog renders.
+  const [before] = useState(() => (typeof document === 'undefined' ? null : document.activeElement))
+  const target = useRef(before)
   return {
     onOpenAutoFocus: () => {
-      if (document.activeElement instanceof HTMLElement) target.current = document.activeElement
+      target.current = document.activeElement
     },
     onCloseAutoFocus: (event: Event) => {
       event.preventDefault()
-      target.current?.focus({ preventScroll: true })
+      if (target.current instanceof HTMLElement) target.current.focus({ preventScroll: true })
     },
   }
 }

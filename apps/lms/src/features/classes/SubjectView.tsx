@@ -91,7 +91,7 @@ export function SubjectView({ subjectId, child, link }: Learner & { subjectId: s
             x.lessonId && (
               <button
                 className="text-action"
-                aria-label={'Read the lesson for ' + x.topic}
+                aria-label={'Read lesson for ' + x.topic}
                 onClick={() => read(x.lessonId!)}
               >
                 Read lesson

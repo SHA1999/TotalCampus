@@ -53,10 +53,19 @@ export default function platform(useCase) {
       ['HRMS', ['Staff', 'Payroll']],
     ]) {
       if (product !== 'CRM') await switchApp(product)
+      // The menu takes the keyboard, keeps it and gives it back.
+      const at = () => page.evaluate(() => document.activeElement.ariaLabel)
+      await press('Open navigation')
+      assert.equal(await at(), 'Hide navigation')
+      assert.ok(await page.evaluate(() => document.querySelector('main').inert))
+      await page.keyboard.press('Escape')
+      assert.equal(await at(), 'Open navigation')
+      assert.ok(!(await page.evaluate(() => document.querySelector('main').inert)))
       for (const section of sections) {
         await press('Open navigation')
         await open(section)
         await page.locator('.workspace-loading').waitFor({ state: 'detached' })
+        await page.waitForFunction((name) => document.title === name, section + ' · CampusWeave')
         await fits(product + ' ' + section)
       }
     }

@@ -8,7 +8,8 @@ import './styles.css'
 import type { App } from '@campus/contracts'
 import './apps.css'
 export const metadata = {
-  title: 'CampusWeave · School workspace',
+  // Each page gives its own name, which screen readers say first and tabs and history show.
+  title: { default: 'CampusWeave · School workspace', template: '%s · CampusWeave' },
   icons: { icon: { url: mark.src, type: 'image/svg+xml', sizes: 'any' } },
   description: 'Admissions, students, fees and learning in one school workspace.',
   // Served by the shell app, so every product can be installed as one app.

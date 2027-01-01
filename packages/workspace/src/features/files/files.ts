@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { filesPerPlace, fileTypes, type FileRef } from '@campus/contracts'
+import { filesPerPlace, fileTypes, type FileAddress, type FileRef } from '@campus/contracts'
 import { apiUrl, openOutside, request, upload, type Source } from '@campus/api-client'
 import { useWorkspace } from '../../layouts/workspace'
 
@@ -65,7 +65,7 @@ export function useUploads(saved: FileRef[] = [], most: number = filesPerPlace) 
 // Videos, sound and pictures are shown in place. Other files open in a new tab or download.
 export function useOpenFile() {
   const { token } = useWorkspace()
-  const [shown, setShown] = useState<FileRef & { src: string }>()
+  const [shown, setShown] = useState<FileRef & { src: string; captions?: string }>()
   const [problem, setProblem] = useState('')
   async function open(file: FileRef) {
     setProblem('')
@@ -77,9 +77,9 @@ export function useOpenFile() {
     const tab = media || download || outside ? null : window.open('', '_blank')
     if (tab) tab.opener = null
     try {
-      const { path } = await request<{ path: string }>('learning/files/' + file.id, token)
+      const { path, captions } = await request<FileAddress>('learning/files/' + file.id, token)
       const src = apiUrl(path)
-      if (media) setShown({ ...file, src })
+      if (media) setShown({ ...file, src, captions: captions ? apiUrl(captions.path) : undefined })
       else if (outside) outside(src)
       else if (tab) tab.location.replace(src)
       else window.location.assign(src)

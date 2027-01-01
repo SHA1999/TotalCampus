@@ -186,7 +186,7 @@ export default function studentUseCases(useCase) {
     await closed()
   }
   const manage = ({ page }, name) =>
-    page.getByRole('button', { name: new RegExp('^Manage Class ' + name) })
+    page.getByRole('button', { name: new RegExp('^Manage section Class ' + name) })
 
   useCase('STU-08', 'Rename a section and change its seats', async ({ openTab }) => {
     const tab = await students(openTab)
@@ -295,7 +295,7 @@ export default function studentUseCases(useCase) {
     await dialog.getByRole('button', { name: 'Create section' }).click()
     await tab.closed()
     await page.getByRole('button', { name: /View students in LKG · BEES.*15 seats/ }).waitFor()
-    await page.getByRole('button', { name: /^Manage LKG · BEES/ }).click()
+    await page.getByRole('button', { name: /^Manage section LKG · BEES/ }).click()
     await dialog.getByRole('heading', { name: /LKG · BEES/ }).waitFor()
     await deleteSection(tab)
   })

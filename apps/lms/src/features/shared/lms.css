@@ -786,6 +786,40 @@ a.lms-now:hover,
   margin-top: 6px;
 }
 
+/* The captions of a video, under it */
+.lms-captions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.lms-captions > svg {
+  flex: none;
+  color: var(--sub);
+}
+.lms-captions > div {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lms-captions small {
+  display: block;
+  color: var(--sub);
+}
+.lms-captions small.lms-problem {
+  color: var(--danger);
+}
+.lms-picker li:has(.lms-captions) {
+  flex-wrap: wrap;
+}
+.lms-picker li > .lms-captions {
+  flex: 1 1 100%;
+}
+
 .lms-composer {
   display: grid;
   gap: 10px;

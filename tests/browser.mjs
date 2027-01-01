@@ -43,9 +43,10 @@ const origin = 'http://127.0.0.1:3190'
 // Lists come from the server. Wait until the rows match the search and filters on screen.
 const settled = (tab) =>
   tab.waitForFunction(() => !document.querySelector('section[aria-busy=true]'))
-async function checkBrand(tab, title = 'School workspace') {
-  assert.equal(await tab.title(), 'CampusWeave · ' + title)
-  const brand = tab.locator('.brand')
+async function checkBrand(tab, title = 'CampusWeave · School workspace') {
+  // The address of an app forwards to its first page, whose title comes with it.
+  await tab.waitForFunction((text) => document.title === text, title)
+  const brand = tab.locator('header .brand')
   assert.equal(await brand.textContent(), 'CampusWeave')
   // The logo is drawn in the page, and the browser tab's icon is a file with the same drawing.
   const mark = brand.locator('svg')
@@ -178,7 +179,11 @@ try {
           await delay(200)
         }
         await tab.goto(address)
-        await checkBrand(tab, product === 'platform' ? 'Owner portal' : undefined)
+        const name = product === 'portal' ? 'Portal' : product.toUpperCase()
+        await checkBrand(
+          tab,
+          product === 'platform' ? 'CampusWeave · Owner portal' : name + ' · CampusWeave',
+        )
         // An administrator has no family record and is not on the team that runs CampusWeave.
         if (product === 'portal' || product === 'platform') {
           await tab.getByText(/don’t have access/).waitFor()
@@ -345,6 +350,13 @@ try {
   await page.screenshot({ path: '.local/select-dark.png', animations: 'disabled' })
   await page.keyboard.press('Escape')
   await page.getByRole('listbox').waitFor({ state: 'hidden' })
+  // The form starts in its first field, and closing it goes back to the button.
+  await button('New lead').click()
+  await dialog.getByLabel('Guardian email').waitFor()
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  const focused = () => page.evaluate(() => document.activeElement.textContent.trim())
+  assert.equal(await focused(), 'New lead')
   await button('New lead').click()
   await button('Choose follow-up date').click()
   const calendar = page.getByRole('dialog', { name: 'Follow-up date calendar' })
@@ -531,7 +543,7 @@ try {
   await page.goto(origin + '/lms/learning')
   await page.waitForURL(origin + '/lms/library')
   await page.getByRole('heading', { name: 'Library', exact: true }).waitFor()
-  await button('Switch schools').click()
+  await button(/switch schools$/).click()
   await dialog.getByText('Cedar Heights School').click()
   await button('Open CRM').click()
   await button('Leads').click()
@@ -540,7 +552,7 @@ try {
   await page.getByText('No matching records').waitFor()
   await page.reload()
   await page.getByText('Showing 1–8 of 14').waitFor()
-  await button('Switch schools').click()
+  await button(/switch schools$/).click()
   await dialog.getByText('Maple Grove School').click()
   await button('Open CRM').click()
   await button('Leads').click()
@@ -676,7 +688,7 @@ try {
   await button('Save team member').click()
   await dialog.waitFor({ state: 'hidden' })
   await page.getByText('Test Employee', { exact: true }).waitFor()
-  await button('Switch schools').click()
+  await button(/switch schools$/).click()
   await dialog.getByText('Sign in with a username').click()
   await dialog.getByLabel('Username').fill('testemployee')
   await dialog.getByLabel('Password').fill('samplepassphrase123')
@@ -693,7 +705,7 @@ try {
   await page.getByText(/don’t have access/).waitFor()
   await page.reload()
   await page.getByText(/don’t have access/).waitFor()
-  await button('Switch schools').click()
+  await button(/switch schools$/).click()
   await button('Sign out').click()
   await page.reload()
   await button('Sign in').waitFor()

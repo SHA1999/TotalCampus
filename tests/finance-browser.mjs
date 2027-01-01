@@ -206,7 +206,7 @@ export async function financeJourney({ page, button, snap, dialog, choose, switc
   await page.setViewportSize({ width: 1440, height: 1000 })
 
   const school = async (name) => {
-    await button('Switch schools').click()
+    await button(/switch schools$/).click()
     await dialog.getByText(name).click()
     await button('Open ERP').click()
     await page.getByRole('heading', { name: 'ERP', exact: true }).waitFor()

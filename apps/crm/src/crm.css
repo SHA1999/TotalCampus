@@ -62,7 +62,7 @@ aside nav button {
 .compose input:not([type='checkbox']),
 .compose textarea {
   font-size: 13px;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--field);
   border-radius: 8px;
   min-height: 37px;
   padding: 8px 11px;
@@ -656,7 +656,7 @@ label.check {
 .capture input[readonly],
 .capture textarea[readonly] {
   font-weight: 400;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--field);
   border-radius: 8px;
   min-height: 37px;
   padding: 8px 11px;

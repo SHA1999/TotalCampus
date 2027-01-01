@@ -17,7 +17,7 @@ export const color = {
   text: '#0f1b33',
   muted: '#52607a',
   line: '#e3e8f0',
-  field: '#c5cede',
+  field: '#7f8ca6',
   bad: '#b42318',
   badTint: '#fde8e6',
   warn: '#7a5300',

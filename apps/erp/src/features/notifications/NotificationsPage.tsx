@@ -110,15 +110,15 @@ export function NotificationsPage() {
                       const t = data.templates.find(
                         (x) => x.event === event && x.channel === channel,
                       )!
+                      const state = (t.enabled ? 'On' : 'Off') + (t.custom ? ' · edited' : '')
                       return (
                         <td key={channel} data-label={channel}>
                           <button
                             className="text-action"
-                            aria-label={`Edit ${event} by ${channel}`}
+                            aria-label={`${state}, edit ${event} by ${channel}`}
                             onClick={() => setEditing(t)}
                           >
-                            {t.enabled ? 'On' : 'Off'}
-                            {t.custom ? ' · edited' : ''}
+                            {state}
                           </button>
                         </td>
                       )

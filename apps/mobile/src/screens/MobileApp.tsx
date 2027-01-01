@@ -307,7 +307,7 @@ function Menu({ tabs, active, go }: { tabs: Tab[]; active: number; go: Phone['go
           key={tab.view}
           fade
           aria-label={tab.label}
-          state={{ selected: i === active }}
+          current={i === active}
           onPress={() => go(tab.view)}
           style={[styles.item, { flex: 1 }]}
         >

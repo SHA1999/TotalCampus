@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { MessageCircleQuestion } from 'lucide-react'
 import { OutsideLink } from '../../shared/LessonText'
+import { Captions } from '../../shared/Captions'
 import { Pending } from '../../shared/Frame'
 import { youtubeId } from '../../library/labels'
 import { QuestionCard, type Answer, type Asked } from './QuestionCard'
@@ -34,7 +35,7 @@ export function VideoStage(props: VideoProps) {
   const src = local ?? file.src
   if (fileId || local)
     return src ? (
-      <Watch {...props} src={src} />
+      <Watch {...props} src={src} captions={local ? undefined : file.captions} />
     ) : (
       <Pending error={file.error} reload={file.reload} label={title} />
     )
@@ -49,8 +50,8 @@ export function VideoStage(props: VideoProps) {
   )
 }
 
-function Watch(props: VideoProps & { src?: string; youtube?: string }) {
-  const { title, questions, answer, strict, keep, ended, src, youtube } = props
+function Watch(props: VideoProps & { src?: string; captions?: string; youtube?: string }) {
+  const { title, questions, answer, strict, keep, ended, src, captions, youtube } = props
   const controls = useRef<Controls>(null)
   const [asking, setAsking] = useState<string>()
   // A player that never reports its time cannot stop for a question.
@@ -127,7 +128,7 @@ function Watch(props: VideoProps & { src?: string; youtube?: string }) {
     <>
       <div className="course-video">
         {src ? (
-          <Stored {...{ src, title, tick, end, controls, start: props.place }} />
+          <Stored {...{ src, captions, title, tick, end, controls, start: props.place }} />
         ) : (
           <Youtube {...{ id: youtube!, title, tick, end, controls, start: props.place }} />
         )}
@@ -167,7 +168,15 @@ type PlayerProps = {
   end: () => void
   controls: React.RefObject<Controls | null>
 }
-function Stored({ src, title, start, tick, end, controls }: PlayerProps & { src: string }) {
+function Stored({
+  src,
+  captions,
+  title,
+  start,
+  tick,
+  end,
+  controls,
+}: PlayerProps & { src: string; captions?: string }) {
   const [problem, setProblem] = useState(false)
   const video = useRef<HTMLVideoElement>(null)
   useEffect(() => {
@@ -197,7 +206,9 @@ function Stored({ src, title, start, tick, end, controls }: PlayerProps & { src:
         onSeeking={read}
         onEnded={end}
         onError={() => setProblem(true)}
-      />
+      >
+        <Captions src={captions} />
+      </video>
       {problem && <div role="alert">This video could not be played. Open the page again.</div>}
     </>
   )

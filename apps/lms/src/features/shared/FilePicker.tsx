@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { FileUp, X } from 'lucide-react'
 import { fileLimits, filesPerPlace } from '@campus/contracts'
 import { Button } from '@campus/ui'
+import { CaptionsField } from './Captions'
 import { accept, fileSize, useUploads } from '@campus/workspace/features/files/files'
 
 export { useUploads }
@@ -67,6 +68,7 @@ export function FilePicker({
               >
                 <X size={16} />
               </button>
+              {limit === 'staff' && <CaptionsField file={x} />}
             </li>
           ))}
         </ul>

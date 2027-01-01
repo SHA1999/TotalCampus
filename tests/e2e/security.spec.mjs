@@ -120,7 +120,7 @@ export default function securityUseCases(useCase) {
     await form.getByLabel('Mobile number').fill('+91 98123 45678')
     await press('Save mobile')
     await page.getByText('Reset codes go to ••••••5678').waitFor()
-    await press('Switch schools')
+    await press(/switch schools$/)
     await press('Sign out')
     await press('One-time code')
     await page.getByLabel('Mobile number, email or Student ID').fill('98123 45678')

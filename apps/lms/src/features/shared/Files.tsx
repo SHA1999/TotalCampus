@@ -1,6 +1,7 @@
 import { FileAudio, FileText, FileVideo, Image as Picture } from 'lucide-react'
 import type { FileRef } from '@campus/contracts'
 import { fileSize, useOpenFile } from '@campus/workspace/features/files/files'
+import { Captions } from './Captions'
 
 const icons = { video: FileVideo, audio: FileAudio, image: Picture }
 
@@ -35,7 +36,9 @@ export function Files({ files }: { files: FileRef[] }) {
                     playsInline
                     aria-label={file.name}
                     onError={() => setProblem('This video cannot play here. Open the page again.')}
-                  />
+                  >
+                    <Captions src={shown.captions} />
+                  </video>
                 ) : file.kind.startsWith('audio/') ? (
                   <audio src={shown.src} controls autoPlay aria-label={file.name} />
                 ) : (

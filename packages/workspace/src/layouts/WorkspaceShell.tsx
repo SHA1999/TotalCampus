@@ -102,6 +102,20 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   }, [])
   // The tabs and the sidebar already show the next app by now, so that is what it takes over.
   const shell = useRef<HTMLDivElement>(null)
+  // On a narrow screen the sidebar lies over the page. The keyboard moves into it, stays there while
+  // the page behind is inert, and comes back to the menu button.
+  const menuButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!drawer) return
+    shell.current?.querySelector<HTMLElement>('aside button')?.focus()
+    const wide = window.matchMedia('(min-width: 1051px)')
+    const close = () => setDrawer(false)
+    wide.addEventListener('change', close)
+    return () => {
+      wide.removeEventListener('change', close)
+      menuButton.current?.focus({ preventScroll: true })
+    }
+  }, [drawer])
   useLayoutEffect(() => {
     if (!leaving) return
     if (data) leave(paths[leaving], shell.current, data, sso)
@@ -468,7 +482,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
         (compact ? 'compact' : '')
       }
     >
-      <header className="bar">
+      <header className="bar" inert={drawer}>
         <div className="bar-start">
           <Tooltip label={compact ? 'Expand sidebar' : 'Collapse sidebar'}>
             <button
@@ -483,9 +497,11 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           </Tooltip>
           {!bare && (
             <button
+              ref={menuButton}
               className="icon mobile"
               onClick={() => setDrawer(true)}
               aria-label="Open navigation"
+              aria-expanded={drawer}
             >
               <Menu size={20} />
             </button>
@@ -502,7 +518,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
             <button
               className="school-name"
               onClick={accountMenu}
-              aria-label="Switch schools"
+              aria-label={`${view.name}, switch schools`}
               aria-disabled={!data || undefined}
               title={view.name}
             >
@@ -571,7 +587,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           }}
         />
       )}
-      <main ref={middle}>
+      <main ref={middle} inert={drawer}>
         {(pending || !data) && (
           <div className="content">
             <LoadingPanel label={tabName(pending ?? section)} />

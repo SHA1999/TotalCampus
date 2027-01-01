@@ -1,4 +1,6 @@
 import {
+  captionsCommand,
+  captionsLimit,
   fileCommand,
   fileLimits,
   filePart,
@@ -128,6 +130,77 @@ export async function readFilePart(tx: Tx, id: string, part: number) {
   ).rows
   if (!row) throw missing()
   return readObject(row, `${row.school}:${id}:${part}`)
+}
+
+const captionsOf = (school: unknown, id: string) => `${school}:${id}:captions`
+
+const clock = String.raw`(?:(\d{1,4}):)?(\d{2}):(\d{2})[.,](\d{3})`
+const cue = new RegExp(`^\\s*${clock}\\s+-->\\s+${clock}(?=\\s|$)(.*)$`)
+// Browsers play WebVTT. SubRip (.srt) is almost the same, but writes its times with a comma.
+function webVtt(text: string) {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/)
+  const ready = /^WEBVTT(?:\s|$)/.test(lines[0])
+  let cues = 0
+  const out = lines.map((line) => {
+    const x = cue.exec(line)
+    if (!x) return line
+    cues++
+    const at = (i: number) =>
+      `${(x[i] ?? '0').padStart(2, '0')}:${x[i + 1]}:${x[i + 2]}.${x[i + 3]}`
+    // What follows the times in SubRip is a position in pixels, which WebVTT does not know.
+    return `${at(1)} --> ${at(5)}${ready ? x[9] : ''}`
+  })
+  if (!cues || text.includes('\0'))
+    throw invalid('This is not a captions file. Choose a .vtt or .srt file with times in it.')
+  return (ready ? '' : 'WEBVTT\n\n') + out.join('\n')
+}
+
+async function captionable(tx: Tx, key: string) {
+  const { login } = await member(tx)
+  const file = await fileInfo(tx, key)
+  const [x] = (
+    await tx.execute(
+      sql`SELECT campus.school_ctx() AS school,campus.captions_video(${file.id}) AS may`,
+    )
+  ).rows
+  if (!file.kind.startsWith('video/')) throw invalid('Only a video can have captions.')
+  if (!x.may) throw denied()
+  return { id: file.id, login, school: String(x.school) }
+}
+export async function saveCaptions(tx: Tx, key: string, input: unknown) {
+  const { id, login, school } = await captionable(tx, key)
+  const c = captionsCommand.parse(input)
+  const bytes = Buffer.from(webVtt(c.text))
+  if (bytes.length > captionsLimit * 1.2) throw invalid('A captions file can be up to 500 KB.')
+  const object = await saveObject(
+    tx,
+    { school, area: 'learning', record: id, label: captionsOf(school, id) },
+    bytes,
+  )
+  await tx.execute(sql`INSERT INTO campus.learning_captions(school_id,file_id,name,bytes,object_key,actor)
+    VALUES(campus.school_ctx(),${id},${c.name},${bytes.length},${object},${login})
+    ON CONFLICT(school_id,file_id) DO UPDATE SET name=excluded.name,bytes=excluded.bytes,
+      object_key=excluded.object_key,actor=excluded.actor,updated=now()`)
+  return { ok: true }
+}
+export async function removeCaptions(tx: Tx, key: string) {
+  const { id } = await captionable(tx, key)
+  await tx.execute(sql`DELETE FROM campus.learning_captions WHERE file_id=${id}`)
+  return { ok: true }
+}
+export async function captionsName(tx: Tx, id: string) {
+  const [row] = (
+    await tx.execute(sql`SELECT name FROM campus.learning_captions WHERE file_id=${id}`)
+  ).rows
+  return row && String(row.name)
+}
+export async function readCaptions(tx: Tx, id: string) {
+  const [row] = (
+    await tx.execute(sql`SELECT campus.school_ctx() AS school,object_key FROM campus.learning_captions
+      WHERE file_id=${id}`)
+  ).rows
+  if (!row) throw missing()
+  return readObject(row, captionsOf(row.school, id))
 }
 
 type Place =

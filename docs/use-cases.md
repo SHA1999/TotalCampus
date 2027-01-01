@@ -923,7 +923,7 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 ### LMS-27 Write a course with a video, slides and questions as a teacher
 
 **Who:** Teacher or Course Creator. **Where:** LMS → **Courses** → **New course**.
-**Example:** Leela writes Fire drill with three lessons. A video stops at 0:03 for a question, two slides are typed in the app and checked with **Preview as a student**, and two more come from a PDF. She publishes it as **Mandatory** for section 7 LMS only. An empty slide, a time such as "0:0x" and no chosen section are refused.
+**Example:** Leela writes Fire drill with three lessons. A video has captions from an .srt file and stops at 0:03 for a question, two slides are typed in the app and checked with **Preview as a student**, and two more come from a PDF. She publishes it as **Mandatory** for section 7 LMS only. An empty slide, a time such as "0:0x", captions without times and no chosen section are refused.
 
 ### LMS-28 Finish a mandatory course with a video and slides as a student
 

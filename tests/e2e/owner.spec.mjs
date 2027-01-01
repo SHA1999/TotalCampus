@@ -139,7 +139,7 @@ export default function owner(useCase) {
     await page.keyboard.press('Escape')
     await closed()
 
-    await press('Switch schools')
+    await press(/switch schools$/)
     await page.getByText('Sign in with a username').click()
     await choose(dialog, 'School', portal)
     await page.getByLabel('Username').fill('arun')

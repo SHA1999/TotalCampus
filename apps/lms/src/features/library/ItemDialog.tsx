@@ -14,6 +14,7 @@ import { request, upload } from '@campus/api-client'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { fileSize, useUploads } from '@campus/workspace/features/files/files'
 import { ActionDialog, useReport } from '@campus/workspace/features/forms/shared'
+import { CaptionsField } from '../shared/Captions'
 import { makeCover } from './makeCover'
 
 const names: Record<LibraryKind, string> = {
@@ -236,6 +237,7 @@ export function ItemDialog({
               </small>
             </label>
           )}
+          {uploading && kind === 'Video' && <CaptionsField file={file} />}
         </div>
       )}
       <label>

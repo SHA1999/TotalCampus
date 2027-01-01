@@ -2,7 +2,8 @@ import { useEffect } from 'react'
 import { useEvent } from 'expo'
 import { VideoView, useVideoPlayer } from 'expo-video'
 
-// Plays a video or a recording in its place on the page.
+// Plays a video or a recording in its place on the page. The player of a phone shows only captions that
+// are inside the video. Player.web.tsx also shows those the school added.
 export function Player({
   src,
   name,
@@ -10,6 +11,7 @@ export function Player({
   failed,
 }: {
   src: string
+  captions?: string
   name: string
   sound: boolean
   failed: () => void

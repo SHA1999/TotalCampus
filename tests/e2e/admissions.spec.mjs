@@ -242,7 +242,7 @@ export default function admissionUseCases(useCase) {
     await closed()
     await page.getByRole('status').filter({ hasText: 'Bonafide certificate issued' }).waitFor()
     // A student must be placed in a section before a leaving certificate.
-    await page.getByRole('button', { name: 'Record that ' + applicant + ' left' }).click()
+    await page.getByRole('button', { name: 'Record leaving for ' + applicant }).click()
     await dialog.getByLabel('Reason for leaving').fill('Family moved to Pune')
     await press('Record leaving')
     await alert('section')

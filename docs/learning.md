@@ -41,13 +41,19 @@ Both can be for a range of classes, or only for some sections in it. A lesson is
 
 | Kind    | What it holds                                                                                                                                 |
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Video   | An uploaded MP4 or WebM, or a link. A YouTube video plays inside the lesson. Another site opens in a new tab                                  |
+| Video   | An uploaded MP4 or WebM, with captions if you have them, or a link. A YouTube video plays inside the lesson. Another site opens in a new tab  |
 | Slides  | Slides typed in the app with text, a picture and a colour, or a PDF whose pages become slides. Save a PowerPoint or Google Slides deck as PDF |
 | Reading | Text, a link and files                                                                                                                        |
 
 Any lesson can hold questions. A video stops at the time the teacher gives, and slides stop at the question, until the student gets it right. A wrong answer can be tried again. **Preview as a student** plays a lesson without saving anything.
 
 The **Students** tab lists everyone a mandatory course is for, including students who never opened it, and everyone who started an optional one. It can show only the overdue ones.
+
+## Captions
+
+An uploaded video can have captions for people who cannot hear it. Once the video is uploaded, **Add captions** under it takes a .vtt or .srt file of up to 500 KB, in a course lesson, a subject lesson, a lecture, classwork and the library. The player then shows its captions button. Captions belong to the video, so they are saved at once, before the form is. Whoever uploaded the video or may change what shows it can replace or remove them.
+
+An .srt file is turned into WebVTT, which browsers read. The result is an encrypted object like the video, named in `campus.learning_captions` (migration 115), and only people who can open the video can read it. CampusWeave does not write captions from the sound. YouTube and many phones can make an .srt file to correct. The installed phone app plays the video without these captions. Its website at `/m` shows them.
 
 ## Library
 
@@ -120,6 +126,8 @@ A video player cannot send the session header. The API therefore gives a signed 
 | POST /learning/students/:id/work/:work/start, /answers                                                   | Start a timed quiz and save its answers                |
 | POST /learning/files, /learning/files/:id/parts/:part                                                    | Upload a file in parts                                 |
 | GET /learning/files/:id, /learning/media/:ticket                                                         | Get the signed address of a file, and read it          |
+| POST /learning/files/:id/captions, /captions/remove                                                      | Save or remove the captions of a video                 |
+| GET /learning/media/:ticket/captions                                                                     | Read the captions, as WebVTT                           |
 | POST /learning/rooms                                                                                     | Online link and discussion setting of a class          |
 | GET /learning/classes/:section/:subject/posts, POST /learning/posts, /learning/posts/:id/remove          | Discussion for teachers                                |
 | GET, POST /learning/students/:id/subjects/:subject/posts, POST /learning/students/:id/posts/:post/remove | Discussion for students, and announcements for parents |
