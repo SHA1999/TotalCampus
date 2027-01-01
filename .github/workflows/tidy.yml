@@ -2,8 +2,6 @@
 # GitHub can bring a deleted image back for 30 days. See docs/releases.md.
 name: Clean up images
 on:
-  push:
-    branches: [claude/changed-images]
   schedule:
     - cron: '30 20 * * 6'
   workflow_dispatch:

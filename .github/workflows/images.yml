@@ -4,7 +4,7 @@
 name: Store changed parts
 on:
   push:
-    branches: [work, claude/changed-images]
+    branches: [work]
     paths:
       - apps/**
       - packages/**

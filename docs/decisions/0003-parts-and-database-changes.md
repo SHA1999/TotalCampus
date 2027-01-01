@@ -66,6 +66,6 @@ What decides the design:
 
 ## What follows
 
-- Easier: a correction of one app is stored in about a minute and fetched as 3 MB instead of 272.
+- Easier: on GitHub the first run stored all 15 parts in 8 minutes. The next, with a change in the owner portal only, stored one part in a minute and a half. A release was then joined in 23 seconds instead of more than 5 minutes. A server that has the release before fetches about 3 MB instead of 272.
 - Harder: removing a column takes two releases, some time apart.
 - To look at again: containers for each app when teams or load ask for it. A hash for each app's own libraries when `modules` changes often. An automatic test of the last release on the newest database, before the first real school.

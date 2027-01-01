@@ -39,6 +39,9 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
           node tools/fleet.mjs image --version "$VERSION" --push "$target" | tee "$RUNNER_TEMP/image.txt"
           image=$(sed -n 's/^Image: //p' "$RUNNER_TEMP/image.txt")
+          # Fetched as a server would, and it has to start and know its own name.
+          said=$(docker run --rm "$image" node -p process.env.TC_RELEASE)
+          [ "$said" = "$VERSION" ] || { echo "::error::The image says that it is $said."; exit 1; }
           {
             echo "### CampusWeave $VERSION is in the registry"
             echo
