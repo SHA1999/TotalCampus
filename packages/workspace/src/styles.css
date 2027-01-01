@@ -166,22 +166,6 @@ aside nav button[aria-current]::after {
   background: var(--nav-active);
   pointer-events: none;
 }
-/* The two inverted corners meet the divider without covering adjacent links. */
-.nav-highlight::before,
-.nav-highlight::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: 100%;
-  width: 18px;
-  height: 18px;
-  background: radial-gradient(circle at top left, transparent 17.25px, var(--nav-active) 18px);
-}
-.nav-highlight::after {
-  top: 100%;
-  bottom: auto;
-  transform: scaleY(-1);
-}
 .pill {
   margin-left: auto;
   background: var(--shade);
@@ -962,8 +946,6 @@ footer {
   .compact .profile .info {
     opacity: 0;
   }
-  .compact .nav-highlight::before,
-  .compact .nav-highlight::after,
   .compact aside nav button[aria-current]::after {
     display: none;
   }
