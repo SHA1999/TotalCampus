@@ -23,6 +23,7 @@ import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { copies as away } from './copies.mjs'
+import { imageOf } from './release.mjs'
 
 const run = promisify(execFile)
 // The user inside the app's image.
@@ -105,7 +106,7 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
       at('images.env'),
       settings({
         ...images(),
-        [service + '_IMAGE']: release.image,
+        [service + '_IMAGE']: imageOf(release, apps),
         [service + '_RELEASE']: release.version,
         [service + '_APPS']: (apps ?? []).join(','),
       }),
@@ -298,7 +299,10 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
       save(at('files.env'), settings(values))
     },
     // `registry` is a name and a token that may only read. It is used once and not kept on this server.
-    async fetch(release, registry) {
+    async fetch(release, registry, apps) {
+      const image = imageOf(release, apps)
+      // One that is kept for going back needs neither the registry nor room.
+      if (await run('docker', ['image', 'inspect', image]).catch(() => false)) return
       const disk = statfsSync(folder)
       if ((disk.bavail * disk.bsize) / 1e9 < 5) throw Error('Less than 5 GB of disk is free.')
       const config = registry && mkdtempSync(join(tmpdir(), 'campus-registry-'))
@@ -307,7 +311,7 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
         save(join(config, 'config.json'), JSON.stringify({ auths: { [registry.host]: { auth } } }))
       }
       const env = { ...process.env, ...(config ? { DOCKER_CONFIG: config } : {}) }
-      await run('docker', ['pull', '--quiet', release.image], { timeout: 1500000, env })
+      await run('docker', ['pull', '--quiet', image], { timeout: 1500000, env })
         .catch((err) => {
           console.error(err.stderr || err.message)
           throw Error('The release could not be fetched from the registry.')
@@ -336,15 +340,15 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
         for (const file of [old, old.replace(/\.dump$/, signInCopy)])
           rmSync(at('backups', file), { force: true })
     },
-    async migrate(release) {
-      useImage('TOOLS', release)
+    async migrate(release, apps) {
+      useImage('TOOLS', release, apps)
       await tool(1500, 'tools/database.mjs', 'migrate').catch(() => {
         throw Error('The database change did not go through. Nothing was changed.')
       })
     },
     // Brings the settings of the sign-in to what this release expects.
-    async signIn(release) {
-      useImage('TOOLS', release)
+    async signIn(release, apps) {
+      useImage('TOOLS', release, apps)
       if (identity()) await alignRealm()
     },
     async start(slot, release, apps, already = false) {
@@ -427,7 +431,7 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
     // refuses one for another reason, it is tried again after the next update.
     async prune(releases) {
       const used = new Set([
-        ...releases.map((r) => r.image),
+        ...releases.flatMap((r) => [r.image, r.company]),
         ...Object.entries(images()).flatMap(([k, v]) => (k.endsWith('_IMAGE') ? [v] : [])),
       ])
       for (const name of new Set(releases.map((r) => r.image.split('@')[0]))) {

@@ -4,7 +4,7 @@
 //   pnpm fleet image --version 1.4.0 --push ghcr.io/you/campusweave
 //   pnpm fleet tidy --push ghcr.io/you/campusweave [--delete]
 //   pnpm fleet guard --since origin/work
-//   pnpm fleet release --version 1.4.0 --image ghcr.io/you/campusweave@sha256:... --commit a1b2c3d --oldest 108 --notes "..."
+//   pnpm fleet release --version 1.4.0 --image ghcr.io/you/campusweave@sha256:... --company ghcr.io/you/campusweave@sha256:... --commit a1b2c3d --oldest 108 --notes "..."
 //   pnpm fleet practice --servers 4
 import { execFileSync } from 'node:child_process'
 import { generateKeyPairSync, randomUUID } from 'node:crypto'
@@ -18,7 +18,7 @@ import { join as joinPortal, portal } from '../infra/fleet/agent/portal.mjs'
 import { practice } from '../infra/fleet/agent/practice.mjs'
 import { signRelease } from '../infra/fleet/agent/release.mjs'
 import { folder as migrations, migrations as listed, problems, risky } from './migrations.mjs'
-import { joined, parts, surplus } from './parts.mjs'
+import { companyTag, forSchools, joined, parts, surplus } from './parts.mjs'
 import { registry } from './registry.mjs'
 
 const text = { type: 'string' }
@@ -28,6 +28,7 @@ const { positionals, values: v } = parseArgs({
   options: {
     version: text,
     image: text,
+    company: text,
     oldest: text,
     notes: text,
     push: text,
@@ -114,7 +115,7 @@ release.pub goes into TC_HOME of the owner portal and into the folder of each ag
         : `Nothing to store. All ${all.length} parts are in the registry already.`,
     )
   },
-  // A release out of its parts. What did not change since an earlier release is the same file in the registry
+  // A release out of its parts: an image for schools, and one for the company with the owner portal too. What did not change since an earlier release is the same file in the registry
   // and on the servers.
   async image() {
     const version = need('version', semver, 'use a version such as 1.4.0.')
@@ -123,29 +124,38 @@ release.pub goes into TC_HOME of the owner portal and into the folder of each ag
     if (await store.find(version))
       stop(`Version ${version} is in the registry already. Choose the next one.`)
     const { all, made } = await storeParts(to)
-    const images = []
-    for (const { tag } of all) images.push(await store.read(tag))
+    const images = new Map()
+    for (const { tag } of all) images.set(tag, await store.read(tag))
     const commit = git('rev-parse', 'HEAD')
-    const digest = await store.store(
-      version,
-      joined(images, {
-        env: { TC_RELEASE: version },
-        labels: {
-          'org.opencontainers.image.version': version,
-          'org.opencontainers.image.revision': commit,
-          'org.opencontainers.image.source': process.env.TC_SOURCE ?? '',
-          // For the clean-up, which must not delete a part that a release still uses.
-          [partsLabel]: all.map((p) => p.tag).join(' '),
-        },
-        created: new Date(git('show', '-s', '--format=%cI', 'HEAD')).toISOString(),
-      }),
-    )
+    const put = async (name, list) => {
+      const files = list.map((p) => images.get(p.tag))
+      const digest = await store.store(
+        name,
+        joined(files, {
+          env: { TC_RELEASE: version },
+          labels: {
+            'org.opencontainers.image.version': version,
+            'org.opencontainers.image.revision': commit,
+            'org.opencontainers.image.source': process.env.TC_SOURCE ?? '',
+            // For the clean-up, which must not delete a part that a release still uses.
+            [partsLabel]: list.map((p) => p.tag).join(' '),
+          },
+          created: new Date(git('show', '-s', '--format=%cI', 'HEAD')).toISOString(),
+        }),
+      )
+      return `${to}@${digest}`
+    }
+    // The school image comes last. Its tag says that the version is complete.
+    const company = await put(companyTag(version), all)
+    const school = await put(version, forSchools(all))
     const size = (list) =>
-      Math.round(list.flatMap((i) => i.layers).reduce((n, l) => n + l.size, 0) / 1e6)
-    const fresh = images.filter((_, i) => made.includes(all[i]))
+      Math.round(
+        list.flatMap((p) => images.get(p.tag).layers).reduce((n, l) => n + l.size, 0) / 1e6,
+      )
     console.log(`New parts: ${made.map((p) => p.part).join(', ') || 'none'}`)
-    console.log(`Size: ${size(images)} MB in all, ${size(fresh)} MB of it new`)
-    console.log(`Image: ${to}@${digest}`)
+    console.log(`Size: ${size(forSchools(all))} MB for a school, ${size(made)} MB new in all`)
+    console.log(`School image: ${school}`)
+    console.log(`Company image: ${company}`)
   },
   // Keeps the newest six releases in the GitHub registry, the one in use and five to go back to, and the parts
   // that they or the newest code use. Without --delete it only says what would go.
@@ -222,7 +232,17 @@ release.pub goes into TC_HOME of the owner portal and into the folder of each ag
   },
   release() {
     const version = need('version', semver, 'use a version such as 1.4.0.')
-    const image = need('image', /@sha256:[0-9a-f]{64}$/, 'give the image with its sha256 digest.')
+    const image = need(
+      'image',
+      /@sha256:[0-9a-f]{64}$/,
+      'give the school image with its sha256 digest.',
+    )
+    const company = need(
+      'company',
+      /@sha256:[0-9a-f]{64}$/,
+      'give the company image, which has the owner portal.',
+    )
+    if (company === image) stop('--company: this is the school image.')
     // The code that the image was built from, which need not be what is checked out here.
     const commit = git('rev-parse', '--verify', '--quiet', (v.commit ?? 'HEAD') + '^{commit}')
     const built = git('ls-tree', '--name-only', commit, migrations + '/')
@@ -247,6 +267,7 @@ release.pub goes into TC_HOME of the owner portal and into the folder of each ag
         version,
         commit,
         image,
+        company,
         migration: last,
         oldest,
         built: new Date().toISOString(),

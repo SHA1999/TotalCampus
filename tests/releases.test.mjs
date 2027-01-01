@@ -8,7 +8,8 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { joined, parts, surplus } from '../tools/parts.mjs'
+import { imageOf } from '../infra/fleet/agent/release.mjs'
+import { forSchools, joined, parts, surplus } from '../tools/parts.mjs'
 import { problems } from '../tools/migrations.mjs'
 import { registry } from '../tools/registry.mjs'
 
@@ -157,6 +158,21 @@ test('A release is put together from parts that are in the registry', async () =
   }
 })
 
+test('Only the image of the company has the owner portal', () => {
+  const all = parts('HEAD', 'node')
+  const left = all.filter((p) => !forSchools(all).includes(p))
+  assert.deepEqual(
+    left.map((p) => p.part),
+    ['platform'],
+  )
+  const release = { image: 'school', company: 'company' }
+  assert.equal(imageOf(release, ['ERP', 'Portal']), 'school')
+  assert.equal(imageOf(release, ['ERP', 'Platform']), 'company')
+  // Without a choice every app runs.
+  assert.equal(imageOf(release, null), 'company')
+  assert.equal(imageOf({ image: 'one' }, null), 'one')
+})
+
 test('The clean-up keeps six releases and everything that they are made of', async () => {
   const day = 86400000
   const now = 100 * day
@@ -166,7 +182,8 @@ test('The clean-up keeps six releases and everything that they are made of', asy
   const go = await surplus(
     [
       ...releases.map((v) => at(v, 30)),
-      ...[1, 2, 3].map((n) => at('crm-' + hash(n), 30)),
+      ...['1.10.0', '1.2.0'].map((v) => at(v + '-company', 30)),
+      ...[1, 2, 3, 5].map((n) => at('crm-' + hash(n), 30)),
       at('crm-' + hash(4), 2),
       at('by-hand', 30),
       at('', 30),
@@ -174,12 +191,13 @@ test('The clean-up keeps six releases and everything that they are made of', asy
     {
       now,
       needed: ['crm-' + hash(1)],
-      partsOf: async (tag) => (tag === '1.5.0' ? ['crm-' + hash(2)] : []),
+      partsOf: async (tag) =>
+        ({ '1.5.0': ['crm-' + hash(2)], '1.10.0-company': ['crm-' + hash(5)] })[tag] ?? [],
     },
   )
   assert.deepEqual(
     go.map((x) => x.id),
-    ['1.2.0', '1.1.0', 'crm-' + hash(3)],
+    ['1.2.0', '1.1.0', '1.2.0-company', 'crm-' + hash(3)],
   )
 })
 

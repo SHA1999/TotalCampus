@@ -1,6 +1,6 @@
-# Puts the one image that every school server runs together from its parts, builds the parts that are missing,
-# and stores it in the GitHub registry. It cannot release
-# anything by itself: a server installs an image only with a note signed by release.key, which is not on GitHub.
+# Puts the two images of a release together from the same parts: one for schools, and one with the owner portal
+# for the company's own server. It builds the missing parts and stores both in the GitHub registry. It cannot
+# release anything by itself: a server installs an image only with a note signed by release.key, which is not on GitHub.
 # See docs/fleet.md.
 name: Release image
 on:
@@ -38,10 +38,16 @@ jobs:
           target="ghcr.io/${OWNER,,}/campusweave"
           echo "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
           node tools/fleet.mjs image --version "$VERSION" --push "$target" | tee "$RUNNER_TEMP/image.txt"
-          image=$(sed -n 's/^Image: //p' "$RUNNER_TEMP/image.txt")
-          # Fetched as a server would, and it has to start and know its own name.
-          said=$(docker run --rm "$image" node -p process.env.TC_RELEASE)
-          [ "$said" = "$VERSION" ] || { echo "::error::The image says that it is $said."; exit 1; }
+          school=$(sed -n 's/^School image: //p' "$RUNNER_TEMP/image.txt")
+          company=$(sed -n 's/^Company image: //p' "$RUNNER_TEMP/image.txt")
+          # Fetched as a server would. Each has to start, know its own name, and only one has the owner portal.
+          look='console.log(process.env.TC_RELEASE, fs.existsSync("apps/platform"))'
+          check() {
+            said=$(docker run --rm "$1" node -e "$look")
+            [ "$said" = "$VERSION $2" ] || { echo "::error::Expected $VERSION $2, and the image says $said."; exit 1; }
+          }
+          check "$school" false
+          check "$company" true
           {
             echo "### CampusWeave $VERSION is in the registry"
             echo
@@ -51,6 +57,6 @@ jobs:
             echo
             echo '```'
             echo "git fetch origin"
-            echo "pnpm fleet release --version $VERSION --image $image --commit $GITHUB_SHA --notes \"What is new\""
+            echo "pnpm fleet release --version $VERSION --image $school --company $company --commit $GITHUB_SHA --notes \"What is new\""
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

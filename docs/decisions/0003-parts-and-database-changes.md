@@ -18,7 +18,7 @@ What decides the design:
 ## Decision
 
 1. **Each app is a part with its own tag**, named by a hash of what it is made from. A push builds and stores only names that the registry does not have.
-2. **A release is one image joined from the parts**, in the registry, without a build. Servers still install one signed digest.
+2. **A release is joined from the parts**, in the registry, without a build. Out of the same parts come a school image without the owner portal and a company image with it, under one version and one signature. A server installs one signed digest.
 3. **Five earlier releases stay on each server, six releases in the registry.** An owner chooses which one to open again. The rest is deleted.
 4. **Database changes are a part as well** and travel in the same signed release. We keep our own runner and give it what was missing from Liquibase: a list of what is pending, a record of when and by which release, and a check that refuses edits.
 

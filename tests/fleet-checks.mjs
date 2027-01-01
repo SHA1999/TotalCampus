@@ -116,7 +116,10 @@ export async function fleetTests({ t, call, a, url, temp, db, scoped, sql }) {
       manifest('1.1.0', 109),
       manifest('1.2.0', 110, { notes: 'unwell later' }),
       manifest('1.3.0', 110, { notes: 'fails its checks' }),
-      manifest('1.10.0', 111, { oldest: 111 }),
+      manifest('1.10.0', 111, {
+        oldest: 111,
+        company: 'registry.example/campus@sha256:' + 'c'.repeat(64),
+      }),
     ])
       await ok(call('platform/fleet/releases', owner, release(m)))
     assert.deepEqual(

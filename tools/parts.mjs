@@ -122,6 +122,10 @@ const missing = (name) => {
   throw Error(`The Dockerfile has no stage ${name}.`)
 }
 
+// The owner portal is for the company that runs CampusWeave, so a school's image does not hold it.
+export const forSchools = (list) => list.filter((p) => p.part !== 'platform')
+export const companyTag = (version) => version + '-company'
+
 // One image out of several that are in the registry: the settings of the first, and the files of all in this
 // order. Nothing is built and no files are sent, and the same parts always give the same image.
 export function joined(images, { env, labels, created }) {
@@ -157,9 +161,11 @@ export async function surplus(versions, { needed, partsOf, keep = 6, now = Date.
       return at < 0 ? 0 : y[at] - x[at]
     })
     .slice(0, keep)
-  const stay = new Set([...releases, ...needed])
-  for (const tag of releases) for (const part of await partsOf(tag)) stay.add(part)
-  const ours = (tag) => semver.test(tag) || /^[a-z]+-[0-9a-f]{16}$/.test(tag)
+  const there = new Set(versions.flatMap((x) => x.tags))
+  const images = [...releases, ...releases.map(companyTag).filter((tag) => there.has(tag))]
+  const stay = new Set([...images, ...needed])
+  for (const tag of images) for (const part of await partsOf(tag)) stay.add(part)
+  const ours = (tag) => /^\d+\.\d+\.\d+(-company)?$/.test(tag) || /^[a-z]+-[0-9a-f]{16}$/.test(tag)
   return versions.filter(
     (x) =>
       now - x.changed > 7 * 86400000 &&

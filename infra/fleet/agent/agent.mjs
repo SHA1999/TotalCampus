@@ -16,7 +16,7 @@ import { join, portal } from './portal.mjs'
 import { readRelease } from './release.mjs'
 import { earlier, empty, install, tidy } from './update.mjs'
 
-export const agentVersion = '5'
+export const agentVersion = '6'
 const day = 86400000
 
 export const fileStore = (file) => ({
@@ -140,8 +140,8 @@ export async function restore({ driver, store, step, time, recovery, from, repla
   await driver.replace(found, step)
   await step('Opening the school')
   // The copy may be older than this release.
-  await driver.migrate(current)
-  await driver.signIn(current)
+  await driver.migrate(current, apps)
+  await driver.signIn(current, apps)
   await driver.start(slot, current, apps)
   await driver.check(slot, current)
   await driver.route(store.read())

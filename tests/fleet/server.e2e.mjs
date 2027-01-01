@@ -86,12 +86,18 @@ test('A server takes a release, refuses a broken one and goes back', async (t) =
       d.startsWith(registry),
     )
   }
+  // As in a real release, a school's image does not have the owner portal.
+  const school = 'RUN rm -r apps/platform'
   const before = `packages/database/migrations/${String(latest).padStart(3, '0')}_*.sql`
   const images = {
-    '1.0.0': publish('1.0.0', `RUN rm ${before} && echo 1 > apps/web/.next/static/chunks/old.js`),
-    '1.1.0': publish('1.1.0'),
-    '1.2.0': publish('1.2.0', 'RUN rm -r apps/lms/.next/server'),
+    '1.0.0': publish(
+      '1.0.0',
+      `${school} && rm ${before} && echo 1 > apps/web/.next/static/chunks/old.js`,
+    ),
+    '1.1.0': publish('1.1.0', school),
+    '1.2.0': publish('1.2.0', school + ' apps/lms/.next/server'),
   }
+  const company = publish('1.1.0-company', 'ENV TC_RELEASE=1.1.0')
   const { publicKey, privateKey } = generateKeyPairSync('ed25519')
   const secret = privateKey.export({ format: 'pem', type: 'pkcs8' })
   const job = (version, kind = 'Update') => ({
@@ -103,6 +109,7 @@ test('A server takes a release, refuses a broken one and goes back', async (t) =
         version,
         commit: 'a'.repeat(40),
         image: images[version],
+        ...(version === '1.1.0' ? { company } : {}),
         migration: version === '1.0.0' ? latest - 1 : latest,
         oldest: latest - 1,
         built: new Date().toISOString(),
@@ -117,7 +124,7 @@ test('A server takes a release, refuses a broken one and goes back', async (t) =
   const store = fileStore(join(folder, 'state.json'))
   const told = []
   let next = null
-  let apps = null
+  let apps = ['ERP', 'CRM', 'HRMS', 'LMS', 'Portal']
   const agentOf = (linger) =>
     createAgent({
       driver,
@@ -278,6 +285,24 @@ test('A server takes a release, refuses a broken one and goes back', async (t) =
       ['1.0.0', '1.1.0', '1.2.0'].map((v) => here.includes(images[v])),
       [true, true, false],
     )
+  })
+
+  await step('The server of the company gets the image with the owner portal', async () => {
+    const portal = () =>
+      spawnSync('docker', ['exec', compose('ps', '-q', store.read().slot), 'ls', 'apps/platform'])
+        .status === 0
+    assert.equal((await take(job('1.1.0'))).status, 'Done')
+    assert.equal(portal(), false)
+    const schools = apps
+    apps = [...schools, 'Platform']
+    await agent.turn()
+    assert.deepEqual(store.read().apps, apps)
+    assert.equal(portal(), true)
+    // And a school again, with the image that is still here.
+    apps = schools
+    await agent.turn()
+    assert.equal(portal(), false)
+    assert.equal((await take(job('1.0.0', 'Rollback'))).status, 'Done')
   })
 
   await step('The app takes the bucket that the portal sent, and nothing before it', async () => {

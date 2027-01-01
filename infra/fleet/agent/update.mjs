@@ -53,7 +53,7 @@ export async function install({
   }
   const slot = other(before.slot)
   await step(`Fetching release ${release.version}`)
-  await driver.fetch(release, registry)
+  await driver.fetch(release, registry, apps)
 
   let { schema } = before
   if (!schema || release.migration > schema.migration) {
@@ -63,11 +63,11 @@ export async function install({
     }
     await step('Changing the database')
     // All changes or none. The release that is open now goes on working on the database either way.
-    await driver.migrate(release)
+    await driver.migrate(release, apps)
     schema = { migration: release.migration, oldest: release.oldest }
     store.write({ ...before, schema })
   }
-  await driver.signIn(release)
+  await driver.signIn(release, apps)
   const kept = { ...before, schema }
   await step(`Starting the new release beside the old one, as ${slot}`)
   // An earlier update may have left a date to stop this slot. It is in use again.

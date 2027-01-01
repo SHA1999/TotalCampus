@@ -7,9 +7,9 @@ How the app becomes an image, what is stored when something changes, how far a s
 ```
 push to work ──▶ Store changed parts ──▶ registry        only parts that it does not have yet
                                             │
-Run "Release image" with a version ────────▶│ joins the 15 parts, builds nothing, takes seconds
+Run "Release image" with a version ────────▶│ joins the 15 parts to two images, builds nothing, takes seconds
                                             │
-pnpm fleet release (release.key, your computer)          signs the digest and the database change
+pnpm fleet release (release.key, your computer)          signs the digests and the database change
                                             │
 owner portal: approve ──▶ agent on each server ──▶ copy, database change, new app beside the old one, switch
 ```
@@ -18,7 +18,14 @@ A push never reaches a school. Only a release that you signed and approved does.
 
 ## Parts
 
-A release is one image, made of 15 parts that lie on each other. Each part is an image of its own in `ghcr.io/<owner>/campusweave`, with a tag such as `crm-0d1b710513f310dc`. The letters after the name say what the part was made from: its files, the files of our packages that it uses, and the list of libraries.
+A release is made of 15 parts that lie on each other. They are joined to two images with one version:
+
+| Image         | Tag             | Holds                              | Goes to                  |
+| ------------- | --------------- | ---------------------------------- | ------------------------ |
+| School image  | `1.4.0`         | Every part except the owner portal | Every school             |
+| Company image | `1.4.0-company` | Every part                         | The company's own server |
+
+The parts are the same files in both, so the second image takes no room. Only the signed digests count on a server, and the agent takes the one that fits the server's apps. Each part is an image of its own in `ghcr.io/<owner>/campusweave`, with a tag such as `crm-0d1b710513f310dc`. The letters after the name say what the part was made from: its files, the files of our packages that it uses, and the list of libraries.
 
 | Part                                                                         | Size           | Is made again when                                       |
 | ---------------------------------------------------------------------------- | -------------- | -------------------------------------------------------- |

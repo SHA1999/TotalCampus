@@ -26,16 +26,20 @@ export const releaseVersion = z
   .max(20)
   .regex(/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$/, 'Use a version such as 1.4.0.')
 const migration = z.number().int().min(1).max(99999)
+// Always by digest. A tag could point to something else tomorrow.
+const image = z
+  .string()
+  .max(300)
+  .regex(/^[a-z0-9][a-z0-9.:/_-]*@sha256:[0-9a-f]{64}$/)
 // What is signed when a release is built. The signature covers these exact bytes, so the text is kept as it was.
 export const releaseManifest = z
   .strictObject({
     version: releaseVersion,
     commit: z.string().regex(/^[0-9a-f]{40}$/),
-    // Always by digest. A tag could point to something else tomorrow.
-    image: z
-      .string()
-      .max(300)
-      .regex(/^[a-z0-9][a-z0-9.:/_-]*@sha256:[0-9a-f]{64}$/),
+    // For a school, without the owner portal.
+    image,
+    // The same with the owner portal, for the company's own server. Older releases have one image for both.
+    company: image.optional(),
     // The last database change it brings.
     migration,
     // The oldest release that can still work on the database afterwards, by its last database change.

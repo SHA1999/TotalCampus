@@ -15,7 +15,7 @@ with release.key          and history                     checks the signature w
 
 - A **server** holds one school. It has everything on it: database, web apps, API, background worker, sign-in (Keycloak) and certificates. Uploaded files are on its own disk or in a store that you choose. Its database is [copied away from it](backups.md) to another one. It uses no service of the provider that it runs at, so a rented machine, DigitalOcean, Google Cloud or a computer in the school all work the same. If the portal is away, the school notices nothing.
 - An **agent** on each server calls the portal. The portal connects to a server once, to install that agent, and forgets how. After that it cannot send the server a command. All it can do is name a release that you signed.
-- A **release** is one image with everything in it, joined from [parts](releases.md), so that only what changed is built and fetched. It is named by its digest, with a signed note: version, commit, the database change it needs and the oldest database change that it, and the releases that worked with it, still accept.
+- A **release** is two images joined from the same [parts](releases.md), so that only what changed is built and fetched. The school image has every app of a school. The company image has the owner portal too. Both are named by their digests in one signed note, with the version, commit, the database change it needs and the oldest database change that it, and the releases that worked with it, still accept.
 
 ## An update, step by step
 
@@ -80,17 +80,17 @@ You choose for each server where its files and backups go, with the keys of that
 
 ### For each release
 
-1. On GitHub choose **Actions → Release image → Run workflow** and type a version such as 1.4.0. It joins the parts of the newest code to one image, builds the ones that are missing, and shows the next command.
+1. On GitHub choose **Actions → Release image → Run workflow** and type a version such as 1.4.0. It joins the parts of the newest code to the two images, builds the ones that are missing, and shows the next command.
 2. Run that command on the computer that has `release.key`:
    ```
    git fetch origin
-   pnpm fleet release --version 1.4.0 --image ghcr.io/you/campusweave@sha256:... --commit a1b2c3d --oldest 108 --notes "Term fees"
+   pnpm fleet release --version 1.4.0 --image ghcr.io/you/campusweave@sha256:... --company ghcr.io/you/campusweave@sha256:... --commit a1b2c3d --oldest 108 --notes "Term fees"
    ```
 3. Add the file that it writes under **Deployments → Releases**.
 
 GitHub never has the key, so nobody can release anything from there alone. `--oldest` is a promise: releases that know the database up to migration 108 still work after this release has changed it. The command names migrations that remove or rename something, so that you can look at them first. Without `--oldest` there is no way back across a database change.
 
-`pnpm fleet image --version 1.4.0 --push ghcr.io/you/campusweave` builds the image on your own computer instead.
+`pnpm fleet image --version 1.4.0 --push ghcr.io/you/campusweave` builds the images on your own computer instead.
 
 ## A server for a new school
 
@@ -114,7 +114,9 @@ A machine that the internet cannot reach gets no public certificate. Tick **The 
 
 The ERP holds the students, classes and fees that the rest builds on, so it is always there. CRM, HR, LMS and the family portal are chosen for each school, and can be changed later under **Servers → Edit**. The agent then starts the same release again with the new list, beside the open one, so nobody is interrupted. Nothing is deleted: an app that comes back finds its records.
 
-It is one image for everybody. The server's `TC_APPS`, such as `ERP,Portal`, decides which apps start and which pages exist. Without the CRM, the pages that the office needs anyway (Admissions, Applications, Support, and Messages and connections) are in the ERP under **Office**.
+Every school gets the same image. The server's `TC_APPS`, such as `ERP,Portal`, decides which apps start and which pages exist. Without the CRM, the pages that the office needs anyway (Admissions, Applications, Support, and Messages and connections) are in the ERP under **Office**.
+
+The owner portal is not in that image. A server takes the company image only if `Platform` is one of its apps, or if it has no list of apps.
 
 ### Settings of one server
 
