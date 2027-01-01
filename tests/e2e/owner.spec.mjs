@@ -303,6 +303,7 @@ export default function owner(useCase) {
       await phone('Deployments')
 
       await press('Roll back ' + name)
+      assert.equal(await dialog.getByLabel('Go back to').inputValue(), '1.0.0')
       await dialog.getByLabel('Reason').fill('Reports print twice')
       await dialog.getByRole('button', { name: 'Roll back', exact: true }).click()
       await closed()

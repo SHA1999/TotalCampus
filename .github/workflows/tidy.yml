@@ -1,0 +1,40 @@
+# Once a week: keeps the newest six releases and their parts in the registry, and deletes what nobody needs.
+# GitHub can bring a deleted image back for 30 days. See docs/releases.md.
+name: Clean up images
+on:
+  push:
+    branches: [claude/changed-images]
+  schedule:
+    - cron: '30 20 * * 6'
+  workflow_dispatch:
+    inputs:
+      delete:
+        description: Delete them. Without this it only lists them
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  packages: write
+# Never while a release is put together.
+concurrency:
+  group: release-image
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OWNER: ${{ github.repository_owner }}
+      ACTOR: ${{ github.actor }}
+      GITHUB_TOKEN: ${{ github.token }}
+      DELETE: ${{ (github.event_name == 'schedule' || inputs.delete) && '--delete' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          set -euo pipefail
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          node tools/fleet.mjs tidy --push "ghcr.io/${OWNER,,}/campusweave" $DELETE | tee -a "$GITHUB_STEP_SUMMARY"

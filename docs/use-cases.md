@@ -1317,7 +1317,7 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 ### OWN-06 Update a school’s server and go back
 
 **Who:** Owner. **Where:** Owner portal → **Deployments**.
-**Example:** The server of Cedar Heights School was rebuilt, so Neha makes a new code and it joins again. She asks for an update, approves it as the only owner and sees the server move to the new release. Reports print twice, so Neha rolls the server back.
+**Example:** The server of Cedar Heights School was rebuilt, so Neha makes a new code and it joins again. She asks for an update, approves it as the only owner and sees the server move to the new release. Reports print twice, so Neha chooses one of the releases that the server keeps and rolls it back.
 **Checks:** `pnpm test:fleet` updates and rolls back real releases in Docker.
 
 ### OWN-07 Keep backups of a school in a chosen store

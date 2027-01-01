@@ -62,7 +62,7 @@ export function cloudflare() {
 export async function servers(tx: Tx): Promise<FleetServer[]> {
   const { rows } =
     await tx.execute(sql`SELECT s.id,s.name,s.environment,s.address,s.window_from,s.window_hours,
-      s.hold_until::text,s.hold_reason,s.version,s.seen,s.release,s.previous,s.slot,s.migration,s.oldest,
+      s.hold_until::text,s.hold_reason,s.version,s.seen,s.release,s.previous,s.kept,s.slot,s.migration,s.oldest,
       s.checks,s.disk_free,s.memory_free,s.backup_at,s.apps,s.running,s.files_bucket,s.files_place,s.copies,
       CASE WHEN b.server_id IS NOT NULL THEN jsonb_build_object('revision',b.revision,'active',b.active,
         'kind',b.kind,'region',b.region,'account',b.account,'endpoint',b.endpoint,'bucket',b.bucket,
@@ -106,6 +106,11 @@ export async function servers(tx: Tx): Promise<FleetServer[]> {
     seen: iso(r.seen),
     release: r.release as string | null,
     previous: r.previous as string | null,
+    kept: (r.kept as string[]).length
+      ? (r.kept as string[])
+      : r.previous
+        ? [String(r.previous)]
+        : [],
     slot: r.slot as FleetServer['slot'],
     migration: r.migration as number | null,
     oldest: r.oldest as number | null,
@@ -386,7 +391,7 @@ export const addJob = (tx: Tx, rollout: string, server: FleetServer, wave: numbe
   tx.execute(sql`INSERT INTO campus.fleet_jobs(id,rollout_id,server_id,wave,from_release)
     VALUES(${randomUUID()},${rollout},${server.id},${wave},${server.release})`)
 
-// Back to the release before, on one server, at once. It is the way out of trouble, so it needs no approval.
+// Back to a release that the server keeps, on one server, at once. It is the way out of trouble, so it needs no approval.
 export async function rollBack(tx: Tx, input: unknown): Promise<FleetRollout> {
   const { login } = await team(tx, 'Owner', 'Manager')
   const c = rollbackCommand.parse(input)
@@ -399,8 +404,11 @@ export async function rollBack(tx: Tx, input: unknown): Promise<FleetRollout> {
       409,
       `${server.name} now runs ${server.release ?? 'nothing'}. Look again first.`,
     )
-  const back = (await releases(tx)).find((r) => r.version === server.previous)
-  if (!back) throw invalid(`${server.name} has no earlier release to go back to.`)
+  const wanted = c.release ?? server.kept[0]
+  if (!wanted) throw invalid(`${server.name} has no earlier release to go back to.`)
+  const back = (await releases(tx)).find((r) => r.version === wanted)
+  if (!back || !server.kept.includes(wanted))
+    throw invalid(`${server.name} does not keep ${wanted} any more.`)
   if (server.oldest !== null && back.migration < server.oldest)
     throw invalid(
       `${back.version} cannot work on the database as it is now. Fix this with a newer release.`,

@@ -3,15 +3,17 @@ import { join, resolve } from 'node:path'
 import { randomBytes, createHash, scryptSync } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import pg from 'pg'
+import { migrations, risky } from './migrations.mjs'
 import { databaseHost, openPlatform, writeSchools } from './schools.mjs'
 const home = resolve(process.env.TC_HOME || '.local/demo')
 const cluster = join(home, 'postgres')
 const cmd = process.argv[2]
-if (!['start', 'stop', 'seed', 'migrate'].includes(cmd))
-  throw new Error('Expected start, stop, seed or migrate')
+if (!['start', 'stop', 'seed', 'migrate', 'status'].includes(cmd))
+  throw new Error('Expected start, stop, seed, migrate or status')
 // `migrate` is for a server whose PostgreSQL runs in a container of its own. It changes the database while
 // the school works, so it waits only briefly for a lock and otherwise leaves everything as it was.
-const outside = cmd === 'migrate'
+// `status` shows what `migrate` would do, and changes nothing.
+const outside = cmd === 'migrate' || cmd === 'status'
 const platform = process.platform === 'win32' ? 'windows' : process.platform
 const tools = outside ? {} : await import('@embedded-postgres/' + platform + '-' + process.arch)
 const secret = () => randomBytes(32).toString('hex')
@@ -30,6 +32,10 @@ const storedMode = existsSync(join(home, 'mode'))
   : existsSync(join(cluster, 'PG_VERSION'))
     ? 'demo'
     : mode
+if (cmd === 'status') {
+  await status()
+  process.exit()
+}
 if (mode !== storedMode) throw Error('Use a separate, fresh TC_HOME for each access mode.')
 if (!existsSync(join(home, 'mode'))) put('mode', mode)
 if (outside) {
@@ -107,19 +113,25 @@ try {
   await client.query(
     'CREATE TABLE IF NOT EXISTS public.migrations (name text PRIMARY KEY, digest text NOT NULL)',
   )
-  const { readdirSync } = await import('node:fs')
-  for (const file of readdirSync('packages/database/migrations')
-    .filter((f) => f.endsWith('.sql'))
-    .sort()) {
-    const source = readFileSync('packages/database/migrations/' + file, 'utf8')
-    const digest = createHash('sha256').update(source).digest('hex')
-    const [old] = (await client.query('SELECT digest FROM public.migrations WHERE name=$1', [file]))
+  // When each change was made and by which release. An older release writes only the first two columns.
+  await client.query(
+    `ALTER TABLE public.migrations ADD COLUMN IF NOT EXISTS applied timestamptz,
+      ADD COLUMN IF NOT EXISTS release text, ADD COLUMN IF NOT EXISTS milliseconds integer`,
+  )
+  for (const { name, source, digest } of migrations()) {
+    const [old] = (await client.query('SELECT digest FROM public.migrations WHERE name=$1', [name]))
       .rows
-    if (old && old.digest !== digest) throw Error('Applied migration changed: ' + file)
+    if (old && old.digest !== digest) throw Error('Applied migration changed: ' + name)
     if (!old) {
+      const begun = Date.now()
       await client.query(source)
-      if (outside) console.log('Applied ' + file)
-      await client.query('INSERT INTO public.migrations VALUES ($1,$2)', [file, digest])
+      const took = Date.now() - begun
+      if (outside) console.log(`Applied ${name} in ${took} ms`)
+      await client.query(
+        `INSERT INTO public.migrations(name,digest,applied,release,milliseconds)
+          VALUES ($1,$2,clock_timestamp(),$3,$4)`,
+        [name, digest, process.env.TC_RELEASE || null, took],
+      )
     }
   }
   if (cmd === 'seed' && !(await client.query('SELECT 1 FROM campus.schools LIMIT 1')).rowCount) {
@@ -179,4 +191,44 @@ try {
   )
 } finally {
   await client.end()
+}
+
+// What is in the database and what would be changed next, like `liquibase status`.
+async function status() {
+  const client = new pg.Client({
+    host: process.env.TC_DB_HOST || databaseHost(read),
+    port: Number(process.env.TC_DB_PORT || (existsSync(join(home, 'port')) ? read('port') : 5432)),
+    database: 'postgres',
+    user: 'tc_owner',
+    password: read('owner.key'),
+  })
+  await client.connect()
+  try {
+    await client.query('SET default_transaction_read_only=on')
+    const [{ there }] = (
+      await client.query(`SELECT to_regclass('public.migrations') IS NOT NULL AS there`)
+    ).rows
+    const done = there
+      ? (await client.query('SELECT to_jsonb(m) AS m FROM public.migrations m ORDER BY name')).rows
+      : []
+    const known = new Map(done.map(({ m }) => [m.name, m]))
+    const last = done.at(-1)?.m
+    console.log(`${done.length} database changes are in place.`)
+    if (last)
+      console.log(
+        `The last is ${last.name}` +
+          (last.applied ? `, ${last.applied}, by release ${last.release ?? 'none'}` : ''),
+      )
+    const all = migrations()
+    const changed = all.filter((m) => known.has(m.name) && known.get(m.name).digest !== m.digest)
+    for (const { name } of changed)
+      console.log(`DIFFERENT ${name} was changed after it was applied`)
+    const pending = all.filter((m) => !known.has(m.name))
+    console.log(pending.length ? `${pending.length} would be made now:` : 'Nothing to change.')
+    for (const { name, source } of pending)
+      console.log(`  ${name}${risky.test(source) ? '  changes or removes something' : ''}`)
+    if (changed.length) process.exitCode = 1
+  } finally {
+    await client.end()
+  }
 }

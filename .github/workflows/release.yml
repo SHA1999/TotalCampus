@@ -1,4 +1,5 @@
-# Builds the one image that every school server runs and stores it in the GitHub registry. It cannot release
+# Puts the one image that every school server runs together from its parts, builds the parts that are missing,
+# and stores it in the GitHub registry. It cannot release
 # anything by itself: a server installs an image only with a note signed by release.key, which is not on GitHub.
 # See docs/fleet.md.
 name: Release image
@@ -19,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
+      TC_SOURCE: ${{ github.server_url }}/${{ github.repository }}
       VERSION: ${{ inputs.version }}
       OWNER: ${{ github.repository_owner }}
       ACTOR: ${{ github.actor }}
@@ -30,19 +32,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Build and store the image
+      - name: Put the release together
         run: |
           set -euo pipefail
           target="ghcr.io/${OWNER,,}/campusweave"
           echo "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
-          if docker manifest inspect "$target:$VERSION" >/dev/null 2>&1; then
-            echo "::error::Version $VERSION is in the registry already. Choose the next one."
-            exit 1
-          fi
           node tools/fleet.mjs image --version "$VERSION" --push "$target" | tee "$RUNNER_TEMP/image.txt"
           image=$(sed -n 's/^Image: //p' "$RUNNER_TEMP/image.txt")
           {
             echo "### CampusWeave $VERSION is in the registry"
+            echo
+            grep -E '^(New parts|Size): ' "$RUNNER_TEMP/image.txt" | sed 's/^/- /'
             echo
             echo "Sign it on the computer that has \`release.key\`, then add the file under **Deployments → Releases**:"
             echo

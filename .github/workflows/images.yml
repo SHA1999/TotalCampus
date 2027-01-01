@@ -1,0 +1,46 @@
+# Stores the parts of the app that changed, each under a name that says what it was made from. A push that
+# changes nothing in the app does not start this, and a part that is in the registry is not built again.
+# Nothing here reaches a server. See docs/releases.md.
+name: Store changed parts
+on:
+  push:
+    branches: [work, claude/changed-images]
+    paths:
+      - apps/**
+      - packages/**
+      - infra/**
+      - tools/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.base.json
+      - turbo.json
+      - .github/workflows/images.yml
+permissions:
+  contents: read
+  packages: write
+# Only the newest code matters. What an older run has stored by then stays useful.
+concurrency:
+  group: parts-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  parts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OWNER: ${{ github.repository_owner }}
+      ACTOR: ${{ github.actor }}
+      TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build and store what changed
+        run: |
+          set -euo pipefail
+          echo "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          node tools/fleet.mjs parts --push "ghcr.io/${OWNER,,}/campusweave" | tee "$RUNNER_TEMP/parts.txt"
+          tail -n 1 "$RUNNER_TEMP/parts.txt" >> "$GITHUB_STEP_SUMMARY"

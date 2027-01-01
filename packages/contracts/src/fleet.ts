@@ -192,6 +192,8 @@ export const rollbackCommand = z.strictObject({
   server: z.uuid(),
   // What the screen showed, so nobody rolls back something newer than they saw.
   expected: releaseVersion,
+  // One of the releases that the server keeps. Nothing means the last one before this.
+  release: releaseVersion.optional(),
   reason,
 })
 export const rolloutActions = ['approve', 'pause', 'resume', 'retry', 'skip', 'cancel'] as const
@@ -208,6 +210,8 @@ export const agentReport = z.strictObject({
   agent: line(20),
   release: releaseVersion.nullable(),
   previous: releaseVersion.nullable(),
+  // The releases that it can go back to, newest first. An agent from before this choice says nothing.
+  kept: z.array(releaseVersion).max(5).default([]),
   slot: z.enum(['blue', 'green']).nullable(),
   // The database now, and how far back a release may reach to work on it.
   migration: migration.nullable(),
@@ -307,6 +311,8 @@ export type FleetServer = {
   seen: string | null
   release: string | null
   previous: string | null
+  // The releases it can go back to without the registry, newest first.
+  kept: string[]
   slot: 'blue' | 'green' | null
   migration: number | null
   oldest: number | null

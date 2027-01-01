@@ -1,11 +1,15 @@
 // Releases and practice servers for the Deployments page of the owner portal. See docs/fleet.md.
 //   pnpm fleet keys
+//   pnpm fleet parts --push ghcr.io/you/campusweave
 //   pnpm fleet image --version 1.4.0 --push ghcr.io/you/campusweave
+//   pnpm fleet tidy --push ghcr.io/you/campusweave [--delete]
+//   pnpm fleet guard --since origin/work
 //   pnpm fleet release --version 1.4.0 --image ghcr.io/you/campusweave@sha256:... --commit a1b2c3d --oldest 108 --notes "..."
 //   pnpm fleet practice --servers 4
 import { execFileSync } from 'node:child_process'
 import { generateKeyPairSync, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
@@ -13,6 +17,9 @@ import { createAgent, memoryStore } from '../infra/fleet/agent/agent.mjs'
 import { join as joinPortal, portal } from '../infra/fleet/agent/portal.mjs'
 import { practice } from '../infra/fleet/agent/practice.mjs'
 import { signRelease } from '../infra/fleet/agent/release.mjs'
+import { folder as migrations, migrations as listed, problems, risky } from './migrations.mjs'
+import { joined, parts, surplus } from './parts.mjs'
+import { registry } from './registry.mjs'
 
 const text = { type: 'string' }
 const { positionals, values: v } = parseArgs({
@@ -27,6 +34,8 @@ const { positionals, values: v } = parseArgs({
     servers: text,
     out: text,
     commit: text,
+    since: text,
+    delete: { type: 'boolean' },
   },
 })
 const home = resolve(process.env.TC_HOME || '.local/demo')
@@ -36,11 +45,7 @@ const stop = (message) => {
   process.exit(1)
 }
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
-const migrations = 'packages/database/migrations'
-const files = readdirSync(migrations)
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-const latest = parseInt(files.at(-1), 10)
+const latest = parseInt(listed().at(-1).name, 10)
 
 function keys() {
   const secret = join(folder, 'release.key')
@@ -56,9 +61,41 @@ const need = (name, pattern, hint) =>
   pattern.test(v[name] ?? '') ? v[name] : stop(`--${name}: ${hint}`)
 const semver = /^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$/
 
-// Changes that an older release may not survive. A person has to look at each before promising a way back.
-const risky =
-  /\b(DROP\s+(TABLE|COLUMN|FUNCTION)|RENAME|SET\s+NOT\s+NULL|ALTER\s+COLUMN\s+\w+\s+TYPE)\b/i
+const partsLabel = 'campusweave.parts'
+const target = () => need('push', /^[a-z0-9][a-z0-9.:/_-]+$/, 'name the registry and image.')
+// The image of Node gets security updates under the same name, and a release should have them.
+const wanted = async () => parts('HEAD', await registry('node').find('24-bookworm-slim'))
+// Builds from committed code only, so that the commit in the release is true.
+async function storeParts(to) {
+  if (git('status', '--porcelain')) stop('Commit or put aside your changes first.')
+  const store = registry(to)
+  const all = await wanted()
+  const made = []
+  for (const p of all) if (!(await store.find(p.tag))) made.push(p)
+  // A checkout of its own, so that a file that is edited meanwhile does not get in.
+  const checkout = mkdtempSync(join(tmpdir(), 'campus-build-'))
+  const docker = (...args) => execFileSync('docker', args, { cwd: checkout, stdio: 'inherit' })
+  // The same for every part, so that Docker builds the code once.
+  const build = [...new Set(made.flatMap((p) => p.build))].join(' ') || 'none'
+  const secret = process.env.TC_FLEET_CA ? ['--secret', 'id=ca,src=' + process.env.TC_FLEET_CA] : []
+  const stage = { base: 'base', copies: 'backups', modules: 'libraries' }
+  git('worktree', 'add', '--detach', '--force', checkout, 'HEAD')
+  try {
+    for (const { part, tag } of made) {
+      const name = `${to}:${tag}`
+      docker(
+        ...['build', '-f', 'infra/fleet/image/Dockerfile', '-t', name, '--provenance=false'],
+        ...['--target', stage[part] ?? 'part', '--build-arg', 'BUILD=' + build],
+        ...(stage[part] ? [] : ['--build-arg', 'PART=' + part]),
+        ...[...secret, '--pull', '.'],
+      )
+      docker('push', '-q', name)
+    }
+  } finally {
+    git('worktree', 'remove', '--force', checkout)
+  }
+  return { all, made }
+}
 
 const commands = {
   keys() {
@@ -67,23 +104,121 @@ const commands = {
 release.key signs releases. Keep it off every server and out of Git, with a copy in a safe place.
 release.pub goes into TC_HOME of the owner portal and into the folder of each agent.`)
   },
-  // Builds from committed code only, so that the commit in the release is true.
-  image() {
+  // Stores the parts that the registry does not have yet. Without --push it only names all parts.
+  async parts() {
+    if (!v.push) return console.log((await wanted()).map((p) => p.tag).join('\n'))
+    const { all, made } = await storeParts(target())
+    console.log(
+      made.length
+        ? `Stored ${made.length} of ${all.length} parts: ${made.map((p) => p.part).join(', ')}.`
+        : `Nothing to store. All ${all.length} parts are in the registry already.`,
+    )
+  },
+  // A release out of its parts. What did not change since an earlier release is the same file in the registry
+  // and on the servers.
+  async image() {
     const version = need('version', semver, 'use a version such as 1.4.0.')
-    const target = need('push', /^[a-z0-9][a-z0-9.:/_-]+$/, 'name the registry and image.')
-    if (git('status', '--porcelain')) stop('Commit or put aside your changes first.')
-    const tag = `${target}:${version}`
-    const docker = (...args) => execFileSync('docker', args, { stdio: 'inherit' })
-    docker(
-      ...['build', '-f', 'infra/fleet/image/Dockerfile', '-t', tag],
-      ...['--build-arg', 'RELEASE=' + version, '--build-arg', 'COMMIT=' + git('rev-parse', 'HEAD')],
-      '.',
+    const to = target()
+    const store = registry(to)
+    if (await store.find(version))
+      stop(`Version ${version} is in the registry already. Choose the next one.`)
+    const { all, made } = await storeParts(to)
+    const images = []
+    for (const { tag } of all) images.push(await store.read(tag))
+    const commit = git('rev-parse', 'HEAD')
+    const digest = await store.store(
+      version,
+      joined(images, {
+        env: { TC_RELEASE: version },
+        labels: {
+          'org.opencontainers.image.version': version,
+          'org.opencontainers.image.revision': commit,
+          'org.opencontainers.image.source': process.env.TC_SOURCE ?? '',
+          // For the clean-up, which must not delete a part that a release still uses.
+          [partsLabel]: all.map((p) => p.tag).join(' '),
+        },
+        created: new Date(git('show', '-s', '--format=%cI', 'HEAD')).toISOString(),
+      }),
     )
-    docker('push', tag)
-    const digests = JSON.parse(
-      execFileSync('docker', ['inspect', '-f', '{{json .RepoDigests}}', tag], { encoding: 'utf8' }),
+    const size = (list) =>
+      Math.round(list.flatMap((i) => i.layers).reduce((n, l) => n + l.size, 0) / 1e6)
+    const fresh = images.filter((_, i) => made.includes(all[i]))
+    console.log(`New parts: ${made.map((p) => p.part).join(', ') || 'none'}`)
+    console.log(`Size: ${size(images)} MB in all, ${size(fresh)} MB of it new`)
+    console.log(`Image: ${to}@${digest}`)
+  },
+  // Keeps the newest six releases in the GitHub registry, the one in use and five to go back to, and the parts
+  // that they or the newest code use. Without --delete it only says what would go.
+  async tidy() {
+    const to = target()
+    const [, owner, name] =
+      /^ghcr\.io\/([^/]+)\/(.+)$/.exec(to) ?? stop('--push: this is for ghcr.io.')
+    const list = `https://api.github.com/users/${owner}/packages/container/${encodeURIComponent(name)}/versions`
+    const github = (url, options) =>
+      fetch(url, {
+        ...options,
+        headers: {
+          Accept: 'application/vnd.github+json',
+          Authorization: 'Bearer ' + (process.env.GITHUB_TOKEN ?? stop('Set GITHUB_TOKEN.')),
+        },
+      })
+    const versions = []
+    for (let page = 1; ; page++) {
+      const answer = await github(`${list}?per_page=100&page=${page}`)
+      if (!answer.ok) stop(`GitHub answered ${answer.status}: ${await answer.text()}`)
+      const found = await answer.json()
+      versions.push(
+        ...found.map((f) => ({
+          id: f.id,
+          digest: f.name,
+          tags: f.metadata.container.tags,
+          changed: Date.parse(f.updated_at),
+        })),
+      )
+      if (found.length < 100) break
+    }
+    const store = registry(to)
+    const go = await surplus(versions, {
+      needed: (await wanted()).map((p) => p.tag),
+      partsOf: async (tag) =>
+        ((await store.read(tag)).config.config.Labels?.[partsLabel] ?? '')
+          .split(' ')
+          .filter(Boolean),
+    })
+    console.log(`${versions.length} images, ${go.length} of them not needed any more.`)
+    for (const { id, tags, digest } of go) {
+      const named = tags.join(', ') || digest
+      if (!v.delete) {
+        console.log(`Would delete ${named}`)
+        continue
+      }
+      const answer = await github(`${list}/${id}`, { method: 'DELETE' })
+      console.log(answer.ok ? `Deleted ${named}` : `Could not delete ${named}: ${answer.status}`)
+      if (!answer.ok) process.exitCode = 1
+    }
+  },
+  // Stops a change to a file that databases have applied already.
+  guard() {
+    const at = (commit) =>
+      git('ls-tree', commit, migrations + '/')
+        .split('\n')
+        .filter((line) => line.endsWith('.sql'))
+        .map((line) => {
+          const [about, path] = line.split('\t')
+          return [path.slice(migrations.length + 1), about.split(' ')[2]]
+        })
+    const before = at(
+      git('rev-parse', '--verify', '--quiet', (v.since ?? 'origin/work') + '^{commit}'),
     )
-    console.log('Image: ' + digests.find((d) => d.startsWith(target + '@')))
+    const now = at('HEAD')
+    const wrong = problems(before, now)
+    const fresh = now.filter(([name]) => !before.some(([old]) => old === name))
+    for (const [name] of fresh)
+      console.log(
+        `New: ${name}${risky.test(git('show', `HEAD:${migrations}/${name}`)) ? '. It changes or removes something that an older release may use' : ''}`,
+      )
+    if (wrong.length) stop(wrong.join('\n'))
+    console.log(`The ${before.length} database changes from before are as they were.`)
   },
   release() {
     const version = need('version', semver, 'use a version such as 1.4.0.')
@@ -185,7 +320,7 @@ release.pub goes into TC_HOME of the owner portal and into the folder of each ag
           store: memoryStore({
             slot: 'blue',
             current: first,
-            previous: null,
+            kept: [],
             schema: { migration: first.migration, oldest: first.oldest },
             retire: null,
             apps: ['ERP', 'CRM', 'HRMS', 'LMS', 'Portal'],
@@ -209,5 +344,6 @@ release.pub goes into TC_HOME of the owner portal and into the folder of each ag
   },
 }
 const command = commands[positionals[0]]
-if (!command) stop('Expected keys, image, release or practice. See docs/fleet.md.')
+if (!command)
+  stop('Expected keys, parts, image, tidy, guard, release or practice. See docs/fleet.md.')
 await command()

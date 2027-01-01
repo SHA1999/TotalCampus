@@ -272,6 +272,12 @@ test('A server takes a release, refuses a broken one and goes back', async (t) =
     assert.equal(compose('ps', '-q', state.retire.slot), '')
     assert.equal((await fetch(site + '/signed-out')).status, 200)
     assert.equal((await fetch(site + '/_next/static/chunks/nothing.js')).status, 404)
+    // The image that failed is gone. The one to go back to is still here, without the registry.
+    const here = sh('image', 'ls', '--digests', '--format', '{{.Repository}}@{{.Digest}}')
+    assert.deepEqual(
+      ['1.0.0', '1.1.0', '1.2.0'].map((v) => here.includes(images[v])),
+      [true, true, false],
+    )
   })
 
   await step('The app takes the bucket that the portal sent, and nothing before it', async () => {

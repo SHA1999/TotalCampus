@@ -118,7 +118,7 @@ export function Servers({
                   </td>
                   <td>
                     <div className="owner-row-actions">
-                      {role !== 'Viewer' && s.previous && (
+                      {role !== 'Viewer' && s.kept.length > 0 && (
                         <button
                           className="text-action"
                           aria-label={'Roll back ' + s.name}
@@ -170,7 +170,9 @@ export function Servers({
         />
       )}
       {action?.kind === 'backups' && <Backups server={action.server} close={close} done={done} />}
-      {action?.kind === 'back' && <RollBack server={action.server} close={close} done={done} />}
+      {action?.kind === 'back' && (
+        <RollBack server={action.server} releases={fleet.releases} close={close} done={done} />
+      )}
       {action?.kind === 'code' && (
         <NewCode server={action.server} close={close} made={() => changed()} />
       )}

@@ -423,6 +423,30 @@ export function docker({ folder, project = 'campusweave', status = 8091, patienc
       return { login: username, password: read('keycloak-accounts.json')[username] ?? '' }
     },
     stop: (slot) => compose(['rm', '--stop', '--force', slot]),
+    // Deletes the images of other releases. One that a container or a setting still names stays, and if Docker
+    // refuses one for another reason, it is tried again after the next update.
+    async prune(releases) {
+      const used = new Set([
+        ...releases.map((r) => r.image),
+        ...Object.entries(images()).flatMap(([k, v]) => (k.endsWith('_IMAGE') ? [v] : [])),
+      ])
+      for (const name of new Set(releases.map((r) => r.image.split('@')[0]))) {
+        const format = '{{.Repository}}@{{.Digest}}'
+        const { stdout } = await run('docker', [
+          'image',
+          'ls',
+          '--digests',
+          '--format',
+          format,
+          name,
+        ])
+        for (const image of new Set(stdout.split('\n')))
+          if (/@sha256:/.test(image) && !used.has(image))
+            await run('docker', ['image', 'rm', image]).catch((err) =>
+              console.error(err.stderr || err.message),
+            )
+      }
+    },
     async health() {
       const test = async (name, work) => ({ name, ok: !!(await work().catch(() => false)) })
       const checks = await Promise.all([

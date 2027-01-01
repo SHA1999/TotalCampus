@@ -303,6 +303,11 @@ export async function fleetTests({ t, call, a, url, temp, db, scoped, sql }) {
     const back = { id: randomUUID(), server: test.id, expected: '1.2.0', reason: 'Pages fail' }
     await fails(403, call('platform/fleet/rollbacks', viewer, back))
     await fails(409, call('platform/fleet/rollbacks', manager, { ...back, expected: '1.1.0' }))
+    await fails(
+      400,
+      call('platform/fleet/rollbacks', manager, { ...back, release: '1.3.0' }),
+      /does not keep 1.3.0/,
+    )
     await ok(call('platform/fleet/rollbacks', manager, back))
     await ok(call('platform/fleet/rollbacks', manager, back))
     await test.turn()
@@ -311,6 +316,23 @@ export async function fleetTests({ t, call, a, url, temp, db, scoped, sql }) {
     // The database keeps its newer shape, which the older release can work on.
     assert.deepEqual([now.release, now.migration, now.state], ['1.1.0', 110, 'Online'])
     await ok(act(manager, asked.id, 'cancel'))
+  })
+
+  await t.test('A server goes back further than one release when asked to', async () => {
+    const kept = async () => (await see()).servers.find((s) => s.id === test.id).kept
+    assert.deepEqual(await kept(), ['1.2.0', '1.0.0'])
+    const to = async (expected, release) => {
+      const id = randomUUID()
+      const body = { id, server: test.id, expected, release, reason: 'Compare the two' }
+      await ok(call('platform/fleet/rollbacks', manager, body))
+      await test.turn()
+      assert.equal((await rollout(id)).status, 'Done')
+    }
+    await to('1.1.0', '1.0.0')
+    assert.equal(test.store.read().current.version, '1.0.0')
+    assert.deepEqual(await kept(), ['1.1.0', '1.2.0'])
+    await to('1.0.0', '1.1.0')
+    assert.deepEqual(await kept(), ['1.0.0', '1.2.0'])
   })
 
   await t.test(

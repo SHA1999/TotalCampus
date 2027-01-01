@@ -46,6 +46,7 @@ export function practice({ pace = 0, log = [] } = {}) {
     verify: (r) => act('verify', r.version),
     work: (r) => act('work', r.version),
     stop: (slot) => act('stop', slot),
+    prune: (list) => act('prune', ...list.map((r) => r.version)),
     async health() {
       const ok = !/unwell later/.test(open?.notes ?? '')
       return {

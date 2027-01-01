@@ -3,6 +3,23 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  # A database change that is on `work` may be on a server already. It is never edited, only followed by another.
+  database-changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Compare with the changes from before
+        env:
+          BEFORE: ${{ github.ref == 'refs/heads/work' && github.event.before || '' }}
+        run: |
+          node tools/fleet.mjs guard --since "${BEFORE:-$(git merge-base HEAD origin/work)}"
   # The three jobs below together run what `pnpm verify` runs locally. They run side by side
   # because one after another they took 10 to 15 minutes, close to the time limit.
   verify:

@@ -14,9 +14,9 @@ import { parseArgs, promisify } from 'node:util'
 import { docker, save } from './docker.mjs'
 import { join, portal } from './portal.mjs'
 import { readRelease } from './release.mjs'
-import { empty, install, tidy } from './update.mjs'
+import { earlier, empty, install, tidy } from './update.mjs'
 
-export const agentVersion = '4'
+export const agentVersion = '5'
 const day = 86400000
 
 export const fileStore = (file) => ({
@@ -31,12 +31,15 @@ export const memoryStore = (state = empty) => ({
 // `outcome` keeps the end of a job that the portal has not heard yet, so it is never done twice.
 export function createAgent({ driver, store, outcome, owner, releaseKey, linger }) {
   const report = async () => {
-    const { current, previous, slot, schema, apps } = store.read()
+    const state = store.read()
+    const { current, slot, schema, apps } = state
+    const kept = earlier(state).map((r) => r.version)
     const { checks, ...numbers } = await driver.health()
     return {
       agent: agentVersion,
       release: current?.version ?? null,
-      previous: previous?.version ?? null,
+      previous: kept[0] ?? null,
+      kept,
       slot,
       migration: schema?.migration ?? null,
       oldest: schema?.oldest ?? null,
