@@ -41,7 +41,8 @@ jobs:
           school=$(sed -n 's/^School image: //p' "$RUNNER_TEMP/image.txt")
           company=$(sed -n 's/^Company image: //p' "$RUNNER_TEMP/image.txt")
           # Fetched as a server would. Each has to start, know its own name, and only one has the owner portal.
-          look='console.log(process.env.TC_RELEASE, fs.existsSync("apps/platform"))'
+          # The folder is in both, because the libraries are linked in it.
+          look='console.log(process.env.TC_RELEASE, fs.existsSync("apps/platform/.next"))'
           check() {
             said=$(docker run --rm "$1" node -e "$look")
             [ "$said" = "$VERSION $2" ] || { echo "::error::Expected $VERSION $2, and the image says $said."; exit 1; }
