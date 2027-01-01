@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { BookOpen, BriefcaseBusiness, Building2, Handshake, House, UsersRound } from 'lucide-react'
 import type { Permissions } from '@campus/contracts'
 import { allowed, appTabs, tabName, type AppTab } from './navigation'
+import { slide as front, still } from './motion'
 
 const icons: Record<AppTab, typeof House> = {
   Apps: House,
@@ -12,7 +13,6 @@ const icons: Record<AppTab, typeof House> = {
   Portal: UsersRound,
 }
 // The edge in front leaves first and the one behind catches up, so the line stretches as it moves.
-const front = { duration: 240, easing: 'cubic-bezier(.2,.9,.25,1)' }
 const back = { duration: 460, easing: 'cubic-bezier(.35,1.2,.45,1)' }
 const memory = 'tc-app-line'
 
@@ -35,7 +35,7 @@ export function AppTabs({
       const to = marker?.parentElement
       const start = bar.current?.querySelector<HTMLElement>(`[data-app="${from}"]`)
       if (!marker || !to || !start || start === to || elapsed >= back.duration) return
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      if (still()) return
       const inset = parseFloat(getComputedStyle(marker).left)
       const left = start.offsetLeft - to.offsetLeft
       const right = -left + to.offsetWidth - start.offsetWidth

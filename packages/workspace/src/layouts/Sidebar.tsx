@@ -47,6 +47,7 @@ import { Tooltip } from '@campus/ui'
 import { OwnAvatar } from '../features/photos/Photos'
 import { groupsOf, pageLabel, sectionsOf, settingsPages, allowed, Page } from './navigation'
 import { Logo } from './Logo'
+import { slide, still } from './motion'
 
 const icons: Record<Exclude<Page, 'Apps' | App | (typeof settingsPages)[number]>, LucideIcon> = {
   Leads: Inbox,
@@ -125,10 +126,10 @@ export function Sidebar({
     const to = marker?.parentElement
     previous.current = to ?? null
     if (!marker || !to || !from?.isConnected || from === to) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (still()) return
     marker.animate(
       [{ transform: `translateY(${from.offsetTop - to.offsetTop}px)` }, { transform: 'none' }],
-      { duration: 190, easing: 'cubic-bezier(.22,.75,.25,1)' },
+      slide,
     )
   }, [active])
   // A page far down the list keeps its highlight in sight when it opens from a link.

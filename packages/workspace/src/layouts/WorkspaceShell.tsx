@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useTransition, useState, useRef, type ReactNode } from 'react'
+import { useEffect, useTransition, useState, useRef, useLayoutEffect, type ReactNode } from 'react'
 import {
   Menu,
   PanelLeft,
@@ -29,6 +29,7 @@ import {
 import { AppTabs } from './AppTabs'
 import { WorkspaceContext } from './workspace'
 import { Logo } from './Logo'
+import { fade, still } from './motion'
 import { Sidebar } from './Sidebar'
 import { usePreload } from './usePreload'
 import { useFollow } from '../lib/useFollow'
@@ -80,6 +81,11 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   // Another app loads as a new document. Until it answers, the browser keeps showing this page.
   const [leaving, setLeaving] = useState<Page>()
   const pending = leaving ?? (navigating ? destination : undefined)
+  // A page that opens fades in, and so does the panel shown while it loads.
+  const middle = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (!still()) middle.current?.animate({ opacity: [0, 1] }, fade)
+  }, [section, pending, !data])
   usePreload(app, section, data?.permissions)
   // Mail and requests arrive while the CRM is open, so their counts are looked up every minute.
   const mail = app === 'CRM' && data?.permissions.crmRead
@@ -540,7 +546,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
           }}
         />
       )}
-      <main>
+      <main ref={middle}>
         {pending && (
           <div className="content">
             <LoadingPanel label={tabName(pending)} />
