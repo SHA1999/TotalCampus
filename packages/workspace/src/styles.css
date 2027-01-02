@@ -1398,6 +1398,15 @@ footer {
 .settings-tabs {
   margin-bottom: 22px;
 }
+.settings-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  margin-bottom: 18px;
+  font-size: 12.5px;
+  font-weight: 560;
+}
 /* Lead tables with bulk selection. */
 /* The cell stays a table cell, so its line meets the lines of the other columns. */
 td.with-select > *,

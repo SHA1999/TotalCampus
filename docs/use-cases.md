@@ -1290,7 +1290,7 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 
 **Who:** The team that runs CampusWeave. **Where:** Owner portal → **Overview** and **Schools**, at `/platform`.
 **Example:** Neha Kapoor opens the portal. The first panel shows how many students there are and draws each school by its size. Neha opens Maple Grove School and sees its students, staff, sign-ins and whether it takes payments online.
-**Checks:** the portal shows totals, never the name of a student or a parent. Every page fits a phone.
+**Checks:** the portal shows totals, never the name of a student or a parent. Every page fits a phone. **Security** has a link back to the portal.
 
 ### OWN-02 Add a school and bill it
 

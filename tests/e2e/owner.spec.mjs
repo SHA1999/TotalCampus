@@ -15,7 +15,7 @@ const portal = 'CampusWeave (owner portal)'
 // The company that runs CampusWeave looks after its schools here.
 export default function owner(useCase) {
   useCase('OWN-01', 'See every school at a glance', async ({ openTab }) => {
-    const { page, school, heading, open, row, see, fits } = await openTab()
+    const { page, school, heading, open, row, see, fits, press, button } = await openTab()
     await school(portal)
     await heading('Overview')
     await page.getByRole('heading', { name: /students in 2 schools/ }).waitFor()
@@ -45,6 +45,21 @@ export default function owner(useCase) {
       await page.getByRole('heading', { level: 1 }).waitFor()
       await page.waitForFunction(() => !document.querySelector('.workspace-loading'))
       await fits('Owner portal ' + path)
+    }
+    // Security belongs to the main shell, so it has no sidebar or tabs here, only a way back.
+    for (const [width, way] of [
+      [390, 'Your sign-in and security'],
+      [1440, 'Security'],
+    ]) {
+      await page.setViewportSize({ width, height: 844 })
+      await press(way)
+      await heading('Security')
+      await fits('Security at ' + width)
+      for (const name of ['Toggle sidebar', 'Open navigation'])
+        assert.equal(await button(name).count(), 0)
+      await press('Back to owner portal')
+      await heading('Overview')
+      assert.equal(new URL(page.url()).pathname, '/platform')
     }
   })
 

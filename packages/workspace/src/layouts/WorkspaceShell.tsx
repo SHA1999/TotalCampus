@@ -7,6 +7,7 @@ import {
   School as SchoolIcon,
   Check,
   ChevronsUpDown,
+  ArrowLeft,
   ArrowRight,
   LoaderCircle,
   Settings,
@@ -384,6 +385,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     ? undefined
     : (shownApp(pending ? owner(pending) : app, view.permissions) ?? 'Apps')
   const settingLinks = settingsPages.filter((page) => allowed(page, view.permissions))
+  const settingsName = view.permissions.platform ? 'Security' : 'School settings'
   const session = data && {
     data,
     open,
@@ -537,9 +539,9 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
         <div className="bar-end">
           <ThemeSelector />
           {!settings && settingLinks.length > 0 && (
-            <Tooltip label="School settings">
+            <Tooltip label={settingsName}>
               <button
-                aria-label="School settings"
+                aria-label={settingsName}
                 className="icon"
                 onClick={() => open(settingLinks[0])}
               >
@@ -604,7 +606,13 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
                 {!sso && <button onClick={() => setLogin(true)}>Sign in</button>}
               </div>
             )}
-            {settings && (
+            {/* The company's team has no app tabs and one settings page, so it needs a way back. */}
+            {settings && view.permissions.platform && !standalone && (
+              <button className="text-action settings-back" onClick={() => open('Platform')}>
+                <ArrowLeft size={15} aria-hidden /> Back to owner portal
+              </button>
+            )}
+            {settings && !view.permissions.platform && (
               <nav className="tabs settings-tabs" aria-label="School settings">
                 {settingLinks.map((page) => (
                   <button
