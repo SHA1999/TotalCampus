@@ -73,7 +73,9 @@ Navigation within a product uses the Next.js router. Switching products performs
 
 ### Loading speed
 
-Opening another app shows its loading state at once, because the browser keeps the old page on screen until the other server answers. `layouts/usePreload.ts` gets pages ready before a click. In a production build it prefetches every page in the visible menu. In development Next.js ignores prefetch, so My apps requests each app home and the signed-out page once, one after the other.
+Opening another app changes only the middle of the page. The old page marks the new tab, shows the next app's sidebar and puts `LoadingPanel` in the middle. `layouts/handoff.ts` then passes the header and sidebar on in session storage, and a small script in `Layout.tsx` draws them in the next document before its first paint. They take no clicks until React has loaded. A page opened in another way starts with the logo in an empty header and the same panel. Do not add a full-screen splash or a second loader. The handoff is only for display: the API still decides what the person may open.
+
+`layouts/usePreload.ts` gets pages ready before a click. In a production build it prefetches every page in the visible menu. In development Next.js ignores prefetch, so My apps requests each app home and the signed-out page once, one after the other.
 
 `pnpm dev` uses Turbopack and builds a page the first time someone opens it. That first visit takes seconds, and later visits reuse the result, also after a restart. `pnpm build` still uses webpack. To judge the speed people will see, run `pnpm build` and `pnpm start`, not `pnpm dev`.
 
@@ -102,7 +104,11 @@ The web layout imports the shared stylesheet once before app styles. Avatar, Sel
 
 Pass a large `ActionDialog` its settings in `side`. The content and the settings then scroll separately while the title and buttons stay in place. Below 900px the settings follow the content in one column, and on a phone a large dialog fills the screen. Without `size`, `side` also follows the content, so a dialog such as New classwork can grow when its type becomes a quiz and keep what was typed.
 
-A large dialog that shows a record (`record-split`), a document (`document-viewer`) or a lesson keeps one height while it loads and while its steps change, so a document opened from a record covers it exactly. Give a dialog one scroll area. When a part inside scrolls, such as the document, keep the dialog itself from scrolling. Text fields take their look from `packages/ui/styles.css` wherever they stand, so a field never shows the browser's own box.
+A large dialog that shows a record (`record-split`), a document (`document-viewer`) or a lesson keeps one height while it loads and while its steps change, so a document opened from a record covers it exactly. Give a dialog one scroll area. When a part inside scrolls, such as the document, keep the dialog itself from scrolling. Text fields take their look from `packages/ui/styles.css` wherever they stand, so a field never shows the browser's own box. Their outline is `--field`, which stands out 3:1 from every surface. Use `--edge` for cards and lines only.
+
+Closing a dialog puts the keyboard back where it was, also when a field inside has `autoFocus`.
+
+Give each `page.tsx` its own `metadata.title`. The layout adds the product name. An `aria-label` on a button starts from the words people see on it, because someone using voice control says those words.
 
 ## Example change
 

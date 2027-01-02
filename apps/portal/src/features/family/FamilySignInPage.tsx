@@ -51,7 +51,7 @@ export function FamilySignInPage({ school }: { school: string }) {
 
   if (!ways)
     return (
-      <FamilyFrame title="Sign in">
+      <FamilyFrame schoolId={school} title="Sign in">
         {failed ? (
           <>
             <div role="alert">{failed}</div>
@@ -81,7 +81,7 @@ export function FamilySignInPage({ school }: { school: string }) {
     setError('')
   }
   return (
-    <FamilyFrame title="Sign in" school={ways.school}>
+    <FamilyFrame schoolId={school} title="Sign in" school={ways.school}>
       {ways.password && ways.code && <Tabs values={tabs} value={tab} select={change} />}
       {tab === 'Password' ? (
         <Form

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { PlatformPlan, PlatformSettings, SchoolAdded } from '@campus/contracts'
-import { Select } from '@campus/ui'
+import { Checkbox, Select } from '@campus/ui'
 import { request } from '@campus/api-client'
 import { ActionDialog } from '@campus/workspace/features/forms/shared'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
@@ -32,14 +32,19 @@ export function AddSchool({
   const [name, setName] = useState('')
   const [id, setId] = useState<string>()
   const [code, setCode] = useState<string>()
-  const [added, setAdded] = useState<SchoolAdded & { name: string }>()
+  const [trial, setTrial] = useState(false)
+  const [added, setAdded] = useState<{
+    school: string
+    name: string
+    account: NonNullable<SchoolAdded['account']>
+  }>()
   if (added)
     return (
       <Handover
         title={added.name + ' is ready'}
         address={window.location.origin}
-        login={sso ? `${added.login}@${added.school}` : added.login}
-        password={added.password}
+        login={sso ? `${added.account.login}@${added.school}` : added.account.login}
+        password={added.account.password}
         action="Open the school’s account"
         close={() => {
           close()
@@ -69,10 +74,14 @@ export function AddSchool({
           phone: field('phone'),
           email: field('email'),
           planId: field('plan') || null,
-          trialDays: Number(field('trialDays')),
+          trialDays: trial ? Number(field('trialDays')) : null,
         })
-        setAdded({ ...made, name: field('name') })
         done()
+        if (made.account)
+          return setAdded({ school: made.school, name: field('name'), account: made.account })
+        // Nobody signs in here, so the next step is its server, which the school's page offers.
+        close()
+        show(made.school)
       }}
     >
       <label className="full">
@@ -138,9 +147,9 @@ export function AddSchool({
         <input name="email" type="email" maxLength={200} autoComplete="off" />
       </label>
       <label>
-        Plan after the trial
+        Plan
         <Select
-          label="Plan after the trial"
+          label="Plan"
           name="plan"
           placeholder="Decide later"
           options={(plans ?? [])
@@ -148,18 +157,30 @@ export function AddSchool({
             .map((p) => ({ value: p.id, label: p.name }))}
         />
       </label>
-      <label>
-        Days of free trial
-        <input
-          key={settings?.trialDays}
-          name="trialDays"
-          type="number"
-          required
-          min={1}
-          max={180}
-          defaultValue={settings?.trialDays}
-        />
+      <label className="full check owner-trial">
+        <Checkbox checked={trial} onCheckedChange={(on) => setTrial(on === true)} />
+        <span>
+          Give a free trial first
+          <small>
+            {trial
+              ? 'The school starts on our own server, and you get its first sign-in right away.'
+              : 'Without a trial the school goes straight to its own server. You set that up next.'}
+          </small>
+        </span>
       </label>
+      {trial && (
+        <label>
+          Days of free trial
+          <input
+            name="trialDays"
+            type="number"
+            required
+            min={1}
+            max={180}
+            defaultValue={settings?.trialDays}
+          />
+        </label>
+      )}
     </ActionDialog>
   )
 }

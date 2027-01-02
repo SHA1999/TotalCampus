@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { setTimeout as delay } from 'node:timers/promises'
 import { schools } from './data.mjs'
 import { origin } from './harness.mjs'
 
@@ -52,10 +53,19 @@ export default function platform(useCase) {
       ['HRMS', ['Staff', 'Payroll']],
     ]) {
       if (product !== 'CRM') await switchApp(product)
+      // The menu takes the keyboard, keeps it and gives it back.
+      const at = () => page.evaluate(() => document.activeElement.ariaLabel)
+      await press('Open navigation')
+      assert.equal(await at(), 'Hide navigation')
+      assert.ok(await page.evaluate(() => document.querySelector('main').inert))
+      await page.keyboard.press('Escape')
+      assert.equal(await at(), 'Open navigation')
+      assert.ok(!(await page.evaluate(() => document.querySelector('main').inert)))
       for (const section of sections) {
         await press('Open navigation')
         await open(section)
         await page.locator('.workspace-loading').waitFor({ state: 'detached' })
+        await page.waitForFunction((name) => document.title === name, section + ' · CampusWeave')
         await fits(product + ' ' + section)
       }
     }
@@ -129,10 +139,35 @@ export default function platform(useCase) {
         'LMS',
       ])
       assert.deepEqual(await marked(), ['Home'])
-      assert.ok(await button('Toggle sidebar').isDisabled())
+      assert.equal(await button('Toggle sidebar').count(), 0)
       await app('CRM')
+      // While the next app loads, the header and the sidebar stay, and only the middle waits.
+      await page.route('**/api/workspace', async (route) => {
+        await delay(400)
+        await route.continue()
+      })
+      await page.addInitScript(() => {
+        const look = () => {
+          if (document.querySelector('.shell')) {
+            const tab = document.querySelector('.app-tabs [aria-current=page]')?.textContent
+            const pages = document.querySelectorAll('aside nav button').length
+            const seen = JSON.parse(sessionStorage.getItem('tc-test-frames') ?? '[]')
+            const now = [tab ?? 'no tab', pages].join(' ')
+            if (seen.at(-1) !== now)
+              sessionStorage.setItem('tc-test-frames', JSON.stringify([...seen, now]))
+          }
+          requestAnimationFrame(look)
+        }
+        requestAnimationFrame(look)
+      })
       await press('Operations')
       await heading('ERP')
+      const pages = await page.locator('aside nav button').count()
+      assert.deepEqual(
+        await page.evaluate(() => JSON.parse(sessionStorage.getItem('tc-test-frames'))),
+        ['Operations ' + pages],
+      )
+      await page.unroute('**/api/workspace')
       assert.deepEqual(await marked(), ['Operations'])
       assert.equal(await width(), 208)
       await press('Toggle sidebar')

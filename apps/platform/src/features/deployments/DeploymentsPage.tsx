@@ -1,9 +1,11 @@
 'use client'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { ArrowUpFromLine, Plus } from 'lucide-react'
 import { newerThan, type Fleet, type FleetServer } from '@campus/contracts'
 import { Button, Tabs } from '@campus/ui'
 import { useNotice } from '@campus/workspace/features/forms/shared'
+import { LoadingPanel } from '@campus/workspace/layouts/Loading'
 import { useWorkspace } from '@campus/workspace/layouts/workspace'
 import { useFollow } from '@campus/workspace/lib/useFollow'
 import { useQuery } from '@campus/workspace/lib/useQuery'
@@ -22,10 +24,22 @@ const views = ['Servers', 'Releases', 'History'] as const
 const open = (status: string) => ['Waiting', 'Running', 'Paused'].includes(status)
 
 export function DeploymentsPage() {
+  return (
+    <Suspense fallback={<LoadingPanel label="Deployments" />}>
+      <Deployments />
+    </Suspense>
+  )
+}
+function Deployments() {
+  const router = useRouter()
+  // A new school's page leads here to set up its server.
+  const wanted = useSearchParams().get('school') ?? undefined
   const { data: workspace, version } = useWorkspace()
   const { data, error, reload } = useQuery<Fleet>('platform/fleet', version)
   const [view, setView] = useState<(typeof views)[number]>('Servers')
-  const [dialog, setDialog] = useState<'server' | 'update'>()
+  const [dialog, setDialog] = useState<'server' | 'update' | undefined>(
+    wanted ? 'server' : undefined,
+  )
   const { setNotice, toast } = useNotice()
   // Something happens by itself while an update runs, a new server is about to join or a first copy is made.
   const moving =
@@ -42,9 +56,13 @@ export function DeploymentsPage() {
   const current = data.rollouts.filter((r) => open(r.status) && !first.has(r.id))
   const ended = data.rollouts.filter((r) => !open(r.status))
   const latest = data.releases.find((r) => !r.withdrawn)
+  const closeSetup = () => {
+    setDialog(undefined)
+    if (wanted) router.replace('/platform/deployments')
+  }
   const done = (message?: string) => {
     if (message) {
-      setDialog(undefined)
+      closeSetup()
       setNotice(message)
     }
     void reload()
@@ -104,8 +122,8 @@ export function DeploymentsPage() {
         {view === 'Releases' && <Releases fleet={data} role={role} changed={done} />}
         {view === 'History' && <History rollouts={ended} />}
       </section>
-      {dialog === 'server' && (
-        <SetUpServer fleet={data} close={() => setDialog(undefined)} done={done} />
+      {dialog === 'server' && role === 'Owner' && (
+        <SetUpServer fleet={data} start={wanted} close={closeSetup} done={done} />
       )}
       {dialog === 'update' && (
         <StartUpdate fleet={data} close={() => setDialog(undefined)} done={done} />

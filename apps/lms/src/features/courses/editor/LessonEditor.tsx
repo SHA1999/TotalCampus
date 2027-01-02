@@ -334,7 +334,8 @@ export function LessonEditor({
             mediaId,
             steps: kept,
           }}
-          local={usesMedia ? mediaSrc : undefined}
+          // A video that is stored by now plays from there, with its captions.
+          local={usesMedia && !(uploading && media.items[0]?.done === 1) ? mediaSrc : undefined}
           pictures={local}
         />
       )}

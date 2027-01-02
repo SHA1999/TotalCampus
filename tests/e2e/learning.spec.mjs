@@ -708,7 +708,22 @@ export default function learningUseCases(useCase) {
       await dialog
         .getByLabel('MP4 or WebM', { exact: true })
         .setInputFiles('tools/samples/unsafe-message.webm')
-      await dialog.getByRole('button', { name: 'Replace' }).waitFor()
+      // Captions are saved with the video at once.
+      const captions = dialog.getByLabel('Captions file')
+      await dialog.getByRole('button', { name: 'Add captions' }).waitFor()
+      await captions.setInputFiles({
+        name: 'Bell.srt',
+        mimeType: 'application/x-subrip',
+        buffer: Buffer.from('The bell rings.'),
+      })
+      await alert('This is not a captions file')
+      await captions.setInputFiles({
+        name: 'Bell.srt',
+        mimeType: 'application/x-subrip',
+        buffer: Buffer.from('1\n00:00:00,000 --> 00:00:05,000\nThe bell rings.\n'),
+      })
+      await dialog.getByText('Bell.srt', { exact: true }).waitFor()
+      await dialog.getByRole('button', { name: 'Replace captions' }).waitFor()
       await press('Add question')
       const question = dialog.getByRole('group', { name: 'Question 1' })
       await question.getByLabel('Stop at').fill('0:0x')
@@ -719,6 +734,17 @@ export default function learningUseCases(useCase) {
       await press('Save lesson')
       await alert('enter a time such as 1:30')
       await question.getByLabel('Stop at').fill('0:03')
+      await press('Preview as a student')
+      const watched = page.getByRole('dialog', { name: 'Hear the bell' })
+      const words = await watched.locator('video').evaluate(async (video) => {
+        const [track] = video.textTracks
+        track.mode = 'showing'
+        for (let i = 0; i < 50 && !track.cues?.length; i++)
+          await new Promise((r) => setTimeout(r, 100))
+        return track.cues[0].text
+      })
+      assert.equal(words, 'The bell rings.')
+      await watched.getByRole('button', { name: 'Close' }).first().click()
       await press('Save lesson')
       await closed()
       await page.getByText('Video · 1 min · 1 question').waitFor()

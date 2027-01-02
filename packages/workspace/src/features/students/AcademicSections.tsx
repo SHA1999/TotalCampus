@@ -93,7 +93,7 @@ export function AcademicSections({
                   {manage && (
                     <button
                       className="text-action academic-card-manage"
-                      aria-label={'Manage ' + sectionLabel(section)}
+                      aria-label={'Manage section ' + sectionLabel(section)}
                       onClick={() => manage(section)}
                     >
                       <Pencil size={13} /> Manage section

@@ -51,7 +51,12 @@ There is always at least one owner. The database refuses to remove the last one.
 
 ## The life of a school account
 
-**Trial**, **Active**, **Paused** and **Closed**. A school added on the screen or with `pnpm school add` starts on trial. When the trial ends, or a school grows past its plan, nothing stops working. The overview says so and a person decides.
+**Trial**, **Active**, **Paused** and **Closed**. **Add school** asks whether to give a free trial first. It is off unless you tick it:
+
+- **With a trial** the school starts on the company's own server, and the screen shows its first sign-in once.
+- **Without a trial** the account is active at once and has no sign-in here. The school's page then offers **Set up its server**, for an owner. Its code and ID are kept for it, but they open nothing until its own server is ready. The portal does not count its students, staff or sign-ins, so an invoice has the fixed price only.
+
+A school added with `pnpm school add` starts on trial, as before. When the trial ends, or a school grows past its plan, nothing stops working. The overview says so and a person decides.
 
 **Pause** stops staff, parents and students at their next request, on the web and in the phone app, and closes the public forms. They see that the account is paused. Nothing is deleted. Reports from payment providers about money already paid are still recorded, and the background worker continues with work it has begun. **Close** does the same for a school that has left, and only an owner can undo it.
 

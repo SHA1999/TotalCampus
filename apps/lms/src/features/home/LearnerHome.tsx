@@ -48,7 +48,7 @@ export function LearnerHome({ child, link }: Learner) {
               <NextLink
                 className="text-action"
                 href={href(x)}
-                aria-label={`${x.lessonId ? 'Read the lesson for' : 'Open'} ${x.subject}, period ${x.period}`}
+                aria-label={`${x.lessonId ? 'Read lesson for' : 'Open'} ${x.subject}, period ${x.period}`}
               >
                 {x.lessonId ? 'Read lesson' : 'Open'}
               </NextLink>

@@ -65,12 +65,14 @@ export default function familyUseCases(useCase) {
 
   useCase('MSG-02', 'Choose which alerts families get and check delivery', async ({ openTab }) => {
     const { page, dialog, press, button, closed } = await erp(openTab, 'Notifications')
-    await press('Edit Leave decision by Email')
+    await press(/edit Leave decision by Email$/)
     await dialog.getByRole('checkbox', { name: 'Send this alert to families' }).click()
     await dialog.getByLabel('Message').fill('Leave for {student}: {status}.')
     await press('Save template')
     await closed()
-    await button('Edit Leave decision by Email').getByText('On · edited').waitFor()
+    await button(/edit Leave decision by Email$/)
+      .getByText('On · edited')
+      .waitFor()
     // Email is on but no email connector is saved, so those alerts are logged as skipped.
     await page.getByRole('note').filter({ hasText: 'Email is turned on' }).waitFor()
     await press('Delivery log')

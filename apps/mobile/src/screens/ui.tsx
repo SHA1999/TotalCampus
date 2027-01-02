@@ -25,13 +25,14 @@ import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FileText } from './glyphs'
-import { useRoute } from '@react-navigation/native'
+import { useIsFocused, useRoute } from '@react-navigation/native'
 import type { FileRef } from '@campus/contracts'
 import { hasSeveral } from '@campus/workspace/lib/child'
 import { fileSize, useOpenFile } from '@campus/workspace/features/files/files'
 import { color, fill, installed, menuEdge, shadow } from '../theme'
 import { icons, mark, school, type IconName } from './art'
 import { Button, Heading, Note, Press, Round, Small, Txt, easeOut } from './basics'
+import { Drawing } from './Drawing'
 import { feel } from './feel'
 import { useSchools } from '../start/schools'
 import { firstName, usePhone } from './phone'
@@ -42,7 +43,7 @@ import { useStore } from './store'
 export type { IconName }
 
 export function Icon({ name, size = 40 }: { name: IconName; size?: number }) {
-  return <Image source={icons[name]} style={{ width: size, height: size }} alt="" />
+  return <Drawing source={icons[name]} style={{ width: size, height: size }} />
 }
 
 export function Initial({ name }: { name: string }) {
@@ -70,12 +71,11 @@ export function Header({ home, children }: { home?: boolean; children: ReactNode
         home && { paddingBottom: 62 },
       ]}
     >
-      <Image
+      <Drawing
         source={school}
         style={[styles.scene, { width, height: width }]}
         contentFit="contain"
         contentPosition="bottom right"
-        alt=""
       />
       <LinearGradient
         colors={['#0d5b42', 'rgba(12, 88, 63, 0)']}
@@ -90,7 +90,12 @@ export function Header({ home, children }: { home?: boolean; children: ReactNode
 export function Logo() {
   return (
     <View style={styles.logo}>
-      <Image source={mark} style={{ width: 34, height: 34 }} alt="CampusWeave" />
+      <Image
+        source={mark}
+        style={{ width: 34, height: 34 }}
+        alt="CampusWeave"
+        accessibilityLabel="CampusWeave"
+      />
     </View>
   )
 }
@@ -265,6 +270,11 @@ export function Screen({
   const [pulling, setPulling] = useState(false)
   const count = unread + messages
   const own = useRef<ScrollViewInstance>(null)
+  const focused = useIsFocused()
+  // Pages below this one stay open, so only the one in front names the browser tab.
+  useEffect(() => {
+    if (!installed && focused) document.title = (home ? 'Home' : title) + ' · CampusWeave'
+  }, [focused, home, title])
   useToTop(tab, () => own.current?.scrollTo({ y: 0, animated: true }))
   const [scrolled] = useState(() => new Animated.Value(0))
   const [onScroll] = useState(() =>
@@ -574,6 +584,7 @@ export function FileList({ files }: { files: FileRef[] }) {
             (/^(video|audio)\//.test(file.kind) ? (
               <Player
                 src={shown.src}
+                captions={shown.captions}
                 name={file.name}
                 sound={file.kind.startsWith('audio/')}
                 failed={() => setProblem('This cannot play here. Open the page again.')}
@@ -592,7 +603,9 @@ function Picture({ src, name }: { src: string; name: string }) {
   return (
     <Image
       source={src}
+      // A browser reads the label and a phone the alt text.
       alt={name}
+      accessibilityLabel={name}
       contentFit="contain"
       // A student's work stays off the phone's storage.
       cachePolicy="memory"

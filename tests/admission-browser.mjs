@@ -147,7 +147,7 @@ export async function admissionJourney({
   await button('Issue certificate').click()
   await dialog.waitFor({ state: 'hidden' })
   await page.getByRole('status').filter({ hasText: 'Bonafide certificate issued' }).waitFor()
-  await page.getByRole('button', { name: 'Record that Rhea Kapur left' }).click()
+  await page.getByRole('button', { name: 'Record leaving for Rhea Kapur' }).click()
   await dialog.getByLabel('Reason for leaving').fill('Family moved to Pune')
   await button('Record leaving').click()
   // Not placed in a section yet, so the server refuses.

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
-import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import type { Notice } from '@campus/contracts'
 import { color, shadow, widest } from '../theme'
 import { eventCelebration, eventLearning, eventSport } from './art'
+import { Drawing } from './Drawing'
 import { Button, Heading, Note, Press, Txt } from './basics'
 import { CalendarDays } from './glyphs'
 import { briefDay, daysBetween, longDay, usePhone } from './phone'
@@ -109,7 +109,7 @@ function Banner({ event, today }: { event: Notice; today: string }) {
       end={{ x: 1, y: 1 }}
       style={[styles.banner, { height: 158 * scale }]}
     >
-      <Image source={look.art} style={styles.art} contentFit="contain" alt="" />
+      <Drawing source={look.art} style={styles.art} contentFit="contain" />
       <View style={styles.words}>
         <Txt
           size={20}

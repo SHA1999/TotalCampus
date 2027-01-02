@@ -42,10 +42,11 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { type App, type Workspace } from '@campus/contracts'
+import { type App } from '@campus/contracts'
 import { Tooltip } from '@campus/ui'
 import { OwnAvatar } from '../features/photos/Photos'
 import { groupsOf, pageLabel, sectionsOf, settingsPages, allowed, Page } from './navigation'
+import type { Frame } from './handoff'
 import { Logo } from './Logo'
 import { slide, still } from './motion'
 
@@ -99,6 +100,7 @@ const icons: Record<Exclude<Page, 'Apps' | App | (typeof settingsPages)[number]>
 export function Sidebar({
   app,
   data,
+  face,
   token,
   section,
   pending,
@@ -107,7 +109,8 @@ export function Sidebar({
   compact,
 }: {
   app: App
-  data: Workspace
+  data: Frame
+  face?: string
   token: string
   section: Page
   pending?: Page
@@ -224,7 +227,7 @@ export function Sidebar({
           })}
       </nav>
       <div className="profile">
-        <OwnAvatar data={data} token={token} />
+        <OwnAvatar data={data} token={token} face={face} />
         <span className="info">
           <strong>{data.operator}</strong>
           <small>

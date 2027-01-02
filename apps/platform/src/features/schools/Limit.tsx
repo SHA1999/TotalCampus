@@ -3,7 +3,8 @@ import { pretty } from '@campus/workspace/lib/format'
 import { count, plural } from '../shared/Shared'
 
 // Students against what the plan covers. Going over is a reason to talk, so nothing is blocked.
-export function Limit({ account: { students, plan } }: { account: SchoolAccount }) {
+export function Limit({ account: { students, plan, ownServer } }: { account: SchoolAccount }) {
+  if (ownServer) return <span>Not counted here</span>
   const limit = plan?.studentLimit
   return (
     <div className="owner-limit" data-over={(limit != null && students > limit) || undefined}>
@@ -23,6 +24,7 @@ export function Limit({ account: { students, plan } }: { account: SchoolAccount 
 
 // How many of the people with an account used it in the last 7 days.
 export function Use({ account: x }: { account: SchoolAccount }) {
+  if (x.ownServer) return <span>{x.placed ? 'On its own server' : 'No server yet'}</span>
   const people = x.staff + x.families
   return (
     <div className="owner-limit">

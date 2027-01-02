@@ -28,7 +28,7 @@ export function DetailsPage({ school }: { school: string }) {
   if (details) {
     const also = [details.phone, details.email].filter(Boolean).join(' or ')
     return (
-      <FamilyFrame title="Your sign-in is ready" school={details.school}>
+      <FamilyFrame schoolId={school} title="Your sign-in is ready" school={details.school}>
         <div className="family-fields" aria-live="polite">
           {details.people.some((p) => p.password) && (
             <p>Save these now. They are shown only once. You do not have to change the password.</p>
@@ -64,7 +64,7 @@ export function DetailsPage({ school }: { school: string }) {
   }
   if (!check)
     return (
-      <FamilyFrame title="Your sign-in details">
+      <FamilyFrame schoolId={school} title="Your sign-in details">
         {failed ? (
           <>
             <div role="alert">{failed}</div>
@@ -79,7 +79,7 @@ export function DetailsPage({ school }: { school: string }) {
       </FamilyFrame>
     )
   return (
-    <FamilyFrame title="Your sign-in details" school={check.school}>
+    <FamilyFrame schoolId={school} title="Your sign-in details" school={check.school}>
       <Form
         onSubmit={submit(async (field) => {
           const digits = check.digits ? { digits: field('digits') } : {}

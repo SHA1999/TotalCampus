@@ -59,6 +59,7 @@ async function schoolAccounts(tx: Tx, school: string | null = null): Promise<Sch
       CASE WHEN u.codes='{}' THEN coalesce((SELECT ARRAY[f.code] FROM campus.fleet_setups f
         JOIN campus.fleet_servers s ON s.id=f.server_id AND NOT s.retired
         WHERE f.school_id=u.school LIMIT 1),'{}') ELSE u.codes END AS codes,a.status,a.reason,a.discount,a.trial_ends::text,
+      a.own_server,EXISTS(SELECT FROM campus.fleet_schools l WHERE l.school_id=u.school) AS placed,
       a.manager,t.name AS manager_name,a.contact,a.phone,a.email,a.city,a.note,a.joined,a.version,
       p.id AS plan_id,p.name AS plan_name,p.base,p.per_student,p.student_limit
     FROM campus.platform_usage(${school}::text) u
@@ -88,6 +89,8 @@ async function schoolAccounts(tx: Tx, school: string | null = null): Promise<Sch
         )
       : 0,
     trialEnds: r.trial_ends as string | null,
+    ownServer: !!r.own_server,
+    placed: !!r.placed,
     manager: r.manager as string | null,
     managerName: r.manager_name as string | null,
     contact: String(r.contact),
@@ -208,20 +211,31 @@ export async function addSchool(tx: Tx, input: unknown): Promise<SchoolAdded> {
   await manages(tx)
   const c = newSchool.parse(input)
   await planOf(tx, c.planId)
-  const secret = password()
   const taken = await tx.execute(sql`SELECT
       EXISTS(SELECT FROM campus.platform_names() WHERE school=${c.id}) AS id,
-      EXISTS(SELECT FROM campus.find_school(${c.code})) AS code`)
+      campus.code_taken(${c.code}) AS code`)
   if (taken.rows[0].id) throw new Problem(409, 'Another school already has this ID.')
   if (taken.rows[0].code) throw new Problem(409, 'Another school already uses this code.')
+  const trial = c.trialDays !== null
+  const secret = password()
   // With Keycloak the password belongs to the account there, which the API makes next.
-  const hashed = identityMode() === 'keycloak' ? null : await hashPassword(secret)
-  await tx.execute(sql`SELECT campus.add_school(${c.id},${c.name},${c.code},${c.admin},${hashed})`)
+  const hashed = !trial || identityMode() === 'keycloak' ? null : await hashPassword(secret)
+  await tx.execute(
+    trial
+      ? sql`SELECT campus.add_school(${c.id},${c.name},${c.code},${c.admin},${hashed})`
+      : sql`SELECT campus.add_own_server_school(${c.id},${c.name},${c.code})`,
+  )
   await tx.execute(sql`UPDATE campus.school_accounts SET plan_id=${c.planId},contact=${c.admin},
       phone=${c.phone},email=${c.email},city=${c.city},trial_ends=current_date+${c.trialDays}::int
     WHERE school_id=${c.id}`)
-  await logTeam(tx, `Added the school with a ${c.trialDays}-day trial`, c.id)
-  return { school: c.id, login: 'staff-' + c.id, password: secret }
+  await logTeam(
+    tx,
+    trial
+      ? `Added the school with a ${c.trialDays}-day trial`
+      : 'Added the school without a trial, for its own server',
+    c.id,
+  )
+  return { school: c.id, account: trial ? { login: 'staff-' + c.id, password: secret } : null }
 }
 async function planOf(tx: Tx, id: string | null, kept?: string) {
   if (!id) return

@@ -273,7 +273,7 @@
   width: 52px;
   min-height: 34px;
   padding: 4px;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--field);
   border-radius: 8px;
   background: var(--surface);
   text-align: center;

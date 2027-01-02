@@ -121,7 +121,7 @@
 .onboarding-add .date-control input {
   width: 100%;
   padding: 7px 39px 7px 10px;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--field);
   border-radius: 7px;
   background: var(--surface);
   font-size: 13px;

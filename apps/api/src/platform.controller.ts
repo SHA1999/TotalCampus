@@ -32,8 +32,8 @@ export class PlatformController {
   }
   @Post('schools') async add(@Headers('authorization') auth: string, @Body() body: unknown) {
     const added = await run(auth, (tx) => addSchool(tx, body))
-    if (identityMode() === 'keycloak')
-      await openAdministrator(added.school, added.login, added.password)
+    if (added.account && identityMode() === 'keycloak')
+      await openAdministrator(added.school, added.account.login, added.account.password)
     return added
   }
   @Post('schools/:id') save(

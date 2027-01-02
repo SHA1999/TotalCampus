@@ -14,6 +14,10 @@
 .shell.bare {
   display: block;
 }
+/* Holds the header and sidebar until React draws them, and takes no part in the layout. */
+.frame {
+  display: contents;
+}
 .home .content {
   max-width: 1140px;
 }
@@ -50,8 +54,34 @@ aside {
   align-items: center;
   gap: 7px;
 }
-.brand img {
+.brand svg {
   flex: none;
+}
+/* The pages around sign-in. A logo drawn for white paper keeps a white ground on a dark page. */
+.sign-in-logo {
+  max-width: min(220px, 60vw);
+  height: 44px;
+  object-fit: contain;
+  object-position: left;
+}
+[data-theme='dark'] .sign-in-logo {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #fff;
+}
+.sign-in-brand {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+}
+.sign-in-brand.waiting {
+  visibility: hidden;
+  animation: show-brand 0s 2s forwards;
+}
+@keyframes show-brand {
+  to {
+    visibility: visible;
+  }
 }
 :is(.logo-row, .bar) .brand {
   color: var(--ink);
@@ -59,7 +89,7 @@ aside {
   font-weight: 730;
   gap: 6px;
 }
-:is(.logo-row, .bar) .brand img {
+:is(.logo-row, .bar) .brand svg {
   width: 32px;
   height: 32px;
 }
@@ -442,6 +472,7 @@ h2 {
   font-size: 12.5px;
 }
 .search {
+  border-color: var(--field);
   color: var(--sub);
   max-width: 340px;
   flex: 1;
@@ -739,7 +770,7 @@ fieldset {
   width: 100%;
   border-radius: 7px;
   padding: 10px 11px;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--field);
   background: var(--surface);
   font-size: 13px;
   min-width: 0;

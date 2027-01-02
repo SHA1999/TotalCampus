@@ -142,17 +142,54 @@ export async function platformTests({ t, call, a, b, db, scoped, sql }) {
     await fails(400, call('platform/schools', manager, { ...school, id: 'platform' }))
     await fails(409, call('platform/schools', manager, { ...school, code: 'MAPLE' }), /code/)
     const made = await ok(call('platform/schools', manager, school))
-    assert.equal(made.login, 'staff-lakeview')
+    assert.equal(made.account.login, 'staff-lakeview')
     await fails(409, call('platform/schools', manager, { ...school, code: 'LAKE28' }), /ID/)
-    const first = await ok(
-      call('login', null, { code: 'LAKE27', login: made.login, password: made.password }),
-    )
+    const first = await ok(call('login', null, { code: 'LAKE27', ...made.account }))
     const space = await ok(call('workspace', first.token))
     assert.equal(space.name, 'Lakeview School')
     assert.equal(space.permissions.schoolAdmin, true)
     const x = await schoolOf('lakeview')
     assert.deepEqual([x.status, x.students, x.plan, x.contact], ['Trial', 0, null, 'Farah Khan'])
-    assert.ok(!JSON.stringify(await ok(call('platform/activity', owner))).includes(made.password))
+    assert.ok(
+      !JSON.stringify(await ok(call('platform/activity', owner))).includes(made.account.password),
+    )
+  })
+
+  await t.test('A school without a trial gets an account but no sign-in here', async () => {
+    const school = {
+      id: 'hillside',
+      name: 'Hillside School',
+      code: 'HILL27',
+      admin: 'Dev Rao',
+      city: '',
+      phone: '',
+      email: '',
+      planId: null,
+      trialDays: null,
+    }
+    await fails(403, call('platform/schools', viewer, school))
+    assert.deepEqual(await ok(call('platform/schools', manager, school)), {
+      school: 'hillside',
+      account: null,
+    })
+    const x = await schoolOf('hillside')
+    assert.deepEqual(
+      [x.status, x.trialEnds, x.ownServer, x.placed, x.staff, x.contact, x.codes],
+      ['Active', null, true, false, 0, 'Dev Rao', ['HILL27']],
+    )
+    // Until its server is ready, neither its code nor its public forms lead anywhere.
+    await fails(404, call('public/schools/HILL27', null))
+    await fails(404, call('public/admissions/hillside', null))
+    // Its ID and code are taken all the same.
+    await fails(409, call('platform/schools', manager, { ...school, code: 'HILL28' }), /ID/)
+    await fails(409, call('platform/schools', manager, { ...school, id: 'hilltop' }), /code/)
+    assert.equal((await schoolOf('lakeview')).ownServer, false)
+    await assert.rejects(
+      scoped(db, { school: 'maple', user: 'staff-maple' }, (tx) =>
+        tx.execute(sql`SELECT campus.add_own_server_school('evil','Evil','EVIL')`),
+      ),
+      (err) => err.cause?.code === '42501',
+    )
   })
 
   await t.test('A paused school is closed to everyone and comes back as it was', async () => {

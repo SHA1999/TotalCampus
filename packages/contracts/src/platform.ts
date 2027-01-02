@@ -32,10 +32,14 @@ export const newSchool = z.strictObject({
   phone,
   email,
   planId: z.uuid().nullable(),
-  trialDays: z.number().int().min(1).max(180),
+  // Nothing means no trial: the school goes straight to its own server and gets no sign-in here.
+  trialDays: z.number().int().min(1).max(180).nullable(),
 })
-// The password is shown once. Nobody can read it again.
-export type SchoolAdded = { school: string; login: string; password: string }
+// The password is shown once. Nobody can read it again. Without a trial there is no account here.
+export type SchoolAdded = {
+  school: string
+  account: { login: string; password: string } | null
+}
 export const schoolAccountCommand = z.strictObject({
   version,
   planId: z.uuid().nullable(),
@@ -113,6 +117,10 @@ export type SchoolAccount = {
   // What the school pays a month at its size today, in paise and before GST.
   monthly: number
   trialEnds: string | null
+  // Added without a trial. Its people and records are on its own server, so the counts below stay at 0.
+  ownServer: boolean
+  // Whether it has a place on a server under Deployments yet.
+  placed: boolean
   manager: string | null
   managerName: string | null
   contact: string

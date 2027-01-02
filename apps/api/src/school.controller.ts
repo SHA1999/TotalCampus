@@ -7,8 +7,11 @@ import {
   Param,
   Post,
   Query,
+  Res,
   StreamableFile,
 } from '@nestjs/common'
+import type { FastifyReply } from 'fastify'
+import { schoolId } from '@campus/contracts'
 import {
   addSection,
   changeSection,
@@ -30,12 +33,13 @@ import {
   readLogo,
   saveLogo,
   removeLogo,
+  signInLogo,
   schoolProfile,
   saveSchoolProfile,
   listBranches,
   saveBranch,
 } from '@campus/domain'
-import { run } from './session'
+import { db, run } from './session'
 
 @Controller()
 export class SchoolController {
@@ -64,6 +68,16 @@ export class SchoolController {
   @Header('X-Content-Type-Options', 'nosniff')
   async logo(@Headers('authorization') auth: string, @Param('id') id: string) {
     return new StreamableFile(await run(auth, (tx) => readLogo(tx, id)), { type: 'image/png' })
+  }
+  // Open to everyone: the sign-in pages show it. Without a logo they keep the CampusWeave one.
+  @Get('public/logo') async publicLogo(
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Query('school') school?: string,
+  ) {
+    const named = schoolId.safeParse(school)
+    const logo = await signInLogo(db, named.success ? named.data : undefined)
+    if (logo) return new StreamableFile(logo, { type: 'image/png' })
+    reply.code(204)
   }
   // The body is the logo itself, already made smaller by the browser.
   @Post('school/logo') changeLogo(@Headers('authorization') auth: string, @Body() body: unknown) {

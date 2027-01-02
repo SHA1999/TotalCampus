@@ -67,7 +67,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 
 ### PLT-08 Move between apps with the tabs and fold the sidebar to icons
 
-**Who:** Any staff member. **Where:** the tabs in the header (**Home**, **CRM**, **Operations** for ERP, **HR** for HRMS, **LMS**), and the sidebar button at the top left.
+**Who:** Any staff member. **Where:** the tabs in the header (**Home**, **CRM**, **Operations** for ERP, **HR** for HRMS, **LMS**), and the sidebar button at the top left, on pages that have a sidebar.
 **Example:** A counsellor in CRM presses **Operations** and ERP opens, with the line now under Operations. They fold the sidebar to icons for more room on the Students page. Pointing at an icon shows its name. The sidebar is still folded after opening **HR**, until they press the button again. On a phone the same tabs sit in a row under the school name.
 **Checks:** a person sees tabs only for the apps their roles allow, no tab is marked on the school settings pages, and the header fits a 320-pixel screen.
 
@@ -923,7 +923,7 @@ LMS-02 onwards use the sample Class 7 LMS that `pnpm demo:learning` adds: teache
 ### LMS-27 Write a course with a video, slides and questions as a teacher
 
 **Who:** Teacher or Course Creator. **Where:** LMS → **Courses** → **New course**.
-**Example:** Leela writes Fire drill with three lessons. A video stops at 0:03 for a question, two slides are typed in the app and checked with **Preview as a student**, and two more come from a PDF. She publishes it as **Mandatory** for section 7 LMS only. An empty slide, a time such as "0:0x" and no chosen section are refused.
+**Example:** Leela writes Fire drill with three lessons. A video has captions from an .srt file and stops at 0:03 for a question, two slides are typed in the app and checked with **Preview as a student**, and two more come from a PDF. She publishes it as **Mandatory** for section 7 LMS only. An empty slide, a time such as "0:0x", captions without times and no chosen section are refused.
 
 ### LMS-28 Finish a mandatory course with a video and slides as a student
 
@@ -1251,7 +1251,7 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 ### ACC-09 Print the school logo
 
 **Who:** Administrator. **Where:** My apps → **School profile** → **Add logo**.
-**Example:** The administrator chooses the school's logo. It is made smaller in the browser and appears above the school's name on the next bill. Receipts, report cards, certificates and payslips have it too.
+**Example:** The administrator chooses the school's logo. It is made smaller in the browser and appears above the school's name on the next bill. Receipts, report cards, certificates and payslips have it too, and so does the page where families sign in.
 **Checks:** a file that is not a picture is refused, and printing waits until the logo can be seen.
 
 ### ACC-10 Show GST on a bill
@@ -1295,7 +1295,7 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 ### OWN-02 Add a school and bill it
 
 **Who:** Owner or Manager. **Where:** Owner portal → **Schools** and **Invoices**.
-**Example:** Lakeside Public School joins on a 30-day trial with the Growth plan. Neha gives the first administrator, Ravi Menon, the username and password that the screen shows once. When the trial ends well, Neha makes the school active, issues an invoice for ₹2,950 with GST, prints it and records the bank transfer.
+**Example:** Lakeside Public School asks for a trial, so Neha ticks **Give a free trial first** and it joins for 30 days with the Growth plan. Neha gives the first administrator, Ravi Menon, the username and password that the screen shows once. When the trial ends well, Neha makes the school active, issues an invoice for ₹2,950 with GST, prints it and records the bank transfer.
 
 ### OWN-03 Pause a school and open it again
 
@@ -1307,6 +1307,12 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 **Who:** Owner. **Where:** Owner portal → **Team**.
 **Example:** Neha adds Arun Das as a Viewer. Arun sees every school and changes nothing.
 **Checks:** the last owner cannot step down.
+
+### OWN-08 Add a school without a trial
+
+**Who:** Owner or Manager. **Where:** Owner portal → **Schools** → **Add school**.
+**Example:** Riverbank School has decided already and wants its own server. Neha adds it and leaves **Give a free trial first** empty. The account is active at once, and its page offers **Set up its server**, which opens the form with the school filled in.
+**Checks:** the school gets no sign-in on the company's server, and its code opens nothing until its own server is ready. An invoice says that a price per student is left out, because the students are not counted here.
 
 ### OWN-05 Set up a school’s own server
 

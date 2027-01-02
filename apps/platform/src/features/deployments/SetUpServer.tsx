@@ -28,17 +28,20 @@ const ways = [
 // One form for a new school server at any provider. The portal connects once and installs everything.
 export function SetUpServer({
   fleet,
+  start = '',
   close,
   done,
 }: {
   fleet: Fleet
+  // The school to begin with.
+  start?: string
   close: () => void
   done: (message?: string) => void
 }) {
   const { token } = useWorkspace()
   const overview = useQuery<PlatformOverview>('platform')
   const releases = fleet.releases.filter((r) => !r.withdrawn)
-  const [school, setSchool] = useState('')
+  const [school, setSchool] = useState(start)
   const [version, setVersion] = useState(releases[0]?.version ?? '')
   const [apps, setApps] = useState<ServerApp[]>([...schoolApps])
   const [way, setWay] = useState('portal')
@@ -74,7 +77,7 @@ export function SetUpServer({
       title={title}
       action="Set up server"
       size="wide"
-      disabled={!school || !backups}
+      disabled={(!chosen && school !== none) || !backups}
       close={close}
       submit={async (form, id) => {
         const field = (key: string) => String(form.get(key) ?? '').trim()

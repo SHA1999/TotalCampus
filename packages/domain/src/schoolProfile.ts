@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { sql, type Tx } from '@campus/database'
+import { sql, type DB, type Tx } from '@campus/database'
 import {
   id as validId,
   logoLimit,
@@ -92,4 +92,19 @@ export async function readLogo(tx: Tx, input: string) {
   ).rows
   if (!row) throw missing()
   return readObject(row, `${row.school_id}:logo:${id}`)
+}
+
+// For the sign-in page, where nobody has signed in yet. A changed logo has a new id, so a kept one is
+// never out of date.
+const kept = new Map<string, Buffer>()
+export async function signInLogo(db: DB, school?: string) {
+  const [row] = (await db.execute(sql`SELECT * FROM campus.sign_in_logo(${school ?? null})`)).rows
+  if (!row) return
+  const id = String(row.id)
+  const known = kept.get(id)
+  if (known) return known
+  const logo = await readObject(row, `${row.school_id}:logo:${id}`)
+  if (kept.size >= 20) kept.delete(kept.keys().next().value!)
+  kept.set(id, logo)
+  return logo
 }

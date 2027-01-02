@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Download, Headphones } from 'lucide-react'
 import type { FileRef, LibraryItem } from '@campus/contracts'
 import { fileSize } from '@campus/workspace/features/files/files'
-import { useReport } from '@campus/workspace/features/forms/shared'
 import { LoadingPanel } from '@campus/workspace/layouts/Loading'
+import { useFile } from '../courses/player/useFile'
+import { Captions } from '../shared/Captions'
 import { Pending } from '../shared/Frame'
 import { OutsideLink } from '../shared/LessonText'
 import { Listen } from '../shared/Listen'
@@ -52,17 +53,13 @@ export function ItemContent({ item }: { item: LibraryItem }) {
 }
 
 function Stored({ item, file, keep }: { item: LibraryItem; file: FileRef; keep: Keep }) {
-  const { data, error, reload } = useReport<{ path: string }>('learning/files/' + file.id)
-  // A later answer has a new address, which would restart the video or the book.
-  const [src, setSrc] = useState('')
-  useEffect(() => {
-    if (data) setSrc((old) => old || '/api/' + data.path)
-  }, [data])
+  const { src, captions, error, reload } = useFile(file.id)
   if (!src) return <Pending error={error} reload={reload} label={item.title} />
   const shared = { src, title: item.title, place: item.place, keep }
   if (file.kind === 'application/pdf') return <PdfReader {...shared} />
   if (file.kind === 'application/epub+zip') return <EpubReader {...shared} />
-  if (/^(video|audio)\//.test(file.kind)) return <Player {...shared} kind={file.kind} />
+  if (/^(video|audio)\//.test(file.kind))
+    return <Player {...shared} {...{ captions }} kind={file.kind} />
   if (file.kind.startsWith('image/'))
     return <img className="lms-library-picture" src={src} alt={item.title} />
   if (file.kind === 'text/plain') return <TextFile src={src} />
@@ -80,12 +77,14 @@ function Stored({ item, file, keep }: { item: LibraryItem; file: FileRef; keep: 
 
 function Player({
   src,
+  captions,
   title,
   kind,
   place,
   keep,
 }: {
   src: string
+  captions?: string
   title: string
   kind: string
   place: string
@@ -120,7 +119,9 @@ function Player({
       {problem && <div role="alert">This could not be played. Open the page again and retry.</div>}
       {kind.startsWith('video/') ? (
         <div className="lms-player-frame">
-          <video {...shared} playsInline />
+          <video {...shared} playsInline>
+            <Captions src={captions} />
+          </video>
         </div>
       ) : (
         <section className="panel lms-audio">

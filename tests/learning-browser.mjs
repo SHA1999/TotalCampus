@@ -65,7 +65,7 @@ export async function learningJourney({ api, openTab }) {
       await snap(name + '-mobile')
       await tab.setViewportSize({ width: 1440, height: 1000 })
     }
-    await press('Switch schools')
+    await press(/switch schools$/)
     await tab.getByText('Sign in with a username').click()
     await tab.getByLabel('Username').fill(login)
     await tab.getByLabel('Password').fill(password)

@@ -168,14 +168,17 @@ export default function childrenUseCases(useCase) {
     const office = await openTab()
     await office.app('ERP')
     await office.open('Notifications')
-    await office.press('Edit Absence by Phone')
+    await office.press(/edit Absence by Phone$/)
     // Every school shows the same words on a locked screen.
     await office.dialog.getByText('“{first} was absent today”').waitFor()
     assert.equal(await office.dialog.getByLabel('Message').count(), 0)
     await office.dialog.getByRole('checkbox', { name: 'Send this alert to families' }).click()
     await office.press('Save template')
     await office.closed()
-    await office.button('Edit Absence by Phone').getByText('Off', { exact: true }).waitFor()
+    await office
+      .button(/edit Absence by Phone$/)
+      .getByText('Off', { exact: true })
+      .waitFor()
 
     const { page, title, press, sheet, fits } = await phone(openTab, 'alerts')
     await title('Alerts')

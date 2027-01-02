@@ -198,7 +198,7 @@ export function CertificatesPage() {
                             </button>
                             <button
                               className="text-action"
-                              aria-label={'Record that ' + s.name + ' left'}
+                              aria-label={'Record leaving for ' + s.name}
                               onClick={() => setDialog({ kind: 'leave', student: s })}
                             >
                               Record leaving

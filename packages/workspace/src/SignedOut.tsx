@@ -4,6 +4,7 @@ import { CircleCheck, LoaderCircle, LogIn, TriangleAlert } from 'lucide-react'
 import { Button, ThemeSelector } from '@campus/ui'
 import { signInUrl } from '@campus/api-client'
 import { Logo } from './layouts/Logo'
+import { SignInLogo } from './layouts/SignInLogo'
 import campus from './layouts/campus.svg'
 import './features/auth/auth.css'
 
@@ -36,7 +37,8 @@ const signedOut = {
 
 // Shown after signing out, or when Keycloak accepted someone this school cannot let in.
 // The server renders the whole message, so the page is never blank while scripts load.
-export function SignedOut({ reason }: { reason?: string | string[] }) {
+// The owner portal belongs to the company, so it never shows a school's logo.
+export function SignedOut({ reason, company }: { reason?: string | string[]; company?: boolean }) {
   const [opening, setOpening] = useState(false)
   // Coming back from the sign-in page can restore this one as it was left.
   useEffect(() => {
@@ -51,7 +53,7 @@ export function SignedOut({ reason }: { reason?: string | string[] }) {
   return (
     <div className="farewell">
       <header>
-        <Logo />
+        {company ? <Logo /> : <SignInLogo />}
         <ThemeSelector />
       </header>
       <section className="panel farewell-card">

@@ -35,14 +35,21 @@ export const fileTypes = {
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 } as const
+const fileName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(160)
+  .regex(/^[^/\\\p{Cc}]+$/u)
+// Captions are text. An hour of speech is about 60 KB.
+export const captionsLimit = 500_000
+export const captionsCommand = z.strictObject({
+  name: fileName,
+  text: z.string().min(1).max(captionsLimit),
+})
 export const fileCommand = z.strictObject({
   id,
-  name: z
-    .string()
-    .trim()
-    .min(1)
-    .max(160)
-    .regex(/^[^/\\\p{Cc}]+$/u),
+  name: fileName,
   bytes: z.number().int().min(1).max(fileLimits.staff),
 })
 export const partNumber = z.coerce.number().int().min(0).max(49)
@@ -274,6 +281,7 @@ export type MarkCommand = z.input<typeof markCommand>
 export type BroughtCommand = z.input<typeof broughtCommand>
 export type SubmitCommand = z.input<typeof submitCommand>
 export type FileCommand = z.input<typeof fileCommand>
+export type CaptionsCommand = z.input<typeof captionsCommand>
 export type OnlineRoomCommand = z.input<typeof onlineRoomCommand>
 export type PostCommand = z.input<typeof postCommand>
 export type LearnerPostCommand = z.input<typeof learnerPostCommand>
@@ -282,6 +290,8 @@ export type CopyCommand = z.input<typeof copyCommand>
 export type CourseCommand = z.input<typeof courseCommand>
 
 export type FileRef = { id: string; name: string; kind: string; bytes: number }
+// Where to read a stored file, and the captions of a video that has them. Both addresses are signed.
+export type FileAddress = { path: string; captions: { name: string; path: string } | null }
 
 // A timetable period on a real date. Version 0 means the teacher has not written about it yet.
 export type Lecture = {

@@ -9,10 +9,10 @@ import {
   type ReactNode,
 } from 'react'
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native'
-import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { mark, openingBus, openingHill, openingSchool } from '../screens/art'
 import { Txt, easeOut } from '../screens/basics'
+import { Drawing } from '../screens/Drawing'
 import { color, installed } from '../theme'
 
 const phrases = [
@@ -143,7 +143,7 @@ function Opening({
       />
       <View style={styles.middle} aria-hidden>
         <Animated.View style={[styles.logo, rise(0)]}>
-          <Image source={mark} style={{ width: 54, height: 54 }} alt="" />
+          <Drawing source={mark} style={{ width: 54, height: 54 }} />
         </Animated.View>
         {!!school && (
           <Animated.View style={rise(1)}>
@@ -163,7 +163,7 @@ function Opening({
         </View>
       </View>
       <Animated.View style={[styles.scene, { opacity: rise(1).opacity }]} aria-hidden>
-        <Image source={openingSchool} style={StyleSheet.absoluteFill} alt="" />
+        <Drawing source={openingSchool} style={StyleSheet.absoluteFill} />
         <Animated.View
           style={[
             StyleSheet.absoluteFill,
@@ -175,9 +175,9 @@ function Opening({
             },
           ]}
         >
-          <Image source={openingBus} style={StyleSheet.absoluteFill} alt="" />
+          <Drawing source={openingBus} style={StyleSheet.absoluteFill} />
         </Animated.View>
-        <Image source={openingHill} style={StyleSheet.absoluteFill} alt="" />
+        <Drawing source={openingHill} style={StyleSheet.absoluteFill} />
       </Animated.View>
     </Animated.View>
   )

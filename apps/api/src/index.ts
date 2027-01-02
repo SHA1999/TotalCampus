@@ -118,7 +118,10 @@ export async function start(port = Number(process.env.TC_API_PORT || 4010)) {
       res.setHeader('Cache-Control', 'private, no-store')
       res.setHeader('X-Content-Type-Options', 'nosniff')
       // The phone app shows videos and pictures from its own origin. Their addresses are signed.
-      const media = /^\/learning\/media\//.test(req.originalUrl ?? req.url ?? '')
+      // Keycloak's sign-in page shows the school's logo.
+      const media = /^\/(learning\/media\/|public\/logo(\?|$))/.test(
+        req.originalUrl ?? req.url ?? '',
+      )
       res.setHeader('Cross-Origin-Resource-Policy', media ? 'cross-origin' : 'same-origin')
       next()
     },

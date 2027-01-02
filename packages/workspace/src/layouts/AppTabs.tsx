@@ -3,6 +3,7 @@ import { BookOpen, BriefcaseBusiness, Building2, Handshake, House, UsersRound } 
 import type { Permissions } from '@campus/contracts'
 import { allowed, appTabs, tabName, type AppTab } from './navigation'
 import { slide as front, still } from './motion'
+import { lineMemory } from './handoff'
 
 const icons: Record<AppTab, typeof House> = {
   Apps: House,
@@ -14,7 +15,7 @@ const icons: Record<AppTab, typeof House> = {
 }
 // The edge in front leaves first and the one behind catches up, so the line stretches as it moves.
 const back = { duration: 460, easing: 'cubic-bezier(.35,1.2,.45,1)' }
-const memory = 'tc-app-line'
+type Move = [PropertyIndexedKeyframes, KeyframeAnimationOptions]
 
 export function AppTabs({
   current,
@@ -30,29 +31,38 @@ export function AppTabs({
   const line = useRef<HTMLSpanElement>(null)
   const previous = useRef<AppTab>(undefined)
   useLayoutEffect(() => {
-    const slide = (from: AppTab, elapsed: number) => {
+    const play = (moves: Move[], elapsed: number) => {
+      if (still() || elapsed >= back.duration) return
+      for (const [keys, timing] of moves) {
+        const move = line.current?.animate(keys, timing)
+        if (move) move.currentTime = elapsed
+      }
+    }
+    const path = (from: AppTab): Move[] => {
       const marker = line.current
       const to = marker?.parentElement
       const start = bar.current?.querySelector<HTMLElement>(`[data-app="${from}"]`)
-      if (!marker || !to || !start || start === to || elapsed >= back.duration) return
-      if (still()) return
+      if (!marker || !to || !start || start === to) return []
       const inset = parseFloat(getComputedStyle(marker).left)
       const left = start.offsetLeft - to.offsetLeft
       const right = -left + to.offsetWidth - start.offsetWidth
       const forward = left < 0
-      for (const move of [
-        marker.animate({ left: [`${left + inset}px`, `${inset}px`] }, forward ? back : front),
-        marker.animate({ right: [`${right + inset}px`, `${inset}px`] }, forward ? front : back),
-      ])
-        move.currentTime = elapsed
+      return [
+        [{ left: [`${left + inset}px`, `${inset}px`] }, forward ? back : front],
+        [{ right: [`${right + inset}px`, `${inset}px`] }, forward ? front : back],
+      ]
     }
     const from = previous.current
     previous.current = current
     if (from) {
       if (!current || from === current) return
-      slide(from, 0)
+      const moves = path(from)
+      play(moves, 0)
       try {
-        sessionStorage.setItem(memory, JSON.stringify({ from, to: current, at: Date.now() }))
+        // Someone who wants less motion gets none in the next app either.
+        if (still()) sessionStorage.removeItem(lineMemory)
+        else
+          sessionStorage.setItem(lineMemory, JSON.stringify({ to: current, at: Date.now(), moves }))
       } catch {
         // The line still moves on this page when browser storage is disabled.
       }
@@ -60,9 +70,9 @@ export function AppTabs({
     }
     // Every app is a document of its own. This one goes on with the slide that the last one began.
     try {
-      const last = JSON.parse(sessionStorage.getItem(memory) ?? 'null')
-      sessionStorage.removeItem(memory)
-      if (last?.to === current) slide(last.from, Date.now() - last.at)
+      const last = JSON.parse(sessionStorage.getItem(lineMemory) ?? 'null')
+      sessionStorage.removeItem(lineMemory)
+      if (last?.to === current) play(last.moves, Date.now() - last.at)
     } catch {
       // Without browser storage the line starts in its place.
     }

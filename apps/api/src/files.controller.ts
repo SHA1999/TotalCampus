@@ -1,7 +1,16 @@
 import { Body, Controller, Get, Headers, Param, Post, Res } from '@nestjs/common'
 import { Readable } from 'node:stream'
-import { filePart } from '@campus/contracts'
-import { createFile, fileInfo, readFilePart, saveFilePart } from '@campus/domain'
+import { filePart, type FileAddress } from '@campus/contracts'
+import {
+  captionsName,
+  createFile,
+  fileInfo,
+  readCaptions,
+  readFilePart,
+  removeCaptions,
+  saveCaptions,
+  saveFilePart,
+} from '@campus/domain'
 import { actor, attempt, fileTicket, openTicket, run } from './session'
 
 type Reply = {
@@ -26,8 +35,45 @@ export class LearningFilesController {
     return run(auth, (tx) => saveFilePart(tx, id, part, body))
   }
   @Get('files/:id') async open(@Headers('authorization') auth: string, @Param('id') id: string) {
-    const file = await run(auth, (tx) => fileInfo(tx, id))
-    return { path: 'learning/media/' + fileTicket(actor(auth), file.id) }
+    const { file, captions } = await run(auth, async (tx) => {
+      const file = await fileInfo(tx, id)
+      return { file, captions: await captionsName(tx, file.id) }
+    })
+    const path = 'learning/media/' + fileTicket(actor(auth), file.id)
+    return {
+      path,
+      captions: captions ? { name: captions, path: path + '/captions' } : null,
+    } satisfies FileAddress
+  }
+  @Post('files/:id/captions') caption(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return run(auth, (tx) => saveCaptions(tx, id, body))
+  }
+  @Post('files/:id/captions/remove') uncaption(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+  ) {
+    return run(auth, (tx) => removeCaptions(tx, id))
+  }
+  @Get('media/:ticket/captions') async captions(
+    @Param('ticket') ticket: string,
+    @Res() reply: Reply,
+  ) {
+    const { session, file: id } = openTicket(ticket)
+    const text = await attempt(
+      () => session,
+      (tx) => readCaptions(tx, id),
+    )
+    reply
+      .headers({
+        'Content-Type': 'text/vtt; charset=utf-8',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+      })
+      .send(text)
   }
   @Get('media/:ticket') async media(
     @Param('ticket') ticket: string,

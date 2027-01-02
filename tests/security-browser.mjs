@@ -82,7 +82,7 @@ export async function securityJourney({ page, button, dialog, choose, snap, open
   // A new tab signs in with the password, then a fresh code.
   const tab = await openTab()
   const press = (name) => tab.getByRole('button', { name, exact: true }).click()
-  await press('Switch schools')
+  await press(/switch schools$/)
   await tab.getByText('Sign in with a username').click()
   await tab.getByLabel('Username').fill(admin.login)
   await tab.getByLabel('Password').fill(admin.password)
@@ -108,7 +108,7 @@ export async function securityJourney({ page, button, dialog, choose, snap, open
   // A parent adds a recovery mobile, signs out and signs back in with a code.
   const parent = await openTab()
   const tap = (name) => parent.getByRole('button', { name, exact: true }).click()
-  await tap('Switch schools')
+  await tap(/switch schools$/)
   await parent.getByText('Sign in with a username').click()
   await parent.getByLabel('Username').fill('portalparent')
   await parent.getByLabel('Password').fill(password)
@@ -124,7 +124,7 @@ export async function securityJourney({ page, button, dialog, choose, snap, open
   await form.getByLabel('Mobile number').fill('+91 98123 45678')
   await tap('Save mobile')
   await parent.getByText('Reset codes go to ••••••5678').waitFor()
-  await tap('Switch schools')
+  await tap(/switch schools$/)
   await tap('Sign out')
   await tap('One-time code')
   await parent.getByLabel('Mobile number, email or Student ID').fill('98123 45678')

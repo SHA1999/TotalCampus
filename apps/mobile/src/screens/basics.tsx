@@ -59,14 +59,30 @@ type Role = 'button' | 'checkbox' | 'radio' | 'link'
 export type PressProps = Omit<PressableProps, 'style' | 'children' | 'role'> & {
   role?: Role
   state?: AccessibilityState
+  // In a menu: whether this is the page on screen.
+  current?: boolean
   style?: StyleProp<ViewStyle>
   children?: ReactNode
   // Rows only fade, because a whole line that shrinks looks broken.
   fade?: boolean
 }
 
+// A phone says "selected". On the web a button has no such state: it is pressed, or the current page.
+const chosen = (selected?: boolean, current?: boolean) =>
+  installed
+    ? { 'aria-selected': current ?? selected }
+    : { 'aria-pressed': selected, 'aria-current': current ? ('page' as const) : undefined }
+
 // Everything that can be pressed gives a little under the finger.
-export function Press({ style, state, fade, disabled, role = 'button', ...rest }: PressProps) {
+export function Press({
+  style,
+  state,
+  current,
+  fade,
+  disabled,
+  role = 'button',
+  ...rest
+}: PressProps) {
   const down = useRef(new Animated.Value(0)).current
   const move = (toValue: number) =>
     Animated.timing(down, {
@@ -91,7 +107,7 @@ export function Press({ style, state, fade, disabled, role = 'button', ...rest }
       <Pressable
         role={role}
         aria-checked={state?.checked}
-        aria-selected={state?.selected}
+        {...chosen(state?.selected, current)}
         aria-expanded={state?.expanded}
         aria-disabled={!!disabled}
         disabled={disabled}
@@ -262,5 +278,5 @@ const styles = StyleSheet.create({
     // Smaller text makes an iPhone zoom in.
     fontSize: 16,
   },
-  startInput: { minHeight: 52, borderColor: color.line, backgroundColor: color.soft, fontSize: 17 },
+  startInput: { minHeight: 52, backgroundColor: color.soft, fontSize: 17 },
 })

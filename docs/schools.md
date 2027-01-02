@@ -81,7 +81,17 @@ Migration `068_school_branches.sql` adds `campus.branches` and puts existing rec
 
 `GET /public/schools/:code` answers with the school's name, code and server, or 404. It works like a phone book: it holds no usernames, passwords or records, and no request lists the schools. `campus.school_directory` has row security with no grants. The API can only ask for one code through `campus.find_school`.
 
+## The logo
+
+An administrator adds the school's logo on **My apps → School profile**. It is on printed papers, emails and the pages around sign-in. A school without one keeps the CampusWeave logo there.
+
+- On a server with one open school, the sign-in page shows that school's logo. A paused or closed school does not count.
+- With several open schools, nobody has said yet which one they want, so the page shows the CampusWeave logo. It shows the school's logo once the school is known: from the phone app, a family's sign-in link or the end of a username that was typed.
+- The owner portal always shows the CampusWeave logo.
+
+`GET /public/logo` answers without a sign-in, with a picture or 204. It reads through `campus.sign_in_logo` from migration `116_sign_in_logo.sql`.
+
 ## Not done yet
 
-- A logo for each school. The app shows the first letter of the name.
+- The school's logo in the phone app. It shows the first letter of the name.
 - Removing a school.

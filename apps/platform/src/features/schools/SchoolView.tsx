@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { ArrowLeft, Pencil } from 'lucide-react'
 import type { PlatformInvoice, SchoolDetail } from '@campus/contracts'
 import { Button } from '@campus/ui'
@@ -12,11 +13,13 @@ import { Joined, SignIns } from '../shared/Trends'
 import { count, Loading, Log, size, StateBadge } from '../shared/Shared'
 import { EditAccount } from './EditAccount'
 import { Limit } from './Limit'
+import { setUpPath } from './paths'
 import { Services } from './Services'
 import { ChangeState } from './ChangeState'
 
 export function SchoolView({ school }: { school: string }) {
   const { data: workspace, open, version } = useWorkspace()
+  const router = useRouter()
   const role = workspace.permissions.platform
   const { data, error, reload } = useQuery<SchoolDetail>('platform/schools/' + school, version)
   const [dialog, setDialog] = useState<'edit' | 'invoice' | 'Active' | 'Paused' | 'Closed'>()
@@ -69,38 +72,51 @@ export function SchoolView({ school }: { school: string }) {
           </span>
         </p>
       )}
-      <dl className="owner-figures">
-        <div>
-          <dt>Students</dt>
-          <dd>
-            <Limit account={x} />
-          </dd>
+      {x.ownServer && !x.placed && x.status !== 'Closed' && (
+        <div className="banner owner-next" role="note">
+          <span>
+            This school has no server yet. Nobody can sign in until it is set up
+            {role !== 'Owner' && ', which an owner does under Deployments'}.
+          </span>
+          {role === 'Owner' && (
+            <Button onClick={() => router.push(setUpPath(x.school))}>Set up its server</Button>
+          )}
         </div>
-        <div>
-          <dt>Staff accounts</dt>
-          <dd>{count(x.staff)}</dd>
-        </div>
-        <div>
-          <dt>Family accounts</dt>
-          <dd>{count(x.families)}</dd>
-        </div>
-        <div>
-          <dt>Active in 30 days</dt>
-          <dd>{count(x.activeMonth)}</dd>
-        </div>
-        <div>
-          <dt>Branches</dt>
-          <dd>{count(x.branches)}</dd>
-        </div>
-        <div>
-          <dt>Leads</dt>
-          <dd>{count(x.leads)}</dd>
-        </div>
-        <div>
-          <dt>Files</dt>
-          <dd>{size(x.bytes)}</dd>
-        </div>
-      </dl>
+      )}
+      {!x.ownServer && (
+        <dl className="owner-figures">
+          <div>
+            <dt>Students</dt>
+            <dd>
+              <Limit account={x} />
+            </dd>
+          </div>
+          <div>
+            <dt>Staff accounts</dt>
+            <dd>{count(x.staff)}</dd>
+          </div>
+          <div>
+            <dt>Family accounts</dt>
+            <dd>{count(x.families)}</dd>
+          </div>
+          <div>
+            <dt>Active in 30 days</dt>
+            <dd>{count(x.activeMonth)}</dd>
+          </div>
+          <div>
+            <dt>Branches</dt>
+            <dd>{count(x.branches)}</dd>
+          </div>
+          <div>
+            <dt>Leads</dt>
+            <dd>{count(x.leads)}</dd>
+          </div>
+          <div>
+            <dt>Files</dt>
+            <dd>{size(x.bytes)}</dd>
+          </div>
+        </dl>
+      )}
       <div className="owner-split">
         <section aria-labelledby="subscription-title">
           <h2 id="subscription-title">
@@ -108,7 +124,7 @@ export function SchoolView({ school }: { school: string }) {
           </h2>
           <p>
             {x.plan
-              ? `At ${count(x.students)} students, before GST${x.discount ? `, after a ${x.discount}% discount` : ''}.`
+              ? `${x.ownServer ? 'The fixed price' : `At ${count(x.students)} students`}, before GST${x.discount ? `, after a ${x.discount}% discount` : ''}.`
               : 'Choose a plan under Edit account to issue invoices.'}
           </p>
           <dl className="owner-facts">
@@ -137,8 +153,12 @@ export function SchoolView({ school }: { school: string }) {
             )}
             <dt>Joined</dt>
             <dd>{x.joined ? pretty(x.joined, true) : 'Before this portal'}</dd>
-            <dt>Last used</dt>
-            <dd>{x.seen ? when(x.seen) : 'Never'}</dd>
+            {!x.ownServer && (
+              <>
+                <dt>Last used</dt>
+                <dd>{x.seen ? when(x.seen) : 'Never'}</dd>
+              </>
+            )}
             {x.note && (
               <>
                 <dt>Note</dt>
@@ -166,18 +186,22 @@ export function SchoolView({ school }: { school: string }) {
             </div>
           )}
         </section>
-        <section aria-labelledby="connected-title">
-          <Services connected={data.connected} />
-        </section>
+        {!x.ownServer && (
+          <section aria-labelledby="connected-title">
+            <Services connected={data.connected} />
+          </section>
+        )}
       </div>
-      <div className="owner-split">
-        <section aria-labelledby="joined-title">
-          <Joined id="joined-title" points={data.growth.joined} />
-        </section>
-        <section aria-labelledby="signins-title">
-          <SignIns id="signins-title" points={data.growth.signIns} />
-        </section>
-      </div>
+      {!x.ownServer && (
+        <div className="owner-split">
+          <section aria-labelledby="joined-title">
+            <Joined id="joined-title" points={data.growth.joined} />
+          </section>
+          <section aria-labelledby="signins-title">
+            <SignIns id="signins-title" points={data.growth.signIns} />
+          </section>
+        </div>
+      )}
       <section aria-labelledby="invoices-title">
         <h2 id="invoices-title">Invoices</h2>
         <InvoiceTable
