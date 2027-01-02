@@ -104,6 +104,39 @@
   font-weight: 780;
   letter-spacing: -0.055em;
 }
+/* The school's own logo takes the place of ours. Neither shows until the browser knows which, so one
+   never changes into the other. Ours comes after two seconds if CampusWeave does not answer. */
+.login-pf #kc-header-wrapper.campus-brand {
+  min-height: 44px;
+}
+.campus-logo {
+  display: none;
+  max-width: min(220px, 60vw);
+  height: 44px;
+  object-fit: contain;
+  object-position: left;
+}
+.campus-own .campus-logo {
+  display: block;
+}
+.campus-own > :not(.campus-logo) {
+  display: none;
+}
+.campus-waiting > :not(.campus-logo) {
+  visibility: hidden;
+  animation: campus-show 0s 2s forwards;
+}
+@keyframes campus-show {
+  to {
+    visibility: visible;
+  }
+}
+/* A logo drawn for white paper keeps a white ground on a dark page. */
+.pf-v5-theme-dark .campus-logo {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #fff;
+}
 .campus-card {
   align-self: center;
   display: grid;

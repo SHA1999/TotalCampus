@@ -1251,7 +1251,7 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 ### ACC-09 Print the school logo
 
 **Who:** Administrator. **Where:** My apps → **School profile** → **Add logo**.
-**Example:** The administrator chooses the school's logo. It is made smaller in the browser and appears above the school's name on the next bill. Receipts, report cards, certificates and payslips have it too.
+**Example:** The administrator chooses the school's logo. It is made smaller in the browser and appears above the school's name on the next bill. Receipts, report cards, certificates and payslips have it too, and so does the page where families sign in.
 **Checks:** a file that is not a picture is refused, and printing waits until the logo can be seen.
 
 ### ACC-10 Show GST on a bill

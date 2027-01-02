@@ -29,6 +29,7 @@ import {
 import { AppTabs } from './AppTabs'
 import { WorkspaceContext } from './workspace'
 import { brand, Logo } from './Logo'
+import { SignInLogo } from './SignInLogo'
 import { arrive, frameId, leave, type Frame } from './handoff'
 import { fade, still } from './motion'
 import { Sidebar } from './Sidebar'
@@ -296,7 +297,7 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
   if (!data && requireLogin && !sso)
     return (
       <div className="loading">
-        <Logo />
+        {app === 'Platform' ? <Logo /> : <SignInLogo />}
         <ThemeSelector />
         <section className="panel sign">
           <StaffLogin submit={(t) => load(undefined, t)} />

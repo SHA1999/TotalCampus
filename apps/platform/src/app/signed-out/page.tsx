@@ -7,5 +7,5 @@ export default async function Page({
 }: {
   searchParams: Promise<{ reason?: string | string[] }>
 }) {
-  return <SignedOut reason={(await searchParams).reason} />
+  return <SignedOut company reason={(await searchParams).reason} />
 }

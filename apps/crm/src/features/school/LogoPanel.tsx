@@ -58,7 +58,10 @@ export function LogoPanel({ saved }: { saved: (message: string) => void }) {
       <div className="finance-heading">
         <div>
           <h2 id="logo-title">School logo</h2>
-          <p>Printed above the school’s name. A PNG or JPG file works best.</p>
+          <p>
+            Shown on the sign-in page and printed above the school’s name. A PNG or JPG file works
+            best.
+          </p>
         </div>
         <div className="finance-actions">
           <SchoolLogo />

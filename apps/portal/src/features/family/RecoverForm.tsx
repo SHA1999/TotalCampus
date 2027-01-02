@@ -29,7 +29,7 @@ export function RecoverForm({
   const base = 'public/family/' + encodeURIComponent(school) + '/recover'
   if (made)
     return (
-      <FamilyFrame title="Your password is changed" school={name}>
+      <FamilyFrame schoolId={school} title="Your password is changed" school={name}>
         <div className="family-fields">
           {made.password ? (
             <>
@@ -49,7 +49,7 @@ export function RecoverForm({
       </FamilyFrame>
     )
   return (
-    <FamilyFrame title="Forgot password" school={name}>
+    <FamilyFrame schoolId={school} title="Forgot password" school={name}>
       {sent ? (
         <Form
           key="finish"

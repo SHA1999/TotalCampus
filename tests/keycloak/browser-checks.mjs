@@ -129,6 +129,45 @@ export async function browserChecks(t, stack, users) {
       await context.close()
     })
 
+    await t.test('The sign-in pages show the logo of the school', async () => {
+      const { context, page } = await person()
+      const ours = page.locator('.campus-brand > span')
+      const own = page.getByRole('img', { name: 'School logo' })
+      await page.goto(shell + '/crm')
+      await ours.waitFor()
+      assert.equal(await own.isVisible(), false, 'two schools share this server')
+      assert.doesNotMatch(await page.content(), /anita|for example/)
+      await enter(page, admin, adminPassword)
+      await page.waitForURL(shell + '/crm')
+      // An outline of a school with its name, such as an administrator uploads.
+      const saved = await page.evaluate(async () => {
+        const canvas = Object.assign(document.createElement('canvas'), { width: 600, height: 150 })
+        const pen = canvas.getContext('2d')
+        pen.fillStyle = '#8a1c2b'
+        pen.fillRect(0, 15, 120, 120)
+        pen.font = 'bold 64px serif'
+        pen.fillText('Maple Grove', 145, 97)
+        const body = await new Promise((done) => canvas.toBlob(done, 'image/png'))
+        const headers = { 'Content-Type': 'application/octet-stream', 'X-Campus-Request': '1' }
+        return (await fetch('/api/school/logo', { method: 'POST', headers, body })).status
+      })
+      assert.equal(saved, 201)
+      await signOut(page)
+      // A failed attempt names the school.
+      await page.goto(shell + '/crm')
+      await enter(page, admin, 'not-the-password')
+      await own.waitFor()
+      assert.equal(await ours.isVisible(), false)
+      await shot(page, 'sign-in-logo')
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await shot(page, 'sign-in-logo-dark')
+      await page.emulateMedia({ colorScheme: 'light' })
+      await page.goto(shell + '/family/maple?forgot')
+      await own.waitFor()
+      await shot(page, 'family-logo')
+      await context.close()
+    })
+
     await t.test('The phone app opens at /m, and its sign-in page knows the school', async () => {
       const { context, page } = await person({ viewport: { width: 390, height: 844 } })
       await page.goto(shell + '/m?view=profile')

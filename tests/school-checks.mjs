@@ -22,6 +22,45 @@ export async function schoolTests({ t, call, url, a, b }) {
     spawnSync(process.execPath, ['tools/school.mjs', ...args], { encoding: 'utf8' })
   const find = (code) => call('public/schools/' + code)
 
+  await t.test('The sign-in page finds the logo of its school before anyone signs in', async () => {
+    const shown = async (query = '') => {
+      const response = await fetch(url + '/public/logo' + query)
+      const body = Buffer.from(await response.arrayBuffer())
+      assert.equal(response.headers.get('cross-origin-resource-policy'), 'cross-origin')
+      return response.status === 200 ? body : response.status
+    }
+    const save = (token, bytes) =>
+      fetch(url + '/school/logo', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/octet-stream' },
+        body: bytes,
+      }).then(async (r) => assert.ok(r.ok, await r.text()))
+    const png = (end) =>
+      Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('sample ' + end)])
+    assert.equal(await shown('?school=maple'), 204)
+    await save(a, png('maple'))
+    await save(b, png('cedar'))
+    assert.deepEqual(await shown('?school=maple'), png('maple'))
+    assert.deepEqual(await shown('?school=cedar'), png('cedar'))
+    await save(a, png('maple again'))
+    assert.deepEqual(await shown('?school=maple'), png('maple again'), 'a new logo shows at once')
+    // With several schools the page cannot know which one, so it keeps the CampusWeave logo.
+    for (const query of ['', '?school=oaks', '?school=platform', "?school='--"])
+      assert.equal(await shown(query), 204, query)
+    // The only open school does not have to be named, and a mistyped name changes nothing.
+    await owner("UPDATE campus.school_accounts SET status='Paused' WHERE school_id<>'maple'")
+    try {
+      for (const query of ['', '?school=mapel'])
+        assert.deepEqual(await shown(query), png('maple again'), query)
+      assert.equal(await shown('?school=platform'), 204)
+    } finally {
+      await owner("UPDATE campus.school_accounts SET status='Active' WHERE school_id<>'maple'")
+    }
+    for (const token of [a, b])
+      assert.equal((await call('school/logo/remove', token, {})).status, 201)
+    assert.equal(await shown('?school=maple'), 204)
+  })
+
   await t.test('A code finds one school and nothing lists them', async () => {
     assert.deepEqual((await find('MAPLE')).data, {
       code: 'MAPLE',

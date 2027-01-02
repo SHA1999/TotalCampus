@@ -1,5 +1,5 @@
 <#-- Copied from Keycloak 26.8.3 keycloak.v2/login/template.ftl. Only the page frame differs: the
-     CampusWeave header, card picture and note. Compare with the new version when upgrading Keycloak. -->
+     CampusWeave header with the school's logo, card picture and note. Compare with the new version when upgrading Keycloak. -->
 <#import "field.ftl" as field>
 <#import "footer.ftl" as loginFooter>
 <#import "theme-resources.ftl" as themeResourceTags>
@@ -150,10 +150,20 @@
     </script>
 </head>
 
+<#-- The school is the end of the username, when Keycloak already knows one. Otherwise CampusWeave answers
+     for a server that has only one school. The owner portal keeps the CampusWeave logo. -->
+<#assign campusHome = (client.baseUrl)!"">
+<#assign campusName = (login.username)!((auth.attemptedUsername)!"")>
+<#assign campusSchool = campusName?contains("@")?then(campusName?keep_after_last("@"), "")>
+<#assign campusLogo = campusHome?has_content && ((client.clientId)!"") != "campus-platform">
 <body id="keycloak-bg" class="${properties.kcBodyClass!} campus" data-page-id="login-${pageId}">
 <div class="campus-page">
     <header id="kc-header" class="campus-bar">
-      <div id="kc-header-wrapper" class="campus-brand">
+      <div id="kc-header-wrapper" class="campus-brand<#if campusLogo> campus-waiting</#if>">
+        <#if campusLogo>
+        <img class="campus-logo" src="${campusHome}/api/public/logo<#if campusSchool?has_content>?school=${campusSchool?url('UTF-8')}</#if>" alt="School logo"
+             onload="this.parentNode.className='campus-brand campus-own'" onerror="this.parentNode.className='campus-brand'">
+        </#if>
         <img src="${url.resourcesPath}/img/campus-weave.svg" width="40" height="40" alt="">
         <span>${kcSanitize(msg("loginTitleHtml",(realm.displayNameHtml!'')))?no_esc}</span>
       </div>

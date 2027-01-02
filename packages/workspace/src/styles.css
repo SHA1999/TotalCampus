@@ -57,6 +57,32 @@ aside {
 .brand svg {
   flex: none;
 }
+/* The pages around sign-in. A logo drawn for white paper keeps a white ground on a dark page. */
+.sign-in-logo {
+  max-width: min(220px, 60vw);
+  height: 44px;
+  object-fit: contain;
+  object-position: left;
+}
+[data-theme='dark'] .sign-in-logo {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #fff;
+}
+.sign-in-brand {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+}
+.sign-in-brand.waiting {
+  visibility: hidden;
+  animation: show-brand 0s 2s forwards;
+}
+@keyframes show-brand {
+  to {
+    visibility: visible;
+  }
+}
 :is(.logo-row, .bar) .brand {
   color: var(--ink);
   font-size: 18px;
