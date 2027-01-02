@@ -139,7 +139,7 @@ export default function platform(useCase) {
         'LMS',
       ])
       assert.deepEqual(await marked(), ['Home'])
-      assert.ok(await button('Toggle sidebar').isDisabled())
+      assert.equal(await button('Toggle sidebar').count(), 0)
       await app('CRM')
       // While the next app loads, the header and the sidebar stay, and only the middle waits.
       await page.route('**/api/workspace', async (route) => {

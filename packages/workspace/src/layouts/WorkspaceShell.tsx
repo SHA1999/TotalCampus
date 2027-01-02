@@ -484,17 +484,19 @@ function StaffShell({ children, app }: { children: ReactNode; app?: App }) {
     >
       <header className="bar" inert={drawer}>
         <div className="bar-start">
-          <Tooltip label={compact ? 'Expand sidebar' : 'Collapse sidebar'}>
-            <button
-              className="icon desktop"
-              onClick={collapse}
-              disabled={bare}
-              aria-label="Toggle sidebar"
-              aria-expanded={!bare && !compact}
-            >
-              <PanelLeft size={18} />
-            </button>
-          </Tooltip>
+          {/* Home and the school settings have no sidebar to fold or open. */}
+          {!bare && (
+            <Tooltip label={compact ? 'Expand sidebar' : 'Collapse sidebar'}>
+              <button
+                className="icon desktop"
+                onClick={collapse}
+                aria-label="Toggle sidebar"
+                aria-expanded={!compact}
+              >
+                <PanelLeft size={18} />
+              </button>
+            </Tooltip>
+          )}
           {!bare && (
             <button
               ref={menuButton}

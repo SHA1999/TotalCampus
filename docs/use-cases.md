@@ -67,7 +67,7 @@ See [App access and school roles](app-access.md) for the full permission table.
 
 ### PLT-08 Move between apps with the tabs and fold the sidebar to icons
 
-**Who:** Any staff member. **Where:** the tabs in the header (**Home**, **CRM**, **Operations** for ERP, **HR** for HRMS, **LMS**), and the sidebar button at the top left.
+**Who:** Any staff member. **Where:** the tabs in the header (**Home**, **CRM**, **Operations** for ERP, **HR** for HRMS, **LMS**), and the sidebar button at the top left, on pages that have a sidebar.
 **Example:** A counsellor in CRM presses **Operations** and ERP opens, with the line now under Operations. They fold the sidebar to icons for more room on the Students page. Pointing at an icon shows its name. The sidebar is still folded after opening **HR**, until they press the button again. On a phone the same tabs sit in a row under the school name.
 **Checks:** a person sees tabs only for the apps their roles allow, no tab is marked on the school settings pages, and the header fits a 320-pixel screen.
 
