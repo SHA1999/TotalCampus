@@ -79,7 +79,7 @@ export function OverviewPage() {
         {schools.length ? (
           <Skyline schools={schools} open={go} openAll={() => open('Schools')} />
         ) : (
-          <p>Add your first school. It starts with a free trial.</p>
+          <p>Add your first school, with or without a free trial.</p>
         )}
       </section>
       <div className="owner-split">

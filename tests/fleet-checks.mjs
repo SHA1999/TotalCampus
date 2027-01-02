@@ -499,6 +499,24 @@ export async function fleetTests({ t, call, a, url, temp, db, scoped, sql }) {
     const found = await ok(call('public/schools/' + school.account.codes[0]))
     assert.equal(found.server, 'https://lakeview.example.com')
 
+    // A school that had no trial goes the same way, and its code works from then on.
+    const own = { ...form, id: randomUUID(), name: 'Hillside machine', school: 'hillside' }
+    const ownSetup = await ok(
+      call('platform/fleet/setups', owner, { ...own, address: 'https://hillside.example.com' }),
+    )
+    assert.equal((await ok(call('platform/schools/hillside', viewer))).account.placed, true)
+    await createAgent({
+      driver: practice(),
+      store: memoryStore(),
+      outcome: memoryStore(null),
+      owner: portal(await join(url, codeIn(ownSetup.command))),
+      releaseKey: open,
+    }).turn()
+    const hillside = await ok(call(`platform/fleet/setups/${own.id}/account`, owner, {}))
+    assert.equal(hillside.login, 'staff-hillside')
+    const led = await ok(call('public/schools/HILL27'))
+    assert.equal(led.server, 'https://hillside.example.com')
+
     // The school wants HR later. The same release starts again with it.
     await ok(
       call('platform/fleet/servers', owner, {

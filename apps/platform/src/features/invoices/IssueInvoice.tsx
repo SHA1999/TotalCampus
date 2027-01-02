@@ -84,10 +84,17 @@ export function IssueInvoice({
               options={invoiceMonths.map((n) => ({ value: String(n), label: plural(n, 'month') }))}
             />
           </label>
+          {x.ownServer && (
+            <p className="full finance-copy">
+              Any price per student is left out, because the students are on the school’s own server
+              and are not counted here.
+            </p>
+          )}
           {settings && (
             <dl className="full owner-sum">
               <dt>
-                {x.plan!.name} for {plural(x.students, 'student')}
+                {x.plan!.name}
+                {x.ownServer ? ', fixed price only' : ` for ${plural(x.students, 'student')}`}
                 {x.discount > 0 && `, less ${x.discount}%`}
               </dt>
               <dd>{exactMoney(amount)}</dd>

@@ -57,7 +57,11 @@ export default function owner(useCase) {
     await dialog.getByLabel('School name').fill('Lakeside Public School')
     assert.equal(await dialog.getByLabel('Permanent ID').inputValue(), 'lakeside')
     await dialog.getByLabel('First administrator').fill('Ravi Menon')
-    await choose(dialog, 'Plan after the trial', 'Growth')
+    await choose(dialog, 'Plan', 'Growth')
+    // A trial is a choice. Without one there are no days to fill in.
+    assert.equal(await dialog.getByLabel('Days of free trial').count(), 0)
+    await dialog.getByRole('checkbox', { name: /^Give a free trial first/ }).click()
+    assert.equal(await dialog.getByLabel('Days of free trial').inputValue(), '30')
     await dialog.getByRole('button', { name: 'Add school' }).click()
     await dialog.getByText('The password is not shown again.').waitFor()
     const first = await dialog.locator('code').innerText()
@@ -155,6 +159,39 @@ export default function owner(useCase) {
       .waitFor()
   })
 
+  useCase('OWN-08', 'Add a school without a trial', async ({ openTab, call }) => {
+    const { page, school, open, press, dialog, choose, closed, heading, see, phone } =
+      await openTab()
+    await school(portal)
+    await open('Schools')
+    await press('Add school')
+    await dialog.getByLabel('School name').fill('Riverbank School')
+    await dialog.getByLabel('First administrator').fill('Anil Thomas')
+    await choose(dialog, 'Plan', 'Growth')
+    await phone('Adding a school')
+    await dialog.getByRole('button', { name: 'Add school' }).click()
+    await closed()
+    // No password to pass on and no trial. The next step is the server.
+    await heading('Riverbank School')
+    await see('Active')
+    assert.equal(await page.getByText('Trial ends').count(), 0)
+    await see(/This school has no server yet/)
+    await phone('A school without a server')
+    assert.equal((await call('public/schools/RIVERBANK')).status, 404)
+    await press('Issue invoice')
+    await see(/Any price per student is left out/, dialog)
+    await page.keyboard.press('Escape')
+    await closed()
+    await press('Set up its server')
+    await dialog.getByRole('heading', { name: 'Set up a server' }).waitFor()
+    // The release is missing in this demo until the next use case, and the form says so.
+    await see('Add a release first, under Releases. A new server installs it right away.', dialog)
+    await page.keyboard.press('Escape')
+    await closed()
+    await heading('Deployments')
+    await page.waitForURL((url) => !url.search)
+  })
+
   // Releases are signed away from the portal, which only knows the public key.
   const { publicKey, privateKey } = generateKeyPairSync('ed25519')
   const releaseKey = publicKey.export({ format: 'pem', type: 'spki' })
@@ -228,6 +265,14 @@ export default function owner(useCase) {
       })
       await row(version).waitFor()
     }
+
+    // A school without a trial comes here from its own page, with its name filled in.
+    await page.goto(new URL('/platform/schools?school=riverbank', page.url()).href)
+    await press('Set up its server')
+    await dialog.getByRole('combobox', { name: 'School' }).getByText('Riverbank School').waitFor()
+    assert.equal(await dialog.getByLabel('First administrator').inputValue(), 'Anil Thomas')
+    await page.keyboard.press('Escape')
+    await closed()
 
     await press('Set up a server')
     await choose(dialog, 'School', 'Cedar Heights School')

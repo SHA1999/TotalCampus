@@ -27,9 +27,11 @@ export function attention(schools: SchoolAccount[], today: string) {
     }
     if (x.status === 'Active' && !x.plan)
       add(x, 2, 'is active without a plan, so it cannot be billed.')
+    if (x.ownServer && !x.placed) add(x, 1, 'has no server yet. Set one up under Deployments.')
     if (overLimit(x))
       add(x, 2, `has ${plural(x.students, 'student')}. Its plan covers ${x.plan!.studentLimit}.`)
-    if (quiet(x, today))
+    // Who signs in on a school's own server is not known here.
+    if (!x.ownServer && quiet(x, today))
       add(x, 4, x.seen ? `has not signed in since ${pretty(x.seen)}.` : 'has never signed in.')
   }
   return found.sort((a, b) => a.rank - b.rank)

@@ -1295,7 +1295,7 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 ### OWN-02 Add a school and bill it
 
 **Who:** Owner or Manager. **Where:** Owner portal → **Schools** and **Invoices**.
-**Example:** Lakeside Public School joins on a 30-day trial with the Growth plan. Neha gives the first administrator, Ravi Menon, the username and password that the screen shows once. When the trial ends well, Neha makes the school active, issues an invoice for ₹2,950 with GST, prints it and records the bank transfer.
+**Example:** Lakeside Public School asks for a trial, so Neha ticks **Give a free trial first** and it joins for 30 days with the Growth plan. Neha gives the first administrator, Ravi Menon, the username and password that the screen shows once. When the trial ends well, Neha makes the school active, issues an invoice for ₹2,950 with GST, prints it and records the bank transfer.
 
 ### OWN-03 Pause a school and open it again
 
@@ -1307,6 +1307,12 @@ Lakshmi Iyer is the mother of Isha in Class 8 and Rohan in Class 5.
 **Who:** Owner. **Where:** Owner portal → **Team**.
 **Example:** Neha adds Arun Das as a Viewer. Arun sees every school and changes nothing.
 **Checks:** the last owner cannot step down.
+
+### OWN-08 Add a school without a trial
+
+**Who:** Owner or Manager. **Where:** Owner portal → **Schools** → **Add school**.
+**Example:** Riverbank School has decided already and wants its own server. Neha adds it and leaves **Give a free trial first** empty. The account is active at once, and its page offers **Set up its server**, which opens the form with the school filled in.
+**Checks:** the school gets no sign-in on the company's server, and its code opens nothing until its own server is ready. An invoice says that a price per student is left out, because the students are not counted here.
 
 ### OWN-05 Set up a school’s own server
 
